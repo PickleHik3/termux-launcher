@@ -50,6 +50,15 @@ public class AssistantChatStoreTest {
         return chat;
     }
 
+    @Test
+    public void aChatLeavesATraceWhenItIsDeletedAndAKeptNumberIsNone() {
+        assertFalse(store.wasUsed());
+        store.nextChatId();
+        assertFalse("only looked at", store.wasUsed());
+        store.deleteChat(store.createChat(1));
+        assertTrue(store.wasUsed());
+    }
+
     /** A new chat's folder is shown before its first question, so the number in it is that chat's and nobody else's. */
     @Test
     public void theNumberKeptForTheNextChatIsThatChatsAlone() {

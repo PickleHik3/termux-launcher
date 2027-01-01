@@ -85,7 +85,15 @@ final class AssistantChatView extends LinearLayout {
         threadFrame = new FrameLayout(context) {
             @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
                 super.onLayout(changed, l, t, r, b);
-                empty.offsetTopAndBottom(empty.place(b - t) - empty.getTop());
+                int room = b - t - (tries == null ? 0 : tries.getHeight() + 2 * AssistantUi.dp(getContext(), FOOT_DP));
+                empty.offsetTopAndBottom(empty.place(room) - empty.getTop());
+            }
+
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                super.onMeasure(widthSpec, heightSpec);
+                if (tries == null || empty.getVisibility() != VISIBLE) return;
+                empty.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(Math.max(0, getMeasuredHeight() - tries.getMeasuredHeight() - 2 * AssistantUi.dp(getContext(), FOOT_DP)), MeasureSpec.AT_MOST));
             }
         };
         adapter = new AssistantThreadAdapter(actions, palette, this::keepInPlace);
@@ -620,10 +628,32 @@ final class AssistantChatView extends LinearLayout {
         else changes.show(changes.messageId(), all, null, palette);
     }
 
+    /** The empty chat asks who is to answer. */
+    void setAsksWho(boolean asks) {
+        empty.setAsksWho(asks, tries != null);
+    }
+
+    /** What a new user may try, over the field of the empty chat; null for nothing. */
+    @Nullable private View tries;
+
+    void setTries(@Nullable View view) {
+        if (tries == view) return;
+        if (tries != null) threadFrame.removeView(tries);
+        tries = view;
+        if (view == null) return;
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        int side = AssistantUi.dp(getContext(), FOOT_DP);
+        lp.setMargins(side, 0, side, side);
+        threadFrame.addView(view, lp);
+    }
+
     /** Whether the chosen model runs on the phone: the empty chat says so. */
     void setOnDevice(boolean onDevice) {
         empty.setOnDevice(onDevice);
     }
+
+    /** There is nothing to read, on the page or in the Dock. */
+    boolean isEmpty() { return !inChat; }
 
     boolean isEmptyShown() { return empty.getVisibility() == VISIBLE; }
 

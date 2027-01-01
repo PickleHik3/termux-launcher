@@ -195,7 +195,7 @@
     <string name="assistant_error_empty">Le modèle n’a rien répondu.</string>
     <string name="assistant_error_other">Une erreur s’est produite.</string>
     <string name="assistant_error_not_loaded">Le modèle n’est pas chargé.</string>
-    <string name="assistant_error_not_downloaded">Il faut un modèle sur ce téléphone pour répondre.</string>
+    <string name="assistant_error_not_downloaded">Il faut un fournisseur ou un modèle pour répondre.</string>
     <string name="assistant_error_memory">Mémoire insuffisante pour charger le modèle.</string>
     <string name="assistant_error_memory_named">Mémoire insuffisante pour charger %1$s.</string>
     <string name="assistant_error_memory_body">Fermez des applis, ou utilisez Gemma E2B.</string>
@@ -238,8 +238,8 @@
     <string name="assistant_offer_tmp_action">Effacer les anciens fichiers</string>
     <string name="assistant_offer_freed">%1$s libérés</string>
     <string name="assistant_offer_nothing_to_clear">Rien d’ancien à effacer</string>
-    <string name="assistant_notice_no_model_title">Il faut un modèle sur ce téléphone pour répondre.</string>
-    <string name="assistant_notice_no_model_body">Gemma E2B est le plus rapide. Wi-Fi recommandé.</string>
+    <string name="assistant_notice_no_model_title">Il faut un fournisseur ou un modèle pour répondre.</string>
+    <string name="assistant_notice_no_model_body">Gemma E2B est gratuit et tourne sur ce téléphone. Wi-Fi recommandé.</string>
     <string name="assistant_notice_remote_title">Le modèle en ligne n’est pas configuré.</string>
     <string name="assistant_notice_remote_body">Ajoutez son adresse et sa clé, ou choisissez un modèle sur ce téléphone.</string>
     <string name="assistant_notice_downloading_title">Téléchargement de %1$s</string>
@@ -333,4 +333,28 @@
         <item quantity="many">%1$d de fichiers modifiés</item>
         <item quantity="other">%1$d fichiers modifiés</item>
     </plurals>
+    <string name="assistant_first_who">Qui doit répondre ?</string>
+    <string name="assistant_first_provider">Ajouter un fournisseur</string>
+    <string name="assistant_first_api">API</string>
+    <string name="assistant_first_answers">Répond et change les réglages, rien de plus</string>
+    <string name="assistant_first_phone">Sur le téléphone</string>
+    <string name="assistant_first_phone_size">%1$s, gratuit, %2$s</string>
+    <string name="assistant_first_no_key">Copiez d’abord votre clé API</string>
+    <string name="assistant_first_key_checks">Vérification de la clé</string>
+    <string name="assistant_first_installing">Installation de %1$s</string>
+    <string name="assistant_first_not_installed">%1$s n’a pas été installé.</string>
+    <string name="assistant_first_still_installing">%1$s est encore en cours d’installation</string>
+    <string name="assistant_model_not_installed">Non installé, %1$s</string>
+    <string name="assistant_agent_sign_in_terminal">Connectez-vous à %1$s dans un terminal</string>
+    <string name="assistant_agent_sign_in_terminal_note">Il démarre là-bas et vous le demande. Revenez ensuite ici.</string>
+    <string name="assistant_first_try">À essayer</string>
+    <string name="assistant_first_try_shortcut">Ajoute un raccourci, ll, qui liste les fichiers avec leur taille</string>
+    <string name="assistant_first_try_space">Montre ce qui prend de la place sur ce téléphone</string>
+    <string name="assistant_first_try_workspace">Ouvre un Workspace avec une horloge et ce qui tourne</string>
+    <string name="assistant_first_try_text">Agrandis le texte du terminal</string>
+    <string name="assistant_first_try_split">Comment diviser un terminal ?</string>
+    <string name="assistant_first_try_wallpaper">Où changer le fond d’écran ?</string>
+    <string name="assistant_first_dock">Mettre l’Assistant sur votre Dock ?</string>
+    <string name="assistant_first_dock_note">Il s’ouvre alors par-dessus n’importe quel écran.</string>
+    <string name="assistant_first_dock_full">Il n’y a pas de place sur votre Dock. Retirez-en d’abord quelque chose.</string>
 </resources>

@@ -45,16 +45,21 @@ public enum CodingAgent {
         }
     }
 
-    /** The words that sign the user in with their account, by a page in their browser. */
+    /**
+     * The words that sign the user in with their account, by a page in their browser.
+     *
+     * @param version what it says of its version; only OpenCode's words are others in each
+     */
     @NonNull
-    public List<String> signIn() {
+    public List<String> signIn(@NonNull String version) {
         switch (this) {
             case CLAUDE:
                 return Arrays.asList(program, "auth", "login", "--claudeai");
             case CODEX:
                 return Arrays.asList(program, "login");
             case OPENCODE:
-                return Arrays.asList(program, "auth", "login", "-p", "openai", "-m", "ChatGPT Pro/Plus (browser)");
+                return OpenCodeWire.first(version) == 1 ? Arrays.asList(program, "auth", "login", "-p", "openai", "-m", "ChatGPT Pro/Plus (browser)")
+                    : Arrays.asList(program, "auth", "login", "openai", "--method", "chatgpt-browser");
             default:
                 return Arrays.asList(program, "auth", "login", "openai-codex");
         }

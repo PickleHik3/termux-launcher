@@ -218,8 +218,12 @@ public class OtherAgentsTest {
         return OtherAgents.last(store, of);
     }
 
+    private static boolean isOver(AssistantMessage answer) {
+        return !AssistantMessage.STATE_WAITING.equals(answer.state) && !AssistantMessage.STATE_STREAMING.equals(answer.state);
+    }
+
     private void untilEnded(long of) throws InterruptedException {
-        until("chat " + of + " has its answer", () -> !engine.isGenerating(of) && last(of) != null && !java.util.Arrays.asList(AssistantMessage.STATE_WAITING, AssistantMessage.STATE_STREAMING).contains(last(of).state));
+        until("chat " + of + " has its answer", () -> !engine.isGenerating(of) && last(of) != null && isOver(last(of)));
     }
 
     private void ask(String question) throws InterruptedException {
@@ -469,7 +473,7 @@ public class OtherAgentsTest {
     private AssistantJob.Step writes(long own, String task) throws InterruptedException {
         long before = last(own) == null ? 0L : last(own).id;
         assertTrue(engine.send(own, task));
-        until("the answer", () -> !engine.isGenerating(own) && last(own) != null && last(own).id > before && !AssistantMessage.STATE_WAITING.equals(last(own).state));
+        until("the answer", () -> !engine.isGenerating(own) && last(own) != null && last(own).id > before && isOver(last(own)));
         return last(own).job().steps.get(0);
     }
 

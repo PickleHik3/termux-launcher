@@ -16,7 +16,7 @@ import java.util.List;
  * {@code launcherctl} and the Assistant's own tool among them, must not switch this on.
  */
 public final class OtherAgentSettings {
-    private static final String FILE = "assistant_agents", ON = "on", PICKED = "picked", MODEL = "model", EFFORT = "effort";
+    private static final String FILE = "assistant_agents", ON = "on", PICKED = "picked", COMING = "coming", MODEL = "model", EFFORT = "effort";
 
     private final SharedPreferences store;
 
@@ -32,6 +32,30 @@ public final class OtherAgentSettings {
         store.edit().putBoolean(ON, on).apply();
     }
 
+    /** Whether the launcher may show that there are others: unless the user switched them off. */
+    boolean mayOffer() {
+        return isOn() || !store.contains(ON);
+    }
+
+    /** The one that is to answer once it is installed; null for none. */
+    @Nullable
+    CodingAgent coming() {
+        String name = store.getString(COMING, null);
+        return name == null ? null : CodingAgent.of(name);
+    }
+
+    void setComing(@Nullable CodingAgent agent) {
+        store.edit().putString(COMING, agent == null ? null : agent.program).apply();
+    }
+
+    /** {@code agent} is there. It answers from now on where the user asked for that, and chose no other meanwhile. */
+    boolean arrives(@NonNull CodingAgent agent) {
+        if (coming() != agent) return false;
+        setOn(true);
+        setPicked(new AgentPick(agent, null, null));
+        return true;
+    }
+
     /** What new chats are held with; null for the Assistant. */
     @Nullable
     AgentPick picked() {
@@ -41,7 +65,7 @@ public final class OtherAgentSettings {
     }
 
     void setPicked(@Nullable AgentPick pick) {
-        store.edit().putString(PICKED, pick == null ? null : pick.kind.program).putString(MODEL, pick == null ? null : pick.model)
+        store.edit().remove(COMING).putString(PICKED, pick == null ? null : pick.kind.program).putString(MODEL, pick == null ? null : pick.model)
             .putString(EFFORT, pick == null ? null : pick.effort).apply();
     }
 

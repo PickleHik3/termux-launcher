@@ -113,8 +113,8 @@ final class AssistantComposer extends FrameLayout {
     /** Between the pills and what is under them, and between the round button and the capsule. */
     private static final int PILLS_GAP_DP = 10, GAP_DP = 8;
     private static final int CARD_RADIUS_DP = 32, DOCK_CARD_RADIUS_DP = 24;
-    /** The most of the screen's height the field and what stands over it take: at rest, and with a keyboard under them. */
-    private static final float MOST_REST = .62f, MOST_TYPING = .36f;
+    /** The most of the screen's height the field and what stands over it take: at rest, with a keyboard under them, and as the card that asks who answers. */
+    private static final float MOST_REST = .62f, MOST_TYPING = .36f, MOST_FIRST = .86f;
 
     private final LinearLayout column;
     /** The way to the chats beside the capsule. */
@@ -528,6 +528,15 @@ final class AssistantComposer extends FrameLayout {
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         if (ask.takeAll()) relay();
+        if (first != null) {
+            first.setMost(Integer.MAX_VALUE);
+            super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            int over = column.getMeasuredHeight() - mostPx(heightSpec, MOST_FIRST);
+            if (over <= 0) return;
+            first.setMost(Math.max(0, first.getMeasuredHeight() - over));
+            super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            return;
+        }
         if (ask.getVisibility() != VISIBLE) {
             super.onMeasure(widthSpec, heightSpec);
             return;
@@ -535,9 +544,7 @@ final class AssistantComposer extends FrameLayout {
         // At its full height first: in a room too low the command would take the buttons' place.
         int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         super.onMeasure(widthSpec, free);
-        int most = Math.round(getResources().getDisplayMetrics().heightPixels * (alone ? MOST_TYPING : MOST_REST));
-        if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) most = Math.min(most, MeasureSpec.getSize(heightSpec));
-        int over = column.getMeasuredHeight() - most;
+        int over = column.getMeasuredHeight() - mostPx(heightSpec, alone ? MOST_TYPING : MOST_REST);
         if (over <= 0 || !ask.giveUp(over)) return;
         relay();
         super.onMeasure(widthSpec, free);
@@ -602,6 +609,11 @@ final class AssistantComposer extends FrameLayout {
     private int sizedFor;
 
     /** Its corners are its line's; with more in it than that it is a card. */
+    private int mostPx(int heightSpec, float ofScreen) {
+        int most = Math.round(getResources().getDisplayMetrics().heightPixels * ofScreen);
+        return MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED ? most : Math.min(most, MeasureSpec.getSize(heightSpec));
+    }
+
     private int capsuleRadiusPx() {
         return isCard() && isFree() ? AssistantUi.dp(this, inDock ? DOCK_CARD_RADIUS_DP : CARD_RADIUS_DP) : linePx() / 2;
     }
@@ -612,7 +624,7 @@ final class AssistantComposer extends FrameLayout {
     }
 
     private boolean isCard() {
-        return ask.asks() || planOpen || notice.getVisibility() == VISIBLE;
+        return ask.asks() || first != null || planOpen || notice.getVisibility() == VISIBLE;
     }
 
     @Override
@@ -635,6 +647,18 @@ final class AssistantComposer extends FrameLayout {
         if (!ask.ask(question)) return;
         refreshPanel();
         dressHint();
+        refreshLine();
+    }
+
+    /** What a new user is asked before there is anyone to type to; it stands in the field's place. Null for nothing. */
+    @Nullable private AssistantFirstCard first;
+
+    void setFirst(@Nullable AssistantFirstCard card) {
+        if (first == card) return;
+        if (first != null) capsule.removeView(first);
+        first = card;
+        if (card != null) capsule.addView(card, 0, wide());
+        refreshPanel();
         refreshLine();
     }
 
@@ -683,7 +707,7 @@ final class AssistantComposer extends FrameLayout {
         if (asks) planOpen = false;
         AssistantUi.setVisible(ask, asks);
         AssistantUi.setVisible(plan, planOpen);
-        notice.show(asks || planOpen ? null : says != null ? says : offers);
+        notice.show(asks || planOpen || first != null ? null : says != null ? says : offers);
         AssistantUi.setVisible(rule, asks && ask.asksToChoose() || planOpen || notice.getVisibility() == VISIBLE);
         int side = AssistantUi.dp(this, asks && isFree() ? 2 : 0);
         ask.setTranslationX(0f);
@@ -697,7 +721,7 @@ final class AssistantComposer extends FrameLayout {
 
     /** A question needs the whole foot; one the user may answer in their own words keeps the line. */
     private boolean takesFoot() {
-        return ask.asks();
+        return ask.asks() || first != null;
     }
 
     @androidx.annotation.VisibleForTesting
@@ -1078,7 +1102,7 @@ final class AssistantComposer extends FrameLayout {
         boolean says = saysWork(), came = says && job.getVisibility() != VISIBLE;
         AssistantUi.setVisible(job, says);
         // Its room is kept, and a finger there is the job's.
-        if (!listening) line.setVisibility(says ? INVISIBLE : takesFoot() && !ask.asksToChoose() ? GONE : VISIBLE);
+        if (!listening) line.setVisibility(says ? INVISIBLE : takesFoot() && !(ask.asks() && ask.asksToChoose()) ? GONE : VISIBLE);
         if (says) {
             AssistantUi.setText(at, work.says);
             at.setTypeface(work.typed ? android.graphics.Typeface.MONOSPACE : android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
@@ -1276,6 +1300,7 @@ final class AssistantComposer extends FrameLayout {
         rule.setBackgroundColor(ColorUtils.setAlphaComponent(p.onSurface, 31));
         AssistantUi.tint(share, p.onSurface);
         ask.setPalette(p);
+        if (first != null) first.applyPalette(p);
         notice.setPalette(p);
         dressFolder();
         fillOwn();

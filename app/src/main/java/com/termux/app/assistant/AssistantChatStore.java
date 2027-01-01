@@ -314,6 +314,17 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return made[0];
     }
 
+    /** Whether there was ever a chat here, deleted ones too. */
+    synchronized boolean wasUsed() {
+        SQLiteDatabase database = getDb();
+        if (database == null) return false;
+        try (Cursor c = database.rawQuery("SELECT seq FROM sqlite_sequence WHERE name = 'chats'", null)) {
+            long last = c.moveToFirst() ? c.getLong(0) : 0L;
+            // The first number is kept for a chat to come.
+            return last > 1L || last == 1L && next(database) != 1L;
+        }
+    }
+
     private static long next(@NonNull SQLiteDatabase database) {
         try (Cursor c = database.rawQuery("SELECT MAX(id) FROM next_chat WHERE id NOT IN (SELECT id FROM chats)", null)) {
             return c.moveToFirst() ? c.getLong(0) : 0L;

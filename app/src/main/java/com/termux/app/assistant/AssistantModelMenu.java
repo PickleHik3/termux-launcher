@@ -86,6 +86,11 @@ final class AssistantModelMenu {
         /** The online service's page in Settings. */
         void openService();
 
+        /** Installs {@code agent}, which then answers; or calls that off. */
+        void install(@NonNull CodingAgent agent);
+
+        void stopInstall(@NonNull CodingAgent agent);
+
         /** The first page of Settings' AI. */
         void openAiSettings();
     }
@@ -132,6 +137,10 @@ final class AssistantModelMenu {
     static final class Agents {
         static final Agents NONE = new Agents(Collections.emptyList(), null, Collections.emptySet(), Collections.emptyMap());
 
+        /** Those the store has and the user has not, and the one of them that is being installed. */
+        @NonNull List<CodingAgent> store = Collections.emptyList();
+        @Nullable CodingAgent comes;
+
         @NonNull final List<CodingAgent> all;
         @Nullable final AgentPick chosen;
         /** Those that say the user is not signed in. */
@@ -145,6 +154,13 @@ final class AssistantModelMenu {
             this.chosen = chosen;
             this.signedOut = signedOut;
             this.models = models;
+        }
+
+        @NonNull
+        Agents andStore(@NonNull List<CodingAgent> store, @Nullable CodingAgent comes) {
+            this.store = store;
+            this.comes = comes;
+            return this;
         }
 
         /** The models of {@code agent} that get a row each; none where the agent has one for all of it. */
@@ -164,7 +180,8 @@ final class AssistantModelMenu {
         @Override
         public boolean equals(Object other) {
             return other instanceof Agents && all.equals(((Agents) other).all) && java.util.Objects.equals(chosen, ((Agents) other).chosen)
-                && signedOut.equals(((Agents) other).signedOut) && models.equals(((Agents) other).models);
+                && signedOut.equals(((Agents) other).signedOut) && models.equals(((Agents) other).models)
+                && store.equals(((Agents) other).store) && comes == ((Agents) other).comes;
         }
 
         @Override
@@ -379,7 +396,7 @@ final class AssistantModelMenu {
         this.agents = agents;
         // Only another level: the list stays, and with it the slider under a finger or TalkBack.
         if (was.chosen != null && agents.chosen != null && agents.equals(new Agents(was.all,
-            new AgentPick(was.chosen.kind, was.chosen.model, agents.chosen.effort), was.signedOut, was.models))) {
+            new AgentPick(was.chosen.kind, was.chosen.model, agents.chosen.effort), was.signedOut, was.models).andStore(was.store, was.comes))) {
             showLevels();
         } else {
             remake();
@@ -568,6 +585,7 @@ final class AssistantModelMenu {
         boolean remote = AssistantModelPresenter.isRemote(chosen);
         List<Row> rows = new ArrayList<>(), last = new ArrayList<>();
         for (CodingAgent agent : agents.all) agent(c, agent, rows);
+        for (CodingAgent each : agents.store) rows.add(fromStore(c, each));
         rows.add(local(c, models.gemmaE2b, !remote && AssistantModelStatus.sameModel(chosen, models.gemmaE2b.modelId), R.string.assistant_model_e2b_desc));
         rows.add(local(c, models.gemmaE4b, !remote && AssistantModelStatus.sameModel(chosen, models.gemmaE4b.modelId), R.string.assistant_model_e4b_desc));
         if (!online.ready) {
@@ -627,8 +645,23 @@ final class AssistantModelMenu {
         }
     }
 
+    /** One that is not installed: a tap does that, and it then answers. */
+    @NonNull
+    private Row fromStore(@NonNull Context c, @NonNull CodingAgent agent) {
+        Row row = from(new Row(agent.title), glyph(agent), agent.title, "", agent.title);
+        boolean comes = agents.comes == agent;
+        row.told = comes ? c.getString(R.string.flow_linux_installing) : c.getString(R.string.assistant_model_not_installed, AgentInstalls.size(agent));
+        row.icon = comes ? R.drawable.ic_assistant_close : R.drawable.ic_ms_download;
+        row.does = comes ? R.string.assistant_cancel : R.string.assistant_download;
+        row.tap = () -> {
+            if (comes) host.stopInstall(agent);
+            else host.install(agent);
+        };
+        return row;
+    }
+
     @DrawableRes
-    private static int glyph(@NonNull CodingAgent agent) {
+    static int glyph(@NonNull CodingAgent agent) {
         switch (agent) {
             case CLAUDE: return R.drawable.ic_agent_claude;
             case CODEX: return R.drawable.ic_agent_codex;

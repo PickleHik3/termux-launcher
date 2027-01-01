@@ -55,6 +55,25 @@ public class InstallRunRestoreTest {
             store.contains(InstallRun.KEY_RUNNING_INTERRUPTS) || store.contains(InstallRun.KEY_RUNNING_KIND));
     }
 
+    @Test public void oneIsTakenOutOfTheLineAndTheOthersGoOn() {
+        InstallRun run = InstallRun.get(ApplicationProvider.getApplicationContext());
+        InstallJob first = InstallJob.of(InstallJob.Kind.FIRST_SETUP, "tools"), agent = InstallJob.of(InstallJob.Kind.AGENT, "agent").named("Codex", "codex"),
+            last = InstallJob.of(InstallJob.Kind.LINUX_APPS, "apps").named("Apps", "k");
+        for (InstallJob each : new InstallJob[] {first, agent, last}) run.start(each);
+
+        run.cancel(agent);
+        assertFalse(run.holds(agent));
+        assertTrue(run.holds(first) && run.holds(last));
+        assertTrue("what runs was not touched", first.sameAs(run.job()));
+
+        run.start(agent);
+        run.cancel(first);
+        assertFalse(run.holds(first));
+        assertTrue("both still come", run.holds(last) && run.holds(agent));
+        run.start(first);
+        assertTrue("and it may be asked for again at once", run.holds(first));
+    }
+
     /** The launcher ended while the first of two ran: the second never started, and must not vanish. */
     @Test public void aJobThatWasOnlyWaitingIsOfferedAfterARestart() {
         Context context = ApplicationProvider.getApplicationContext();

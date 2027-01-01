@@ -241,7 +241,8 @@ final class AgentAccounts {
                 File program = phone.find(agent);
                 if (program == null) throw new IOException(agent.title + " is not installed.");
                 tells = phone.fresh();
-                Terminal its = phone.start(at(program, agent.signIn()), tells);
+                String version = agent == CodingAgent.OPENCODE ? phone.ask(at(program, java.util.Arrays.asList(agent.program, "--version"))).words : "";
+                Terminal its = phone.start(at(program, agent.signIn(version)), tells);
                 synchronized (this) {
                     terminal = its;
                     if (stopped) its.end();
@@ -278,11 +279,14 @@ final class AgentAccounts {
             ends.setDaemon(true);
             ends.start();
             long began = System.nanoTime(), printedAt = 0L;
-            boolean browsed = false, takes = false;
+            boolean browsed = false, takes = false, late = false;
             while (ends.isAlive()) {
                 ends.join(LOOKS_EVERY_MS);
                 long nowNs = System.nanoTime();
-                if (nowNs - began > WAITS_MS * 1_000_000L) its.end();
+                if (nowNs - began > WAITS_MS * 1_000_000L) {
+                    late = true;
+                    its.end();
+                }
                 SignInScreen screen = screen();
                 if (screen.link != null && printedAt == 0L) printedAt = nowNs;
                 String page = browsed ? null : openedIn(tells);
@@ -293,7 +297,8 @@ final class AgentAccounts {
                 inBrowser(page, takes);
             }
             reads.join(500L);
-            return exit[0];
+            // Ended from outside, some say that all went well.
+            return late ? -1 : exit[0];
         }
 
         @Nullable

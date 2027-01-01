@@ -140,6 +140,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final UsedModels usedModels;
     /** The coding agents that are installed, as they were found last; none while they are switched off. */
     @NonNull private List<CodingAgent> agentsHere = java.util.Collections.emptyList();
+    /** Those the store has and the user has not. */
+    @NonNull private List<CodingAgent> agentsInStore = java.util.Collections.emptyList();
     /** What the online service last said it has, and the address of that. */
     @Nullable private List<String> onlineModels;
     @NonNull private String onlineModelsOf = "";
@@ -217,6 +219,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public com.termux.app.assistant.usage.ContextUsage context(long chatId) { return engine.contextUsage(chatId); }
             @NonNull @Override public com.termux.app.assistant.usage.UsageTotals spent(long chatId) { return engine.usage().ofChat(chatId); }
         }, AssistantPageController::askService, main::post, this::onMeter);
+        firstSteps = new AssistantFirstSteps(context, chatView, new FirstPage(), AssistantPageController::askService, main::post);
         chatView.setListener(this);
         chatView.setEachFrame(() -> {
             chatsPopup.follow();
@@ -228,6 +231,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     void applyPalette(@NonNull AssistantUi.Palette p) {
         palette = p;
         chatView.applyPalette(p);
+        firstSteps.applyPalette(p);
     }
 
     // ---------------------------------------------------------------------- lifecycle
@@ -252,9 +256,13 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatsCard.prepare();
         // They may have been switched off, or installed, meanwhile.
         conversation.setNext(agentSettings.picked());
+        firstSteps.look();
         lookForAgents();
         accounts.setObserver(this::onAccounts);
         agentModels.setObserver(this::onAgentModels);
+        com.termux.app.install.InstallRun.get(context).addListener(installs);
+        CodingAgent coming = agentSettings.coming();
+        installing = coming != null && AgentInstalls.runs(context, coming) ? coming : null;
         StartedAgent answers = conversation.snapshot().agent;
         if (answers != null) accounts.look(answers.kind);
         render();
@@ -289,6 +297,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantShells.shared().setSharedChanged(null);
         offers.onHidden();
         accounts.setObserver(null);
+        com.termux.app.install.InstallRun.get(context).removeListener(installs);
         agentModels.setObserver(null);
         engine.removeListener(engineListener);
         page.removeCallbacks(steps);
@@ -475,6 +484,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
         arrives = false;
         if (asked != null && !askedBefore) makeRoomToAnswer();
+        stepFirst(snap, rows.isEmpty());
         updateChip();
         updateNotice();
         tellOnDevice(snap);
@@ -1256,6 +1266,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onSend(@NonNull String text) {
+        if (waitsForAgent()) {
+            AppNotice.show(context, context.getString(R.string.assistant_first_still_installing, agentSettings.coming().title));
+            return;
+        }
         if (!attached.isEmpty() && !takesFiles()) {
             // The model was changed since, or another app shared them: it would answer as if there were none.
             AppNotice.show(context, context.getString(R.string.assistant_add_file_blind, modelInUse()));
@@ -1792,7 +1806,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
      * keyboard already down is dropped on the way. A card that is open has Back before the page has.
      */
     boolean handleBack() {
-        if (popup.back() || chatsPopup.back()) return true;
+        if (popup.back() || chatsPopup.back() || firstSteps.back()) return true;
         screen.setKeyboardUp(host.keyboardUp());
         switch (screen.nextBack()) {
             case LOWER_KEYBOARD:
@@ -1856,6 +1870,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             if (e.state.kind == AssistantModelStatus.Kind.READY) failures.remove(e.modelId);
         }
         modelMenu.onModels(next);
+        stepFirst(conversation.snapshot(), chatView.isEmpty());
         updateChip();
         updateNotice();
         offerSummary();
@@ -1878,6 +1893,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** The model's name and how far on it is: in the Dock, and in the field while it stands there alone. */
     private void updateChip() {
         StartedAgent agent = conversation.snapshot().agent;
+        if (waitsForAgent()) {
+            String name = agentSettings.coming().title;
+            chatView.composer().setModel(name, "", PageDock.Model.BUSY, com.termux.app.page.ModelMark.NO_RING);
+            if (dock != null) dock.setModel(name, "", PageDock.Model.BUSY, com.termux.app.page.ModelMark.NO_RING);
+            return;
+        }
         if (agent != null) {
             PageDock.Model its = isSignedOut(agent.kind) ? PageDock.Model.IDLE : PageDock.Model.READY;
             String answers = agent.model == null ? agent.kind.title : agentModels.nameOf(agent.kind, agent.model);
@@ -1915,7 +1936,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantNoticeView.Content account = composerNotice == null ? accountNotice() : null;
         AssistantNoticeView.Content model = account != null ? account : composerNotice == null ? modelNotice() : null;
         chatView.composer().setNotice(composerNotice != null ? composerNotice : model != null ? model
-            : answerNotice != null ? answerNotice : projectAsk.content());
+            : answerNotice != null ? answerNotice : projectAsk.content() != null ? projectAsk.content() : conversation.snapshot().generatingId == 0L ? firstSteps.dockOffer() : null);
         // The thread says what the field no longer does, and the other way round.
         if (saidInField() != rowsLeaveOut) render();
     }
@@ -1923,23 +1944,34 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** The way to sign in with the agent that answers here, and how far that is; null when nothing is missing. */
     @Nullable
     private AssistantNoticeView.Content accountNotice() {
+        AssistantNoticeView.Content comes = installNotice();
+        if (comes != null) return comes;
         StartedAgent answers = conversation.snapshot().agent;
         if (answers == null) return null;
         CodingAgent agent = answers.kind;
         AgentAccounts.SignIn now = accounts.signIn(agent);
+        String cancel = context.getString(R.string.assistant_cancel);
         if (now == null) {
-            return !isSignedOut(agent) ? null
+            if (!isSignedOut(agent)) return null;
+            boolean again = firstSteps.canAskAgain() && chatView.isEmpty();
+            // Claude Code asks for the account itself: the launcher gives it a terminal to do that in.
+            return agent == CodingAgent.CLAUDE ? new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_sign_in_terminal, agent.title),
+                    context.getString(R.string.assistant_agent_sign_in_terminal_note), -1, false, again ? cancel : null, again ? this::callOff : null,
+                    context.getString(R.string.flow_review_open_terminal), () -> openForSignIn(agent), true)
                 : new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_signed_out, agent.title), "", -1, false, null, null,
                     context.getString(R.string.assistant_agent_sign_in), () -> accounts.begin(agent), true);
         }
-        String cancel = context.getString(R.string.assistant_cancel);
+        Runnable cancels = () -> {
+            accounts.cancel();
+            callOff();
+        };
         switch (now.step) {
             case STARTS:
                 return new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_sign_in_starts), "", -1, false, null, null,
-                    cancel, accounts::cancel, false);
+                    cancel, cancels, false);
             case IN_BROWSER:
                 return new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_sign_in_browser, agent.account()),
-                    now.takesCode ? context.getString(R.string.assistant_agent_sign_in_code) : "", -1, false, cancel, accounts::cancel,
+                    now.takesCode ? context.getString(R.string.assistant_agent_sign_in_code) : "", -1, false, cancel, cancels,
                     context.getString(now.takesCode ? R.string.assistant_agent_paste_code : R.string.assistant_agent_open_again),
                     now.takesCode ? this::pasteCode : accounts::browseAgain, false);
             default:
@@ -1948,11 +1980,146 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
     }
 
+    /** How far the install of the agent that is to answer is, or that it failed; null when none is to come. */
+    @Nullable
+    private AssistantNoticeView.Content installNotice() {
+        CodingAgent agent = agentSettings.coming();
+        if (agent == null) return null;
+        if (!AgentInstalls.runs(context, agent)) {
+            return new AssistantNoticeView.Content(context.getString(R.string.assistant_first_not_installed, agent.title), "", -1, true, null, null,
+                context.getString(R.string.assistant_try_again), () -> install(agent), false).closes(() -> stopInstall(agent));
+        }
+        int percent = AgentInstalls.percent(context, agent);
+        return new AssistantNoticeView.Content(context.getString(R.string.assistant_first_installing, agent.title), AgentInstalls.size(agent),
+            percent < 0 ? AssistantNoticeView.Content.UNKNOWN : percent, false, null, null, context.getString(R.string.assistant_stop), () -> stopInstall(agent), false);
+    }
+
+    @Override
+    public void install(@NonNull CodingAgent agent) {
+        AgentInstalls.start(context, agent);
+        render();
+        modelMenu.onAgents(agentsNow());
+    }
+
+    @Override
+    public void stopInstall(@NonNull CodingAgent agent) {
+        AgentInstalls.stop(context, agent);
+        if (conversation.snapshot().agent == null) callOff();
+        render();
+        modelMenu.onAgents(agentsNow());
+    }
+
+    /** The agent that was being installed when this was last looked at. */
+    @Nullable private CodingAgent installing;
+    private final com.termux.app.install.InstallRun.Listener installs = this::onInstall;
+
+    private void onInstall() {
+        CodingAgent coming = agentSettings.coming(), now = coming != null && AgentInstalls.runs(context, coming) ? coming : null;
+        if (now == installing) {
+            if (now != null) updateNotice();
+            return;
+        }
+        CodingAgent was = installing;
+        installing = now;
+        AgentPick picked = agentSettings.picked();
+        // It was waited for here, so its sign-in comes at once. Anywhere else a browser would open over what the user does.
+        if (was != null && picked != null && picked.kind == was) signsIn = was;
+        lookForAgents();
+        render();
+    }
+
+    /** It was just installed, and is to ask for the user's account as soon as it says that it has none. */
+    @Nullable private CodingAgent signsIn;
+
+    private void signInOnce() {
+        CodingAgent agent = signsIn;
+        StartedAgent answers = conversation.snapshot().agent;
+        if (agent == null || answers == null || answers.kind != agent) return;
+        // OpenCode and pi never say it: they work with many services, and OpenCode answers without an account too.
+        if (agent.asksSignedIn() == null) signsIn = null;
+        if (accounts.signedIn(agent) == null) return;
+        signsIn = null;
+        if (agent != CodingAgent.CLAUDE && isSignedOut(agent) && page.hasWindowFocus()) accounts.begin(agent);
+    }
+
+    /** {@code agent} starts in a terminal of its own, where it asks for the account itself. */
+    private void openForSignIn(@NonNull CodingAgent agent) {
+        long chat = conversation.snapshot().ownId;
+        boolean[] opened = new boolean[1];
+        away(() -> opened[0] = OtherAgents.openTerminal(chat, agent.program, agent.program, home.getPath()), () -> {
+            if (!opened[0]) AppNotice.show(context, context.getString(R.string.assistant_agent_terminal_failed));
+        });
+    }
+
+    /** A new chat has nobody to go to until the agent the user picked is installed. */
+    private boolean waitsForAgent() {
+        Conversation.Snapshot snap = conversation.snapshot();
+        return agentSettings.coming() != null && snap.agent == null && snap.chatId <= 0L && (snapshot == null || !AssistantModelPresenter.canAnswer(snapshot));
+    }
+
+    // ------------------------------------------------------------------------- the first start
+
+    @NonNull private final AssistantFirstSteps firstSteps;
+
+    /** What a new user is shown now. */
+    private void stepFirst(@NonNull Conversation.Snapshot snap, boolean empty) {
+        if (firstSteps.isOver()) return;
+        AssistantFirstSteps.Stands now = new AssistantFirstSteps.Stands();
+        AssistantMessage last = snap.messages.isEmpty() ? null : snap.messages.get(snap.messages.size() - 1);
+        boolean signs = snap.agent != null && (isSignedOut(snap.agent.kind) || accounts.signIn(snap.agent.kind) != null);
+        now.empty = empty;
+        now.agentComes = waitsForAgent() || signs;
+        now.ready = !now.agentComes && (snap.agent != null || snapshot != null && AssistantModelPresenter.canAnswer(snapshot));
+        now.works = takesFiles();
+        now.answered = last != null && !last.isUser() && last.id != snap.generatingId && AssistantMessage.STATE_COMPLETE.equals(last.state);
+        firstSteps.setPhoneHere(snapshot != null && AssistantModelPresenter.selectable(snapshot.gemmaE2b.state));
+        firstSteps.show(now);
+    }
+
+    /** What a new user picked does not come after all. They are asked again, unless somebody else can answer. */
+    private void callOff() {
+        if (!firstSteps.canAskAgain() || !chatView.isEmpty()) return;
+        answersWith(null);
+        if (snapshot == null || !AssistantModelPresenter.canAnswer(snapshot)) firstSteps.again();
+        render();
+    }
+
+    private final class FirstPage implements AssistantFirstSteps.Page {
+        @NonNull @Override public AssistantUi.Palette palette() { return palette; }
+        @Override public void answers(@NonNull CodingAgent agent, boolean here) {
+            if (!here) {
+                install(agent);
+                return;
+            }
+            signsIn = agent;
+            chooseAgent(new AgentPick(agent, null, null));
+            signInOnce();
+        }
+        @Override public void answersOnline(@NonNull String model) { chooseOnline(model); }
+        @Override public void answersOnPhone() {
+            AssistantModelStatus.State its = snapshot == null ? null : snapshot.gemmaE2b.state;
+            if (its != null && AssistantModelPresenter.selectable(its)) choose(AssistantModelStatus.MODEL_E2B);
+            else if (its != null && its.kind == AssistantModelStatus.Kind.DOWNLOADING) status.setDefaultAssistantModel(AssistantModelStatus.MODEL_E2B, r -> render());
+            else downloadE2b();
+        }
+        @Override public void openModels() { openModelMenu(); }
+        @Override public void write(@NonNull String words) { chatView.composer().setText(words); }
+        @Override public void open(@NonNull Intent intent) {
+            try {
+                AssistantPageController.this.open(intent);
+            } catch (RuntimeException noBrowser) {
+                // The page is a convenience.
+            }
+        }
+        @Override public void redraw() { render(); }
+    }
+
     private boolean isSignedOut(@NonNull CodingAgent agent) {
         return Boolean.FALSE.equals(accounts.signedIn(agent));
     }
 
     private void onAccounts() {
+        signInOnce();
         render();
         modelMenu.onAgents(agentsNow());
     }
@@ -2031,7 +2198,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 int percent = def.state.percent;
                 return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_downloading_title, name),
                     percent >= 0 ? context.getString(R.string.assistant_notice_percent, percent) : "", Math.max(percent, 0), false,
-                    null, null, context.getString(R.string.assistant_cancel), () -> cancelDownload(def.modelId), false);
+                    null, null, context.getString(R.string.assistant_cancel), () -> {
+                        cancelDownload(def.modelId);
+                        if (conversation.snapshot().agent == null) callOff();
+                    }, false);
             }
             default:
                 return null;
@@ -2073,18 +2243,28 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /** Which agents are installed is looked up beside the page, and the open list shows what came of it. */
     private void lookForAgents() {
-        if (!agentSettings.isOn()) {
-            agentsHere = java.util.Collections.emptyList();
+        if (!agentSettings.mayOffer()) {
+            agentsHere = agentsInStore = java.util.Collections.emptyList();
+            firstSteps.setAgents(agentsHere, agentsInStore);
             return;
         }
-        List<CodingAgent> found = new ArrayList<>();
-        away(() -> found.addAll(OtherAgentSettings.present()), () -> {
+        List<CodingAgent> found = new ArrayList<>(), offered = new ArrayList<>();
+        away(() -> {
+            found.addAll(OtherAgentSettings.present());
+            offered.addAll(AgentInstalls.offered(context));
+        }, () -> {
             agentsHere = found;
+            agentsInStore = offered;
+            CodingAgent coming = agentSettings.coming();
+            // Its install ended without this: the launcher was closed over it, or it was done in a terminal.
+            if (coming != null && found.contains(coming) && !AgentInstalls.runs(context, coming)) agentSettings.arrives(coming);
+            firstSteps.setAgents(agentsHere, agentsInStore);
             AgentPick picked = agentSettings.picked();
             conversation.setNext(picked != null && found.contains(picked.kind) ? picked : null);
-            for (CodingAgent each : found) if (accounts.signedIn(each) == null) accounts.look(each);
-            // Each starts a program for it: only for who looks at the list.
-            if (modelMenu.isShowing()) for (CodingAgent each : found) if (!isSignedOut(each)) agentModels.look(each);
+            // Each starts a program for it: nothing of who only could use one, and the models only for who looks at the list.
+            if (agentSettings.isOn() || firstSteps.asksWho()) for (CodingAgent each : found) if (accounts.signedIn(each) == null) accounts.look(each);
+            if (agentSettings.isOn() && modelMenu.isShowing()) for (CodingAgent each : found) if (!isSignedOut(each)) agentModels.look(each);
+            signInOnce();
             modelMenu.onAgents(agentsNow());
         });
     }
@@ -2093,16 +2273,17 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private AssistantModelMenu.Agents agentsNow() {
         StartedAgent now = conversation.snapshot().agent;
         Map<CodingAgent, List<com.termux.app.assistant.link.AgentModel>> models = new java.util.EnumMap<>(CodingAgent.class);
-        for (CodingAgent each : agentsHere) {
+        if (agentSettings.isOn()) for (CodingAgent each : agentsHere) {
             List<com.termux.app.assistant.link.AgentModel> its = agentModels.of(each);
             if (its != null) models.put(each, its);
         }
-        return new AssistantModelMenu.Agents(agentsHere, now == null ? null : now.pick(), accounts.signedOut(), models);
+        return new AssistantModelMenu.Agents(agentsHere, now == null ? null : now.pick(), accounts.signedOut(), models).andStore(agentsInStore, installing);
     }
 
     @Override
     public void chooseAgent(@NonNull AgentPick pick) {
         if (pick.model != null) uses(UsedModels.of(pick.kind, pick.model));
+        agentSettings.setOn(true);
         answersWith(pick);
     }
 

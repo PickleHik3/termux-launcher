@@ -173,6 +173,22 @@ public class AgentAccountsTest {
         assertFalse(account.exists());
     }
 
+    /** Its version 2 takes other words, and answers the old ones with its help and a failure. */
+    @Test
+    public void openCodeIsAskedInTheWordsOfItsVersion() throws Exception {
+        String[][] each = {{"1.19.4", "auth login -p openai -m ChatGPT Pro/Plus (browser)"}, {"opencode v2.7.0", "auth login openai --method chatgpt-browser"}};
+        for (String[] one : each) {
+            browsed.clear();
+            Files.write(new File(folder.getRoot(), "opencode").toPath(), ("case \"$*\" in\n--version) echo '" + one[0] + "';;\n'" + one[1]
+                + "') echo https://auth.openai.com/oauth/authorize?state=1; echo \"If the browser can't reach this machine, paste the URL it was redirected to\"; sleep 30;;\n"
+                + "*) echo USAGE; exit 1;;\nesac\n").getBytes(StandardCharsets.UTF_8));
+            does(() -> accounts.begin(CodingAgent.OPENCODE));
+            until(one[0] + " opens its page", () -> !browsed.isEmpty());
+            assertEquals(Collections.singletonList("https://auth.openai.com/oauth/authorize?state=1"), new ArrayList<>(browsed));
+            does(() -> accounts.cancel());
+        }
+    }
+
     @Test
     public void whatIsNotInstalledSaysSo() throws Exception {
         does(() -> accounts.begin(CodingAgent.PI));
