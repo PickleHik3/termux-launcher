@@ -922,7 +922,8 @@ public class WorkspaceGroundTest {
         ground.attach();
         picture.setGround(ground);
 
-        assertEquals(0, drawnBy(picture));
+        assertEquals("the Dock at " + dock.getLeft() + "," + dock.getTop() + " of a window " + dock.getRootView().getWidth()
+            + " wide", 0, drawnBy(picture));
         screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.6f, 1f, 0xFF013A4C);
         assertEquals("while the colour comes", 0xFFFF0000, drawnBy(picture));
         screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, 0xFF013A4C);
@@ -1048,12 +1049,14 @@ public class WorkspaceGroundTest {
             return new float[] {at[0], at[1]};
         }
 
-        /** On a busy machine the frame can come without its layout, and every view then stands at nothing: lay it out here. */
+        /**
+         * Runs what waits, the layout with it. On CI a test's window has come out at 0 x 0 with no layout owed, for a
+         * reason not known; then, or with one still owed, it is laid out by hand, at the display's size as ever.
+         */
         private void settle() {
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-            if (!root.isLayoutRequested()) return;
-            System.out.println("the frame came without its layout, laid out by hand");
             View window = root.getRootView();
+            if (!root.isLayoutRequested() && window.getWidth() > 0) return;
             android.util.DisplayMetrics screen = root.getResources().getDisplayMetrics();
             window.measure(View.MeasureSpec.makeMeasureSpec(screen.widthPixels, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(screen.heightPixels, View.MeasureSpec.EXACTLY));
