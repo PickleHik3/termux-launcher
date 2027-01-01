@@ -4908,7 +4908,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             else mRetro.skin().readGround();
             syncStatusIcons();
             // Home's words are first read before its ground is known, or while a Workspace is in front: read again on theirs.
-            if (homeInFrontNow() && !mPageSlide.running()) inkHomeOnWallpaper();
+            // Asked of the screen: a drag all the way Home is Home's in the model only once the finger lets go.
+            if (mStackPosition <= 0f && !mPageSlide.running()) inkHomeOnWallpaper();
         }
 
         @Override public void onGroundRead() {
