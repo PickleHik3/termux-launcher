@@ -9310,15 +9310,25 @@ public class TilingDesktopTest {
 
     /** The one window of a Workspace goes to the one below: it stays on the screen and gives the other its room. */
     @Test public void aLastWindowThatMovesBelowStaysInSight() {
+        theLastWindowMovesBelow(false);
+    }
+
+    @Test public void aLastFloatThatMovesBelowStaysInSight() {
+        theLastWindowMovesBelow(true);
+    }
+
+    private void theLastWindowMovesBelow(boolean floats) {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         startWorkspace(desktop);
         long below = desktop.stack().focusedPaneId();
         desktop.goTo(Place.workspace(1));
+        if (floats) desktop.run(TilingInput.Command.FLOAT);
         idle();
         animatorScale(1f);
         long pane = desktop.stack().focusedPaneId();
-        TilingDesktopView.PaneFrame frame = frame(desktop, pane);
+        assertEquals(floats, desktop.stack().pane(pane).isFloat());
+        TilingDesktopView.PaneFrame frame = view(desktop).frameOf(pane);
         int[] left = {0};
         frame.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) { }
@@ -9329,13 +9339,89 @@ public class TilingDesktopTest {
 
         assertEquals(Place.workspace(1), desktop.stack().current());
         assertEquals(Place.workspace(1), desktop.stack().placeOf(below));
-        assertSame(frame, frame(desktop, pane));
+        assertSame(frame, view(desktop).frameOf(pane));
         assertEquals("it never left the screen", 0, left[0]);
         assertTrue("and is in sight", frame.getGlobalVisibleRect(new android.graphics.Rect()));
         idle();
         assertEquals("nor after", 0, left[0]);
-        assertSame(frame, view(desktop).pageAt(1).mFrames.get(pane));
-        assertNotNull(view(desktop).pageAt(1).mFrames.get(below));
+        assertSame(frame, view(desktop).frameOf(pane));
+        assertTrue(view(desktop).pageAt(1).holds(pane));
+        assertTrue(view(desktop).pageAt(1).holds(below));
+    }
+
+    /** On the way to a Workspace as one above closes: the slide goes on from where it is. */
+    @Test public void aSlideGoesOnAsAWorkspaceAboveCloses() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        long above = desktop.stack().focusedPaneId();
+        startWorkspace(desktop);
+        startWorkspace(desktop);
+        idle();
+        TilingDesktopView view = view(desktop);
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16L));
+        try {
+            assertTrue(desktop.goTo(Place.workspace(2)));
+            for (int i = 0; i < 100 && view.position() == 3f; i++)
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32L));
+            float at = view.position();
+            assertTrue("on its way at " + at, at > 2f && at < 3f);
+
+            assertTrue(desktop.closeShellPaneNow(above));
+
+            assertEquals(Place.workspace(1), desktop.stack().current());
+            assertEquals("nothing jumps", at - 1f, view.position(), 1e-4f);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32L));
+            assertTrue("it goes on from " + at + " to " + view.position(), view.position() < at - 1f && view.position() > 1f);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2L));
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+        assertEquals(1f, view.position(), 0f);
+        assertEquals(View.VISIBLE, view.pageAt(1).getVisibility());
+    }
+
+    /** A pane is held over a place as a Workspace above closes: the place stays shown, and the pane lands there. */
+    @Test public void aCarryKeepsItsLandingPlaceAsAWorkspaceAboveCloses() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        long above = desktop.stack().focusedPaneId();
+        startWorkspace(desktop);
+        long target = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        long carried = desktop.stack().focusedPaneId();
+        float[] from = centreOf(frame(desktop, carried));
+        float[] to = centreOf(frame(desktop, target));
+        desktop.toggleNavigation();
+        idle();
+        animatorScale(1f);
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
+        long later = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_MOVE, now, later, to[0], to[1]);
+        idle();
+        assertEquals((Long) carried, (Long) fieldOf(view(desktop), "mCarried"));
+        assertEquals(2, landing(desktop).level());
+
+        assertTrue(desktop.closeShellPaneNow(above));
+
+        assertEquals("the frame stays on its page", 1, landing(desktop).level());
+        assertTrue(landing(desktop).drawing());
+        idle();
+        assertEquals("planned by the new number", 1,
+            ((com.termux.app.tiling.LandingPlan.Landing) fieldOf(view(desktop), "mLandingPlan")).page);
+        touch(android.view.MotionEvent.ACTION_UP, now, later + 32, to[0], to[1]);
+        assertEquals(1, slides(desktop).size());
+        assertSame(view(desktop).pageAt(1), slides(desktop).get(0).page);
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().placeOf(carried));
     }
 
     @Test public void goToHomeAndGoToTerminalMoveBetweenHomeAndTheLastWorkspace() {

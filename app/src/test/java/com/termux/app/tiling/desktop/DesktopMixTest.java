@@ -164,7 +164,8 @@ public class DesktopMixTest {
                 long front = stack.current().isHome() ? 0L : stack.workspace(number).uid();
                 float was = front == 0L ? 0f : run.desktop.columnAt(number);
                 long pane = stack.focusedPaneId();
-                View shown = front == 0L || stack.pane(pane) == null || stack.pane(pane).isFloat() ? null : run.view().frameOf(pane);
+                View shown = front == 0L || stack.pane(pane) == null ? null : run.view().frameOf(pane);
+                boolean floats = shown != null && stack.pane(pane).isFloat();
                 int[] left = {0};
                 View.OnAttachStateChangeListener leaves = new View.OnAttachStateChangeListener() {
                     @Override public void onViewAttachedToWindow(View v) { }
@@ -182,7 +183,7 @@ public class DesktopMixTest {
                 if (front == 0L || now == 0) continue;
                 // The same Workspace, or the one that has its number now and the pane with it.
                 if ((now == number || stack.numberOfUid(front) == now) && left[0] > 0 && stack.pane(pane) != null
-                    && stack.focusedPaneId() == pane && !stack.pane(pane).isFloat())
+                    && stack.focusedPaneId() == pane && stack.pane(pane).isFloat() == floats)
                     red.add("\nseed " + seed + ": Workspace " + number + " is " + now + " and its window " + pane
                         + " left the screen after " + run.done);
                 if (now == number || stack.numberOfUid(front) != now) continue;

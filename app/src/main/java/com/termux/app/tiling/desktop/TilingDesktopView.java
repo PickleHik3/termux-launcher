@@ -57,6 +57,8 @@ import com.termux.app.tiling.RowSwipePolicy;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingLivePolicy;
+import com.termux.app.tiling.TilingPane;
+import com.termux.app.tiling.TilingWorkspace;
 import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.PaneMarkLook;
 import com.termux.app.tiling.PaneMarkPainter;
@@ -813,18 +815,22 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /**
      * Workspace {@code closed} is no more, and its last pane went to {@code heir}, which has its number, {@code level},
      * now: the pane stays where it is, so the page under it is the heir's from here on. Before {@link #stands} tells of
-     * it. False where the closed one stood at another level, or is not the one on the screen: a carry has gone on.
+     * it. False where no pane of the heir is on that page, where the closed one stood at another level, or where it is
+     * not the one on the screen: a carry has gone on.
      */
-    boolean passOn(long closed, long heir, int level) {
+    boolean passOn(long closed, @NonNull TilingWorkspace heir, int level) {
         Page kept = pageOn(level);
         if (kept == null || kept.mWho != closed || frontLevel() != level) return false;
+        boolean went = false;
+        for (TilingPane pane : heir.panes()) went |= kept.holds(pane.id());
+        if (!went) return false;
         for (Iterator<Page> it = mPages.iterator(); it.hasNext(); ) {
             Page page = it.next();
-            if (page.mWho != heir) continue;
+            if (page.mWho != heir.uid()) continue;
             it.remove();
             letGo(page);
         }
-        kept.mWho = heir;
+        kept.mWho = heir.uid();
         return true;
     }
 
@@ -867,7 +873,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mPlaceDragLevel = levelNow(mPlaceDragLevel, before);
         mDropLevel = levelNow(mDropLevel, before);
         mLandingLevel = levelNow(mLandingLevel, before);
+        mLanding.standOn(levelNow(mLanding.level(), before));
         mDropIndex = null;
+        // A landing was planned by the old numbers.
+        layoutsChanged();
         // A step between the Assistant and a Workspace leads to that one still, and is as far along.
         if (!levels) mStep = new StackStep(mStep.side, levelNow(mStep.level, before));
         if (!levels || by == 0) {
@@ -1404,6 +1413,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         finishCarrySlide();
         // The stack is a move's now: a finger that held it from outside the panes moves it no more.
         mPlaceDragging = false;
+        // The numbers changed under this very move: it goes on to where it was going.
+        if (animate && mMotion != null && mMotionShift != 0f && mMotionLevel == level && mStep.equals(step)) return;
         if (mMotion != null) mMotion.cancel();
         mMotion = null;
         // A fade cut short by another move ends here (its end action does not run when cancelled).
@@ -4807,6 +4818,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Nullable
         PaneFrame frameOf(long paneId) {
             return mFrames.get(paneId);
+        }
+
+        /** Whether it shows pane {@code paneId}, as a tile or as a Float. */
+        boolean holds(long paneId) {
+            return mFrames.containsKey(paneId) || mFloats.mFrames.containsKey(paneId);
         }
 
         /** The page's panes that wear a title line now, or whose bar is on its way to it or from it, in no order. */

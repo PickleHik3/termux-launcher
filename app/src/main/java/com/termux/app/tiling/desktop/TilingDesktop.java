@@ -4156,15 +4156,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** The Workspace in front closed as its last pane went to the one that has its number now: what was drawn stays under it. */
     private void passOnFront() {
-        Drawn left = mDrawn.get(mDrawnFront);
-        int level = currentLevel();
-        TilingWorkspace front = mStack.workspace(level);
-        if (left == null || left.page == null || front == null || mStack.numberOfUid(mDrawnFront) != 0) return;
-        boolean went = false;
-        for (TilingPane pane : front.panes()) went |= left.page.panes.contains(pane.id());
-        if (!went || !mView.passOn(mDrawnFront, front.uid(), level)) return;
-        mDrawn.remove(mDrawnFront);
-        mDrawn.put(front.uid(), left);
+        TilingWorkspace front = mStack.workspace(currentLevel());
+        if (mDrawnFront == 0L || front == null || mStack.numberOfUid(mDrawnFront) != 0) return;
+        if (!mView.passOn(mDrawnFront, front, currentLevel())) return;
+        Drawn left = mDrawn.remove(mDrawnFront);
+        if (left != null) mDrawn.put(front.uid(), left);
         mDrawnFront = front.uid();
     }
 

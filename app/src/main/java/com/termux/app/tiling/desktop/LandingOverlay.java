@@ -79,6 +79,15 @@ final class LandingOverlay {
         mSeen = new Fade(context, host::invalidate);
     }
 
+    int level() {
+        return mLevel;
+    }
+
+    /** The page it stands on has the number {@code level} now. */
+    void standOn(int level) {
+        mLevel = level;
+    }
+
     /**
      * The landing place changed: the frame goes to {@code frame} on page {@code level}, with the
      * target's outline {@code outline} (a tab join) or none, and the panes {@code givingIds} at

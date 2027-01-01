@@ -75,7 +75,6 @@ public class HomePageSourceTest {
         known.put("DeckDropModel.page", "a page of the Dock's apps");
         known.put("FrequentDeck.mPage", "a page of the Dock's frequent apps");
         known.put("LinuxWindowsController.frontPageId", "a Linux window's page");
-        known.put("TilingDesktop.mBareFrontPage", "the Workspace whose lone window has no frame");
         return known;
     }
 
