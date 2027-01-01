@@ -40,7 +40,7 @@ public final class DockButtonRows {
     /** The space between two cells of a row, dp: none, so each button's target fills its room. */
     public static final float CELL_GAP_DP = 0f;
     /**
-     * The air around every item, dp (spec {@code dock-canvas-2026-12-11}): what an item draws stands
+     * The air around every item, dp: what an item draws stands
      * this far in from each side of its room, so neighbours never touch; its target keeps the room.
      */
     public static final float ITEM_AIR_DP = 1.5f;

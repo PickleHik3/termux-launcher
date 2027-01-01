@@ -12,7 +12,7 @@ import org.robolectric.RuntimeEnvironment;
 
 /**
  * Fold panes into tabs is off for everyone: an install that kept the keyboard-only switch on
- * under its old key does not wake up folded (spec dock-folders-workspace-view-2026-12-16).
+ * under its old key does not wake up folded.
  */
 @RunWith(RobolectricTestRunner.class)
 public class FoldPanesSwitchTest {

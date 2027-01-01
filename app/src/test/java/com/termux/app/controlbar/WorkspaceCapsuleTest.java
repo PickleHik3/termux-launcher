@@ -15,7 +15,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The bar's Workspaces capsule (spec terl-tiling-rework, decision 6): the front Workspace on a lit
+ * The bar's Workspaces capsule: the front Workspace on a lit
  * plate with at most four pips and "+n", the other Workspaces as plain numbers, corners concentric
  * with the bar's.
  */

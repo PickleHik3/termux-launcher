@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Sticky borders between landing places (spec landing-frame "Carry: changing landing place"): the
+ * Sticky borders between landing places: the
  * place a carried pane would land in holds until the finger is clearly inside the next one,
  * {@link #MARGIN_DP} past the border in every direction, so a finger resting on a border never
  * makes the landing frame flutter. One rule covers every border: a pane's side against its top

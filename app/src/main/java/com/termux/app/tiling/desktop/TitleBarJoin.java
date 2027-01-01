@@ -6,8 +6,8 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.app.tiling.PaneKind;
 
 /**
- * How a pane's titlebar meets the content beside it (spec {@code terl-title-bar-2026-12-02.md},
- * "2026-12-07: the bar meets the content"). A shell, or a Linux window, whose row facing the bar is one
+ * How a pane's titlebar meets the content beside it ({@code docs/architecture/wall-and-workspaces.md}).
+ * A shell, or a Linux window, whose row facing the bar is one
  * solid colour (a full-screen app's bar, a GTK or Qt header) gives the bar that colour and no fade;
  * with no such row a Linux window and a Display end the bar in a straight edge on the pane tint,
  * and everything else keeps the tint and its fade. A Display never wears a row. Pure: the strip asks

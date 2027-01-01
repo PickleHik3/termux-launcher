@@ -371,7 +371,7 @@ public final class LauncherToolRegistry {
 
     }
 
-    // ---- The action ids (project-docs/active/action-set-2026-12-08.md) ----------------------------
+    // ---- The action ids (ADR 0054) ----------------------------
     //
     // The multiplexer has three words: a Workspace holds Windows, a Window holds Panes (under Trmx a
     // Window is one phone-sized screen and a Pane one shell or Linux app). An id, its constant and its
@@ -1008,7 +1008,7 @@ public final class LauncherToolRegistry {
             ON_EVERY_PLACE);
 
         // Classic plumbing, offered nowhere: the classic palette's jump and rename rows and
-        // scripts still run them. They go with the classic panes (action-set-2026-12-08.md).
+        // scripts still run them. They go with the classic panes (ADR 0054).
         add(map, TOOL_WINDOW_SELECT,
             "Switch to a window by its zero-based index in the current session.",
             schemaObject()

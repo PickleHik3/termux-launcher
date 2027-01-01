@@ -9042,7 +9042,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mLinuxWindows != null && level >= TRIM_MEMORY_RUNNING_CRITICAL) mLinuxWindows.onTrimMemory();
         // The Dock's App buttons give their icons back to the icon store's budget once hidden.
         if (mControlBar != null) mControlBar.onTrimMemory(level);
-        // Live window residency (section 4.8): views beyond the adjacent ring, and from
+        // Live window residency: views beyond the adjacent ring, and from
         // RUNNING_LOW every place but the one in front, let go; the shells keep running.
         if (mTilingDesktop != null) {
             mTilingDesktop.onTrimMemory(level);
@@ -24244,7 +24244,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         mTilingDesktop.setPaneLook(mPaneLook);
         assistantGroundMayHaveMoved();
-        // The folded tabs' capsules wear the panes' Corners (spec dock-folders-workspace-view-2026-12-16).
+        // The folded tabs' capsules wear the panes' Corners.
         if (mControlBar != null) mControlBar.setPaneCornerPx(windowsCornersDp() * getResources().getDisplayMetrics().density);
     }
 
@@ -25578,7 +25578,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void foldReserveChanged(@NonNull com.termux.app.tiling.KeyboardFold.Reserve reserve) {
-            // A folded Workspace's focused pane ends short of the capsules (spec dock-folders-workspace-view-2026-12-16).
+            // A folded Workspace's focused pane ends short of the capsules.
             if (mTilingDesktop != null) mTilingDesktop.setFoldReserve(reserve);
         }
 

@@ -1901,7 +1901,7 @@ public final class TermuxPreferenceConstants {
          * keyboard up or down; off, panes stand as laid out (the keyboard shortens them). Off for
          * everyone: the switch once folded only with the keyboard up, under
          * {@code terl_windows_fold_tabs} (on by default), and a new key turns it off once on every
-         * install (spec dock-folders-workspace-view-2026-12-16).
+         * install.
          */
         public static final String KEY_TRMX_WINDOWS_FOLD_TABS = "terl_windows_fold_mode";
         public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS = false;

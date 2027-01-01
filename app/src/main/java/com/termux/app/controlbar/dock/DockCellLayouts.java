@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * Layouts drawn on the old cell grid, brought onto units ({@link DockLayout#UNITS}): the shipped
  * sets are still written in cells of a {@code cells}-wide line, and a saved layout from before the
- * canvas (format 3, spec {@code project-docs/active/dock-canvas-2026-12-11.md}) is read in cells.
+ * canvas (format 3) is read in cells.
  * Each passes through {@link #toUnits} once. Pure.
  */
 public final class DockCellLayouts {

@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * The launcher's sound: one PulseAudio server for every terminal session, Linux app and proot
  * distro, a session bus beside it, and the bridge that mirrors Linux media players into Android
- * (spec: {@code project-docs/active/launcher-sound-2026-10-25.md}).
+ * ({@code docs/architecture/linux-apps.md}).
  *
  * <p>Nothing runs until something may want sound — the first terminal session or the first Linux
  * app ({@link #onNeed}) — and nothing runs at all while the Sound switch is off, while

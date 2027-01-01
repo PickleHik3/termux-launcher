@@ -26,7 +26,7 @@ public final class TilingInput {
 
     /**
      * A move of the stack, or nothing for input that stays where it was going. Named as the
-     * actions are (action-set-2026-12-08.md): LEFT … DOWN move the focus a pane.
+     * actions are (ADR 0054): LEFT … DOWN move the focus a pane.
      */
     public enum Command { NONE, LEFT, RIGHT, UP, DOWN, NEW_PANE, NEW_WINDOW, SPLIT, SPLIT_OTHER, CLOSE,
         WINDOW_NEXT, WINDOW_PREVIOUS, FLOAT, PIN, POP_OUT, TOGGLE_FULLSCREEN, MAXIMISE,

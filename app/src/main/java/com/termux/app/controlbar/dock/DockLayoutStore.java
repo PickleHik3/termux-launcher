@@ -162,7 +162,7 @@ public final class DockLayoutStore {
         }
         lines.remove(FORMAT_KEY);
         if (newSetsDue(shipped)) {
-            // Every Dock becomes its new set once (spec dock-defaults-2026-12-10): the saved ones go.
+            // Every Dock becomes its new set once: the saved ones go.
             // Marked done only once they went: a failed write tries again at the next start.
             try {
                 if (!lines.isEmpty()) storage.write(new LinkedHashMap<String, String>());

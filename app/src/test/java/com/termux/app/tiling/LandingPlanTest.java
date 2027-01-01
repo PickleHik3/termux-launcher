@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The landing frame's parity (spec landing-frame "Carry: what the frame shows"): for every kind of
+ * The landing frame's parity: for every kind of
  * drop the frame {@link LandingPlan} predicts is the frame the real drop ({@link PaneDrop}) lays
  * out, and the panes it says give way stand where the drop puts them. The prediction changes
  * neither the stack nor its windows.

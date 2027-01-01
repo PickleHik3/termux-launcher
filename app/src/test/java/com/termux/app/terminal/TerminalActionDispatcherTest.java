@@ -484,7 +484,7 @@ public class TerminalActionDispatcherTest {
         }
     }
 
-    /** A retired id runs its successor, and the hint names the successor (action-set-2026-12-08.md). */
+    /** A retired id runs its successor, and the hint names the successor (ADR 0054). */
     @Test
     public void aRetiredIdRunsItsSuccessor() throws Exception {
         String[][] routes = {

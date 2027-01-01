@@ -3,7 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 /**
- * The bar's Workspaces capsule (spec terl-tiling-rework, decision 6), pure: one capsule at the
+ * The bar's Workspaces capsule, pure: one capsule at the
  * bar's start holding every Workspace that exists, in number order. The one in front stands
  * expanded on a lit plate: its number, then its window pips (at most {@link #MOST_PIPS}, then
  * "+n"); every other Workspace is its number alone. The capsule's corners are concentric with the

@@ -225,7 +225,7 @@ public class ControlBarViewTest {
 
     /**
      * The Workspaces capsule (side 6, the plate 3 in), then on the plate the front's number between
-     * its pads (7 each): the first pip starts there (decision 6).
+     * its pads (7 each): the first pip starts there.
      */
     private float firstMarkLeft() {
         android.graphics.Paint text = new android.graphics.Paint();

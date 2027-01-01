@@ -126,3 +126,22 @@ Small, deliberate omissions recorded where they happened. Listed here so they ar
   clean, weigh its speed and memory against the standard file before offering it. Until then the
   catalogue ships only the standard `gemma-4-E2B-it.litertlm` and `gemma-4-E4B-it.litertlm`, and the
   importer names Artisan bundles and never pre-selects them.
+
+## Left open by specs deleted on 2027-01-01
+
+The specs of finished work are gone from `active/`. This is what they still listed as open and the code does not have. Read one with
+`git show b76b269aab:project-docs/active/<name>.md`. Whether an item is still wanted was not asked.
+
+| Item | Spec | State |
+|---|---|---|
+| Overview in the command palette's frame, standing on the Dock: hold, slide to a Workspace and let go | `workspace-navigation-2026-12-09` | Planned, not built. Overview has changed since, so ask first. |
+| Pointer lock and relative pointer for Linux apps, for games and 3D programs | `terl-switcher-auto-trackpad-2026-11-29`, section D | Out of scope then. `wayland-host/` has neither protocol. |
+| Wayland windows on a 32-bit phone | `linux-windows-wayland-2026-11-24`, "Open" | Built for it, never run on one. |
+| Remove the `TaiAcceleratorFallback` side channel | `tai-feature-load-plan-2026-10-08`, "Not in step 1" | Still there. The spec also wanted the native benchmark route gone; that one is documented now, as `tai benchmark --native`. |
+| A dotted strip of glyph bottoms under the top bar of a bare window with small corners | `bare-single-window-2026-12-16`, "Build notes" | Seen on an emulator on 2026-12-16, not looked at since. Aligning the grid to the bar would end it. |
+| Popups: TalkBack is not kept inside a modal one, and generic menus lost Material's motion | `terl-glass-sliders-2026-12-02`, "Owed" | From a review on 2026-12-02, not looked at since. |
+| Every popup wears glass | `terl-glass-sliders-2026-12-02`, decision 9 | `WorkspaceMenu` and `WidgetGridSizePopup` are still plain. |
+| An app's own "Opens as" and "Opens on" for Linux apps | `tiling-desktop-2026-11-27`, "Per-app rules" | Not built. `X11AppSettings` has touch, scale, graphics and paste. |
+| A stream of events from `launcherctl`: windows, focus, Workspaces | `tiling-desktop-2026-11-27`, "launcherctl" | Not built. |
+| A wallpaper clip that plays as the phone unlocks, and packs of such pairs from a repository `tlwalls` | `fancier-glass/SPEC`, sections 5 and 7 | Not built. ADR 0005 calls them later slices. |
+| The old names in code: the shipped extra-keys row says `tool:session.browser` and `tool:session.new`, and Home is `wall.widgets` and the page id `widgets` | `action-set-2026-12-08`, "Not in this pass" | They work through aliases. Home's stored name would need one too. |

@@ -3,7 +3,7 @@
 Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
 
 The launcher's own Home widgets after the redesign (ADR 0010, research
-`project-docs/active/widget-redesign-research.md`).
+`docs/research/widget-redesign-2026-10-21.md`).
 
 **Bare**:
 A widget drawn without its card: its ink sits straight on the wallpaper and nothing is drawn behind

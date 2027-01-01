@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * Depth effects' look: the widget behind the subject and where it stands, Tilt, its strength and
  * Lock screen. It is the launcher's, not one photo's, so it carries from one Layered photo to the
- * next (spec {@code project-docs/active/depth-redesign-2026-12-19.md}); a photo keeps only its front
+ * next ({@code docs/architecture/wallpaper.md}); a photo keeps only its front
  * ({@code LayeredStore.Choices}). Stored by {@link DepthLookStore}. Immutable.
  */
 public final class DepthLook {

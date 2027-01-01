@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The feature load plan: the one answer to "how does this feature run on this phone"
- * (project-docs/active/tai-feature-load-plan-2026-10-08.md, step 1). On-device or remote, the
+ * (docs/architecture/assistant-and-ai.md). On-device or remote, the
  * model, the accelerator, speculative decoding, the context window and how long the model stays
  * loaded, each with the {@link Reason} it was chosen. Requests name their feature and
  * {@code TaiManager} applies the plan ({@link #applyTo}); the Model Centre's picker shows it.
@@ -297,7 +297,7 @@ public final class TaiFeaturePlan {
         Reason speculativeReason;
         Boolean storedSpeculative = parameters.speculative(info.id, info.backend);
         // Never asked for on a file that does not declare it, or where a check found it never ran
-        // (decision 4.2), whatever the user stored: only then is a stored value a pick.
+        // (the check's rule 4), whatever the user stored: only then is a stored value a pick.
         if (!info.speculative) {
             speculative = Boolean.FALSE;
             speculativeReason = Reason.DEFAULT;
