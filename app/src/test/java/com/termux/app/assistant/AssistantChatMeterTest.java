@@ -84,9 +84,12 @@ public class AssistantChatMeterTest {
         meter.writes(1L, 7L);
         settle();
         assertEquals("the next one began at once", 3, reads);
+        meter.show(2L, "remote:a");
+        settle();
+        assertEquals("the page went to another chat", 4, reads);
         meter.writes(2L, 0L);
         settle();
-        assertEquals("the page went to another chat, and the answer goes on", 3, reads);
+        assertEquals("where nothing ended: the answer goes on in its own", 4, reads);
     }
 
     @Test

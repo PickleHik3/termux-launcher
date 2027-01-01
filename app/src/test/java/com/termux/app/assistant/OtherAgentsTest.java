@@ -77,6 +77,8 @@ public class OtherAgentsTest {
     private AssistantChatStore store;
     private AssistantEngine engine;
     private OtherAgents agents;
+    /** The same where the user has answered every question, and the answers have yet to go on. */
+    private OtherAgents afterTheWord;
     private long chat;
 
     @Before
@@ -118,6 +120,7 @@ public class OtherAgentsTest {
         AssistantAnswers answers = new AssistantAnswers(() -> engine, approvals);
         engine.addListener(answers);
         agents = new OtherAgents(engine, answers, store, agent, links, () -> on, (folder, words, gone) -> git(folder, words.toArray(new String[0])));
+        afterTheWord = new OtherAgents(engine, new AssistantAnswers(() -> engine, new AssistantApprovals()), store, agent, links, () -> on, (folder, words, gone) -> "");
         OtherAgentTools.addTo(agent.tools, agents);
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
@@ -436,6 +439,7 @@ public class OtherAgentsTest {
         assertEquals(OtherAgents.State.STOPPED, agents.stands(one).state);
         assertEquals(OtherAgents.State.STOPPED, agents.await(one, 100L, () -> false).state);
         assertEquals(java.util.Collections.singletonMap(one.chatId, Conversation.Work.STOPPED), engine.offWork(chat));
+        assertTrue("nor is half an answer passed on as all of it", OtherAgents.news(one, last(one.chatId)).contains("was stopped"));
     }
 
     /** Two work at once: the third would get the place of the first that is stopped. */
@@ -816,6 +820,7 @@ public class OtherAgentsTest {
         StartedAgent its = agents.start(-3L, "one", "claude", null, "write " + keep + " new", home, false, () -> false);
         until("it asks", () -> agents.stands(its).state == OtherAgents.State.ASKS);
         assertEquals(OtherAgents.State.ASKS, agents.await(its, 100L, () -> false).state);
+        assertEquals("its step still asks, and nobody is asked any more", OtherAgents.State.RUNNING, afterTheWord.stands(its).state);
         assertEquals("who asks is named", "one", engine.live(its.chatId).by.name);
         long message = engine.generatingMessageId(its.chatId);
         clock.schedule(() -> approvals.answer(message, 1, AssistantApprovals.Answer.RUN), 300, java.util.concurrent.TimeUnit.MILLISECONDS);

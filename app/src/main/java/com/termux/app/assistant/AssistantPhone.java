@@ -43,6 +43,8 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
     private final Runnable seen;
     private PhoneControl.State state = PhoneControl.State.NONE;
     private long chat;
+    /** How the answer that worked here ended: the chat may be at its next one by then. */
+    private boolean failed;
     @Nullable private AssistantPhoneView view;
     /**
      * Whether the launcher was left. It is stopped seconds later at times, and Stop has to stand over the next app
@@ -138,6 +140,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
 
     private void onEnded(@NonNull AssistantAnswers.Ended ended) {
         if (!control.ended(ended.chatId)) return;
+        failed = ended.failed();
         away.execute(control::letGo);
         // Who stopped it knows.
         if (ended.stopped()) control.seen();
@@ -170,8 +173,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
             // The launcher's own colours, as its page has them.
             view = new AssistantPhoneView(TermuxThemeManager.launcherTheme(app), actions);
         }
-        AssistantAnswers.Ended ended = AssistantAnswers.shared().ended(chat);
-        view.show(state, ended != null && ended.failed(), question);
+        view.show(state, failed, question);
         fill();
         WindowManager.LayoutParams params = params(question != null);
         try {

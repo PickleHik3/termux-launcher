@@ -353,11 +353,11 @@ final class OtherAgents {
         return !said.isEmpty() ? said : AssistantMessage.ERROR_EMPTY_ANSWER.equals(failed.errorCode) ? "it said nothing" : "it did not say why";
     }
 
-    /** What the chat that started {@code its} is told of how it ended. */
+    /** What the chat that started {@code its} is told of how it ended, which it has: nobody writes {@code answer}. */
     @NonNull
     static String news(@NonNull StartedAgent its, @Nullable AssistantMessage answer) {
         String who = "[A note from the launcher, not from the user: agent " + its.name + " (" + its.kind.title + ") ";
-        if (answer == null || AssistantMessage.STATE_STOPPED.equals(answer.state)) {
+        if (answer == null || AssistantMessage.STATE_STOPPED.equals(AssistantMessage.standing(answer.state, false))) {
             return who + "was stopped by the user, or with the launcher. agent_send lets it go on, if that is still wanted.]";
         }
         if (AssistantMessage.STATE_ERROR.equals(answer.state)) return who + "failed: " + why(answer) + "]";
