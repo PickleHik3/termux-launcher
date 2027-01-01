@@ -45,6 +45,11 @@ public final class WidgetEditOverlayView extends View {
          */
         void onSelectWidget(int appWidgetId, float rawX, float rawY);
         void onDismiss();
+        /**
+         * Whether edit mode is open: its one touch owner then reads every gesture and drives the session, and this
+         * chrome takes no touch, so a press it would have dismissed on reaches edit mode instead.
+         */
+        default boolean editModeOpen() { return false; }
     }
 
     /** One editable widget other than the selected one: what to outline, and what it belongs to. */
@@ -180,6 +185,7 @@ public final class WidgetEditOverlayView extends View {
         dragging = false;
         ghost = null;
         ghostValid = true;
+        setClickable(!onlyDraws());
         setVisibility(VISIBLE);
         placeChrome();
         invalidate();
@@ -244,8 +250,6 @@ public final class WidgetEditOverlayView extends View {
 
     /** The other widgets selected with this one (edit mode's hold): ringed, without handles. */
     @NonNull private java.util.Set<Integer> alsoSelected = Collections.emptySet();
-    /** Edit mode's touch owner reads the gestures: this chrome only draws. */
-    private boolean touchOwnedElsewhere;
 
     /** The other selected widgets' ids; redrawn only when they changed. */
     public void setAlsoSelected(@NonNull java.util.Set<Integer> ids) {
@@ -254,17 +258,8 @@ public final class WidgetEditOverlayView extends View {
         invalidate();
     }
 
-    /**
-     * While edit mode is open its one touch owner reads every gesture and drives the session; the
-     * chrome then takes no touch, so a press it would have dismissed on reaches edit mode instead.
-     */
-    public void setTouchOwnedElsewhere(boolean owned) {
-        if (touchOwnedElsewhere == owned) return;
-        touchOwnedElsewhere = owned;
-        setClickable(!owned);
-        mode = Mode.NONE;
-        activeHandle = null;
-    }
+    /** Whether this chrome only draws ({@link Listener#editModeOpen}). */
+    private boolean onlyDraws() { return listener != null && listener.editModeOpen(); }
 
     /** The handle at ({@code x}, {@code y}) in this view's pixels, or null. */
     @Nullable
@@ -468,7 +463,7 @@ public final class WidgetEditOverlayView extends View {
     }
 
     @Override public boolean onTouchEvent(@NonNull MotionEvent event) {
-        if (!frameVisible || touchOwnedElsewhere) return false;
+        if (!frameVisible || onlyDraws()) return false;
         int action = finger.read(event);
         float x = finger.x(), y = finger.y();
         switch (action) {
