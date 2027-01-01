@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Pictures of two builds, compared to the last pixel, for `app-driver.sh compare`.
 
+  picture-pairs.py unpack TAR DIR      a tar of `screencap | gzip` files into DIR/NAME.png
   picture-pairs.py pairs OLD NEW OUT   the pictures of the same name that differ, each as OUT/NAME.png: old on the
                                        left and new on the right, or old above new when they are wide, with what
                                        differs in red. Exit 1 when one does, or is on one side only. OUT is a new
                                        or empty folder, or one of an earlier run, which is emptied"""
 import glob
+import gzip
 import os
 import shutil
+import struct
 import sys
+import tarfile
 from concurrent.futures import ProcessPoolExecutor
 
 from PIL import Image, ImageChops, ImageDraw
@@ -17,6 +21,29 @@ CELL = 40       # px: places that differ and are closer than this are one box
 TALL = 1500     # px of a pair's height, so a reader does not shrink it further
 GAP = 12
 MARK = ".picture-pairs"     # in every OUT: only a folder that has it is emptied
+
+
+def picture(raw):
+    """screencap's own format: width, height, format and colour space, then RGBA."""
+    w, h, kind, _ = struct.unpack("<4I", raw[:16])
+    if kind != 1 or len(raw) != 16 + w * h * 4:
+        raise ValueError(f"not a whole RGBA picture: {w}x{h}, format {kind}, {len(raw)} bytes")
+    return Image.frombuffer("RGBA", (w, h), raw[16:], "raw", "RGBA", 0, 1).convert("RGB")
+
+
+def write(job):
+    data, target = job
+    picture(gzip.decompress(data)).save(target, compress_level=3)
+
+
+def unpack(tar, into):
+    os.makedirs(into, exist_ok=True)
+    with tarfile.open(tar) as t:
+        jobs = [(t.extractfile(m).read(), f"{into}/{os.path.basename(m.name)[:-3]}.png")
+                for m in t if m.isfile() and m.name.endswith(".gz")]
+    with ProcessPoolExecutor(8) as pool:
+        list(pool.map(write, jobs))
+    print(f"{len(jobs)} pictures in {into}")
 
 
 def places(a, b):
@@ -98,6 +125,8 @@ def pairs(old, new, out):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["unpack"] and len(sys.argv) == 4:
+        sys.exit(unpack(*sys.argv[2:]))
     if sys.argv[1:2] == ["pairs"] and len(sys.argv) == 5:
         sys.exit(pairs(*sys.argv[2:]))
     sys.exit(__doc__)

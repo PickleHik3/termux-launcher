@@ -41,6 +41,12 @@
 #                   CMD on that build, then on this checkout's, into $OUT/old and $OUT/new, and which
 #                   pictures differ, side by side in $OUT/new/pair.png (of films, look at both sheets):
 #                   both "$(apk-store get v2-redesign)" in dark side -- smoke
+#   compare [BASE]  builds this checkout, takes a fixed tour on it (Home, a terminal, the drawer, Settings, every
+#                   page of edit mode; in light, dark, large and side) and says which pictures differ from those
+#                   of BASE, by as little as one pixel: each as a pair in $OUT/pairs. BASE is a commit (default:
+#                   where this branch left the main working branch; built when apk-store has no build of it) or an APK, and
+#                   its pictures are kept, so they are taken once. Wipes the app; an emulator only
+#   tour [STATE...] only the tour, on the app as it is now, into $OUT
 #   done            stock launcher back as home, app stopped, lease released
 #
 # A smoke run checks that each screen opened and nothing crashed; judging the shots is yours.
@@ -184,6 +190,7 @@ term() {
     local b; b=$(printf '%s\n' "$1" | base64 -w0)
     tshell "echo $b | base64 -d > \$PREFIX/tmp/driver-cmd.sh
         id=\$(launcherctl window open --print-id --title driver -- bash -l) || exit 1
+        echo \"\$id\" > \$PREFIX/tmp/driver-id
         sleep 1
         launcherctl pane write \"\$id\" --enter '. \$PREFIX/tmp/driver-cmd.sh; echo \"[exit \$?]\"' >/dev/null
         launcherctl pane wait \"\$id\" --regex '\\[exit [0-9]+\\]' --timeout 20000 >/dev/null
@@ -372,6 +379,175 @@ both() { # <old apk> <command...>
     return $rc
 }
 
+# The tour. Two builds that look the same must give the same pictures, so what moves by itself is put in one
+# state first, never left out of the comparison:
+#   the clock       10:08 on 1 January 2027, set again before each screen (Home's clock and date, the status bar)
+#   the status bar  Android's demo mode: full bars, no notification icons
+#   memory          the app is shown a file of ours in place of /proc/meminfo: 50%
+#   what runs left  the app is wiped before, and the terminal's window is closed after its picture
+# The Cursor trail samples rest on one picture (TerminalSampleTile). Nothing is masked.
+# A screen still moving after 10 s fails. What is done on the device goes there as one script: a call costs 0.4 s
+# over the network, a picture 0.2 s there.
+TOUR=/data/local/tmp/tour
+TOUR_SH="cd $TOUR || exit 1"'
+noon() { su 0 date 010110082027.00 >/dev/null; }
+# Once the app has handled all input and drawn what came of it: a screen that waits for a slow frame, more than a
+# second on a first visit, looks as still as one that rests.
+look() { input mouse scroll 2 2 --axis VSCROLL,0; dumpsys gfxinfo '$PKG' >/dev/null; screencap now; }
+# Three looks 0.3 s apart must be the same to the last pixel.
+snap() {
+    n=0 left=25; look
+    while [ $n -lt 2 ]; do
+        mv now last; sleep 0.3; look
+        if cmp -s now last; then n=$((n + 1)); elif [ $left -gt 0 ]; then n=0 left=$((left - 1))
+        else echo "MOVES $1"; break; fi
+    done
+    gzip -1 <now >"$1.gz"
+}
+# A tap too early is lost, and the picture would be of the screen before: tapped again until the screen changes.
+tap_on() { # NAME X Y
+    look; mv now top
+    for i in 1 2 3; do
+        input tap $2 $3
+        for j in 1 2 3 4 5 6 7 8 9 10; do sleep 0.2; look; cmp -s now top || return 0; done
+    done
+    echo "NO CHANGE at the tap for $1"; exit 1
+}
+# An edit page from its top and, where it goes on under the screen'"'"'s end, its end. By the mouse wheel, which stops
+# at a page'"'"'s ends, where a flick goes on to lower the card or put it away. Then back, until the screen is the
+# first picture again: a tap meant for the next tab would else change a setting.
+page() { # NAME "X Y of its tab, when it is not in force" "X Y on the card"
+    [ -z "$2" ] || tap_on "$1" $2
+    snap "$1"; mv now top
+    input mouse scroll $3 --axis VSCROLL,-60; snap "$1-end"
+    ! cmp -s now top || { rm "$1-end.gz"; return; }
+    input mouse scroll $3 --axis VSCROLL,60
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep 0.2; look; ! cmp -s now top || return 0; done
+    gzip -1 <now >"$1-lost.gz"; echo "LOST after $1: its top did not come back, see $1-lost"; exit 1
+}
+'
+on_device() { local o; o=$(a shell "$TOUR_SH$1" 2>&1); [ -z "$o" ] || { echo "$o" >&2; return 1; }; }
+real_time() { a shell "su 0 date @$(date +%s); settings put global auto_time 1"; }
+still() { # puts the device in the tour's state; each is undone at the end
+    undo real_time
+    undo a shell am broadcast -a com.android.systemui.demo -e command exit
+    undo a shell settings delete global heads_up_notifications_enabled
+    local demo="am broadcast -a com.android.systemui.demo -e command" c
+    a shell "settings put global auto_time 0; settings put global heads_up_notifications_enabled 0
+        settings put global sysui_demo_allowed 1; for c in enter 'clock -e hhmm 1008' 'notifications -e visible false' \
+            'battery -e level 100 -e plugged false' 'network -e wifi show -e level 4 -e fully true' \
+            'network -e mobile hide' 'status -e location hide -e alarm hide -e volume hide'
+        do $demo \$c; done" >/dev/null
+    # Only the app's own process sees this file, and only until it ends.
+    tshell 'printf "%s kB\n" "MemTotal: 4000000" "MemFree: 1000000" "MemAvailable: 2000000" "Buffers: 1000" \
+        "Cached: 900000" "SwapTotal: 0" "SwapFree: 0" > $PREFIX/tmp/meminfo'
+    a shell "su 0 nsenter -t \$(pidof $PKG) -m -- mount -o bind $F/usr/tmp/meminfo /proc/meminfo"
+}
+tour_snap() { on_device "noon; snap $1"; step "$1" $?; }
+at() { grep "$1" <<<"$2" | grep -o '@[0-9]*,[0-9]*' | head -1 | tr -d @ | tr , ' '; } # the "x y" of a node in a tree
+card_on() { # CARD "X Y of its button": taps it until it is chosen, and leaves that screen's tree in $t
+    local i; [ -n "$2" ] || return 1
+    for i in 1 2 3 4 5 6; do
+        a tap $2 >/dev/null 2>&1; sleep 0.5
+        t=$(tree); ! grep -q "edit_strip_$1.*\[clickable,selected" <<<"$t" || return 0
+    done
+    return 1
+}
+tour_edit() { # LOOK
+    local card="540 2000" n=5 c p t at todo strip handle
+    edit_open; step "$1: edit mode opens" $?
+    edit_card global; strip=$(tree)
+    if [ "$1" = side ]; then card="1700 800"   # the card is on the right there and has one height, so no handle
+    else
+        tour_snap "$1-5-edit-low"
+        handle="desc=\"$(sed -n 's/.*<string name="edit_mode_sheet_handle">\(.*\)<\/string>.*/\1/p' "$ROOT"/app/src/main/res/values/*.xml)\""
+        on_device "tap_on handle $(at "$handle" "$strip"); snap up; rm up.gz"; step "$1: the card goes up by its handle" $?
+        strip=$(tree)
+    fi
+    for c in global wallpaper home workspace dock keyboard; do
+        card_on $c "$(at "edit_strip_$c" "$strip")"; step "$1: edit strip: $c" $?
+        todo="noon"
+        for p in $(pages $c); do
+            at=$(at "text=\"$p\".*\[clickable" "$t")
+            [ -n "$at" ]; step "$1: $c has the tab $p" $?
+            ! grep -q "text=\"$p\".*\[clickable,selected" <<<"$t" || at=""
+            todo+="; page $1-$n-$c-$p '$at' '$card'"
+        done
+        [ -n "$(pages $c)" ] || todo+="; page $1-$n-$c '' '$card'"
+        on_device "$todo"; step "$1-$n-$c" $?
+        n=$((n + 1))
+    done
+}
+tour_in() { # LOOK
+    still
+    home; step "$1: home" $?; tour_snap "$1-1-home"
+    term 'echo driver-$((6*7))' | grep -q '^driver-42' && within 20 sees 'desc="Memory 50%"'; step "$1: a command runs in a new window" $?
+    tour_snap "$1-2-terminal"; tshell 'launcherctl window close "$(cat $PREFIX/tmp/driver-id)"' >/dev/null
+    drawer; step "$1: drawer opens" $?; tour_snap "$1-3-drawer"
+    settings; step "$1: settings opens" $?; sleep 2; tour_snap "$1-4-settings"   # its scroll bar goes after 1.5 s
+    home; tour_edit "$1"; home
+}
+tour() {
+    local look keep=${#UNDO[@]}
+    [ -z "$HTC" ] || die "the tour sets the clock as root: take an emulator"
+    a logclear >/dev/null 2>&1
+    a shell "rm -rf $TOUR; mkdir -p $TOUR" >/dev/null
+    for look in ${*:-light dark large side}; do state "$look"; tour_in "$look"; as_it_was $keep; done
+    no_crash; step "no crash" $?
+    mkdir -p "$OUT"; for look in ${*:-light dark large side}; do rm -f "$OUT/$look"-[0-9]*.png; done
+    a shell "cd $TOUR && rm -f now last top && tar -cf all.tar *.gz" && a adb pull $TOUR/all.tar "$OUT/all.tar" >/dev/null &&
+        python3 -I "$ROOT/scripts/picture-pairs.py" unpack "$OUT/all.tar" "$OUT"; step "pictures fetched" $?
+    rm -f "$OUT/all.tar"; a shell "rm -rf $TOUR"
+    return $((fails > 0))
+}
+# What else decides how a picture comes out: the device and what is set and installed on it, and the tour itself.
+# Pictures of another device, or from before another session changed this one, are not compared with.
+tour_key() {
+    { a shell 'getprop ro.build.fingerprint; getprop persist.sys.timezone; getprop persist.sys.locale; wm size; wm density
+            for s in "system font_scale" "global animator_duration_scale" "secure navigation_mode"; do settings get $s; done
+            dumpsys SurfaceFlinger | grep -m1 "^GLES"; su 0 sh -c "md5sum /data/system/users/0/wallpaper*" 2>&1
+            pm list packages --show-versioncode | sort' | grep -v "package:$PKG "
+        cat "$ROOT/scripts/app-driver.sh" "$ROOT/scripts/picture-pairs.py"; } | md5sum | cut -c1-8
+}
+tour_of() { (install "$1" --fresh) && (UNDO=() fails=0; trap as_it_was EXIT; OUT=$2; tour); } # APK DIR
+built() { # COMMIT: its build, made in a worktree of its own for the time it takes when none is kept
+    local wt; wt=$(dirname "$(dirname "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)")")/wt-compare-base
+    (cd "$ROOT" && apk-store get "$1" --abi "$ABI" 2>/dev/null) && return
+    echo "== building ${1:0:10}, of which no build is kept" >&2
+    git -C "$ROOT" worktree add -f --detach "$wt" "$1" >"$ROOT/build/compare-base.log" 2>&1 &&
+        (cd "$wt" && gradle-slot :app:assembleDebug) >>"$ROOT/build/compare-base.log" 2>&1
+    git -C "$ROOT" worktree remove --force "$wt" 2>/dev/null
+    (cd "$ROOT" && apk-store get "$1" --abi "$ABI")
+}
+compare() { # [BASE]
+    local main base old name kept store
+    [ -z "$HTC" ] || die "the tour sets the clock as root and wipes the app: take an emulator"
+    store=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)/tour
+    if [ -f "${1:-}" ]; then old=$1 name=apk-$(md5sum <"$1" | cut -c1-10)
+    else
+        main=$(git -C "$ROOT" config claude.mainBranch)
+        base=$(git -C "$ROOT" rev-parse -q --verify "${1:-$(git -C "$ROOT" merge-base HEAD "${main:-HEAD}")}^{commit}") || die "no commit $1 here"
+        name=${base:0:10}
+    fi
+    mkdir -p "$ROOT/build"
+    [ -n "${APK:-}" ] || (cd "$ROOT" && gradle-slot :app:assembleDebug) >"$ROOT/build/compare-build.log" 2>&1 ||
+        die "this checkout does not build: $ROOT/build/compare-build.log"
+    kept=$store/$name-$(tour_key)
+    if [ ! -d "$kept" ]; then
+        [ -n "${old:-}" ] || old=$(built "$base") || die "$name does not build: $ROOT/build/compare-base.log"
+        echo "== $name, which has no pictures yet"
+        rm -rf "$kept.part"
+        tour_of "$old" "$kept.part" || die "the tour failed on $name, so nothing is kept of it: $kept.part"
+        mv "$kept.part" "$kept"
+        ls -dt "$store"/*/ | tail -n +6 | xargs -rd '\n' rm -r   # some 80 MB each
+    fi
+    touch "$kept"
+    echo "== this checkout"
+    rm -rf "$OUT/new"; tour_of "$(apk)" "$OUT/new"; step "the tour" $?
+    python3 -I "$ROOT/scripts/picture-pairs.py" pairs "$kept" "$OUT/new" "$OUT/pairs"; step "no picture differs from $name" $?
+    return $((fails > 0))
+}
+
 dispatch() {
 case "$1" in
 fresh)  install "${2:-}" --fresh ;;
@@ -384,6 +560,8 @@ sh)     app_shell "${2:?CMD}" ;;
 film)   : "${2:?NAME}" "${3:?CMD}"; film "$2" "$3" ;;
 term)   term "${2:?CMD}" ;;
 shot)   shot "${2:?NAME}" ;;
+tour)   tour "${@:2}" ;;
+compare) compare "${2:-}" ;;
 done)
     a shell cmd package set-home-activity "$STOCK"
     [ -z "$HTC" ] || a shell 'wm size reset; wm density reset'
