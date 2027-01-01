@@ -10,7 +10,7 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
   - [x] 0.0 A cursor trail's sample rests on one picture
         done: 77694d2053 · `TerminalSampleTileRestTest` red before it: every style rests the same at 11, 16 and 37 ms a frame and when played again, and as it last flew · contract-tests pass · touched-tests and `*CursorTrail*` 105 pass · assembleDebug
   - [x] 0.0 Two folders of pictures compared to the pixel, pairs for what differs
-        done: 78ea97da8f · `python3 -I scripts/test_picture_pairs.py` 10 pass, one pixel one level off among them · contract-tests pass
+        done: bd6f68f0a4 · `python3 -I scripts/test_picture_pairs.py` 11 pass, one pixel one level off among them · contract-tests pass
   - [ ] 0.0 The tour, and the command that runs it on the base build and on this checkout's
 - [ ] 0.1 Boundary check in the gate, scanning every module root · needs none
 - [ ] 0.2 #564's structure counts committed and held · needs none
