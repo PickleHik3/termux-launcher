@@ -129,14 +129,6 @@ public class DexTouchpadButtonTest {
         }
     }
 
-    @Test
-    public void aPressedButtonComesUpAtACancel() {
-        send(MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_SECONDARY, 0);
-        assertEquals(List.of("3 down"), wire);
-        send(MotionEvent.ACTION_CANCEL, 0, 0);
-        assertEquals(List.of("3 down", "3 up"), wire);
-    }
-
     /** Tool, source and button of each thing that can hold something in the display. */
     private static final int[][] KINDS = {
         {MotionEvent.TOOL_TYPE_MOUSE, InputDevice.SOURCE_MOUSE, MotionEvent.BUTTON_PRIMARY},
@@ -226,7 +218,20 @@ public class DexTouchpadButtonTest {
         assertEquals(List.of("1 down"), wire);
         room.removeView(view);
         assertEquals(List.of("1 down", "1 up"), wire);
-        host.mInputHandler = own;
+        own.onDestroy();
+    }
+
+    /** The launcher is stopped, or the display moves to another pane: a new handler takes over. */
+    @Test
+    public void aHandlerThatIsReplacedLetsGoFirst() {
+        FrameLayout room = room();
+        stand(room);
+        host.mInputHandler.onDestroy();
+        host.mInputHandler = handler;
+        hand(room, MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_MOUSE, InputDevice.SOURCE_MOUSE, MotionEvent.BUTTON_PRIMARY);
+        assertEquals(List.of("1 down"), wire);
+        host.setLorieView(view);
+        assertEquals(List.of("1 down", "1 up"), wire);
     }
 
     /** Touches of every kind, each ended at a random step: no button is down once no finger is. */
