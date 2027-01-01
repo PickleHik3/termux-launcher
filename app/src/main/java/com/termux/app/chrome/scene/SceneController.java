@@ -225,6 +225,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
         listenForChoice();
         ScenePreview.addListener(mPreviewListener);
         migrateLiveScene();
+        bringChoiceUpToDate();
         readChoice();
         checkPending();
         poll();
@@ -281,6 +282,19 @@ public final class SceneController implements LatencyProbe.CommitListener {
         for (String key : WallpaperMotion.Migration.OLD_KEYS) edit.remove(key);
         edit.apply();
         LiveWallpaperApplier.putBackRememberedPhoto(mActivity, null);
+    }
+
+    private static boolean sBroughtUpToDate;
+
+    /** Once per process, before the stored shader plays: a bundled one saved by an earlier version has its text of now. */
+    private void bringChoiceUpToDate() {
+        SharedPreferences store = store();
+        if (sBroughtUpToDate || store == null) return;
+        sBroughtUpToDate = true;
+        WallpaperMotion stored = ShaderStore.readMotion(store);
+        // Another text is another thing to prove: it is tried as a fresh choice is.
+        if (stored.kind == WallpaperMotion.Kind.SHADER && stored.id != null
+            && ShippedShaders.bringUpToDate(mActivity, stored.id)) ShaderStore.putOnTrial(mActivity, stored);
     }
 
     /**

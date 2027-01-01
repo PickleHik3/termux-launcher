@@ -48,8 +48,19 @@ public final class ShippedShaders {
     /** SHA-256 of each text ever bundled that no build brings now; the current ones are compared as they are. */
     private static final Map<String, Shipped> RETIRED = new HashMap<>();
 
+    /**
+     * The {@link #RETIRED} texts whose picture goes on in the bundled scene of the same name, which only draws more of
+     * it: a saved copy takes that scene's text ({@link #bringUpToDate}). One that would look another way is not here.
+     */
+    private static final Set<String> GOES_ON = new HashSet<>();
+
     private static void retired(@NonNull String name, int rateHz, @NonNull String... hashes) {
         for (String hash : hashes) RETIRED.put(hash, new Shipped(name, rateHz));
+    }
+
+    private static void goesOn(@NonNull String name, int rateHz, @NonNull String... hashes) {
+        retired(name, rateHz, hashes);
+        GOES_ON.addAll(java.util.Arrays.asList(hashes));
     }
 
     static {
@@ -76,7 +87,12 @@ public final class ShippedShaders {
             "6f4b782a7ef4bab7d3bc20a02d555adaa2fcab493a6349e41b3affc175b051df",
             "652ac61274c925c83e49ed849b8d9a1cab6f8ab98f1d3f756bfae31974184326");
         retired("Glass Ring", 30, "efea8c949f05a80a433a93181a2a53ff7bab14caccf7e116b8389de1320026cf");
-        retired("Sea Lanterns", 30, "61afce2de37e67588a764556edfa2f0693d628ddbeb49c8e2d4bd93a2b4ede8b");
+        // From before they showed which Workspace is in front.
+        goesOn("Storm District", 30, "8e22cdcacf006a60bff92a8396b45e28200dd93bd4b15699862b566517aab757");
+        goesOn("Sea Lanterns", 30,
+            "61afce2de37e67588a764556edfa2f0693d628ddbeb49c8e2d4bd93a2b4ede8b",
+            "91d3f2fe32114cdf978f52a3abad18068ae3449774e754f97c91986f3f63b795");
+        goesOn("Slow Burn", 30, "3332fc0955c83356e7d0a04a0b1bff3083702aa1361aab32899453f07a7d0bd5");
     }
 
     private ShippedShaders() {}
@@ -100,6 +116,31 @@ public final class ShippedShaders {
         Shipped old = RETIRED.get(hash(source));
         return old != null && untouched(meta, old.name, ShaderSafety.Quality.HALF, old.rateHz)
             ? Kind.RETIRED : Kind.OWN;
+    }
+
+    /**
+     * Gives the saved shader {@code id} the text its scene has now, where it holds an earlier one of the same picture;
+     * its name and settings stay, whoever set them. A few kB read and hashed, and the scene only when it is due.
+     *
+     * @return whether the text is another one now
+     */
+    public static boolean bringUpToDate(@NonNull Context context, @NonNull String id) {
+        String source = ShaderStore.readText(ShaderStore.sourceFile(context, id));
+        String hash = source == null ? null : hash(source);
+        if (hash == null || !GOES_ON.contains(hash)) return false;
+        Shipped old = RETIRED.get(hash);
+        for (ShaderExamples.Example e : ShaderExamples.load(context)) {
+            if (e.source == null || !e.name.equals(old.name)) continue;
+            try {
+                ShaderStore.writeSource(context, id, e.source);
+                return true;
+            } catch (java.io.IOException failed) {
+                // It plays on as it was; the next start tries again.
+                Logger.logWarn(LOG_TAG, "No new text for " + id + ": " + failed.getMessage());
+                return false;
+            }
+        }
+        return false;
     }
 
     private static boolean untouched(@NonNull ShaderStore.Meta meta, @NonNull String name,
@@ -148,6 +189,8 @@ public final class ShippedShaders {
         java.util.List<ShaderExamples.Example> bundled = ShaderExamples.load(context);
         // Nothing to compare with (assets that cannot be read): nothing is judged.
         if (bundled.isEmpty()) return 0;
+        // The one in use was seen to as it started; written under the layer that plays it, it would be built again.
+        for (ShaderStore.Entry e : ShaderStore.list(context)) if (!e.id.equals(inUse)) bringUpToDate(context, e.id);
         Set<String> kept = new HashSet<>();
         for (ShaderExamples.Example e : bundled) {
             String id = copyOf(context, e, inUse);
