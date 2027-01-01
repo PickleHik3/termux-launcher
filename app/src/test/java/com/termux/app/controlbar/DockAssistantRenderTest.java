@@ -94,10 +94,10 @@ public class DockAssistantRenderTest {
         label.setTextSize(11f * D);
         int n = 0;
         for (Map.Entry<String, DockAssistant> state : states.entrySet()) {
-            DockAssistantDrawer drawer = new DockAssistantDrawer(kit, context, tools, new DockAssistantDrawer.Art(icon(context, R.drawable.ic_assistant_mic),
+            DockAssistantDrawer drawer = new DockAssistantDrawer(kit, new android.view.View(context), tools, new DockAssistantDrawer.Art(icon(context, R.drawable.ic_assistant_mic),
                 icon(context, R.drawable.ic_assistant_stop), icon(context, R.drawable.ic_assistant_up), icon(context, R.drawable.ic_assistant_chats),
                 icon(context, R.drawable.ic_symbol_folder)), model, () -> android.graphics.Typeface.SERIF, CursorSign::new);
-            drawer.set(state.getValue(), 0L, true);
+            drawer.set(state.getValue(), 0L);
             float x0 = gap + (n % 2) * (390f + gap), y = (n / 2) * each + 14f, x = x0;
             canvas.drawText(state.getKey(), x0 * D, y * D, label);
             y += 6f;
@@ -127,12 +127,12 @@ public class DockAssistantRenderTest {
         Context context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         BarDrawKit kit = new BarDrawKit(D);
         ToolDrawer tools = new ToolDrawer(kit, new EnumMap<>(ControlBarTool.class), Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
-        DockAssistantDrawer drawer = new DockAssistantDrawer(kit, context, tools, new DockAssistantDrawer.Art(icon(context, R.drawable.ic_assistant_mic),
+        DockAssistantDrawer drawer = new DockAssistantDrawer(kit, new android.view.View(context), tools, new DockAssistantDrawer.Art(icon(context, R.drawable.ic_assistant_mic),
             icon(context, R.drawable.ic_assistant_stop), icon(context, R.drawable.ic_assistant_up), icon(context, R.drawable.ic_assistant_chats),
             icon(context, R.drawable.ic_symbol_folder)), new DockModelDrawer(kit, tools, icon(context, R.drawable.ic_assistant_chevron)),
             () -> android.graphics.Typeface.SERIF, CursorSign::new);
         DockAssistant off = new DockAssistant(State.REST, true).next("~", "Qwen3 4B");
-        drawer.set(off, 0L, true);
+        drawer.set(off, 0L);
         assertEquals(context.getString(R.string.assistant_composer_hint), off.line(context));
         for (float[] size : SIZES) {
             RectF cell = new RectF(0f, 0f, size[0] * D, (size[1] * 44f - 3f) * D);

@@ -1,5 +1,6 @@
 package com.termux.app;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.provider.Settings;
 
@@ -28,6 +29,11 @@ public final class ReducedMotion {
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    /** Whether anything moves by itself now: animations are on and at full speed on the phone, and on in the app. */
+    public static boolean mayMove(@NonNull Context context) {
+        return ValueAnimator.areAnimatorsEnabled() && !AnimationSpeed.isOff(context) && !isEnabled(context);
     }
 
     /** The rule on a scale: anything below normal speed is reduced (a bad number is not). */

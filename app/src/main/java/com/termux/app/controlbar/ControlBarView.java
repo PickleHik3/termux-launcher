@@ -1059,7 +1059,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             icon(R.drawable.ic_ms_speed));
         mModelDrawer = new DockModelDrawer(mKit, mTools, icon(R.drawable.ic_assistant_chevron));
         mReadingDrawer.setModelArt(mModelDrawer, icon(R.drawable.ic_ms_smart_toy));
-        mAssistantDrawer = new DockAssistantDrawer(mKit, context, mTools, new DockAssistantDrawer.Art(icon(R.drawable.ic_assistant_mic),
+        mAssistantDrawer = new DockAssistantDrawer(mKit, this, mTools, new DockAssistantDrawer.Art(icon(R.drawable.ic_assistant_mic),
             icon(R.drawable.ic_assistant_stop), icon(R.drawable.ic_assistant_up), icon(R.drawable.ic_assistant_chats), icon(R.drawable.ic_symbol_folder)),
             mModelDrawer, listener::assistantSerif, listener::assistantSign);
         mReadingDrawer.setNoWeatherWords(context.getString(R.string.bw_feeds_weather_empty));
@@ -4157,7 +4157,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Whether the reel may travel to a new place: animations are on and the bar is on screen. */
     private boolean reelMayTravel() {
-        return isAttachedToWindow() && getHeight() > 0 && DockCues.mayMove(getContext());
+        return isAttachedToWindow() && getHeight() > 0 && ReducedMotion.mayMove(getContext());
     }
 
     /**
@@ -6161,9 +6161,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         int room = contentHeightPx();
         node.setPosition(0, 0, getWidth(), room);
         android.graphics.RecordingCanvas canvas = node.beginRecording(getWidth(), room);
+        mPictures = true;
         try {
             drawContent(canvas);
         } finally {
+            mPictures = false;
             node.endRecording();
         }
         // Its alpha is all that changes from here: held as one picture, or every icon, shadow and
@@ -6171,6 +6173,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         node.setUseCompositingLayer(true, null);
         mSnapRoomPx = room;
         mSnapShown = true;
+    }
+
+    /** A picture of the bar is being made that is kept after it changed: what moves by itself is in it as it is now. */
+    private boolean mPictures;
+
+    /** Whether an item that moves by itself may do so apart from the bar: this draw is the one on screen, each item in its place. */
+    private boolean movesApart() {
+        return !mGlide.running() && !mStaged && !mPictures;
     }
 
     // ---- placing ---------------------------------------------------------------------------------
@@ -7382,7 +7392,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (!mAssistantMark.isEmpty()) mMarks.drawAssistant(canvas, mAssistantMark, mStripBandTo - mStripBandFrom);
         }
         boolean live = !mPicturing && !mLeaves;
-        if (live) mPlayer.beginDraw();
+        if (live) {
+            mPlayer.beginDraw();
+            mAssistantDrawer.beginDraw(movesApart());
+        }
         int items = mStatusItems.count();
         // A picture for the editor's list is drawn with another item's cells: the bar's own stay as drawn.
         if (live) mDrawnMoves = readingMoves();
@@ -7406,24 +7419,23 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 } else if (cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
                     // In the editor the board is the Dock as it is with nothing going on.
                     mAssistantDrawer.draw(canvas, cell.drawn, DockItemForm.of(cell.block, cell.widthDp, cell.lines), cell.onPlate || glows,
-                        mPicturing || mStaged, android.os.SystemClock.uptimeMillis());
+                        mPicturing || mStaged, android.view.animation.AnimationUtils.currentAnimationTimeMillis());
                 } else {
                     mReadingDrawer.drawItem(canvas, cell.block, cell.drawn, cell.widthDp, cell.lines, mGlyphs, time,
                         mDotPackages.size(), cell.paired ? cell.line : null);
                 }
                 if (glows) mKit.endDisplay();
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
-                if (live && !mStaged && cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
-                    long wait = mAssistantDrawer.waitAt(android.os.SystemClock.uptimeMillis());
-                    if (wait <= 0L) postInvalidateOnAnimation();
-                    else if (wait != DockAssistantSign.STILL) postInvalidateDelayed(wait);
-                }
+                if (live && !mStaged && cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) tickAssistant();
             }
             mReadingDrawer.endItems();
         } else {
             mReadingDrawer.releaseCover();
         }
-        if (live) mPlayer.endDraw();
+        if (live) {
+            mPlayer.endDraw();
+            mAssistantDrawer.endDraw(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+        }
         mClock.setRunning(items > 0 && isAttachedToWindow() && getVisibility() == VISIBLE
             && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK));
     }
@@ -7465,7 +7477,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mPicturing) {
             MediaTitleItem.drawStill(canvas, mPlayerPill, state, mKit, this, mReadingDrawer::drawRoundCover);
         } else {
-            mPlayer.draw(canvas, mPlayerPill, state, cell.media.bars(), !mGlide.running() && !mStaged);
+            mPlayer.draw(canvas, mPlayerPill, state, cell.media.bars(), movesApart());
         }
     }
 
@@ -7541,16 +7553,23 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     @NonNull private final DockAssistantDrawer mAssistantDrawer;
+    @NonNull private final Runnable mAssistantTick = this::invalidate;
+
+    /** The Assistant's widget as it comes in, and its minutes; its sign moves by itself. One is booked, whatever drew the bar. */
+    private void tickAssistant() {
+        removeCallbacks(mAssistantTick);
+        long wait = mAssistantDrawer.waitAt(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+        if (wait <= 0L) postInvalidateOnAnimation();
+        else if (wait != DockAssistantSign.STILL) postDelayed(mAssistantTick, wait);
+    }
 
     /** What the Assistant's widget shows. */
     void setAssistant(@NonNull DockAssistant now) {
         if (now.equals(mAssistantDrawer.value())) return;
         boolean here = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.ASSISTANT);
         // Out of sight it goes on too: it is drawn as far as it is then.
-        boolean still = ReducedMotion.isEnabled(getContext()) || !ValueAnimator.areAnimatorsEnabled()
-            || com.termux.app.AnimationSpeed.isOff(getContext());
         boolean another = now.state != mAssistantDrawer.value().state;
-        mAssistantDrawer.set(now, android.os.SystemClock.uptimeMillis(), still);
+        mAssistantDrawer.set(now, android.os.SystemClock.uptimeMillis());
         if (!here) return;
         invalidate();
         // Another state has other buttons. Its steps are not called out one by one; that it ended, or asks, is.
@@ -8634,6 +8653,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     public void onVisibilityAggregated(boolean visible) {
         super.onVisibilityAggregated(visible);
         mPlayer.setVisible(visible);
+        if (mAssistantDrawer.setVisible(visible)) invalidate();
         if (!visible) mCues.cancel();
     }
 
@@ -8648,11 +8668,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mPageScroll.follow();
         mRail.rest();
         removeCallbacks(mMediaTick);
+        removeCallbacks(mAssistantTick);
         removeCallbacks(mNavSettle);
         mScreenFinger.release();
         mNavMotion.reset();
         mCues.cancel();
         mPlayer.release();
+        mAssistantDrawer.release();
         mReadingDrawer.releaseCover();
         mReel.snap();
         cancelButton();

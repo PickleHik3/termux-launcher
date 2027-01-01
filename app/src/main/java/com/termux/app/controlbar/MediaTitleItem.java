@@ -5,18 +5,14 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.graphics.RenderNode;
 import android.graphics.Shader;
-import android.os.Build;
 import android.text.TextDirectionHeuristics;
 import android.text.TextPaint;
 import android.view.View;
-import android.view.ViewParent;
 import android.view.animation.AnimationUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.RequiresApi;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.ReducedMotion;
@@ -93,9 +89,7 @@ final class MediaTitleItem {
     private boolean mAsked;
     private boolean mListening;
 
-    /** The item's own node (Android 10 on), whether the bar's last draw used it, and whether it holds a drawing. */
-    @Nullable private Object mNode;
-    private boolean mNodeDrawn;
+    @NonNull private final ItemNode mNode;
     @NonNull private final FrameBeat mBeat = new FrameBeat(this::onFrame);
     @NonNull private final SoundLevels.Listener mSound = this::onLevels;
 
@@ -110,6 +104,7 @@ final class MediaTitleItem {
         mHost = host;
         mKit = kit;
         mCover = cover;
+        mNode = new ItemNode(host, "NowPlayingTitle", this::paint);
     }
 
     // ---- what the bar tells it --------------------------------------------------------------------
@@ -155,8 +150,7 @@ final class MediaTitleItem {
             mTitle = "";
             mNextTitle = "";
             mSwap.land();
-            mNodeDrawn = false;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mNode != null) Node.clear(mNode);
+            mNode.clear();
         }
         settle();
     }
@@ -195,15 +189,7 @@ final class MediaTitleItem {
         }
         mStands = true;
         settle();
-        boolean node = apart && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && canvas.isHardwareAccelerated();
-        mNodeDrawn = node;
-        if (node) {
-            if (mNode == null) mNode = Node.make();
-            Node.record(mNode, this, now);
-            Node.draw(mNode, canvas);
-        } else {
-            paint(canvas, now);
-        }
+        mNode.draw(canvas, mPill, now, apart);
     }
 
     /** The item as the bar last drew it, straight into {@code canvas}; nothing when the bar held none. */
@@ -412,14 +398,7 @@ final class MediaTitleItem {
     /** Draws the item again: its node alone, or its part of the bar where it has none. */
     private void redraw() {
         if (!mStands) return;
-        ViewParent parent = mHost.getParent();
-        if (mNodeDrawn && parent != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            Node.record(mNode, this, AnimationUtils.currentAnimationTimeMillis());
-            // A frame for the node alone: the bar's own drawing stands as it was recorded.
-            parent.onDescendantInvalidated(mHost, mHost);
-        } else {
-            mHost.invalidate();
-        }
+        mNode.redraw();
     }
 
     /** The bar left its window: nothing is booked or heard, and the drawing goes. */
@@ -428,8 +407,7 @@ final class MediaTitleItem {
         mStands = false;
         mState = null;
         settle();
-        mNodeDrawn = false;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mNode != null) Node.clear(mNode);
+        mNode.clear();
     }
 
     @androidx.annotation.VisibleForTesting
@@ -473,43 +451,6 @@ final class MediaTitleItem {
         void land() {
             mFrom = mTo;
             mLasts = 0L;
-        }
-    }
-
-    /** The item's node, kept out of the class older Androids load. */
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private static final class Node {
-
-        @NonNull
-        static Object make() {
-            return new RenderNode("NowPlayingTitle");
-        }
-
-        static void record(@Nullable Object held, @NonNull MediaTitleItem item, long now) {
-            RenderNode node = (RenderNode) held;
-            if (node == null) return;
-            int left = (int) Math.floor(item.mPill.left);
-            int top = (int) Math.floor(item.mPill.top);
-            int right = (int) Math.ceil(item.mPill.right);
-            int bottom = (int) Math.ceil(item.mPill.bottom);
-            if (right <= left || bottom <= top) return;
-            node.setPosition(left, top, right, bottom);
-            Canvas canvas = node.beginRecording(right - left, bottom - top);
-            try {
-                canvas.translate(-left, -top);
-                item.paint(canvas, now);
-            } finally {
-                node.endRecording();
-            }
-        }
-
-        static void draw(@Nullable Object held, @NonNull Canvas canvas) {
-            RenderNode node = (RenderNode) held;
-            if (node != null && node.hasDisplayList()) canvas.drawRenderNode(node);
-        }
-
-        static void clear(@NonNull Object held) {
-            ((RenderNode) held).discardDisplayList();
         }
     }
 }
