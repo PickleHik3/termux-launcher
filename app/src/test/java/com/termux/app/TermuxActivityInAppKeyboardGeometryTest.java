@@ -940,7 +940,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         return stood;
     }
 
-    /** A slide between Home and the Assistant has brought the arriving page's ink along; its landing looks again. */
+    /** A slide between Home and the Assistant brings the arriving page's ink along: a picture that rests meanwhile changes none. */
     @Test
     public void aPictureThatRestsDuringASlideLeavesTheDocksInk() {
         trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);

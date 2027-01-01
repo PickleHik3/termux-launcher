@@ -16,14 +16,15 @@ import java.util.regex.Pattern;
 
 /**
  * What text on glass stands on, how far it must stand out, and who is told, each have one owner (#564, part 2).
- * These lists hold who else asks today, and why. They may only shrink. Day or night has its own check, NightModeSourceTest.
+ * These lists hold who else asks today. They may only shrink. Day or night has its own check, NightModeSourceTest, and
+ * what lies behind a window has TerminalTextGroundSourceTest.
  */
 public class ColourSourceRulesTest {
 
     /** Entries are {@code path:N}, N sites in the file. Paths are relative to {@code com/termux}. */
     private static final List<String> CONTRAST = Arrays.asList(
         "app/chrome/LegibilityLevel.java:1", // the owner: adds Android's High contrast text
-        // these show the stored choice, they hold no text to it
+        // these read the stored choice to show it or to see whether it was changed; they hold no text to it
         "app/TermuxActivity.java:1",
         "app/fragments/settings/termux/TermuxStylePreferencesDataStore.java:1",
         "app/setup/GlassResetNudgeCard.java:1");
@@ -34,59 +35,69 @@ public class ColourSourceRulesTest {
 
     /** Android's own words on its wallpaper. A guess read there and saved coloured the terminals until 31 December 2026. */
     private static final List<String> ANDROIDS_WORD = Arrays.asList(
-        "app/TermuxActivity.java:2", // only while the phone's own wallpaper shows, which the launcher may not read
-        "app/chrome/scene/SceneLayerView.java:1"); // a colour to show until a scene has drawn
+        "app/TermuxActivity.java:4", // only while the phone's own wallpaper shows, which the launcher may not read
+        "app/chrome/scene/SceneLayerView.java:2"); // a colour to show until a scene has drawn
 
-    private static final List<String> BEHIND_A_WINDOW = Arrays.asList(
-        "app/chrome/WindowWallpaper.java:1"); // the owner
-
-    /** Files that weigh two colours themselves. Something new on glass asks ChromeInk or OnGlass for its ink. */
+    /** Who weighs two colours. Something new on glass asks ChromeInk or OnGlass for its ink. */
     private static final List<String> WEIGHS_COLOURS = Arrays.asList(
-        "app/activities/SettingsActivity.java",
-        "app/assistant/AssistantComposer.java", // the count of waiting questions, on its own solid dot
-        "app/assistant/AssistantDiffView.java",
-        "app/assistant/AssistantGlass.java", // whether its own palette is the dark one
-        "app/assistant/AssistantInk.java",
-        "app/assistant/AssistantUi.java",
-        "app/assistant/TerminalStep.java",
-        "app/azrail/AzRailView.java",
-        "app/chrome/ChromeInk.java",
-        "app/chrome/ChromeShade.java",
-        "app/chrome/GlassInk.java",
-        "app/chrome/GlassLightModel.java",
-        "app/chrome/PageMarkInk.java",
-        "app/chrome/RetroCase.java", // a screen effect's own plastic under its own printed letters
-        "app/chrome/StatusIcons.java",
-        "app/controlbar/BarDrawKit.java",
-        "app/controlbar/ControlBarTint.java",
-        "app/controlbar/DockAssistantDrawer.java",
-        "app/controlbar/DockButtonDrawer.java",
-        "app/controlbar/DockClockArt.java",
-        "app/controlbar/dock/editor/DockEditorOverlay.java",
-        "app/controlbar/DockScenePainter.java",
-        "app/controlbar/PlacePill.java",
-        "app/controlbar/ReadingPill.java",
-        "app/editmode/add/DockShelfFlow.java",
-        "app/editmode/EditModeController.java",
-        "app/editmode/LegibilityMeter.java",
-        "app/help/HelpActivity.java",
-        "app/launcher/drawer/AppDrawerPillGlass.java",
-        "app/launcher/widget/builtin/BuiltinWidgetStyle.java",
-        "app/launcher/widget/builtin/CalendarInk.java",
-        "app/overview/WindowCard.java",
-        "app/overview/WindowShapeView.java",
-        "app/statusbar/WeatherPalette.java",
-        "app/terminal/ClockFaceRenderer.java",
-        "app/terminal/inappkeyboard/InAppKeyboardPaletteFactory.java",
-        "app/terminal/keybind/TrmxHintCardView.java",
-        "app/terminal/PaneContentFrame.java",
-        "app/terminal/TerminalSampleTile.java",
-        "app/TermuxActivity.java",
-        "app/tiling/desktop/TilingTabStrip.java",
-        "app/tiling/desktop/TitleBarJoin.java");
+        // the shared answers: the inks on glass, the theme's colours, the terminal's palette
+        "app/chrome/ChromeInk.java:7",
+        "app/chrome/ChromeShade.java:4",
+        "app/chrome/GlassInk.java:5",
+        "app/chrome/OnGlass.java:1",
+        "app/terminal/LegibilityPairs.java:1",
+        "app/terminal/MaterialTerminalColorScheme.java:8",
+        "app/terminal/SchemeContrast.java:3",
+        "app/theme/LauncherThemeTokens.java:3",
+        "app/theme/SchemeTone.java:7",
+        // these still choose for themselves
+        "app/TermuxActivity.java:3",
+        "app/activities/SettingsActivity.java:1",
+        "app/assistant/AssistantComposer.java:1", // the count of waiting questions, on its own solid dot
+        "app/assistant/AssistantDiffView.java:1",
+        "app/assistant/AssistantGlass.java:1", // whether its own palette is the dark one
+        "app/assistant/AssistantInk.java:3",
+        "app/assistant/AssistantUi.java:1",
+        "app/assistant/TerminalStep.java:2",
+        "app/azrail/AzRailView.java:1",
+        "app/chrome/GlassLightModel.java:1",
+        "app/chrome/GlassRefraction.java:1", // the weights alone, for its shader
+        "app/chrome/PageMarkInk.java:3",
+        "app/chrome/RetroCase.java:2", // a screen effect's own plastic under its own printed letters
+        "app/chrome/StatusIcons.java:1",
+        "app/controlbar/BarDrawKit.java:1",
+        "app/controlbar/ControlBarTint.java:3",
+        "app/controlbar/DockAssistantDrawer.java:2",
+        "app/controlbar/DockButtonDrawer.java:2",
+        "app/controlbar/DockClockArt.java:1",
+        "app/controlbar/DockScenePainter.java:1",
+        "app/controlbar/PlacePill.java:2",
+        "app/controlbar/ReadingPill.java:3",
+        "app/controlbar/WindowPips.java:1",
+        "app/controlbar/dock/editor/DockEditorOverlay.java:1",
+        "app/editmode/EditModeController.java:2",
+        "app/editmode/LegibilityMeter.java:1",
+        "app/editmode/add/DockShelfFlow.java:2",
+        "app/help/HelpActivity.java:1",
+        "app/launcher/drawer/AppDrawerPillGlass.java:1",
+        "app/launcher/popup/AppMenuShades.java:1",
+        "app/launcher/widget/builtin/BuiltinWidgetStyle.java:6",
+        "app/launcher/widget/builtin/CalendarInk.java:1",
+        "app/launcher/widget/builtin/CalendarTodayDiscPolicy.java:1",
+        "app/launcher/widget/builtin/NotificationsLayoutPlanner.java:1",
+        "app/overview/WindowCard.java:1",
+        "app/overview/WindowShapeView.java:1",
+        "app/statusbar/WeatherPalette.java:1",
+        "app/terminal/ClockFaceRenderer.java:1",
+        "app/terminal/PaneContentFrame.java:1",
+        "app/terminal/TerminalSampleTile.java:1",
+        "app/terminal/inappkeyboard/InAppKeyboardPaletteFactory.java:11",
+        "app/terminal/keybind/TrmxHintCardView.java:1",
+        "app/tiling/desktop/TilingTabStrip.java:2",
+        "app/tiling/desktop/TitleBarJoin.java:1");
 
     /** Calls by hand in TermuxActivity that pass a change of colour on. Something new listens: ScreenRefresh, the Look store. */
-    private static final int PASSED_ON_BY_HAND = 33;
+    private static final int PASSED_ON_BY_HAND = 51;
 
     private static Map<String, String> sSources;
 
@@ -110,26 +121,25 @@ public class ColourSourceRulesTest {
 
     @Test
     public void theWallpaperIsMeasuredNotAskedOfAndroid() {
-        holds("Android's word on the wallpaper", "\\b(getWallpaperColors|getColorHints)\\s*\\(", ANDROIDS_WORD);
-    }
-
-    @Test
-    public void whatLiesBehindAWindowIsAskedOfWindowWallpaper() {
-        holds("the wallpaper behind a window", "\\.windowWallpaper\\s*\\(", BEHIND_A_WINDOW);
+        holds("Android's word on the wallpaper", "\\b(getWallpaperColors|getColorHints|getPrimaryColor|addOnColorsChangedListener)\\s*\\(", ANDROIDS_WORD);
     }
 
     @Test
     public void nothingNewWeighsColoursItself() {
-        List<String> found = SourceRules.compareSet("weighs colours itself",
-            SourceRules.counts(sSources, Pattern.compile("\\b(calculateContrast|calculateLuminance)\\s*\\(|\\bOnGlass\\.ratio\\s*\\(")).keySet(),
-            WEIGHS_COLOURS);
-        assertTrue(String.join("\n", found), found.isEmpty());
+        // 0.7152 is green's share of a colour's lightness: the formula written out by hand.
+        holds("weighs colours itself (ask ChromeInk or OnGlass for the ink)",
+            "\\b(calculateContrast|calculateLuminance|contrastRatio)\\s*\\(|\\bOnGlass\\.ratio\\s*\\(|\\b0\\.7152", WEIGHS_COLOURS);
     }
 
     @Test
     public void nothingNewIsToldByHand() {
-        holds("passes a change of colour on by hand",
-            "(?<!void )\\b((redress|restyle)\\w*|refreshMaterialTerminalColorsIfNeeded|floorMoved|syncAzJoinedRowInk|syncStatusIcons|inkOnPicture|inkHomeOnWallpaper|inkHomeWhereItStands)\\s*\\(",
+        // Left out: the keyboard's shape (redressKeys…, redressKeyboardForStyle) and the one call after the first layout.
+        holds("passes a change of colour on by hand (listen instead: ScreenRefresh, the Look store, ScreenGround)",
+            "(?<!void )\\b(?!redressKeysBesideDock|redressKeyboardForStyle|redressChromeAfterFirstLayout)"
+                + "((redress|restyle)\\w*|refreshMaterialTerminalColorsIfNeeded|floorMoved|syncAzJoinedRowInk|syncStatusIcons"
+                + "|syncNavigationIcons|syncAzScrubLettersAndTint|rejudgeKeyboardGlassFaces|reink|onLookChanged"
+                + "|inkOnPicture|inkHomeOnWallpaper|inkHomeWhereItStands)\\s*\\("
+                + "|::(?!redressKeysBesideDock)(redress|restyle)\\w*",
             Arrays.asList("app/TermuxActivity.java:" + PASSED_ON_BY_HAND), "app/TermuxActivity.java");
     }
 
