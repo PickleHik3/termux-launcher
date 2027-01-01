@@ -13,6 +13,8 @@ import android.widget.EditText;
 
 import androidx.annotation.Nullable;
 
+import com.termux.R;
+import com.termux.app.assistant.link.CodingAgent;
 import com.termux.app.page.PageHost;
 
 import org.junit.Test;
@@ -21,6 +23,8 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+
+import java.util.List;
 
 /** The Assistant page's Back: Chats first, then the field's focus and the keyboard, then the chain. */
 @RunWith(RobolectricTestRunner.class)
@@ -113,7 +117,7 @@ public class AssistantPageBackTest {
     @Test public void aPageIsBuiltAndShownWithTheAgentThatWasPicked() {
         OtherAgentSettings agents = new OtherAgentSettings(androidx.test.core.app.ApplicationProvider.getApplicationContext());
         agents.setOn(true);
-        agents.setPicked(new AgentPick(com.termux.app.assistant.link.CodingAgent.CLAUDE, null, null));
+        agents.setPicked(new AgentPick(CodingAgent.CLAUDE, null, null));
         AssistantPageView view = page();
         view.controllerForTest().onShown();
         assertTrue(says(view, "Claude Code"));
@@ -125,15 +129,88 @@ public class AssistantPageBackTest {
         view.controllerForTest().onHidden();
     }
 
+    /** A phone where the agents are signed out. {@code started}: what was run to sign in. */
+    private static AgentAccounts signedOut(List<String> started) {
+        return new AgentAccounts(new AgentAccounts.Phone() {
+            @Override public java.io.File find(CodingAgent agent) { return new java.io.File("/", agent.program); }
+            @Override public AgentAccounts.Said ask(List<String> argv) { return new AgentAccounts.Said(1, "Not logged in"); }
+            @Override public AgentAccounts.Terminal start(List<String> argv, java.io.File opened) throws java.io.IOException {
+                started.add(argv.get(0));
+                throw new java.io.IOException("none here");
+            }
+            @Override public java.io.File fresh() { return new java.io.File("/nowhere"); }
+            @Override public void browse(String link) { }
+            @Override public void signedIn(CodingAgent agent) { }
+        }, new android.os.Handler(android.os.Looper.getMainLooper())::post);
+    }
+
+    /** Until Anthropic has answered, the launcher starts no sign-in of Claude Code's: the user does, in a terminal (ADR 0105). */
+    @Test public void aBrowserSignInIsNotOfferedForClaude() throws Exception {
+        android.content.Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+        List<String> started = new java.util.concurrent.CopyOnWriteArrayList<>();
+        AgentAccounts.setForTest(signedOut(started));
+        OtherAgentSettings agents = new OtherAgentSettings(context);
+        agents.setOn(true);
+        try {
+            AssistantPageView view = page();
+            view.controllerForTest().onShown();
+            // The page's first look for what is installed finds none of them here, and drops one picked before it ends.
+            until(() -> {
+                view.controllerForTest().chooseAgent(new AgentPick(CodingAgent.CLAUDE, null, null));
+                return says(view, context.getString(R.string.assistant_agent_sign_in_terminal, "Claude Code"));
+            });
+            assertTrue(says(view, context.getString(R.string.flow_review_open_terminal)));
+            assertFalse(says(view, context.getString(R.string.assistant_agent_sign_in)));
+            view.controllerForTest().chooseAgent(new AgentPick(CodingAgent.CODEX, null, null));
+            until(() -> says(view, context.getString(R.string.assistant_agent_sign_in)));
+            assertTrue("nothing begins by itself", started.isEmpty());
+            view.controllerForTest().onHidden();
+        } finally {
+            agents.setPicked(null);
+            agents.setOn(false);
+            AgentAccounts.setForTest(null);
+        }
+    }
+
+    @Test public void aFailedInstallIsNotSaidToBeRunning() {
+        android.content.Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+        OtherAgentSettings agents = new OtherAgentSettings(context);
+        agents.setComing(CodingAgent.CODEX);
+        try {
+            AssistantPageView view = page(AssistantFirstStart.Step.TRY);
+            view.controllerForTest().onShown();
+            assertTrue(says(view, context.getString(R.string.assistant_first_not_installed, "Codex")));
+            assertTrue(says(view, context.getString(R.string.assistant_try_again)));
+            view.controllerForTest().onSend("hello");
+            assertFalse(says(view.getRootView(), context.getString(R.string.assistant_first_still_installing, "Codex")));
+            view.controllerForTest().onHidden();
+        } finally {
+            agents.setComing(null);
+        }
+    }
+
+    private interface Holds {
+        boolean now();
+    }
+
+    /** What an agent says of itself comes from another thread. */
+    private static void until(Holds what) throws InterruptedException {
+        for (int i = 0; i < 200 && !what.now(); i++) {
+            Thread.sleep(20);
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        }
+        assertTrue(what.now());
+    }
+
     @Test public void aModelPickedAfterAnAgentHasTheAssistantAnswerAgain() {
         OtherAgentSettings agents = new OtherAgentSettings(androidx.test.core.app.ApplicationProvider.getApplicationContext());
         agents.setOn(true);
         AssistantPageView view = page();
         view.controllerForTest().onShown();
-        view.controllerForTest().chooseAgent(new AgentPick(com.termux.app.assistant.link.CodingAgent.CODEX, null, null));
-        assertEquals(new AgentPick(com.termux.app.assistant.link.CodingAgent.CODEX, null, null), agents.picked());
+        view.controllerForTest().chooseAgent(new AgentPick(CodingAgent.CODEX, null, null));
+        assertEquals(new AgentPick(CodingAgent.CODEX, null, null), agents.picked());
         assertTrue(says(view, "Codex"));
-        view.controllerForTest().chooseAgent(new AgentPick(com.termux.app.assistant.link.CodingAgent.CODEX, "gpt-6.3-astra", null));
+        view.controllerForTest().chooseAgent(new AgentPick(CodingAgent.CODEX, "gpt-6.3-astra", null));
         view.controllerForTest().setThinking("xhigh");
         assertEquals("xhigh", agents.picked().effort);
         assertFalse(says(view, "Codex"));
@@ -149,7 +226,7 @@ public class AssistantPageBackTest {
         android.content.Context app = androidx.test.core.app.ApplicationProvider.getApplicationContext();
         OtherAgentSettings agents = new OtherAgentSettings(app);
         agents.setOn(true);
-        com.termux.app.assistant.link.CodingAgent codex = com.termux.app.assistant.link.CodingAgent.CODEX;
+        CodingAgent codex = CodingAgent.CODEX;
         StartedAgent older = AssistantChatStore.getInstance(app).startAgent(new AgentPick(codex, "gpt-6.3-astra", null), "", 0L, null, 1L);
         AssistantPageView view = page();
         view.controllerForTest().onShown();

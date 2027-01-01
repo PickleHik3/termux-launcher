@@ -398,12 +398,14 @@ public final class InstallRun {
     /** Takes {@code other} out of the line, or stops it where it runs; the others go on. */
     @MainThread
     public void cancel(@NonNull InstallJob other) {
-        if (state == State.RUNNING && other.sameAs(job)) {
+        // It may wait behind its own first run, which was stopped and has not ended.
+        boolean waited = queue.removeIf(other::sameAs);
+        if (state == State.RUNNING && !stopRequested && other.sameAs(job)) {
             List<InstallJob> line = new ArrayList<>(queue);
             stop();
             stoppedLine.clear();
             for (InstallJob waits : line) start(waits);
-        } else if (queue.removeIf(other::sameAs)) {
+        } else if (waited) {
             keepWaiting();
             changed();
         }

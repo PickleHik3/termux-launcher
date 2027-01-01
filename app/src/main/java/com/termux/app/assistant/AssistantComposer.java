@@ -608,12 +608,12 @@ final class AssistantComposer extends FrameLayout {
 
     private int sizedFor;
 
-    /** Its corners are its line's; with more in it than that it is a card. */
     private int mostPx(int heightSpec, float ofScreen) {
         int most = Math.round(getResources().getDisplayMetrics().heightPixels * ofScreen);
         return MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED ? most : Math.min(most, MeasureSpec.getSize(heightSpec));
     }
 
+    /** Its corners are its line's; with more in it than that it is a card. */
     private int capsuleRadiusPx() {
         return isCard() && isFree() ? AssistantUi.dp(this, inDock ? DOCK_CARD_RADIUS_DP : CARD_RADIUS_DP) : linePx() / 2;
     }

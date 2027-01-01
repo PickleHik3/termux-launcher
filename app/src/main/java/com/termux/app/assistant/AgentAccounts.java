@@ -109,6 +109,11 @@ final class AgentAccounts {
         return shared;
     }
 
+    @androidx.annotation.VisibleForTesting
+    static void setForTest(@Nullable AgentAccounts accounts) {
+        shared = accounts;
+    }
+
     private final Phone phone;
     private final Executor main;
     private final Map<CodingAgent, Boolean> known = new EnumMap<>(CodingAgent.class);
@@ -175,10 +180,15 @@ final class AgentAccounts {
         }
     }
 
-    /** Begins a sign-in. One that ran is ended: two would wait for the browser at one address. */
-    void begin(@NonNull CodingAgent agent) {
+    /**
+     * Begins a sign-in. One that ran is ended: two would wait for the browser at one address.
+     *
+     * @param seen whether the user still looks at where it began; its page does not open over anything else, and can be
+     *             opened from there ({@link #browseAgain})
+     */
+    void begin(@NonNull CodingAgent agent, @NonNull java.util.function.BooleanSupplier seen) {
         cancel();
-        Run its = new Run(agent);
+        Run its = new Run(agent, seen);
         run = its;
         now = new SignIn(agent, Step.STARTS, false, "");
         thread(its);
@@ -230,8 +240,11 @@ final class AgentAccounts {
         @Nullable private Terminal terminal;
         private boolean stopped;
 
-        Run(@NonNull CodingAgent agent) {
+        private final java.util.function.BooleanSupplier seen;
+
+        Run(@NonNull CodingAgent agent, @NonNull java.util.function.BooleanSupplier seen) {
             this.agent = agent;
+            this.seen = seen;
         }
 
         @Override
@@ -340,7 +353,7 @@ final class AgentAccounts {
                 now = new SignIn(agent, Step.IN_BROWSER, takesCode, "");
                 if (page != null) {
                     opened = page;
-                    phone.browse(page);
+                    if (seen.getAsBoolean()) phone.browse(page);
                 }
                 tell();
             });

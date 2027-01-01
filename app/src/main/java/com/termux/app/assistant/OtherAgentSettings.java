@@ -29,7 +29,10 @@ public final class OtherAgentSettings {
     }
 
     public void setOn(boolean on) {
-        store.edit().putBoolean(ON, on).apply();
+        SharedPreferences.Editor edit = store.edit().putBoolean(ON, on);
+        // One that is still being installed must not switch it on again.
+        if (!on) edit.remove(COMING);
+        edit.apply();
     }
 
     /** Whether the launcher may show that there are others: unless the user switched them off. */

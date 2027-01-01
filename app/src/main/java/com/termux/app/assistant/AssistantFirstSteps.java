@@ -204,23 +204,24 @@ final class AssistantFirstSteps implements AssistantFirstCard.Host {
         int turn = its.turn();
         Context app = context.getApplicationContext();
         beside.execute(() -> {
-            TaiRemoteSettings settings = new TaiRemoteSettings(app);
-            boolean kept = settings.use(service, key);
-            TaiRemoteSettings.Connection connection = settings.connection();
-            TaiRemoteClient.TestResult result = kept ? TaiRemoteProvider.clientFor(app, connection).testConnection(connection.modelId) : null;
-            TaiRemoteClient.Failure failure = result == null || result.ok ? null : result.failure();
-            boolean refused = !kept || failure == TaiRemoteClient.Failure.BAD_KEY || failure == TaiRemoteClient.Failure.OFFLINE;
-            // It is asked for again, and what did not work must not answer meanwhile.
-            if (refused && connection.equals(new TaiRemoteSettings(app).connection())) settings.clearAll();
+            // It is kept only once it works: what was not accepted must not answer, nor count as an answer given.
+            TaiRemoteSettings.Connection tried = TaiRemoteSettings.Connection.trying(service, key);
+            TaiRemoteClient.TestResult result = TaiRemoteProvider.clientFor(app, tried).testConnection(tried.modelId);
+            TaiRemoteClient.Failure failure = result.ok ? null : result.failure();
             main.execute(() -> {
                 if (turn != its.turn() || card != its) return;
-                if (refused) {
-                    its.setKey(false, context.getString(!kept ? R.string.tai_remote_api_key_save_failed : failure == TaiRemoteClient.Failure.OFFLINE
-                        ? R.string.tai_remote_test_offline : R.string.tai_remote_test_bad_key, service.displayName));
+                boolean offline = failure == TaiRemoteClient.Failure.OFFLINE;
+                if (offline || failure == TaiRemoteClient.Failure.BAD_KEY) {
+                    its.setKey(false, context.getString(offline ? R.string.tai_remote_test_offline : R.string.tai_remote_test_bad_key, service.displayName));
+                    return;
+                }
+                TaiRemoteSettings settings = new TaiRemoteSettings(app);
+                if (!settings.use(service, key)) {
+                    its.setKey(false, context.getString(R.string.tai_remote_api_key_save_failed));
                     return;
                 }
                 start.to(AssistantFirstStart.Step.TRY);
-                page.answersOnline(connection.modelId);
+                page.answersOnline(settings.modelId());
                 page.redraw();
                 // The key is good, and the model it starts with is not there any more.
                 if (failure == TaiRemoteClient.Failure.OTHER) page.openModels();

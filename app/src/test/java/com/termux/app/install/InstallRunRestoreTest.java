@@ -72,6 +72,9 @@ public class InstallRunRestoreTest {
         assertTrue("both still come", run.holds(last) && run.holds(agent));
         run.start(first);
         assertTrue("and it may be asked for again at once", run.holds(first));
+        run.cancel(first);
+        assertFalse("and taken back, while its first run still ends", run.holds(first));
+        assertTrue(run.holds(last) && run.holds(agent));
     }
 
     /** The launcher ended while the first of two ran: the second never started, and must not vanish. */

@@ -1387,7 +1387,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         boolean signs = agent != null && agent.asksSignedIn() == null;
         return new AssistantNoticeView.Content(context.getString(AssistantRows.errorTitle(kind)), errorBody(kind, last, offerE2b), -1, true,
             e2b ? context.getString(R.string.assistant_use_e2b) : signs ? context.getString(R.string.assistant_agent_sign_in) : null,
-            e2b ? () -> useE2b(last.id) : signs ? () -> accounts.begin(agent) : null,
+            e2b ? () -> useE2b(last.id) : signs ? () -> signIn(agent) : null,
             context.getString(choose ? R.string.assistant_choose_model : R.string.assistant_try_again),
             choose ? this::openModelMenu : () -> retry(last.id), false).closes(() -> {
                 closedFailure = last.id;
@@ -1959,7 +1959,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                     context.getString(R.string.assistant_agent_sign_in_terminal_note), -1, false, again ? cancel : null, again ? this::callOff : null,
                     context.getString(R.string.flow_review_open_terminal), () -> openForSignIn(agent), true)
                 : new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_signed_out, agent.title), "", -1, false, null, null,
-                    context.getString(R.string.assistant_agent_sign_in), () -> accounts.begin(agent), true);
+                    context.getString(R.string.assistant_agent_sign_in), () -> signIn(agent), true);
         }
         Runnable cancels = () -> {
             accounts.cancel();
@@ -1976,7 +1976,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                     now.takesCode ? this::pasteCode : accounts::browseAgain, false);
             default:
                 return new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_sign_in_failed), now.why, -1, true, null, null,
-                    context.getString(R.string.assistant_try_again), () -> accounts.begin(agent), false).closes(accounts::cancel);
+                    context.getString(R.string.assistant_try_again), () -> signIn(agent), false).closes(accounts::cancel);
         }
     }
 
@@ -2039,20 +2039,34 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (agent.asksSignedIn() == null) signsIn = null;
         if (accounts.signedIn(agent) == null) return;
         signsIn = null;
-        if (agent != CodingAgent.CLAUDE && isSignedOut(agent) && page.hasWindowFocus()) accounts.begin(agent);
+        if (agent != CodingAgent.CLAUDE && isSignedOut(agent) && isSeen()) signIn(agent);
+    }
+
+    private void signIn(@NonNull CodingAgent agent) {
+        accounts.begin(agent, this::isSeen);
+    }
+
+    private boolean isSeen() {
+        return shown && page.hasWindowFocus();
     }
 
     /** {@code agent} starts in a terminal of its own, where it asks for the account itself. */
     private void openForSignIn(@NonNull CodingAgent agent) {
         long chat = conversation.snapshot().ownId;
         boolean[] opened = new boolean[1];
-        away(() -> opened[0] = OtherAgents.openTerminal(chat, agent.program, agent.program, home.getPath()), () -> {
+        // Under the agent's own name the chat itself is opened later.
+        away(() -> opened[0] = OtherAgents.openTerminal(chat, agent.program + "-sign-in", agent.program, home.getPath()), () -> {
             if (!opened[0]) AppNotice.show(context, context.getString(R.string.assistant_agent_terminal_failed));
         });
     }
 
     /** A new chat has nobody to go to until the agent the user picked is installed. */
     private boolean waitsForAgent() {
+        return installing != null && lacksAgent();
+    }
+
+    /** As {@link #waitsForAgent}, and also once its install has failed. */
+    private boolean lacksAgent() {
         Conversation.Snapshot snap = conversation.snapshot();
         return agentSettings.coming() != null && snap.agent == null && snap.chatId <= 0L && (snapshot == null || !AssistantModelPresenter.canAnswer(snapshot));
     }
@@ -2068,7 +2082,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantMessage last = snap.messages.isEmpty() ? null : snap.messages.get(snap.messages.size() - 1);
         boolean signs = snap.agent != null && (isSignedOut(snap.agent.kind) || accounts.signIn(snap.agent.kind) != null);
         now.empty = empty;
-        now.agentComes = waitsForAgent() || signs;
+        now.agentComes = lacksAgent() || signs;
         now.ready = !now.agentComes && (snap.agent != null || snapshot != null && AssistantModelPresenter.canAnswer(snapshot));
         now.works = takesFiles();
         now.answered = last != null && !last.isUser() && last.id != snap.generatingId && AssistantMessage.STATE_COMPLETE.equals(last.state);
@@ -2427,7 +2441,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             list.row(R.drawable.ic_ms_open_in_new, context.getString(R.string.assistant_agent_sign_in),
                 context.getString(R.string.assistant_agent_account, agent.kind.account()), 0, () -> {
                     popup.dismiss();
-                    accounts.begin(agent.kind);
+                    signIn(agent.kind);
                 });
         }
         if (chat.chatId <= 0L) return list;

@@ -50,6 +50,7 @@ public class AgentAccountsTest {
     private final List<Process> started = new CopyOnWriteArrayList<>();
     private final List<CodingAgent> told = new CopyOnWriteArrayList<>();
     private boolean opens = true;
+    private volatile boolean seen = true;
     private File account;
     private AgentAccounts accounts;
 
@@ -135,7 +136,7 @@ public class AgentAccountsTest {
     public void thePageItOpensIsOpenedAndACodeSignsIn() throws Exception {
         does(() -> accounts.look(CodingAgent.CLAUDE));
         until("it says that nobody is", () -> Boolean.FALSE.equals(accounts.signedIn(CodingAgent.CLAUDE)));
-        does(() -> accounts.begin(CodingAgent.CLAUDE));
+        does(() -> accounts.begin(CodingAgent.CLAUDE, () -> seen));
         until("it takes a code", () -> now() != null && now().step == AgentAccounts.Step.IN_BROWSER && now().takesCode);
         assertEquals("the page that comes back by itself, not the printed one", Arrays.asList("https://claude.com/cai/oauth?state=1"), browsed);
         does(() -> accounts.giveCode("good#0123456789abcdef_-XYZ"));
@@ -148,7 +149,7 @@ public class AgentAccountsTest {
 
     @Test
     public void aWrongCodeIsToldInItsOwnWords() throws Exception {
-        does(() -> accounts.begin(CodingAgent.CLAUDE));
+        does(() -> accounts.begin(CodingAgent.CLAUDE, () -> seen));
         until("it takes a code", () -> now().takesCode);
         does(() -> accounts.giveCode("wrong#0123456789abcdef_-XYZ"));
         until("it failed", () -> now().step == AgentAccounts.Step.FAILED);
@@ -161,7 +162,7 @@ public class AgentAccountsTest {
     @Test
     public void whereItOpensNoneThePrintedPageIsOpened() throws Exception {
         opens = false;
-        does(() -> accounts.begin(CodingAgent.CLAUDE));
+        does(() -> accounts.begin(CodingAgent.CLAUDE, () -> seen));
         until("a page is open", () -> !browsed.isEmpty());
         assertEquals(Arrays.asList("https://claude.ai/oauth/authorize?state=2"), browsed);
         does(accounts::browseAgain);
@@ -173,6 +174,16 @@ public class AgentAccountsTest {
         assertFalse(account.exists());
     }
 
+    @Test
+    public void itsPageDoesNotOpenOverSomethingElse() throws Exception {
+        seen = false;
+        does(() -> accounts.begin(CodingAgent.CLAUDE, () -> seen));
+        until("it has its page", () -> accounts.signIn(CodingAgent.CLAUDE).step == AgentAccounts.Step.IN_BROWSER);
+        assertTrue(browsed.isEmpty());
+        does(() -> accounts.browseAgain());
+        assertEquals(1, browsed.size());
+    }
+
     /** Its version 2 takes other words, and answers the old ones with its help and a failure. */
     @Test
     public void openCodeIsAskedInTheWordsOfItsVersion() throws Exception {
@@ -182,7 +193,7 @@ public class AgentAccountsTest {
             Files.write(new File(folder.getRoot(), "opencode").toPath(), ("case \"$*\" in\n--version) echo '" + one[0] + "';;\n'" + one[1]
                 + "') echo https://auth.openai.com/oauth/authorize?state=1; echo \"If the browser can't reach this machine, paste the URL it was redirected to\"; sleep 30;;\n"
                 + "*) echo USAGE; exit 1;;\nesac\n").getBytes(StandardCharsets.UTF_8));
-            does(() -> accounts.begin(CodingAgent.OPENCODE));
+            does(() -> accounts.begin(CodingAgent.OPENCODE, () -> seen));
             until(one[0] + " opens its page", () -> !browsed.isEmpty());
             assertEquals(Collections.singletonList("https://auth.openai.com/oauth/authorize?state=1"), new ArrayList<>(browsed));
             does(() -> accounts.cancel());
@@ -191,7 +202,7 @@ public class AgentAccountsTest {
 
     @Test
     public void whatIsNotInstalledSaysSo() throws Exception {
-        does(() -> accounts.begin(CodingAgent.PI));
+        does(() -> accounts.begin(CodingAgent.PI, () -> seen));
         until("it failed", () -> accounts.signIn(CodingAgent.PI).step == AgentAccounts.Step.FAILED);
         assertEquals("pi is not installed.", onMain(() -> accounts.signIn(CodingAgent.PI)).why);
         assertNull("the others' chats say nothing of it", onMain(this::now));

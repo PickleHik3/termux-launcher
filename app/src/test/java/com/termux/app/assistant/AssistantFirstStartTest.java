@@ -80,8 +80,11 @@ public class AssistantFirstStartTest {
         assertFalse("the user chose another meanwhile", settings.arrives(CodingAgent.OPENCODE));
         assertNull(settings.picked());
 
+        settings.setComing(CodingAgent.CODEX);
         settings.setOn(false);
         assertFalse("switched off by the user", settings.mayOffer());
+        assertFalse("and it stays off when the install ends", settings.arrives(CodingAgent.CODEX));
+        assertFalse(settings.isOn());
     }
 
     @Test

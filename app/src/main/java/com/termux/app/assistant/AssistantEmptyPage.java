@@ -26,7 +26,7 @@ import com.termux.app.controlbar.DockAssistant;
  * scrolls where not even the words fit.
  */
 final class AssistantEmptyPage extends ScrollView {
-    private static final float CURSOR_DP = 112f, SMALL_DP = 64f, GLOW_DP = 46f, SIDE_DP = 16f;
+    private static final float CURSOR_DP = 112f, ASKS_DP = 64f, TRIES_DP = 90f, GLOW_DP = 46f, SIDE_DP = 16f;
     /** From the cursor to the words, less the room its glow keeps. */
     private static final float UNDER_DP = 38f - GLOW_DP;
     /** How much of the free room is over it. */
@@ -102,7 +102,7 @@ final class AssistantEmptyPage extends ScrollView {
 
     /** It asks who is to answer, before there is anyone to ask; {@code small}: something stands under it that needs the room. */
     void setAsksWho(boolean asks, boolean small) {
-        size(asks || small ? SMALL_DP : CURSOR_DP);
+        size(asks ? ASKS_DP : small ? TRIES_DP : CURSOR_DP);
         AssistantUi.setText(heading, getContext().getString(asks ? R.string.assistant_first_who : R.string.assistant_empty_heading));
     }
 

@@ -3,7 +3,9 @@ package com.termux.app.assistant;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -26,7 +28,7 @@ import java.util.Objects;
  * What a new user is asked in the place of the text field (ADR 0105): who is to answer, and for an online service its key.
  * It scrolls where it is taller than it may be.
  */
-final class AssistantFirstCard extends ScrollView {
+final class AssistantFirstCard extends LinearLayout {
     interface Host {
         /** {@code agent} is to answer, {@code here} or still to be installed. */
         void onAgent(@NonNull CodingAgent agent, boolean here);
@@ -75,7 +77,9 @@ final class AssistantFirstCard extends ScrollView {
     private static final float SIDE_DP = AssistantCardList.SIDE_DP, BUTTON_DP = 34f;
 
     private final Host host;
+    private final ScrollView scroll;
     private LinearLayout column;
+    @Nullable private View foot;
     private int turn;
     private AssistantUi.Palette palette;
     @NonNull private Offer offer = Offer.NONE;
@@ -91,10 +95,14 @@ final class AssistantFirstCard extends ScrollView {
         super(context);
         this.palette = palette;
         this.host = host;
-        setVerticalScrollBarEnabled(false);
-        setVerticalFadingEdgeEnabled(true);
-        setFadingEdgeLength(AssistantUi.dp(context, 24));
-        setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
+        setOrientation(VERTICAL);
+        scroll = new ScrollView(context);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(AssistantUi.dp(context, 24));
+        scroll.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
+        // What is too much for the screen scrolls, and the button under it stays in sight.
+        addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
         fill();
     }
 
@@ -133,7 +141,7 @@ final class AssistantFirstCard extends ScrollView {
         checks = false;
         wrong = "";
         fill();
-        scrollTo(0, 0);
+        scroll.scrollTo(0, 0);
     }
 
     /** No taller than this. */
@@ -150,10 +158,13 @@ final class AssistantFirstCard extends ScrollView {
     }
 
     private void fill() {
-        removeAllViews();
+        scroll.removeAllViews();
+        if (foot != null) removeView(foot);
         AssistantCardList list = new AssistantCardList(getContext(), palette);
         column = list.view;
-        addView(column, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // The button under it has its own room.
+        column.setPadding(column.getPaddingLeft(), column.getPaddingTop(), column.getPaddingRight(), 0);
+        scroll.addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         if (service != null) {
             key(list, service);
             return;
@@ -190,12 +201,12 @@ final class AssistantFirstCard extends ScrollView {
             services.addView(chip, lp);
         }
         // In large text they are wider than the card.
-        HorizontalScrollView scroll = new HorizontalScrollView(c);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setHorizontalFadingEdgeEnabled(true);
-        scroll.setFadingEdgeLength(AssistantUi.dp(c, 28));
-        scroll.addView(services);
-        column.addView(scroll, wide());
+        HorizontalScrollView row = new HorizontalScrollView(c);
+        row.setHorizontalScrollBarEnabled(false);
+        row.setHorizontalFadingEdgeEnabled(true);
+        row.setFadingEdgeLength(AssistantUi.dp(c, 28));
+        row.addView(services);
+        column.addView(row, wide());
         list.does(c.getString(checks ? R.string.assistant_first_key_checks : R.string.flow_ai_key_paste), wrong, R.drawable.ic_ms_content_paste,
             checks ? null : () -> host.onPasteKey(its));
         list.does(c.getString(R.string.first_setup_key_page), "", R.drawable.ic_ms_public, () -> host.onKeyPage(its));
@@ -212,7 +223,9 @@ final class AssistantFirstCard extends ScrollView {
         lp.gravity = Gravity.END;
         // Its word ends where the rows do.
         lp.setMarginEnd(AssistantUi.dp(this, SIDE_DP - 14));
-        column.addView(b, lp);
+        lp.bottomMargin = AssistantUi.dp(this, 6);
+        addView(b, lp);
+        foot = b;
     }
 
     /** 34 dp to see, as tall as a finger to touch. */

@@ -459,7 +459,7 @@ Tap **Chats** on the [Assistant's page](#the-assistants-page). It shows your 15 
 - **Undo a delete**: tap the message that shows at the top for a few seconds.
 
 When the Assistant made files in a chat, the question before it is deleted offers to delete them too. Leave that empty
-and the files stay in `~/chats`. To delete every chat, use **Delete all chats** in
+and the files stay in `~/chats`, or in `~/.assistant/chats` for an older chat. To delete every chat, use **Delete all chats** in
 [Storage](#see-and-free-the-room-the-assistant-takes).
 
 ## See and free the room the Assistant takes

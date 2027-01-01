@@ -111,6 +111,7 @@ public class AssistantFirstRenderTest {
         return (chat, palette) -> {
             chat.composer().setModel(jobs ? "Claude Code" : "Gemma", "", PageDock.Model.READY, 62);
             chat.setTries(new AssistantTryCard(activity, palette, jobs, words -> { }));
+            chat.setAsksWho(false);
         };
     }
 
