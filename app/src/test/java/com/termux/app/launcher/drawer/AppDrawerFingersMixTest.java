@@ -3,17 +3,20 @@ package com.termux.app.launcher.drawer;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.app.Application;
 import android.content.pm.ApplicationInfo;
 import android.os.Build;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.touch.Fingers;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
@@ -204,17 +207,23 @@ public class AppDrawerFingersMixTest {
         }
     }
 
-    /** A finger on the apps, one resting on the folder's title, and the first lifted and put down again to pull. */
+    /** A finger on the apps, one resting on the folder's arrow or title, and the first lifted and put down again to pull. */
     @Test
     public void aSecondPullBesideAHeldFingerLeavesTheFolderWhole() {
         open(AppDrawerViewType.CATEGORIES);
         expand(8);
-        float apps = categories.getTop() + categories.getDetailList().getTop() + 40f;
-        float title = categories.getTop() + categories.getDetailHeader().getTop() + 5f;
-        new Fingers(content).down(0, 60f, apps).down(1, 180f, title).up(0)
-            .down(0, 60f, apps).move(0, 60f, apps + 30f).move(0, 60f, apps + 90f).up(0).up(1);
+        // A lift is a click only for a view in a window.
+        Robolectric.buildActivity(Activity.class).setup().get().setContentView(content, new ViewGroup.LayoutParams(WIDTH, HEIGHT));
         rest();
-        assertTrue(categories.expansionState().name(), categories.expansionState() == AppDrawerCategoryExpansionModel.State.EXPANDED
-            || categories.expansionState() == AppDrawerCategoryExpansionModel.State.OVERVIEW);
+        layout();
+        float apps = categories.getTop() + categories.getDetailList().getTop() + 40f;
+        for (View on : new View[] {categories.getDetailHeader(), categories.getCollapseChevron()}) {
+            float x = categories.getLeft() + on.getLeft() + on.getWidth() / 2f;
+            float y = categories.getTop() + on.getTop() + on.getHeight() / 2f;
+            new Fingers(content).down(0, 60f, apps).down(1, x, y).up(0)
+                .down(0, 60f, apps).move(0, 60f, apps + 30f).move(0, 60f, apps + 90f).up(0).up(1);
+            rest();
+            assertEquals(on == categories.getDetailHeader() ? "title" : "arrow", AppDrawerCategoryExpansionModel.State.EXPANDED, categories.expansionState());
+        }
     }
 }
