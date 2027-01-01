@@ -1,9 +1,12 @@
 package com.termux.app.assistant;
 
+import android.os.Build;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.termux.settings.registry.SettingsApplier;
+import com.termux.app.chrome.LiveBlurPolicy;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
@@ -159,6 +162,8 @@ public final class AssistantCards {
             looked.remove(each.id);
         }
         // Held off by it, or free again: nothing was written there, and it reads otherwise in Settings all the same.
+        // Before Android 13 Settings has no row for the two glass switches: nobody saw them move.
+        if (!LiveBlurPolicy.offered(Build.VERSION.SDK_INT)) return new Made(outcome, items);
         Map<String, String> now = registry.shownWith(id);
         for (Map.Entry<String, String> each : looked.entrySet()) {
             String reads = now.get(each.getKey());

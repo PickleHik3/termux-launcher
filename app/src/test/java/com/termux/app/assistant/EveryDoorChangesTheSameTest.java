@@ -326,6 +326,16 @@ public class EveryDoorChangesTheSameTest {
         assertEquals("true", registry.shown(LIVE_BLUR));
     }
 
+    /** Settings has no row for the two others there. */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void theCardNamesNoSwitchThePhoneDoesNotHave() throws Exception {
+        start(new TreeMap<>());
+        List<String> named = new ArrayList<>();
+        for (SettingsCard.Item item : AssistantCards.make(registry, LauncherSettings.applier(), IDLE, "true").items) named.add(item.id);
+        assertEquals(Arrays.asList(IDLE), named);
+    }
+
     @Test
     public void theCardSaysThatNoDotsShowUntilAndroidAllowsThem() throws Exception {
         start(new TreeMap<>());
