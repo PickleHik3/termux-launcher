@@ -76,11 +76,6 @@ final class ConversationFakes {
             return m == null ? Collections.<AssistantMessage>emptyList() : new ArrayList<>(m);
         }
 
-        @Nullable @Override public AssistantMessage message(long messageId) {
-            for (List<AssistantMessage> l : messages.values()) for (AssistantMessage m : l) if (m.id == messageId) return m;
-            return null;
-        }
-
         @Override public void deleteChat(long chatId) {
             if (chatId == stuck) throw new IllegalStateException("no room");
             chats.remove(chatId);
@@ -103,10 +98,7 @@ final class ConversationFakes {
         long generatingChat = -1L;
         long generatingMessage;
         AssistantJob job;
-        boolean moodless;
         boolean ready = true;
-        /** What {@link #calls} held when stop was asked, to show what came before it. */
-        List<String> beforeStop;
         /** The chats deleted for good, each with whether its files went too. */
         final List<String> gone = new ArrayList<>();
 
@@ -270,7 +262,6 @@ final class ConversationFakes {
         }
 
         @Override public void stop(long chatId) {
-            beforeStop = new ArrayList<>(calls);
             calls.add("stop " + chatId);
             generating = false;
         }
@@ -299,7 +290,7 @@ final class ConversationFakes {
             if (!isGenerating(chatId)) return null;
             boolean also = chatId == alsoChat;
             return new Conversation.Live(also ? alsoMessage : generatingMessage, "", "", AssistantEngine.AnswerPhase.NONE, 0L,
-                also ? alsoJob : job, null, moodless, agents.get(chatId));
+                also ? alsoJob : job, null, agents.get(chatId));
         }
 
         @Override public long generatingMessageId(long chatId) { return !isGenerating(chatId) ? 0L : chatId == alsoChat ? alsoMessage : generatingMessage; }
@@ -322,12 +313,10 @@ final class ConversationFakes {
     static class Observer implements Conversation.Observer {
         final List<Conversation.Change> changes = new ArrayList<>();
         final List<String> sent = new ArrayList<>();
-        List<AssistantChat> recent = Collections.emptyList();
         Conversation.ChatList list;
 
         @Override public void onChanged(@NonNull Conversation.Change change) { changes.add(change); }
 
-        @Override public void onRecent(@NonNull List<AssistantChat> latest) { recent = latest; }
 
         @Override public void onChatList(@NonNull Conversation.ChatList l) { list = l; }
 

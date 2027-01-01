@@ -141,12 +141,14 @@ public class DockItemFormTest {
             com.termux.app.controlbar.dock.DockRow.Show.TOP, false, java.util.Arrays.asList(items))));
     }
 
-    /** The Assistant's face alone on a button's cell and on a square; its words beside it where it is wide. */
-    @Test public void theAssistantIsAFaceAndItsWordsWhereItIsWide() {
-        assertEquals(DockItemForm.Form.ASSISTANT_FACE, DockItemForm.of(DockBlock.ASSISTANT, 55f, 1));
-        assertEquals(DockItemForm.Form.ASSISTANT_WORDS, DockItemForm.of(DockBlock.ASSISTANT, 138f, 1));
-        assertEquals(DockItemForm.Form.ASSISTANT_FACE, DockItemForm.of(DockBlock.ASSISTANT, 55f, 3));
-        assertEquals(DockItemForm.Form.ASSISTANT_FACE, DockItemForm.of(DockBlock.ASSISTANT, 112f, 2));
-        assertEquals(DockItemForm.Form.ASSISTANT_WORDS, DockItemForm.of(DockBlock.ASSISTANT, 190f, 2));
+    /** The Assistant's sign alone on a button's cell; its line, and at two lines and more the larger ones, by how wide it is. */
+    @Test public void theAssistantSaysMoreTheMoreRoomItHas() {
+        assertEquals(DockItemForm.Form.ASSISTANT_SIGN, DockItemForm.of(DockBlock.ASSISTANT, 55f, 1));
+        assertEquals(DockItemForm.Form.ASSISTANT_LINE, DockItemForm.of(DockBlock.ASSISTANT, 138f, 1));
+        assertEquals("no wider than a finger: the sign alone", DockItemForm.Form.ASSISTANT_SIGN, DockItemForm.of(DockBlock.ASSISTANT, 55f, 3));
+        assertEquals(DockItemForm.Form.ASSISTANT_TALL, DockItemForm.of(DockBlock.ASSISTANT, 112f, 2));
+        assertEquals(DockItemForm.Form.ASSISTANT_HALF, DockItemForm.of(DockBlock.ASSISTANT, 190f, 2));
+        assertEquals(DockItemForm.Form.ASSISTANT_CARD, DockItemForm.of(DockBlock.ASSISTANT, 380f, 2));
+        assertEquals(DockItemForm.Form.ASSISTANT_FULL, DockItemForm.of(DockBlock.ASSISTANT, 380f, 3));
     }
 }

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="assistant_group_needs">Braucht dich</string>
     <string name="assistant_group_finished">Fertig</string>
     <string name="assistant_inbox_runs">Will %1$s ausführen</string>
     <string name="assistant_inbox_changes">Will %1$s ändern</string>

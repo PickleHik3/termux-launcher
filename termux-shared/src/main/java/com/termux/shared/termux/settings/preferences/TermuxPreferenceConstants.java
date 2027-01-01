@@ -1872,8 +1872,6 @@ public final class TermuxPreferenceConstants {
         public static final String ASSISTANT_ASK_DELETING_ONLY = "deleting_only";
         /** The user's own opening of the agent's prompt; absent or blank for the app's. */
         public static final String KEY_ASSISTANT_INSTRUCTIONS = "assistant_instructions";
-        /** Whether an online model is asked for its mood, which the Assistant's face wears. */
-        public static final String KEY_ASSISTANT_MOODS = "assistant_moods";
         /** What an agent's request carries; {@code default} sends nothing. */
         public static final String KEY_ASSISTANT_TEMPERATURE = "assistant_temperature";
         public static final String KEY_ASSISTANT_THINKING = "assistant_thinking";

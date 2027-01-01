@@ -396,6 +396,25 @@ final class DockButtonArt {
         return mIcons.get(key);
     }
 
+    /** Entries {@link #elsewhere} asked for once. */
+    @NonNull private final java.util.Set<String> mAskedElsewhere = new java.util.HashSet<>();
+
+    /**
+     * The icon of {@code app} for a button that stands somewhere else than in the rows, a copy of the caller's own; null
+     * while the store holds none, and then {@code loaded} runs once it does.
+     */
+    @Nullable
+    Drawable elsewhere(@NonNull DockAct app, @NonNull Runnable loaded) {
+        Source source = mSource;
+        if (source == null) return null;
+        Drawable held = source.held(app.packageName(), app.activity());
+        if (held != null) return held.getConstantState() == null ? held : held.getConstantState().newDrawable(mResources).mutate();
+        if (mAskedElsewhere.add(keyOf(app))) mWorker.execute(() -> {
+            if (source.icon(app.packageName(), app.activity()) != null) mMain.execute(loaded);
+        });
+        return null;
+    }
+
     /** The app's name for the App act {@code app} from the source; null when unknown. */
     @Nullable
     CharSequence label(@NonNull DockAct app) {

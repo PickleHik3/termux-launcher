@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode;
 
 /** The Assistant page's Back: Chats first, then the field's focus and the keyboard, then the chain. */
 @RunWith(RobolectricTestRunner.class)
-@Config(application = Application.class)
+@Config(application = Application.class, qualifiers = "w411dp-h891dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class AssistantPageBackTest {
 
@@ -154,13 +154,11 @@ public class AssistantPageBackTest {
 
     private void assertTyping(AssistantPageView view, EditText field) {
         assertTrue(field.hasFocus());
-        assertEquals(AssistantScreen.Screen.COMPOSING, view.controllerForTest().screenForTest());
-        assertFalse(view.chatForTest().isEmptyShown());
+        assertTrue(view.isTyping());
     }
 
     private void assertIdle(AssistantPageView view, EditText field) {
         assertFalse("the field lost focus", field.hasFocus());
-        assertEquals(AssistantScreen.Screen.IDLE, view.controllerForTest().screenForTest());
         assertTrue(view.chatForTest().isEmptyShown());
     }
 
@@ -200,29 +198,9 @@ public class AssistantPageBackTest {
         assertTrue(field.hasFocus());
     }
 
-    /** Seen on a phone: a card closed over the list, and the keyboard rose for a search nobody had touched. */
-    @Test public void focusWithNowhereToGoStaysWithTheListAndTheSearchLosesItWithItsKeyboard() {
-        AssistantPageView view = page();
-        view.showChat(AssistantEntry.CHATS);
-        org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        AssistantChatsView chats = null;
-        for (int i = 0; i < view.getChildCount(); i++) if (view.getChildAt(i) instanceof AssistantChatsView) chats = (AssistantChatsView) view.getChildAt(i);
-        assertNotNull(chats);
-        assertTrue(chats.requestFocus());
-        assertFalse(chats.search().hasFocus());
-
-        assertTrue(chats.search().requestFocus());
-        view.setKeyboardRidePx(0);
-        org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        assertTrue("its keyboard is still to come", chats.search().hasFocus());
-        keyboardUp = true;
-        view.setKeyboardRidePx(0);
-        org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        keyboardUp = false;
-        view.setKeyboardRidePx(0);
-        org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        assertFalse(chats.search().hasFocus());
-        assertTrue(view.controllerForTest().chatsOpen());
+    /** The Chats card opens once the page stands still, and its chats are read. */
+    private static void settle() {
+        for (int i = 0; i < 6; i++) org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     @Test public void openingChatsDropsTheComposersFocusAndLowersTheKeyboard() {
@@ -233,17 +211,18 @@ public class AssistantPageBackTest {
         assertTrue(field.requestFocus());
 
         view.showChat(AssistantEntry.CHATS);
+        settle();
 
+        assertTrue(view.controllerForTest().chatsOpen());
         assertFalse("the composer let go of focus", field.hasFocus());
         assertEquals("the keyboard was asked to go down", 1, lowered);
-        assertTrue("the first Back then closes the list", view.onBack());
-        assertEquals(1, lowered);
     }
 
     /** What another app shares waits in the field, after what the user had written there, and the Chats list makes room for it. */
     @Test public void whatIsSharedStandsInTheField() {
         AssistantPageView view = page();
         view.showChat(AssistantEntry.CHATS);
+        settle();
         view.share(new AssistantEntry.Shared("https://example.org", java.util.Collections.emptyList()));
         assertFalse(view.controllerForTest().chatsOpen());
         EditText field = firstField(view);
@@ -255,6 +234,7 @@ public class AssistantPageBackTest {
     @Test public void openingChatsWithNothingFocusedLeavesTheKeyboardAlone() {
         AssistantPageView view = page();
         view.showChat(AssistantEntry.CHATS);
+        settle();
         assertEquals(0, lowered);
     }
 

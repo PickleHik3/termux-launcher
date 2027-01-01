@@ -11,9 +11,6 @@
     <string name="assistant_set_ask_deleting">Seulement de supprimer ou déplacer vos fichiers</string>
     <string name="assistant_set_instructions_title">Instructions</string>
     <string name="assistant_set_instructions_line">Ce que l’Assistant reçoit au début de chaque chat.</string>
-    <string name="assistant_set_moods_title">Humeurs du visage</string>
-    <string name="assistant_set_moods_line">Le visage montre ce que le modèle ressent du chat. Ajoute quelques lignes aux instructions.</string>
-    <string name="assistant_set_moods_adds">Humeurs du visage ajoute :</string>
     <string name="assistant_set_temperature_title">Température</string>
     <string name="assistant_set_temperature_line">Basse, les réponses restent stables ; haute, elles varient davantage.</string>
     <string name="assistant_set_thinking_title">Réflexion</string>

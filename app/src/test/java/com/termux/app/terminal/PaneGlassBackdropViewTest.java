@@ -121,6 +121,22 @@ public class PaneGlassBackdropViewTest {
 
     /** Everything a real change can move: each one has to reach the pane. */
     @Test
+    public void anOpenSlabsOutlineLiesPastItsBounds() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        com.termux.app.chrome.GlassRefraction.Look look = com.termux.app.chrome.GlassRefraction.Look.DEFAULT;
+        float density = activity.getResources().getDisplayMetrics().density;
+
+        backdrop.setOpen(true);
+        assertEquals("a plain picture has no outline", 0f, backdrop.outlineOutPx(0f), 0f);
+        backdrop.setRefraction(look);
+        assertEquals("nothing bends inside the sheet",
+            com.termux.app.chrome.GlassRefraction.seamReachPx(look, density, 0f), backdrop.outlineOutPx(0f), 0f);
+        backdrop.setOpen(false);
+        assertEquals("a pane's outline is its own bounds", 0f, backdrop.outlineOutPx(12f), 0f);
+    }
+
+    @Test
     public void everyRealChangeReDresses() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);

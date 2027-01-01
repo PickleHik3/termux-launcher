@@ -33,6 +33,8 @@ final class StatusItemCells {
         /** How far in from a plate's round end the item starts and ends, px; 0 off a plate's ends. */
         float padStart;
         float padEnd;
+        /** It stands on a plate with others, or alone on a group's. */
+        boolean onPlate;
         /** The display of its own it glows on, and its corner; empty for none ({@link #placeWindows}). */
         @Nullable private DockPlate plate;
         @NonNull final RectF window = new RectF();
@@ -81,6 +83,7 @@ final class StatusItemCells {
         cell.drawn.set(cell.rect);
         cell.padStart = 0f;
         cell.padEnd = 0f;
+        cell.onPlate = false;
         cell.plate = null;
         cell.window.setEmpty();
         cell.widthDp = 0f;
@@ -110,6 +113,7 @@ final class StatusItemCells {
             for (int p = Math.max(0, pillsFrom); p < pills.size(); p++) {
                 RectF pill = pills.get(p);
                 if (!pill.contains(cell.rect.centerX(), cell.rect.centerY())) continue;
+                cell.onPlate = true;
                 float pad = DockPlate.endPadPx(DockButtonDrawer.pillShape(pill, plateHeightPx, mShape));
                 cell.padStart = DockPlate.padAtEnd(pill.left - cell.rect.left, pad);
                 cell.padEnd = DockPlate.padAtEnd(cell.rect.right - pill.right, pad);

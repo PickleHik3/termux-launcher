@@ -22,6 +22,7 @@ import com.termux.app.assistant.phone.PhoneControl;
 import com.termux.app.theme.TermuxThemeManager;
 
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The Assistant at work in the phone's other apps, as the user sees it (ADR 0087): a line over every app with Stop, the
@@ -42,7 +43,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable seen;
     private PhoneControl.State state = PhoneControl.State.NONE;
-    private long chat;
+    private volatile long chat;
     /** How its answer ended. */
     private boolean failed;
     @Nullable private AssistantPhoneView view;
@@ -102,6 +103,34 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
 
     @Override
     public void onMessageChanged(long chatId, long messageId) {
+        // Told on another thread, and with every word.
+        if (chatId == chat && filling.compareAndSet(false, true)) main.postDelayed(fill, FILL_MS);
+    }
+
+    private static final long FILL_MS = 200L;
+    private final AtomicBoolean filling = new AtomicBoolean();
+    private final Runnable fill = () -> {
+        filling.set(false);
+        fill();
+    };
+
+    private void fill() {
+        Conversation.Live live = view == null ? null : AssistantEngine.getInstance(app).live(chat);
+        if (live != null) view.fill(done(AssistantStatus.does(chat, live).plan, live.job == null ? 0 : live.job.steps.size()));
+    }
+
+    /**
+     * How much of the work is done, 0 to 1: by its checklist, on which the step it is at counts half, and with none a
+     * part of what is left with every step, as nobody knows then how many there will be.
+     */
+    static float done(@Nullable String plan, int steps) {
+        String[] at = plan == null ? new String[0] : AssistantPlanView.at(plan);
+        try {
+            if (at.length == 2 && Integer.parseInt(at[1]) > 0) return (Integer.parseInt(at[0]) - .5f) / Integer.parseInt(at[1]);
+        } catch (NumberFormatException e) {
+            // A list that does not count is none.
+        }
+        return steps / (steps + 3f);
     }
 
     @Override
@@ -109,7 +138,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
     }
 
     @Override
-    public void onEnded(long chatId, long messageId, @NonNull String state) {
+    public void onEnded(long chatId, long messageId, @NonNull String state, @NonNull String said) {
         if (!control.ended(chatId)) return;
         failed = AssistantMessage.STATE_ERROR.equals(state);
         away.execute(control::letGo);
@@ -145,6 +174,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
             view = new AssistantPhoneView(TermuxThemeManager.launcherTheme(app), actions);
         }
         view.show(state, failed, question);
+        fill();
         WindowManager.LayoutParams params = params(question != null);
         try {
             AssistantPhoneView shown = view;

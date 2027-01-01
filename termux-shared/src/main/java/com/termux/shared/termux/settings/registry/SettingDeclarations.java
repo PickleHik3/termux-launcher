@@ -1061,14 +1061,6 @@ public final class SettingDeclarations {
         .saidAs("stop the assistant asking before every command", "the assistant asks too often",
             "ask me before the assistant changes anything").notOffered().notExported();
 
-    /** Whether an online model is asked for its mood. */
-    @NonNull
-    public static final SettingDeclaration ASSISTANT_MOODS = SettingDeclaration.bool(
-        "assistant.moods", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_MOODS,
-        true, SettingRefresh.NONE).described("Moods on the face",
-        "The Assistant's face shows how the chat feels to an online model. Adds a few lines to its instructions.")
-        .saidAs("the assistant's face shows no emotions", "stop the face from changing its mood").notOffered();
-
     /** How freely the agent's model picks its words. */
     @NonNull
     public static final SettingDeclaration ASSISTANT_TEMPERATURE = SettingDeclaration.choice(
@@ -1156,7 +1148,7 @@ public final class SettingDeclarations {
             WORKSPACES_PLACE,
             DOCK_CLOCK_FACE,
             DOCK_NAVIGATION_LOOK,
-            ASSISTANT_ASK_BEFORE, ASSISTANT_MOODS, ASSISTANT_TEMPERATURE, ASSISTANT_THINKING, ASSISTANT_CONTEXT_WINDOW,
+            ASSISTANT_ASK_BEFORE, ASSISTANT_TEMPERATURE, ASSISTANT_THINKING, ASSISTANT_CONTEXT_WINDOW,
             ASSISTANT_SUMMARISE, ASSISTANT_SUMMARISE_AT,
             LINUX_OPACITY,
             KEYS_LEADER,

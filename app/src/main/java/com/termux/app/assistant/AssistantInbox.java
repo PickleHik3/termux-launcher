@@ -334,7 +334,7 @@ public final class AssistantInbox implements AssistantEngine.Listener {
     }
 
     @Override
-    public void onEnded(long chatId, long messageId, @NonNull String state) {
+    public void onEnded(long chatId, long messageId, @NonNull String state, @NonNull String said) {
         // Stopped is what the user said themselves.
         boolean news = AssistantMessage.STATE_COMPLETE.equals(state) || AssistantMessage.STATE_ERROR.equals(state);
         if (news && !isSeen(chatId)) {

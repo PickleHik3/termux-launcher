@@ -64,12 +64,10 @@ final class CodingAgentAnswer {
             return failed(String.valueOf(e.getMessage()));
         }
         turn.end();
-        // What the filter held back joins its words.
-        g.live.mood();
         if (g.live.stopped() || end.how == AgentEnd.How.STOPPED) return AnswerEnd.STOPPED;
         if (end.how == AgentEnd.How.FAILED) return failed(end.why);
         if (g.live.text().trim().isEmpty() && turn.job().isEmpty()) return AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER);
-        return AnswerEnd.complete(null, null);
+        return AnswerEnd.complete(null);
     }
 
     @NonNull
