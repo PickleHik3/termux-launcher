@@ -239,7 +239,7 @@ public class AssistantAskRenderTest {
                 @Override @NonNull public AssistantInboxRow.Actions inbox() {
                     return new AssistantInboxRow.Actions() {
                         @Override public void open(@NonNull AssistantInbox.Row row) { }
-                        @Override public void answer(@NonNull AssistantStatus.Asked asked, boolean run) { }
+                        @Override public void answer(@NonNull AssistantAnswers.Asked asked, boolean run) { }
                         @Override public void remove(@NonNull AssistantInbox.Row row) { }
                         @Override public void putOff(@NonNull AssistantInbox.Row row, @NonNull AssistantInboxRow at) { }
                     };
@@ -250,7 +250,7 @@ public class AssistantAskRenderTest {
             ConversationFakes.Runner runner = new ConversationFakes.Runner();
             runner.answering(9, 90);
             runner.job = asks("rm -r ~/notes/home", AssistantJob.Kind.PROGRAM, com.termux.app.assistant.agent.Risk.DESTRUCTIVE);
-            AssistantInbox inbox = new AssistantInbox(() -> runner, () -> 5L);
+            AssistantInbox inbox = new AssistantInbox(ConversationFakes.answers(runner), () -> 5L);
             inbox.panesChanged();
             List<AssistantInboxRow.Shown> waiting = new java.util.ArrayList<>();
             for (AssistantInbox.Row row : inbox.rows(Arrays.asList(new AssistantChatStore.End(8, AssistantMessage.STATE_COMPLETE, 4, 0)))) {

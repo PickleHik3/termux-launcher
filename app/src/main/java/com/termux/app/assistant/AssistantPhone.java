@@ -148,7 +148,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
 
     @Nullable
     private AssistantAskView.Question question() {
-        for (AssistantStatus.Asked each : AssistantInbox.shared().asking()) {
+        for (AssistantAnswers.Asked each : AssistantInbox.shared().asking()) {
             if (each.chatId == chat && state != PhoneControl.State.DONE) {
                 return new AssistantAskView.Question(each.messageId, each.step, each.what, AssistantModelPresenter.nameOf(app,
                     TaiFeaturePlans.modelOf(app, TaiFunction.ASSISTANT), false));
@@ -285,12 +285,12 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
 
         @Override
         public void answer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
-            AssistantApprovals.shared().answer(messageId, step, answer);
+            AssistantAnswers.shared().answer(messageId, step, answer);
         }
 
         @Override
         public void choose(long messageId, int step, @NonNull String choice) {
-            AssistantApprovals.shared().choose(messageId, step, choice);
+            AssistantAnswers.shared().choose(messageId, step, choice);
         }
     };
 }

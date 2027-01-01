@@ -119,6 +119,12 @@ public final class AssistantApprovals {
         return true;
     }
 
+    /** Whether step {@code step} of message {@code messageId} waits for the user's word, and they have not said it yet. */
+    synchronized boolean isOpen(long messageId, int step) {
+        Asked waits = asked.get(messageId);
+        return waits != null && waits.step == step && waits.answer == null && waits.choice == null;
+    }
+
     /** The user took a terminal of theirs back: shared again, it is asked about again. */
     synchronized void forget(long chatId, int sharedPane) {
         Set<Integer> panes = allowed.get(chatId);

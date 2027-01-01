@@ -8,6 +8,12 @@ changes files, runs commands and calls the launcher until it answers with words 
 model, every on-device one, gets one request with what the app picked for the question.
 _Avoid_: agent mode, tool turn
 
+**Answer's state**:
+Whether a chat's answer works, asks the user or has ended. One place says so (`AssistantAnswers`); the Dock, the list over the
+chats with its number, the notifications and the strip over other apps read it, and each keeps only what is its own: what was put
+off, put aside or seen. With the user's word a question is answered, before the engine goes on.
+_Avoid_: status (that is the Dock's, `AssistantStatus`)
+
 **Ask before**:
 What an agent asks the user about first, by the risk of each call (`Risk`, `ApprovalMode`): every change,
 changes to the user's files and settings (Auto, the default), or only losses (Full).

@@ -286,6 +286,11 @@ final class ConversationFakes {
 
         @Override public boolean isGenerating(long chatId) { return generating && generatingChat == chatId || alsoChat == chatId; }
 
+        /** Chats whose answer has ended, and nobody has heard how. */
+        final java.util.Set<Long> ending = new java.util.HashSet<>();
+
+        @Override public boolean isEnding(long chatId) { return ending.contains(chatId); }
+
         @Nullable @Override public Conversation.Live live(long chatId) {
             if (!isGenerating(chatId)) return null;
             boolean also = chatId == alsoChat;
@@ -297,6 +302,15 @@ final class ConversationFakes {
 
         @NonNull @Override public Conversation.Waits waits(long messageId) { return waits; }
 
+    }
+
+    /** How the answers of {@code runner} stand now, its question open. */
+    static AssistantAnswers answers(@NonNull Runner runner) {
+        AssistantApprovals word = new AssistantApprovals();
+        if (runner.job != null && runner.job.asks()) word.open(runner.generatingMessage, runner.job.steps.size());
+        AssistantAnswers answers = new AssistantAnswers(() -> runner, word);
+        answers.onChatsChanged();
+        return answers;
     }
 
     static final class Memory implements Conversation.Memory {

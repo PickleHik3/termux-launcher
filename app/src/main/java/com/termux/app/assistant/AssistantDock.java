@@ -62,6 +62,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
 
     private final Host host;
     private final AssistantStatus statuses;
+    private final AssistantAnswers answers = AssistantAnswers.shared();
     private final AssistantStatus.Listener listener = new AssistantStatus.Listener() {
         @Override public void onStatus(@NonNull DockAssistant now) {
             status = now;
@@ -86,7 +87,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     private final AssistantInbox.Listener inbox;
     private final AssistantPopupCard card;
     private final Context context;
-    @Nullable private AssistantStatus.Asked open;
+    @Nullable private AssistantAnswers.Asked open;
     private final PlaceLine place;
     private final AssistantDockLine line;
     /** The chat, while it is open in the Dock. */
@@ -111,14 +112,14 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         }, IO, bar::post, this::tell);
         line = new AssistantDockLine(context, new AssistantAskView.Answers() {
             @Override public void answer(long message, int step, @NonNull AssistantApprovals.Answer answer) {
-                statuses.answer(message, step, answer);
+                answers.answer(message, step, answer);
             }
 
             @Override public void choose(long message, int step, @NonNull String choice) {
-                statuses.choose(message, step, choice);
+                answers.choose(message, step, choice);
             }
         }, new AssistantDockLine.Host() {
-            @Override public void onStop() { statuses.stop(); }
+            @Override public void onStop() { statuses.stop(statuses.asked() != null); }
 
             @Override public void onLine() { look(statuses.chat()); }
         });
@@ -236,15 +237,17 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
 
     /** The question on the card may be answered on the page, stopped, or gone with its chat. */
     private void asksOn() {
-        AssistantStatus.Asked asks = statuses.asked();
+        AssistantAnswers.Asked asks = statuses.asked();
         if (open != null && (asks == null || !asks.is(open.messageId, open.step))) close();
     }
 
     /** Tells the widget all it may say; how much of that it shows is its size's to say. */
     private void tell() {
         AssistantStatus.Doing doing = statuses.doing();
-        AssistantStatus.Asked asked = statuses.asked();
-        facts.show(shown == DockAssistant.State.REST && asked == null ? 0L : statuses.chat(), shown);
+        AssistantAnswers.Asked asked = statuses.asked();
+        // Beside the place the question comes in its card, and one put off there is only marked.
+        boolean asking = asked != null && (stands || !status.waits);
+        facts.show(asking || shown == DockAssistant.State.REST ? statuses.chat() : doing.chatId, shown);
         DockAssistant next = status.next(nextFolder(), model());
         if (shown == DockAssistant.State.WORKS) {
             boolean planned = planned(doing), runs = doing.step != null && doing.step.isCommand();
@@ -254,9 +257,10 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         } else if (shown == DockAssistant.State.FAILED) {
             next = next.at(facts.broke().isEmpty() ? "" : context.getString(AssistantRows.errorTitle(AssistantRows.errorKind(facts.broke()))), false, "", "");
         }
-        next = next.of(facts.asked(), doing.said, doing.sinceMs);
-        // Beside the place the question comes in its card, and one put off there is only marked.
-        DockAssistant.Ask ask = asked == null || !stands && status.waits ? null : AssistantAskView.forWidget(context, question(asked), stands);
+        // The words and the minutes of another chat do not stand under this one's question.
+        boolean its = !asking || asked.chatId == doing.chatId;
+        next = next.of(facts.asked(), its ? doing.said : "", its ? doing.sinceMs : 0L);
+        DockAssistant.Ask ask = asking ? AssistantAskView.forWidget(context, question(asked), stands) : null;
         if (ask != null && (asks == null || asks.message != ask.message || asks.step != ask.step)) asksSince = android.os.SystemClock.uptimeMillis();
         asks = ask;
         host.show(next.asking(ask));
@@ -291,7 +295,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     private void sayLine() {
         // What the line says stands in the chat itself.
         if (chat.isOpen()) return;
-        AssistantStatus.Asked asks = statuses.asked();
+        AssistantAnswers.Asked asks = statuses.asked();
         if (shown == DockAssistant.State.REST && asks == null || !stands) {
             place.setLine(null, false);
             return;
@@ -370,11 +374,11 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
             case CHATS: call(page -> page.showChat(AssistantEntry.CHATS)); break;
             case FOLDER: call(AssistantPageView::openFolder); break;
             case MODEL: call(page -> page.dockAction(com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_MODEL)); break;
-            case STOP: statuses.stop(); break;
+            case STOP: statuses.stop(now.ask != null); break;
             case REFUSE: answer(now, AssistantApprovals.Answer.REFUSE); break;
             case RUN: answer(now, AssistantApprovals.Answer.RUN); break;
             case ALWAYS: answer(now, AssistantApprovals.Answer.ALLOW_CHAT); break;
-            case JOB: look(statuses.chat()); break;
+            case JOB: look(statuses.doing().chatId); break;
             default: tapped(at, beside); break;
         }
     }
@@ -382,11 +386,11 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     /** The user's word on the question the widget showed as they tapped; none on one that came under the finger. */
     private void answer(@NonNull DockAssistant now, @NonNull AssistantApprovals.Answer answer) {
         if (now.ask == null || android.os.SystemClock.uptimeMillis() - asksSince < AssistantAskView.READ_MS) return;
-        statuses.answer(now.ask.message, now.ask.step, answer);
+        answers.answer(now.ask.message, now.ask.step, answer);
     }
 
     private void tapped(@NonNull Predicate<Rect> at, boolean beside) {
-        AssistantStatus.Asked asks = statuses.asked();
+        AssistantAnswers.Asked asks = statuses.asked();
         // On the page the question stands over the text field already, and over the Dock's own rows in every other place.
         if (asks != null && !stands && !host.isPageInFront()) ask(asks, at::test, beside);
         else if (chat.isOpen()) chat.close();
@@ -396,22 +400,22 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     }
 
     @NonNull
-    private AssistantAskView.Question question(@NonNull AssistantStatus.Asked asks) {
+    private AssistantAskView.Question question(@NonNull AssistantAnswers.Asked asks) {
         // What a page or an app shows goes to whom the agent's own program works with.
         return new AssistantAskView.Question(asks.messageId, asks.step, asks.what, asks.agent != null ? asks.agent
             : AssistantModelPresenter.nameOf(context, TaiFeaturePlans.modelOf(context, TaiFunction.ASSISTANT), false), asks.agent);
     }
 
-    private void ask(@NonNull AssistantStatus.Asked asks, @NonNull AssistantPopupCard.Anchor at, boolean beside) {
+    private void ask(@NonNull AssistantAnswers.Asked asks, @NonNull AssistantPopupCard.Anchor at, boolean beside) {
         AssistantAskView view = new AssistantAskView(context, new AssistantAskView.Answers() {
             @Override public void answer(long message, int step, @NonNull AssistantApprovals.Answer answer) {
                 close();
-                statuses.answer(message, step, answer);
+                answers.answer(message, step, answer);
             }
 
             @Override public void choose(long message, int step, @NonNull String choice) {
                 close();
-                statuses.choose(message, step, choice);
+                answers.choose(message, step, choice);
             }
         });
         AssistantUi.Palette palette = AssistantUi.Palette.read(view);

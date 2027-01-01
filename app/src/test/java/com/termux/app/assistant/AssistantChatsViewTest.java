@@ -50,7 +50,7 @@ public class AssistantChatsViewTest {
             @Override public void onResized() { }
             @Override @NonNull public AssistantInboxRow.Actions inbox() { return new AssistantInboxRow.Actions() {
                 @Override public void open(@NonNull AssistantInbox.Row row) { heard.add("go to " + row.key()); }
-                @Override public void answer(@NonNull AssistantStatus.Asked asked, boolean run) { heard.add((run ? "run " : "refuse ") + asked.messageId); }
+                @Override public void answer(@NonNull AssistantAnswers.Asked asked, boolean run) { heard.add((run ? "run " : "refuse ") + asked.messageId); }
                 @Override public void remove(@NonNull AssistantInbox.Row row) { heard.add("remove " + row.key()); }
                 @Override public void putOff(@NonNull AssistantInbox.Row row, @NonNull AssistantInboxRow at) { heard.add("later " + row.key()); }
             }; }
@@ -110,7 +110,7 @@ public class AssistantChatsViewTest {
         ConversationFakes.Runner runner = new ConversationFakes.Runner();
         runner.answering(9, 90);
         runner.job = AssistantJob.NONE.with(what.command, AssistantJob.State.ASKING, null, 0, false);
-        AssistantInbox inbox = new AssistantInbox(() -> runner, () -> 5L);
+        AssistantInbox inbox = new AssistantInbox(ConversationFakes.answers(runner), () -> 5L);
         inbox.panesChanged();
         List<AssistantInboxRow.Shown> waiting = new ArrayList<>();
         for (AssistantInbox.Row row : inbox.rows(Arrays.asList(new AssistantChatStore.End(8, AssistantMessage.STATE_ERROR, 4, 0)))) {

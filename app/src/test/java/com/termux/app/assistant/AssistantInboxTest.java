@@ -25,7 +25,9 @@ import java.util.concurrent.TimeUnit;
 public class AssistantInboxTest {
     private final ConversationFakes.Runner runner = new ConversationFakes.Runner();
     private long now = 1_000L;
-    private final AssistantInbox inbox = new AssistantInbox(() -> runner, () -> now);
+    private final AssistantApprovals approvals = new AssistantApprovals();
+    private final AssistantAnswers answers = new AssistantAnswers(() -> runner, approvals);
+    private final AssistantInbox inbox = new AssistantInbox(answers, () -> now);
     private final List<AssistantChatStore.End> ends = new ArrayList<>();
     private final List<AssistantInbox.Pane> waiting = new ArrayList<>();
     private int panesRead, told;
@@ -65,6 +67,12 @@ public class AssistantInboxTest {
         inbox.addListener(() -> told++);
     }
 
+    /** The engine tells of it, whose question is open then. */
+    private void says(long chat, long message) {
+        if (runner.job != null && runner.job.asks()) approvals.open(message, runner.job.steps.size());
+        answers.onMessageChanged(chat, message);
+    }
+
     private static AssistantJob asks(String command) {
         return AssistantJob.NONE.with(command, AssistantJob.State.ASKING, null, 0, false);
     }
@@ -72,13 +80,13 @@ public class AssistantInboxTest {
     private void asks(long chat, long message, String command) {
         runner.answering(chat, message);
         runner.job = asks(command);
-        inbox.onMessageChanged(chat, message);
+        says(chat, message);
     }
 
     private void ends(long chat, String state) {
         runner.ends();
         runner.job = null;
-        inbox.onEnded(chat, chat * 10, state, "");
+        answers.onEnded(chat, chat * 10, state, "");
     }
 
     private String rows() {
@@ -133,11 +141,11 @@ public class AssistantInboxTest {
     public void aRowTakenOffStaysOffUntilThereIsSomethingElse() {
         asks(5, 50, "make");
         inbox.remove(inbox.rows(ends).get(0));
-        inbox.onMessageChanged(5, 50);
+        says(5, 50);
         assertEquals("", rows());
         assertEquals(0, inbox.needs());
         runner.job = asks("make").lastBecame(AssistantJob.State.DONE, 0, "").with("make install", AssistantJob.State.ASKING, null, 0, false);
-        inbox.onMessageChanged(5, 50);
+        says(5, 50);
         assertEquals("! chat 5, ", rows());
         ends(5, AssistantMessage.STATE_COMPLETE);
         assertEquals("chat 5, ", rows());
@@ -172,10 +180,10 @@ public class AssistantInboxTest {
     @Test
     public void aStreamedWordReadsNoPaneAndTellsNobody() {
         runner.answering(5, 50);
-        inbox.onChatsChanged();
+        answers.onChatsChanged();
         int reads = panesRead;
         told = 0;
-        for (int i = 0; i < 100; i++) inbox.onMessageChanged(5, 50);
+        for (int i = 0; i < 100; i++) says(5, 50);
         assertEquals(reads, panesRead);
         assertEquals(0, told);
     }
@@ -225,7 +233,7 @@ public class AssistantInboxTest {
     public void aCommandForAWorkspaceIsAnsweredInItsChat() {
         runner.answering(5, 50);
         runner.job = AssistantJob.NONE.with("make clean", AssistantJob.State.ASKING, "Tests", 1, false);
-        inbox.onMessageChanged(5, 50);
+        says(5, 50);
         assertFalse(AssistantInboxRow.answeredHere(inbox.rows(ends).get(0)));
     }
 
@@ -249,7 +257,7 @@ public class AssistantInboxTest {
         for (Risk risk : new Risk[] {Risk.DESTRUCTIVE, Risk.OVERWRITE}) {
             runner.answering(5, 50);
             runner.job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false, AssistantJob.Kind.PROGRAM, risk, -1, false);
-            inbox.onMessageChanged(5, 50);
+            says(5, 50);
             AssistantInboxRow row = new AssistantInboxRow(activity, null);
             row.bind(new AssistantInboxRow.Shown(inbox.rows(ends).get(0), "Tidy", null), p);
             ArrayList<android.view.View> found = new ArrayList<>();
@@ -292,7 +300,7 @@ public class AssistantInboxTest {
         notices();
         asks(5, 50, "make");
         runner.job = null;
-        inbox.onMessageChanged(5, 50);
+        says(5, 50);
         ShadowLooper.idleMainLooper(60, TimeUnit.SECONDS);
         ends(5, AssistantMessage.STATE_COMPLETE);
         assertEquals(Collections.emptyList(), shade);
@@ -303,10 +311,10 @@ public class AssistantInboxTest {
         notices();
         inbox.setInFront(false);
         asks(5, 50, "make");
-        inbox.onMessageChanged(5, 50);
+        says(5, 50);
         assertEquals(Collections.singletonList("Chat 5 asks make"), shade);
         runner.job = asks("make").lastBecame(AssistantJob.State.RUNNING, null, "");
-        inbox.onMessageChanged(5, 50);
+        says(5, 50);
         assertEquals(Arrays.asList("Chat 5 asks make", "take back 5"), shade);
     }
 
@@ -332,14 +340,14 @@ public class AssistantInboxTest {
     public void awayOneQuietLineWorksAndThenSaysHowItEnded() {
         notices();
         runner.answering(5, 50);
-        inbox.onChatsChanged();
+        answers.onChatsChanged();
         inbox.setInFront(false);
         assertEquals("not for a moment's work", Collections.emptyList(), shade);
         ShadowLooper.idleMainLooper(AssistantNotices.WORK_MS, TimeUnit.MILLISECONDS);
         assertEquals(Collections.singletonList("Chat 5 works, of 1"), shade);
         runner.ends();
         // Its last word comes late: it is no longer written, and how it ended is not told yet.
-        inbox.onMessageChanged(5, 50);
+        says(5, 50);
         ends(5, AssistantMessage.STATE_COMPLETE);
         assertEquals("Chat 5 ended, of 1", shade.get(shade.size() - 1));
         ShadowLooper.idleMainLooper(60, TimeUnit.SECONDS);
@@ -356,7 +364,7 @@ public class AssistantInboxTest {
         asks(5, 50, "make");
         ShadowLooper.idleMainLooper(AssistantNotices.WORK_MS, TimeUnit.MILLISECONDS);
         runner.alsoAnswering(-1, 0, null);
-        inbox.onEnded(6, 60, AssistantMessage.STATE_COMPLETE, "");
+        answers.onEnded(6, 60, AssistantMessage.STATE_COMPLETE, "");
         assertEquals(Arrays.asList("Chat 5 asks make", "Chat 6 works, of 1", "Chat 6 ended, of 1"), shade);
     }
 

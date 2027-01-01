@@ -53,7 +53,7 @@ final class AssistantNotices implements AssistantInbox.Listener {
 
     /** Work that ends sooner needs no line. */
     static final long WORK_MS = 5_000L;
-    /** An answer is no longer written a moment before it is told how it ended. */
+    /** A stopped answer is no longer written a moment before it is told how it ended. */
     private static final long END_MS = 1_000L;
 
     private final AssistantInbox inbox;

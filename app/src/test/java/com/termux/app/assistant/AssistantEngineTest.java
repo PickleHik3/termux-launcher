@@ -107,6 +107,39 @@ public class AssistantEngineTest {
         file.delete();
     }
 
+    /** What the engine has for its listeners comes to them one by one, later than it happened. */
+    @Test
+    public void whoReadsBetweenTheEndAndTheWordOfItStillFindsTheAnswer() {
+        java.util.ArrayDeque<Runnable> main = new java.util.ArrayDeque<>();
+        AssistantEngine mine = new AssistantEngine(store, transport, () -> window, Runnable::run, Runnable::run, main::add, clock::get);
+        AssistantAnswers answers = new AssistantAnswers(() -> mine, new AssistantApprovals());
+        long chat = store.createChat(1);
+        List<String> says = new ArrayList<>();
+        answers.addListener(ended -> {
+            String now = ended != null ? "ended " + ended.state + " " + ended.words : answers.in(chat) != null ? "works" : "nothing";
+            if (says.isEmpty() || !says.get(says.size() - 1).equals(now)) says.add(now);
+        });
+        mine.addListener(answers);
+        for (boolean stopped : new boolean[] {false, true}) {
+            transport.script = (body, sink) -> {
+                sink.onEvent(delta("Two files."));
+                while (!main.isEmpty()) main.poll().run();
+                // Words that come at once are told together.
+                clock.addAndGet(1000);
+                sink.onEvent(delta(" Both yours."));
+                assertEquals(1, main.size());
+                if (stopped) mine.stop(chat);
+                sink.onEvent(finish());
+            };
+            says.clear();
+            assertTrue(mine.send(chat, "which files"));
+            while (!main.isEmpty()) main.poll().run();
+            assertFalse(mine.isEnding(chat));
+            if (stopped) assertEquals(java.util.Arrays.asList("works", "nothing", "ended stopped Two files. Both yours.", "nothing"), says);
+            else assertEquals(java.util.Arrays.asList("works", "ended complete Two files. Both yours.", "nothing"), says);
+        }
+    }
+
     private static FeatureRequest.Event delta(String text) {
         return FeatureRequest.Event.text(text);
     }
