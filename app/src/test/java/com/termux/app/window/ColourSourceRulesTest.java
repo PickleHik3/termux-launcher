@@ -43,8 +43,9 @@ public class ColourSourceRulesTest {
     /** Files that weigh two colours themselves. Something new on glass asks ChromeInk or OnGlass for its ink. */
     private static final List<String> WEIGHS_COLOURS = Arrays.asList(
         "app/activities/SettingsActivity.java",
-        "app/assistant/AssistantChatView.java",
+        "app/assistant/AssistantComposer.java", // the count of waiting questions, on its own solid dot
         "app/assistant/AssistantDiffView.java",
+        "app/assistant/AssistantGlass.java", // whether its own palette is the dark one
         "app/assistant/AssistantInk.java",
         "app/assistant/AssistantUi.java",
         "app/assistant/TerminalStep.java",
