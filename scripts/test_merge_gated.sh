@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Cases for scripts/merge-gated.sh, what it leaves to CI (unit-tests-start.sh, full-suite.sh) and to the
+# Cases for scripts/merge-gated.sh, the check after its push (merge-check.sh) and the record of a passed run
+# it goes by (contract-tests.sh), what it leaves to CI (unit-tests-start.sh, full-suite.sh) and to the
 # next device pass (device-checks.sh), in
 # throwaway repos with stubs for the checks, gh and gradle-slot: no Gradle, no network. Each case has its own repo, so they run side by side.
 #   scripts/test_merge_gated.sh
@@ -20,15 +21,15 @@ unset EARLY CI SUITE_EVERY_HOURS
 
 setup() { # a repo on `main` with an origin and the branches a, b, bad (own files) and c1, c2 (one file)
     R=$T/$1/repo; C=$T/$1/wt-merge-check; mkdir -p "$R/scripts"; git init -q -b main "$R"; git init -q --bare "$R.git"; cd "$R" || exit 1
-    cp "$SCRIPTS/merge-gated.sh" "$SCRIPTS/unit-tests-start.sh" "$SCRIPTS/full-suite.sh" "$SCRIPTS/device-checks.sh" scripts/; echo > scripts/suite-summary.py
-    # The stub fails when the tree holds a file "bad", and when the tree changes while it runs.
+    cp "$SCRIPTS/merge-gated.sh" "$SCRIPTS/merge-check.sh" "$SCRIPTS/unit-tests-start.sh" "$SCRIPTS/full-suite.sh" "$SCRIPTS/device-checks.sh" scripts/; echo > scripts/suite-summary.py
+    # The stub fails when the tree holds a file whose name starts with bad, and when the tree changes while it runs.
     cat > scripts/contract-tests.sh <<'S'
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p build; head=$(git rev-parse HEAD); echo "check $head share=${SHARE_BUILD:-0}" | tee -a build/contract-tests.log
 sleep "${STUB_SLEEP:-0}"
 [ "$(git rev-parse HEAD)" = "$head" ] || { echo "the tree moved under the build"; exit 1; }
-[ ! -e bad ]
+code=0; for f in bad*; do [ ! -e "$f" ] || { echo "FAILED $f"; code=1; }; done; exit $code
 S
     printf '#!/bin/sh\necho none\n' > scripts/unit-tests-status.sh
     chmod +x scripts/*.sh; printf 'build\ngh-calls\n' > .gitignore; echo 0 > shared; git add -A; git commit -qm base
@@ -42,6 +43,9 @@ has() { case "$2" in *"$3"*) echo "ok   $CASE: $1" ;; *) echo "FAIL $CASE: $1: n
 at() { git rev-parse "$1"; }
 subjects() { git log --first-parent --format=%s "$1" | paste -sd, -; }
 mg() { scripts/merge-gated.sh "$@" 2>&1; }
+mc() { scripts/merge-check.sh "$@" 2>&1; }
+passed() { mkdir -p .git/contract-passed; echo "${2:-tests}" > ".git/contract-passed/$(git rev-parse "$1^{tree}")"; }  # <branch> [build]
+checks() { grep -c check "$C/build/contract-tests.log" 2> /dev/null || true; }
 until_checking() {
     local i
     for i in $(seq 100); do grep -q check "$C/build/contract-tests.log" 2> /dev/null && return; sleep 0.05; done
@@ -80,7 +84,7 @@ case_checks_for_the_device_pass() {
 }
 case_two_at_once() {
     export STUB_SLEEP=1; mg a > out-a & local p=$!; until_checking; mg b > out-b; is "second exit" $? 0
-    wait $p; is "first exit" $? 0; has "the second says whom it waits for" "$(cat out-b)" "waits for the merge of a"
+    wait $p; is "first exit" $? 0; has "the second says whom it waits for" "$(cat out-b)" "waits for the check of a"
     is "both pushed" "$(subjects origin/main)" "Merge b,Merge a,base"
 }
 case_unchecked_stays_out() {
@@ -90,6 +94,53 @@ case_unchecked_stays_out() {
     is "main after it failed" "$(at main)" "$before"; is "origin after it failed" "$(at origin/main)" "$before"
     is "log kept" "$(ls "$C/build/merge-failed-bad.log")" "$C/build/merge-failed-bad.log"
     out=$(mg bad); is "it fails again" $? 1; out=$(mg a); is "the next goes without it" "$(subjects origin/main)" "Merge a,base"
+}
+case_passed_branch_goes_at_once() {
+    passed a; out=$(mg a); is "exit" $? 0; is "pushed" "$(subjects origin/main)" "Merge a,base"; is "nothing was built" "$(checks)" ""
+    has "says what to run next" "$out" "$R/scripts/merge-check.sh $(git rev-parse --short=10 main)"
+    passed b; out=$(mg b 'com.x.*' 'y z'); has "with the patterns" "$out" "$(git rev-parse --short=10 main) com.x.\* y\ z"
+    out=$(mg c1); is "one without a run: exit" $? 0; has "is checked first" "$out" "c1 is checked before the push: no run of"
+    is "once" "$(checks)" 1; is "and not again" "$(grep -c 'merge-check.sh' <<< "$out")" 0
+}
+case_passed_without_the_native_build() {
+    git checkout -q -b n main; echo n > lib.rs; git add -A; git commit -qm n; git checkout -q main; passed n
+    out=$(mg n); is "exit" $? 0; has "is checked first" "$out" "passed without --build"; is "built" "$(checks)" 1
+    git checkout -q -b n2 main; echo 2 > lib.rs; git commit -qam n2; git checkout -q main; passed n2 build
+    out=$(mg n2); is "with --build: exit" $? 0; is "with --build: at once" "$(checks)" 1
+}
+case_passed_does_not_wait_for_a_check() {
+    export STUB_SLEEP=3; passed b; mg a > out-a & local p=$!; until_checking; out=$(mg b); is "exit" $? 0
+    is "in before the one being checked" "$(subjects origin/main)" "Merge b,base"; wait $p; is "the other: exit" $? 0
+    is "then the other" "$(subjects origin/main)" "Merge a,Merge b,base"
+}
+case_check_after() {
+    local a b; passed a; passed b; mg a > /dev/null; a=$(at main); mg b > /dev/null; b=$(at main)
+    out=$(mc "$a"); is "exit" $? 0; has "the newest merge speaks for it" "$out" "${b:0:10} on main builds and passes"; is "one build" "$(checks)" 1
+    out=$(mc "$b"); is "the next: exit" $? 0; is "the next: no build" "$(checks)" 1
+    out=$(mc "$a" 'com.x.*'); is "patterns of its own: a build" "$(checks)" 2
+    out=$(mc nowhere); is "no such commit" $? 64; out=$(mc); is "no commit" $? 64
+}
+case_check_after_finds_who_broke_it() {
+    local a one b two; git checkout -q -b bad2 main; echo x > bad2; git add -A; git commit -qm bad2; git checkout -q main
+    for b in a bad b bad2; do passed $b; done
+    mg a > /dev/null; a=$(at main); mg bad > /dev/null; one=$(at main); mg b > /dev/null; b=$(at main); mg bad2 > /dev/null; two=$(at main)
+    out=$(mc "$a"); is "before it: exit" $? 0; has "before it: says so" "$out" "${a:0:10} is fine. A later merge"
+    out=$(mc "$one"); is "it: exit" $? 1; has "it: says so" "$out" "${one:0:10} is pushed and BROKE this on main:"; has "it: names it" "$out" "FAILED bad"
+    out=$(mc "$b"); is "after it: exit" $? 0; has "after it: says so" "$out" "${b:0:10} broke nothing. This failed on main before it:"
+    out=$(mc "$two"); is "a second one: exit" $? 1; is "a second one: names its own first" "$(sed -n 2,3p <<< "$out" | grep -c .)" 2
+    has "a second one: its own" "$(sed -n 2p <<< "$out")" "FAILED bad2"; is "every commit built once" "$(checks)" 4
+    git checkout -q -b repair main; git rm -q bad bad2; git commit -qm repair; git checkout -q main; out=$(mg repair); is "the repair: exit" $? 0
+    out=$(mc "$one"); is "after the repair: exit" $? 0; has "after the repair: says so" "$out" "which holds it, builds and passes"
+}
+case_record_of_a_passed_run() {
+    cp "$SCRIPTS/contract-tests.sh" scripts/real.sh; echo > scripts/check-translations.py; echo > scripts/check-docs.py
+    mkdir -p app/src/test/java/x; echo '@Test src/main/' > app/src/test/java/x/XTest.java; git add -A; git commit -qm more
+    local record=.git/contract-passed
+    echo new > new; out=$(scripts/real.sh); is "exit" $? 0; git add -A; git commit -qm new; is "before the commit" "$(cat "$record/$(git rev-parse 'HEAD^{tree}')")" tests
+    is "the index is left alone" "$(git status --porcelain)" ""
+    out=$(scripts/real.sh --build); out=$(scripts/real.sh); is "with the app, and that stays" "$(cat "$record/$(git rev-parse 'HEAD^{tree}')")" build
+    echo 'import sys; sys.exit(1)' > scripts/check-docs.py; out=$(scripts/real.sh); is "one that fails: exit" $? 1; is "one that fails: none" "$(ls "$record" | wc -l)" 1
+    echo 'open("made", "w")' > scripts/check-docs.py; out=$(scripts/real.sh); is "files that changed meanwhile: none" "$(ls "$record" | wc -l)" 1
 }
 case_conflict() {
     git config rerere.enabled true; git config rerere.autoupdate true
@@ -130,8 +181,8 @@ case_diverged() {
     has "says so" "$out" "have diverged"; is "nothing merged" "$(at main)" "$before"
 }
 case_commit_here_during_checks() {
-    export STUB_SLEEP=1; mg a > out-a & local p=$!; until_checking; git commit -q --allow-empty -m mine; wait $p; is "exit" $? 1
-    is "the commit stays" "$(subjects main)" "mine,base"; is "origin untouched" "$(subjects origin/main)" base
+    export STUB_SLEEP=1; mg a > out-a & local p=$!; until_checking; git commit -q --allow-empty -m mine; wait $p; is "exit" $? 0
+    is "the merge goes on top of it" "$(subjects main)" "Merge a,mine,base"; has "and is to be checked again" "$(cat out-a)" "scripts/merge-check.sh $(git rev-parse --short=10 main)"
 }
 case_push_refused() {
     printf '#!/bin/sh\nexit 1\n' > "$R.git/hooks/pre-receive"; chmod +x "$R.git/hooks/pre-receive"
