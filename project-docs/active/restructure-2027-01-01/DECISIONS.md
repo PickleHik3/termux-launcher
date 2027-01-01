@@ -1,0 +1,45 @@
+# Decisions
+
+Newest last. An entry is never edited or removed; a later entry overrules it and says so.
+
+**2027-01-01 · The plan is accepted**, with these choices made by the developer:
+
+- Only two editions are released from now on: `com.termux` and `io.trmx.tl`. No work goes into Nix or VAJ.
+  Their code is deleted in step 1.6 and nothing is kept for taking over from them. Their remote
+  branches are left as they are.
+- `v2-redesign` is the one branch both editions ship from.
+- Other work continues beside the restructure.
+- The work is done by agents the developer starts, each in a session of its own; `PROTOCOL.md` is how
+  they hand over to each other.
+
+**2027-01-01 · Changes after reading #564** (this plan stands where the two differ):
+
+- #564 parts 1 to 9 stay in the ticket. Its part 10 is this plan: the counts that may only go down
+  (0.2), the shared questions (2.5), the Gradle modules (2.6, 4, 6) and the decision records (0.4).
+- v2.0 ships first, as #564 decided on 1 January. Phase 0 may start now; phases 1 to 7 wait for the
+  `v2.0.0` tag. Editions moved to flavors just before a release would put the release at risk for
+  nothing a user gets.
+- No committed instructions for agents: the root `AGENTS.md` and the per-module ones are out of the
+  plan. They were removed on purpose on 29 December (3e258cfe2f) and #564 rules out more.
+- The line cap on `TermuxActivity` already exists (`TermuxActivityOnlyShrinksTest`). The plan's own cap
+  is dropped; #564's structure counts are held instead, and phase 5 is measured by them.
+- A host leaves the activity after #564 has given the fact it relays an owner, or with its fields
+  untouched, so that copies are not moved to a new place and kept.
+- Nothing is split for its length alone: splitting `TilingDesktopTest` is out.
+- The source-rule tests stay and learn the module roots; the plan had most of them deleted.
+- The baseline is #564's (dac047d874, the test phone), taken again at the start of phase 1.
+- Edits in one branch stay under 250 lines, from #564's review figures.
+
+**2027-01-01 · A new `AGENTS.md`, one file.** Asked for by the developer. The old one and
+`docs/agents/` (about 1,800 lines together) went on 29 December because they made the work
+complicated and slow. The new one is about 50 lines: what is different here, the commands, what to ask
+first, and a pointer to this folder. This overrules "No committed instructions for agents" above.
+Per-module instruction files stay out. When it grows past a page, cut it rather than add a second file.
+
+**2027-01-01 · One base branch, `restructure`.** Asked for by the developer. Everything branches from
+it and merges into it; step branches are `rs/<step>-…` (git cannot hold `restructure/…` beside a branch
+named `restructure`). Because v2.0 ships from `v2-redesign` untouched, no phase waits for the tag any
+more: this overrules "phases 1 to 7 wait for the `v2.0.0` tag" above. What waits for the tag is the
+one merge of `restructure` into `v2-redesign`. The price is drift: `v2-redesign` is merged into
+`restructure` at least every second day. Step 1.1 changes with it: `trmx-edition` is merged into
+`restructure` instead of the other way round, so the release branches are left alone.

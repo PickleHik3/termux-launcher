@@ -1,0 +1,146 @@
+# Status
+
+A box is ticked by the last commit of its step, so a ticked box on `restructure` is a merged step.
+Under a ticked box stands its evidence line (`PROTOCOL.md`). A step with a branch `rs/<step>-…`
+is taken. `./status.sh` prints the counts and the branches; where it and this file differ, it is right.
+
+## Phase 0: guards and baselines
+
+- [ ] 0.1 Boundary check in the gate, scanning every module root · needs none
+- [ ] 0.2 #564's structure counts committed and held · needs none
+- [ ] 0.3 Check that a move commit is a pure move · needs none
+- [ ] 0.4 ADRs renumbered and corrected · needs none
+- [ ] 0.5 `scripts/` grouped, with stubs · needs none
+
+## Phase 1: two editions, one branch
+
+- [ ] 1.0 Baseline taken again on the starting commit, by someone not restructuring · needs 0.2
+- [ ] 1.1 `trmx-edition` merged into `restructure` · needs 0.1
+- [ ] 1.2 Flavors `termux` and `trmx` · needs 1.1
+- [ ] 1.3 Trmx-only files in `app/src/trmx/` · needs 1.2
+- [ ] 1.4 Package name from a per-flavor constant; literals audited · needs 1.2
+- [ ] 1.5 The emulator's four differing files on trunk · needs 1.1
+- [ ] 1.6 Nix and VAJ deleted; `AppEdition` reads `BuildConfig` · needs 1.2
+- [ ] 1.7 CI and release scripts build both from one commit · needs 1.3, 1.4, 1.5, 1.6
+- [ ] 1.8 Both APKs compared with the branch-built ones; upgrade checked on the test phone · needs 1.7
+
+## Phase 2: sink the hubs
+
+- [ ] 2.1 `ReducedMotion`, `AnimationSpeed`, `Spring`, `AppEdition` to `core:platform` · needs 0.1, 0.3, 1.6
+- [ ] 2.2 `notice/` to `core:notice` · needs 0.1, 0.3
+- [ ] 2.3 `PaneKind`, `UseAs`, `WindowStateMark`, `X11Apps`, the dock's model to `core:model` · needs 0.1, 0.3
+- [ ] 2.4 `LauncherToolRegistry` as a registry in `core` · needs 0.1, 0.3
+- [ ] 2.5 Shared host questions as a few interfaces · needs 0.2, 2.1
+- [ ] 2.6 `core:platform`, `core:model`, `core:notice` as Gradle modules · needs 1.8, 2.1, 2.2, 2.3, 2.4
+
+## Phase 3: settings
+
+- [ ] 3.1 Features register their settings; `core:settings` knows no feature · needs 2.6
+- [ ] 3.2 Preferences class and keys split by owner; backup test · needs 3.1
+- [ ] 3.3 SharedPreferences only through a store · needs 3.2
+
+## Phase 4: services and ui
+
+- [ ] 4.1 `service:install` · needs 2.6
+- [ ] 4.2 `service:privileged` · needs 4.1
+- [ ] 4.3 `service:ai` · needs 2.6
+- [ ] 4.4 `ui:look` · needs 3.1
+- [ ] 4.5 `service:apps` · needs 4.3
+- [ ] 4.6 `ui:glass` · needs 4.4
+
+## Phase 5: the activity becomes wiring
+
+- [ ] 5.1 Nested classes to `shell/`, one box each below · needs 0.2, 0.3
+  - [ ] 5.1 `SettingsRefreshHost`
+  - [ ] 5.1 `WallpaperPhotoTrip`
+  - [ ] 5.1 `WallpaperPanHost`
+  - [ ] 5.1 `GroundGlass`
+  - [ ] 5.1 `GroundHost`
+  - [ ] 5.1 `AiPagePlaceHost`
+  - [ ] 5.1 `GeometryHost`
+  - [ ] 5.1 `AzEngineHost`
+  - [ ] 5.1 `DepthEffectsHost`
+  - [ ] 5.1 `EditModeHost`
+  - [ ] 5.1 `SurfaceLongPressHost`
+  - [ ] 5.1 `SurfaceKeyboard`
+  - [ ] 5.1 `FloatingKeyboardActivityHost`
+  - [ ] 5.1 `InAppKeyboardActivityHost`
+  - [ ] 5.1 `KeyThingsHost`
+  - [ ] 5.1 `AssistantRideBar`
+  - [ ] 5.1 `CommandPaletteActivityHost`
+  - [ ] 5.1 `TerminalSheetHost`
+  - [ ] 5.1 `AppDrawerHost`
+  - [ ] 5.1 `TerminalFindHost`
+  - [ ] 5.1 `TerminalRenameHost`
+  - [ ] 5.1 `VoiceCardEditHost`
+  - [ ] 5.1 `WallpaperCardHost`
+  - [ ] 5.1 `PickerSurfaceHost`
+  - [ ] 5.1 `SheetsControllerHost`
+  - [ ] 5.1 `KeyboardMover`
+  - [ ] 5.1 `PageSlideHost`
+  - [ ] 5.1 `HomePagesKeyboardHost`
+  - [ ] 5.1 `RestRoomHost`
+  - [ ] 5.1 `DisplayServerHost`
+  - [ ] 5.1 `TrmxMarks`
+  - [ ] 5.1 `DesktopShells`
+  - [ ] 5.1 `DesktopShell`
+  - [ ] 5.1 `SwitcherHost`
+  - [ ] 5.1 `QuickReplyHost`
+  - [ ] 5.1 `AzRailHost`
+  - [ ] 5.1 `StackOverviewHost`
+  - [ ] 5.1 `AddSheetHost`
+  - [ ] 5.1 `TerminalWidgetHost`
+  - [ ] 5.1 `PagesHost`
+  - [ ] 5.1 `KeptHomePage`
+  - [ ] 5.1 `ControlBarLayoutHost`
+  - [ ] 5.1 `ControlBarReadingHost`
+  - [ ] 5.1 `TrmxHintCardHost`
+  - [ ] 5.1 `PalettePlaceHost`
+  - [ ] 5.1 `FrequentAppsHost`
+  - [ ] 5.1 `ControlBarHost`
+  - [ ] 5.1 `TilingHost`
+  - [ ] 5.1 `SavedLinuxAppsHost`
+  - [ ] 5.1 `PaneHost`
+  - [ ] 5.1 `ActivityTerminalHost`
+  - [ ] 5.1 `TrmxPrefixSearchHost`
+  - [ ] 5.1 `PackageChangeReceiver`
+  - [ ] 5.1 `TermuxActivityBroadcastReceiver`
+  - [ ] 5.1 `LayoutNeutralDrawable`
+  - [ ] 5.1 `MotionPlaces`
+- [ ] 5.2 `ShellScope`; no host holds the activity · needs 5.1
+- [ ] 5.3 Nothing outside `shell/` names the activity · needs 5.2
+- [ ] 5.4 Only lifecycle, intents and result launchers are left · needs 5.3
+
+## Phase 6: features, then surfaces
+
+- [ ] 6.1 `voice` · needs 4.3
+- [ ] 6.2 `keyboard` · needs 4.6
+- [ ] 6.3 `linux` · needs 4.1, 4.6
+- [ ] 6.4 `wallpaper` · needs 4.6
+- [ ] 6.5 `home` · needs 4.5, 4.6
+- [ ] 6.6 `drawer` · needs 4.5, 4.6
+- [ ] 6.7 `desktop` · needs 4.6
+- [ ] 6.8 `terminal` · needs 6.2, 6.7
+- [ ] 6.9 `assistant` · needs 4.3, 6.8
+- [ ] 6.10 `widgets` · needs 6.5
+- [ ] 6.11 `dock` · needs 6.7, 6.10
+- [ ] 6.12a `help` · needs 6.11
+- [ ] 6.12b `launcherctl` · needs 6.11
+- [ ] 6.12c `setup` · needs 6.11
+- [ ] 6.12d `editmode` · needs 6.11
+- [ ] 6.12e `settings-ui`: pages into their features · needs 6.11
+
+## Phase 7: tests, resources, docs
+
+- [ ] 7.1 Tests picked by module · needs 6.12e
+- [ ] 7.2 Tests that need no Android leave Robolectric · needs 2.6
+- [ ] 7.3 Source-rule tests learn the module roots · needs 2.6
+- [ ] 7.4 Strings split by module · needs 6.12e
+- [ ] 7.5 Docs' paths fixed; `project-docs/` into `docs/` · needs 6.12e
+- [ ] 7.6 Baseline repeated and compared, by someone not restructuring · needs 7.1, 7.2, 7.4
+
+## Audit log
+
+Date · commit · what was checked · what was found. Newest last.
+
+None yet.

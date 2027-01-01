@@ -1,0 +1,131 @@
+# Working on the restructure
+
+For any agent, in any session. Nobody who wrote this will be there to ask: what you need is in this
+folder and in the tree. The developer starts each agent and is the only one who changes a decision.
+
+## The files
+
+| | |
+|---|---|
+| [`plan.md`](plan.md) | What is done, in which order, with each step's "done when". Changed only through `DECISIONS.md`. |
+| [`STATUS.md`](STATUS.md) | One box per step. A box is ticked when that step is on `restructure`. |
+| [`DECISIONS.md`](DECISIONS.md) | Every decision and every change to the plan, dated, newest last. Nothing is removed from it. |
+| `notes/<step>.md` | A step that is open: what is done, what is next, what was not as expected. Deleted by the commit that ticks the box. |
+| `./status.sh` | Prints what the tree says: the counts, the boxes, the branches under way. |
+| `boundaries.py` | Counts references that break the module layering. |
+
+`STATUS.md` says what was claimed; `status.sh` says what is true. When they differ, the tree is right
+and the difference is a finding.
+
+## The base branch
+
+All of this work branches from `restructure` and merges into it, never into `v2-redesign` directly.
+`restructure` is checked out in `../wt-restructure`; nobody edits there, it only receives merges.
+
+- `v2-redesign` is merged into `restructure` at least every second day, and always before a step that
+  moves files starts, by the agent about to start that step. Git follows the moved files; a conflict
+  is resolved towards `v2-redesign`'s behaviour in the file's new place, and reviewed like any branch.
+- Nothing flows the other way until the developer says so. `restructure` reaches `v2-redesign` in one
+  reviewed merge, after `v2.0.0` is tagged and after an audit and the full suite on its head.
+- CI does not run the full suite on `restructure` by itself. Run `scripts/full-suite.sh` in
+  `../wt-restructure`, in the background, when a phase ends and whenever an audit asks.
+
+## Every session starts the same way
+
+1. `git fetch`, then `project-docs/active/restructure-2027-01-01/status.sh` in `../wt-restructure`.
+2. Read `plan.md`'s rules and the last ten entries of `DECISIONS.md`.
+3. Do what you were started for: work a step, review a branch, or audit.
+
+## Working a step
+
+1. **Pick.** The developer names the step, or take the first unticked box whose "needs" are all ticked
+   and that has no branch.
+2. **Claim.** Make the branch `rs/<step>-<two-or-three-words>` from `restructure` in its own worktree
+   (`git worktree add -b rs/<step>-<words> ../wt-rs-<step> restructure`), and commit
+   `notes/<step>.md` as its first commit. The branch is the claim: a step with a branch is taken. A
+   branch with no commit for three days may be taken over by continuing it, not by starting again.
+3. **Size.** A step larger than one branch is divided first: add the sub-boxes to `STATUS.md` in a
+   branch of their own, then work them one at a time.
+4. **Before changing code**, search the history of the files you will touch for regressions and
+   slowdowns (`git log -i --grep='regress\|revert\|perf' -- <paths>`) and write them into the note as
+   things that must not come back.
+5. **Work** under the plan's rules. Run `boundaries.py` again before starting a row of phases 4 to 6:
+   earlier steps have changed its figures.
+6. **Keep the note current** with every commit. If your session ends without warning, the note and the
+   commits are all the next agent has.
+7. **Finish.** The last commit ticks the box in `STATUS.md` with the evidence line, lowers the counts
+   files, and deletes the note. Every commit of the step carries the trailer `Restructure: <step>`.
+8. **Hand over.** Review, merge and push follow the rules your harness already has for this repository
+   (`scripts/merge-gated.sh`, run in `../wt-restructure` so that it merges into `restructure`, with the
+   review stamp it asks for; or "commit and stop" where the harness says so). This protocol adds one thing: the reviewer is not the agent that did the work.
+
+The evidence line says what was run and what it showed, so that another agent can run it again:
+
+```
+- [x] 2.1 ReducedMotion, AnimationSpeed, Spring, AppEdition to core:platform · needs 0.1
+      done: a1b2c3d4e5 · boundaries 1733 to 1733 (already assumed) · contract-tests pass · touched-tests 412 pass · assembleDebug
+```
+
+What was not checked is said on the same line ("not on a device").
+
+## Stop and ask the developer
+
+Write the question into the note, commit it, and stop, when:
+
+- a step cannot meet its "done when" as written, or meeting it needs a change a user would notice;
+- a stored or public name would have to change (rule 3);
+- a count would have to go up, even for a while on trunk;
+- the plan is wrong about the code. Say what you found; do not work around it.
+
+The answer goes into `DECISIONS.md` by whoever receives it, before work goes on.
+
+## Reviewing a branch
+
+Besides the project's own review:
+
+- Each move commit is a pure move (step 0.3's check once it exists; before that, `git show -M --stat`
+  and read what is not a rename).
+- Edits, move commits not counted, are under 250 changed lines.
+- No count went up; the ones that fell are lowered in the counts files.
+- The evidence line is true: run what it names.
+- The step's "done when" is met as written, not nearly.
+
+## Auditing
+
+Started by the developer from time to time, and always before a phase is called finished. The auditor
+has done none of the work it looks at.
+
+1. Run `status.sh`. Every difference between it and `STATUS.md` is a finding.
+2. Take three ticked boxes, the newest and two by chance, and check each "done when" again from the tree.
+3. `git log restructure --grep='^Restructure:'` since the last audit: every commit belongs to a step, and no step
+   was worked by two branches.
+4. Branches named `rs/*` with no commit for three days: name them.
+5. How far `restructure` is behind `v2-redesign` (`status.sh` prints it): more than two days is a finding.
+   For a finished phase: the counts against the figures the plan gave, the full suite on the head, and
+   on the test phone the comparison the phase asks for.
+6. Add an entry to the audit log at the foot of `STATUS.md`: date, commit, what was checked, what was
+   found. Findings that need a decision go to the developer, not into a fix of your own.
+
+## Measuring
+
+- Whoever did the work does not take the baseline or judge the comparison (steps 1.0, 1.8, 7.6).
+- Speed is measured on the test phone, the way #564 did it: builds taking turns, 30 cold starts,
+  3 rounds of 20 movements. A figure from an emulator or the desktop is labelled as one.
+- The developer's own phone is not used for this work.
+
+## Starting an agent
+
+```
+Work the restructure of this repository. Read project-docs/active/restructure-2027-01-01/PROTOCOL.md
+and follow "Working a step" for step <N | the next free one>.
+```
+
+```
+Review branch rs/<...>, which merges into restructure. Read project-docs/active/restructure-2027-01-01/PROTOCOL.md and
+follow "Reviewing a branch" besides the usual review.
+```
+
+```
+Audit the restructure. Read project-docs/active/restructure-2027-01-01/PROTOCOL.md and follow
+"Auditing". Change no code.
+```
