@@ -78,9 +78,10 @@ public final class WidgetProviderReconcilePolicy {
         return providerChanged ? Decision.REFRESH_AFTER_UPDATE : Decision.KEEP;
     }
 
+    /** @param answerOwed Android's question or the widget's setup is open, and its answer will still come. */
     @NonNull
     public static Decision forPending(@NonNull WidgetAddTransaction pending,
-                                      boolean boundAndMatching, long nowMillis) {
+                                      boolean boundAndMatching, boolean answerOwed, long nowMillis) {
         if (pending.stage == WidgetAddTransaction.Stage.COMMITTING) {
             return boundAndMatching ? Decision.RESUME_ACTIVE_COMMIT
                 : Decision.EXPIRE_PENDING_AND_DELETE_ID;
@@ -88,6 +89,7 @@ public final class WidgetProviderReconcilePolicy {
         if (nowMillis - pending.startedAtMillis >= PENDING_MAX_AGE_MS) {
             return Decision.EXPIRE_PENDING_AND_DELETE_ID;
         }
+        if (answerOwed) return Decision.RETAIN_PENDING;
         if (!boundAndMatching && (pending.stage == WidgetAddTransaction.Stage.ALLOCATED
             || pending.stage == WidgetAddTransaction.Stage.WAITING_FOR_BIND_CONSENT)) {
             return Decision.EXPIRE_PENDING_AND_DELETE_ID;

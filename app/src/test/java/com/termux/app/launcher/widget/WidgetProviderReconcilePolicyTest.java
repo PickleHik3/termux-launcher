@@ -35,11 +35,15 @@ public class WidgetProviderReconcilePolicyTest {
             new ComponentName("pkg", "Provider"), 0,
             WidgetAddTransaction.Stage.WAITING_FOR_BIND_CONSENT, new Bundle(), 100);
         assertEquals(WidgetProviderReconcilePolicy.Decision.EXPIRE_PENDING_AND_DELETE_ID,
-            WidgetProviderReconcilePolicy.forPending(pending, false, 200));
+            WidgetProviderReconcilePolicy.forPending(pending, false, false, 200));
+        assertEquals("Android still asks", WidgetProviderReconcilePolicy.Decision.RETAIN_PENDING,
+            WidgetProviderReconcilePolicy.forPending(pending, false, true, 200));
+        assertEquals("the yes is on its way", WidgetProviderReconcilePolicy.Decision.RETAIN_PENDING,
+            WidgetProviderReconcilePolicy.forPending(pending, true, true, 200));
         assertEquals(WidgetProviderReconcilePolicy.Decision.RESUME_CONFIGURATION,
-            WidgetProviderReconcilePolicy.forPending(pending, true, 200));
+            WidgetProviderReconcilePolicy.forPending(pending, true, false, 200));
         assertEquals(WidgetProviderReconcilePolicy.Decision.EXPIRE_PENDING_AND_DELETE_ID,
-            WidgetProviderReconcilePolicy.forPending(pending, false,
+            WidgetProviderReconcilePolicy.forPending(pending, false, true,
                 100 + WidgetProviderReconcilePolicy.PENDING_MAX_AGE_MS));
     }
 
@@ -48,9 +52,9 @@ public class WidgetProviderReconcilePolicyTest {
             new ComponentName("pkg", "Provider"), 0,
             WidgetAddTransaction.Stage.COMMITTING, new Bundle(), 100);
         assertEquals(WidgetProviderReconcilePolicy.Decision.RESUME_ACTIVE_COMMIT,
-            WidgetProviderReconcilePolicy.forPending(committing, true, 101));
+            WidgetProviderReconcilePolicy.forPending(committing, true, false, 101));
         assertEquals(WidgetProviderReconcilePolicy.Decision.EXPIRE_PENDING_AND_DELETE_ID,
-            WidgetProviderReconcilePolicy.forPending(committing, false, 101));
+            WidgetProviderReconcilePolicy.forPending(committing, false, false, 101));
     }
 
     @Test public void ownedProviderMissingTombstoneRetriesPerIdDeletion() {

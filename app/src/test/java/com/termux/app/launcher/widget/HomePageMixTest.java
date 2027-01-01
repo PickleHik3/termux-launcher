@@ -227,6 +227,25 @@ public class HomePageMixTest {
         assertEquals(PageKind.HOME, world.wall.currentPage());
     }
 
+    /** An app goes from the phone while a finger holds an icon over the page that drag made: the page waits for the icon. */
+    @Test
+    public void thePageADragMadeStaysWhileAnotherAppGoes() {
+        World world = on(3, 2);
+        world.editAndHold(world.repository.recordsOnPage(1).get(0).appWidgetId);
+        world.turnRight();
+        world.turnRight();
+        assertEquals("the drag made a page", 4, world.count());
+        int made = world.home.homePageId();
+        world.uninstalled("com.app0");
+        world.idle();
+        assertTrue("its page is there", world.repository.pageIds().contains(made));
+        assertEquals("the finger is over it still", made, world.home.homePageId());
+        world.release(false);
+        world.idle();
+        stands(world, made, "an app gone during a drag");
+        assertEquals("the icon is on it", 1, world.repository.recordsOnPage(world.home.homePageIndex()).size());
+    }
+
     /** The page goes in the middle of the drop: were the wall still on it, it would turn and draw Home there and then. */
     @Test
     public void aDropOverThePageItMadeSettlesOnItsOwnPage() {

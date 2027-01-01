@@ -19,6 +19,8 @@ import android.os.UserManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.savedstate.SavedStateRegistry;
+import androidx.savedstate.SavedStateRegistryOwner;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -58,6 +60,12 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
 
     public interface Listener {
         void onWidgetRepositoryChanged(@NonNull AddResult result);
+
+        /**
+         * Another app's screen Home was waiting on is done: how the add ended, or READY for a placed
+         * widget's own settings. After {@link #onWidgetRepositoryChanged}.
+         */
+        default void onAnswered(@NonNull AddResult result) { }
     }
 
     /** Injectable platform boundary used by deterministic lifecycle and cleanup tests. */
@@ -93,6 +101,15 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     private boolean hostViewsNight;
     private boolean listening;
     @Nullable private Listener listener;
+    /**
+     * The add an answer is owed for, by its token: Android asks about it, or its widget's setup is open. Kept with
+     * the window's saved state, since the answer goes the same way: to the window rebuilt in this one's place, and
+     * nowhere once this one is finished.
+     */
+    @Nullable private String owed;
+    private static final String OWED = "widget-add-owed";
+    /** A placed widget's own settings are open. */
+    private boolean settingsOpen;
 
     public LauncherWidgetHostController(@NonNull Activity activity) {
         this(activity, LauncherWidgetRepository.create(activity), null);
@@ -114,6 +131,25 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         }
         capability = supported ? Capability.AVAILABLE : Capability.UNSUPPORTED;
         hostViewsNight = NightMode.isNight(activity);
+        if (activity instanceof SavedStateRegistryOwner) {
+            SavedStateRegistry kept = ((SavedStateRegistryOwner) activity).getSavedStateRegistry();
+            Bundle before = kept.consumeRestoredStateForKey(OWED);
+            if (before != null) owed = before.getString(OWED);
+            kept.registerSavedStateProvider(OWED, () -> {
+                Bundle out = new Bundle();
+                out.putString(OWED, owed);
+                return out;
+            });
+        }
+    }
+
+    /** Whether another app's screen is open for a widget, on its way or placed, and its answer is still to come. */
+    public boolean awaitsAnswer() {
+        return settingsOpen || owes(repository.pending());
+    }
+
+    private boolean owes(@Nullable WidgetAddTransaction add) {
+        return add != null && add.token.equals(owed);
     }
 
     /**
@@ -193,6 +229,12 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
 
     private void notifyChanged(@NonNull AddResult result) {
         if (listener != null) listener.onWidgetRepositoryChanged(result);
+    }
+
+    /** What was owed has come: {@code result} says how it ended; STARTED when the widget's setup opens next. */
+    private void answered(@NonNull AddResult result) {
+        notifyChanged(result);
+        if (result != AddResult.STARTED && listener != null) listener.onAnswered(result);
     }
 
     /**
@@ -328,24 +370,21 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         WidgetGridPlacementPolicy.Result placement = WidgetGridPlacementPolicy.findPlacement(
             repository.gridDefinition(), repository.recordsOnPage(0), 1, 1);
         if (placement.outcome != WidgetGridPlacementPolicy.Outcome.PLACED) return AddResult.NO_SPACE;
-        return beginAdd(selected, placement.rect, 0, repository.revision(), initialOptions, null);
+        return beginAdd(selected, placement.rect, 0, repository.revision(), initialOptions);
     }
 
     @NonNull
     public AddResult beginAdd(@NonNull AppWidgetProviderInfo selected,
                               @NonNull WidgetCellRect reservedCell, long expectedGridRevision,
-                              @Nullable Bundle initialOptions, @Nullable String originToken) {
-        return beginAdd(selected, reservedCell, 0, expectedGridRevision, initialOptions,
-            originToken);
+                              @Nullable Bundle initialOptions) {
+        return beginAdd(selected, reservedCell, 0, expectedGridRevision, initialOptions);
     }
 
     @NonNull
     public AddResult beginAdd(@NonNull AppWidgetProviderInfo selected,
                               @NonNull WidgetCellRect reservedCell, int page,
-                              long expectedGridRevision, @Nullable Bundle initialOptions,
-                              @Nullable String originToken) {
-        return beginAdd(selected, reservedCell, page, expectedGridRevision, initialOptions,
-            originToken, 0);
+                              long expectedGridRevision, @Nullable Bundle initialOptions) {
+        return beginAdd(selected, reservedCell, page, expectedGridRevision, initialOptions, 0);
     }
 
     /**
@@ -356,8 +395,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     @NonNull
     public AddResult beginAdd(@NonNull AppWidgetProviderInfo selected,
                               @NonNull WidgetCellRect reservedCell, int page,
-                              long expectedGridRevision, @Nullable Bundle initialOptions,
-                              @Nullable String originToken, int replacesId) {
+                              long expectedGridRevision, @Nullable Bundle initialOptions, int replacesId) {
         if (capability == Capability.UNSUPPORTED) return AddResult.UNSUPPORTED;
         if (repository.pending() != null) return AddResult.BUSY;
         if (!repository.canReserve(expectedGridRevision, reservedCell, page, replacesId)) {
@@ -380,7 +418,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         }
         WidgetAddTransaction transaction = new WidgetAddTransaction(UUID.randomUUID().toString(),
             id, provider, profileSerial, WidgetAddTransaction.Stage.ALLOCATED, reservedCell, page,
-            expectedGridRevision, originToken, options, System.currentTimeMillis(), replacesId);
+            expectedGridRevision, options, System.currentTimeMillis(), replacesId);
         if (!repository.reservePending(expectedGridRevision, transaction)) {
             deleteUnpersistedAllocation(id);
             return repository.canReserve(expectedGridRevision, reservedCell, page, replacesId)
@@ -399,6 +437,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, profile)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, options);
             platform.launchBindConsent(consent, REQUEST_BIND_APPWIDGET);
+            owed = transaction.token;
             return AddResult.STARTED;
         } catch (ActivityNotFoundException | SecurityException exception) {
             return abandon(transaction, AddResult.FAILED);
@@ -443,6 +482,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         try {
             platform.launchConfiguration(appWidgetId, REQUEST_RECONFIGURE_APPWIDGET,
                 record.sizeOptions());
+            settingsOpen = true;
             return AddResult.STARTED;
         } catch (ActivityNotFoundException | SecurityException exception) {
             return AddResult.CONFIGURATION_UNAVAILABLE;
@@ -457,7 +497,8 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             // The provider rewrote its own state, not ours. Either way the widget stays, so this
             // reports the flow finished well: the pane re-renders and brings its surface back,
             // and nothing here can delete an ID.
-            notifyChanged(AddResult.READY);
+            settingsOpen = false;
+            answered(AddResult.READY);
             return true;
         }
         if (requestCode != REQUEST_BIND_APPWIDGET && requestCode != REQUEST_CONFIGURE_APPWIDGET) {
@@ -485,17 +526,17 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         if (decision.deleteId) {
             AddResult result = abandon(pending, decision.outcome == WidgetBindFlowPolicy.Outcome.DECLINED
                 ? AddResult.DECLINED : AddResult.FAILED);
-            notifyChanged(result);
+            answered(result);
             return true;
         }
         WidgetAddTransaction next = pending.withStage(decision.nextStage);
         if (!repository.setPending(next)) {
-            notifyChanged(abandon(pending, AddResult.STORAGE_FAILURE));
+            answered(abandon(pending, AddResult.STORAGE_FAILURE));
             return true;
         }
         AddResult result = requestCode == REQUEST_BIND_APPWIDGET
             ? continueAfterBound(next) : commitActive(next);
-        notifyChanged(result);
+        answered(result);
         return true;
     }
 
@@ -521,6 +562,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         try {
             platform.launchConfiguration(next.appWidgetId, REQUEST_CONFIGURE_APPWIDGET,
                 next.requestedOptions());
+            owed = next.token;
             return AddResult.STARTED;
         } catch (ActivityNotFoundException | SecurityException exception) {
             return abandon(next, AddResult.CONFIGURATION_UNAVAILABLE);
@@ -549,8 +591,14 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
 
     @NonNull
     private AddResult abandon(@NonNull WidgetAddTransaction transaction, @NonNull AddResult result) {
+        AddResult ended = letGo(transaction, result);
         AddObserver observer = addObserver;
         if (observer != null) observer.onAddAbandoned(transaction.appWidgetId);
+        return ended;
+    }
+
+    @NonNull
+    private AddResult letGo(@NonNull WidgetAddTransaction transaction, @NonNull AddResult result) {
         // A replacement's tombstone would sit on the widget it stands in for, which is still there:
         // its reservation is cancelled and its ID put on the releasing set in one save instead, so
         // nothing resumes it as a commit over the widget the user kept.
@@ -949,11 +997,14 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             return;
         }
         WidgetProviderReconcilePolicy.Decision pendingDecision =
-            WidgetProviderReconcilePolicy.forPending(pending, pendingMatches,
+            WidgetProviderReconcilePolicy.forPending(pending, pendingMatches, owes(pending),
                 System.currentTimeMillis());
         if (pendingDecision == WidgetProviderReconcilePolicy.Decision.EXPIRE_PENDING_AND_DELETE_ID) {
-            // A pane waiting on this add (parked over a rebuild) is told how it ended.
-            notifyChanged(abandon(pending, AddResult.FAILED));
+            // Nobody waits for it any more, unless it has been open for a day.
+            boolean waiting = owes(pending);
+            AddResult ended = abandon(pending, AddResult.FAILED);
+            if (waiting) answered(ended);
+            else notifyChanged(ended);
         } else if (pendingDecision == WidgetProviderReconcilePolicy.Decision.RESUME_ACTIVE_COMMIT) {
             notifyChanged(commitActive(pending));
         } else if (pendingDecision == WidgetProviderReconcilePolicy.Decision.RESUME_CONFIGURATION
