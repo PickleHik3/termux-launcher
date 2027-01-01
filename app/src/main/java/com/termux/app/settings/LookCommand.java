@@ -23,8 +23,8 @@ import java.util.Locale;
  * {@code reset} that cleared something, runs the caller's {@code onChanged} once, and the route
  * re-dresses the live chrome from there.
  *
- * <p>The Terminal's Background (opacity, blur and wallpaper dim) keeps its own preferences and
- * never follows Global.</p>
+ * <p>The Terminal's Background is its wallpaper dim: a preference of its own, which never follows
+ * Global. Its opacity and blur went from here on 2027-01-01: the windows' glass wears the Look's.</p>
  *
  * <p>Request: {@code {"op":"get|set|reset","property":"dim","value":"30","element":"background"}};
  * property and element are optional where the CLI makes them so. The chrome wears one look on
@@ -41,6 +41,9 @@ public final class LookCommand {
         "widgets and menus have no look of their own: leave out --element";
     static final String DIM_IS_TERMINALS =
         "dim belongs to the Terminal's Background: use --element background";
+    static final String BACKGROUND_TAKES_DIM =
+        "the Terminal's Background takes dim: its opacity and blur are gone, use launcherctl config set"
+            + " look.windows.opacity or look.windows.blur";
     static final String ELEMENTS = "'element' must be background or status";
     private static final String TERMINAL = "Terminal";
 
@@ -51,12 +54,6 @@ public final class LookCommand {
     @NonNull
     static String gridKey(@NonNull String word) {
         return word.equals("colour") ? "tint_hue" : word.equals("blur") ? "frost" : word;
-    }
-
-    /** The Background setting's key for a property word: {@code frost} is {@code blur}. */
-    @NonNull
-    static String backgroundKey(@NonNull String word) {
-        return word.equals("frost") ? "blur" : word;
     }
 
     /** The cell named by an element, or all glass, in the CLI's words. */
@@ -75,12 +72,8 @@ public final class LookCommand {
         }
     }
 
-    /** The Terminal's Background: its own three numbers, never Global's. */
+    /** The Terminal's Background: its own number, never Global's. */
     public enum Setting {
-        OPACITY("opacity", 0, 100, TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_BG_OPACITY),
-        /** In dp, what a pane can render. */
-        BLUR("blur", 0, TermuxPreferenceConstants.TERMUX_APP.MAX_TERMINAL_BG_BLUR,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_BG_BLUR),
         DIM("dim", 0, 100, TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_WALLPAPER_DIM);
 
         final String key;
@@ -210,21 +203,21 @@ public final class LookCommand {
         return property == LookGrid.Property.OPACITY || property == LookGrid.Property.FROST;
     }
 
-    /** {@code --element background}: the Terminal's own numbers; they never follow Global. */
+    /** {@code --element background}: the Terminal's own number; it never follows Global. */
     @NonNull
     private static JSONObject background(@NonNull TerminalBackground background, @NonNull String op,
                                          @NonNull String propertyName, @NonNull JSONObject request,
                                          @NonNull Runnable onChanged) throws JSONException {
         Setting setting = null;
         if (!propertyName.isEmpty()) {
-            setting = Setting.forKey(backgroundKey(propertyName));
-            if (setting == null) return error("the Terminal's Background takes opacity, blur and dim");
+            setting = Setting.forKey(propertyName);
+            if (setting == null) return error(BACKGROUND_TAKES_DIM);
         }
         switch (op) {
             case "get":
                 if (setting == null) return error("'property' is required");
                 return new JSONObject().put("ok", true).put("property", setting.key)
-                    .put("value", render(setting, background.get(setting))).put("from", TERMINAL);
+                    .put("value", String.valueOf(background.get(setting))).put("from", TERMINAL);
             case "set": {
                 if (setting == null) return error("'property' is required");
                 Integer value = parse(setting,
@@ -233,7 +226,7 @@ public final class LookCommand {
                 background.set(setting, value);
                 onChanged.run();
                 return new JSONObject().put("ok", true).put("property", setting.key)
-                    .put("value", render(setting, background.get(setting))).put("at", TERMINAL);
+                    .put("value", String.valueOf(background.get(setting))).put("at", TERMINAL);
             }
             case "reset": {
                 int changed = 0;
@@ -251,17 +244,9 @@ public final class LookCommand {
         }
     }
 
-    /** A Background number in the words the CLI takes it in. */
-    @NonNull
-    static String render(@NonNull Setting setting, int value) {
-        return setting == Setting.BLUR ? value + "dp" : String.valueOf(value);
-    }
-
     @Nullable
     static Integer parse(@NonNull Setting setting, @NonNull String text) {
-        String digits = setting == Setting.BLUR && text.endsWith("dp")
-            ? text.substring(0, text.length() - 2) : text;
-        Integer number = whole(digits);
+        Integer number = whole(text);
         return number == null ? null : Math.max(setting.min, Math.min(setting.max, number));
     }
 

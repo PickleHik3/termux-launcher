@@ -564,8 +564,8 @@ Usage:
   launcherctl look reset [PROPERTY] [--element background]
 
 Without --element it is Global's: corners, depth, shine, vibrancy or margin. With --element
-background it is the Terminal's Background: opacity, blur (a size in dp) or dim. Values are
-numbers. get says whose the value is; reset puts the shipped one back.
+background it is the Terminal's Background: dim. Values are numbers. get says whose the value
+is; reset puts the shipped one back.
 
 The rest of what edit mode sets is under config: look, look.custom.*, look.corners, look.tint,
 look.film_grain, look.edge_width, and what the Dock (look.control-bar.*), the keyboard

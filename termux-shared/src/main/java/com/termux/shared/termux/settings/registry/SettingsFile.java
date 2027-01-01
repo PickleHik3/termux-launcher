@@ -33,7 +33,8 @@ public final class SettingsFile {
      * look.control-bar.*}, the grain is {@code look.film_grain}), Global's opacity and tint colour
      * (each surface wears its own opacity, the colour is {@code look.tint}), Home's page transition,
      * the Dock's height, the indicators' percentages and the extra keys row. {@code assistant.moods}
-     * went with the Assistant's face, 2026-12-31.
+     * went with the Assistant's face, 2026-12-31; {@code look.background.opacity} and {@code .blur},
+     * which the windows' glass no longer wore, 2027-01-01.
      */
     static final List<String> RETIRED = Collections.unmodifiableList(
         Arrays.asList("text.size", "drawer.most_used_page", "bar.app_rows", "motion.live_windows",
@@ -43,7 +44,7 @@ public final class SettingsFile {
             "look.opacity", "look.colour",
             "motion.page_transition", "bar.reading_detail", "terl.extra_keys",
             "layout.sizes.portrait.dock_height", "layout.sizes.landscape.dock_height",
-            "assistant.moods"));
+            "assistant.moods", "look.background.opacity", "look.background.blur"));
 
     /**
      * Whether {@code id} is one the launcher no longer has: one of {@link #RETIRED}, or a layout

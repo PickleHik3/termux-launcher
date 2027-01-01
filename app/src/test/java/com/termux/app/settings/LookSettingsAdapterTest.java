@@ -185,7 +185,7 @@ public class LookSettingsAdapterTest {
             assertEquals(each.id, before + 1, changed);
             checked++;
         }
-        assertTrue(checked > 8);
+        assertTrue(checked > 6);
     }
 
     @Test
@@ -228,7 +228,9 @@ public class LookSettingsAdapterTest {
         assertNotNull(opacity);
         assertEquals("60", opacity.value);
         assertEquals("0–100", opacity.declaration.allowed());
-        assertNotNull(registry.declaration("look.background.blur"));
+        assertNotNull(registry.declaration("look.background.dim"));
+        for (String wornByNothing : new String[]{"look.background.opacity", "look.background.blur"})
+            assertNull(wornByNothing, registry.declaration(wornByNothing));
     }
 
     @Test
@@ -255,8 +257,8 @@ public class LookSettingsAdapterTest {
         // Global's own value and the Terminal's Background cannot follow
         assertEquals("look.depth has no Global to follow",
             registry.set("look.depth", "follow").refusal().reason);
-        assertEquals("look.background.blur has no Global to follow",
-            registry.set("look.background.blur", "follow").refusal().reason);
+        assertEquals("look.background.dim has no Global to follow",
+            registry.set("look.background.dim", "follow").refusal().reason);
     }
 
     @Test

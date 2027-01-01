@@ -365,7 +365,6 @@ com.termux.app.chrome.scene.GifToVideo.Output.mime
 com.termux.app.chrome.scene.GifToVideo.Output.width
 com.termux.app.chrome.scene.LiveSceneFrame.Frame.new(Bitmap, BitmapShader, int)
 com.termux.app.chrome.scene.LiveSceneFrame.publish(Bitmap, BitmapShader)
-com.termux.app.chrome.scene.LiveSceneFrame.resetRadius()
 com.termux.app.chrome.scene.SceneImageLedger.held()
 com.termux.app.chrome.scene.SceneSoftPool.current()
 com.termux.app.chrome.scene.SceneSource.framed()
@@ -586,7 +585,6 @@ com.termux.app.controlbar.FoldTabRowView.pills()
 com.termux.app.controlbar.FoldTabRowView.setTabs(List, float, float)
 com.termux.app.controlbar.FoldTabs.anchor(int[], int)
 com.termux.app.controlbar.FullScreenHandle.bottomAbovePx(int, float, int)
-com.termux.app.controlbar.KeyboardMove.Run.doneAt(long)
 com.termux.app.controlbar.KeyboardMoveChannel.tick(boolean, float)
 com.termux.app.controlbar.KeyboardPeekView.bandFromPx()
 com.termux.app.controlbar.KeyboardPeekView.footDrawnPx()
@@ -1746,7 +1744,6 @@ com.termux.app.wall.LayeredPhotoLayers.isRest(float[])
 com.termux.app.wall.LayeredPhotoLayers.subjectX
 com.termux.app.wall.LayeredPhotoLayers.subjectY
 com.termux.app.wall.PageCardView.picture()
-com.termux.app.wall.PageRef.of(PageKind)
 com.termux.app.wall.PaneControlsView.Action.drawn(int, Mark)
 com.termux.app.wall.PaneControlsView.Action.drawn(int, Mark, int)
 com.termux.app.wall.PaneControlsView.Action.drawn(int, Mark, int, Description)

@@ -172,8 +172,6 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Global margin | `look.margin` | 0 to 24 | 8 | The gap between the Dock, the top bar, the windows and the screen edge, in dp. |
 | Status bar opacity | `look.status.opacity` | 0 to 100 | 34 | The old status bar's opacity. Nothing on screen wears it. |
 | Status bar blur | `look.status.blur` | 0 to 7 | 2 | The old status bar's blur. Nothing on screen wears it. |
-| Terminal background opacity | `look.background.opacity` | 0 to 100 | 40 | How solid the terminal panes' background is, in percent. |
-| Terminal background blur | `look.background.blur` | 0 to 48 | 8 | How blurred the wallpaper behind the terminal panes is, in dp. |
 | Terminal background wallpaper dim | `look.background.dim` | 0 to 100 | 0 | How much the wallpaper behind the terminal is darkened, in percent. |
 
 ## Layout sizes
