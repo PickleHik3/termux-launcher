@@ -91,6 +91,21 @@ public final class LauncherWidgetRepositoryPageIdsTest {
         assertEquals(2, again.get(16).page);
     }
 
+    /** An old wall that is refused still had its pages made: the count said one page then, and the next save took the rest. */
+    @Test public void aRefusedOldWallLeavesAsManyPagesAsTheWallHas() {
+        WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();
+        Owner owner = new Owner(7);
+        // Two widgets in one cell.
+        storage.value = legacy(3, legacyRecord(15, 2) + "," + legacyRecord(16, 2), "");
+        LauncherWidgetRepository repository = new LauncherWidgetRepository(storage, owner);
+        assertNull("refused", repository.get(15));
+        assertEquals(3, owner.pages.size());
+        assertEquals(owner.pages, repository.pageIds());
+        assertEquals(3, repository.pageCount());
+        assertTrue(repository.putRecord(record(11, 0, 2)));
+        assertEquals("the first save after it takes no page away", 3, owner.pages.size());
+    }
+
     @Test public void aWallKeyedByIdFollowsTheOwnersOrderNotTheOldPositions() {
         WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();
         Owner owner = new Owner(1, 2, 3);
