@@ -257,7 +257,9 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         } else if (shown == DockAssistant.State.FAILED) {
             next = next.at(facts.broke().isEmpty() ? "" : context.getString(AssistantRows.errorTitle(AssistantRows.errorKind(facts.broke()))), false, "", "");
         }
-        next = next.of(facts.asked(), doing.said, doing.sinceMs);
+        // The words and the minutes of another chat do not stand under this one's question.
+        boolean its = !asking || asked.chatId == doing.chatId;
+        next = next.of(facts.asked(), its ? doing.said : "", its ? doing.sinceMs : 0L);
         DockAssistant.Ask ask = asking ? AssistantAskView.forWidget(context, question(asked), stands) : null;
         if (ask != null && (asks == null || asks.message != ask.message || asks.step != ask.step)) asksSince = android.os.SystemClock.uptimeMillis();
         asks = ask;
