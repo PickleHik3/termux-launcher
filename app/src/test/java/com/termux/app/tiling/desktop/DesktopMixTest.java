@@ -29,6 +29,7 @@ import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingDesktopStore;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingPane;
+import com.termux.app.tiling.TilingStack;
 import com.termux.app.wayland.ILinuxWindows;
 import com.termux.app.wayland.ILinuxWindowsCallback;
 import com.termux.app.wayland.LinuxWindowIcons;
@@ -139,6 +140,59 @@ public class DesktopMixTest {
             run.end();
         }
         assertEquals(Collections.emptyList(), red);
+    }
+
+    /**
+     * Other Workspaces close and move: the one in front shows the wallpaper of its own window all the while, and
+     * that window stays on the screen.
+     */
+    @Test public void aWorkspaceStaysAsItWasAsItsNumberChanges() throws Exception {
+        List<String> red = new ArrayList<>();
+        int renumbered = 0;
+        for (int seed = 0; seed < RUNS; seed++) {
+            Run run = new Run(seed);
+            TilingStack stack = run.desktop.stack();
+            List<Float> told = new ArrayList<>();
+            run.desktop.setStackWatcher((position, step, first, last) -> {
+                TilingStack now = run.desktop.stack();
+                if (!now.current().isHome()) told.add(run.desktop.columnAt(now.current().workspaceNumber()));
+            });
+            run.threeWorkspaces();
+            for (int i = 0; i < STEPS; i++) {
+                stack = run.desktop.stack();
+                int number = stack.current().workspaceNumber();
+                long front = stack.current().isHome() ? 0L : stack.workspace(number).uid();
+                float was = front == 0L ? 0f : run.desktop.columnAt(number);
+                long pane = stack.focusedPaneId();
+                View shown = front == 0L || stack.pane(pane) == null || stack.pane(pane).isFloat() ? null : run.view().frameOf(pane);
+                int[] left = {0};
+                View.OnAttachStateChangeListener leaves = new View.OnAttachStateChangeListener() {
+                    @Override public void onViewAttachedToWindow(View v) { }
+                    @Override public void onViewDetachedFromWindow(View v) { left[0]++; }
+                };
+                if (shown != null) shown.addOnAttachStateChangeListener(leaves);
+                told.clear();
+                if (run.random.nextInt(3) == 0) run.closeWorkspace(1 + run.random.nextInt(stack.workspaceCount()));
+                else run.step();
+                stack = run.desktop.stack();
+                int now = stack.current().isHome() ? 0 : stack.current().workspaceNumber();
+                List<Float> atOnce = new ArrayList<>(told);
+                run.settle();
+                if (shown != null) shown.removeOnAttachStateChangeListener(leaves);
+                if (front == 0L || now == 0 || now == number || stack.numberOfUid(front) != now) continue;
+                renumbered++;
+                if (left[0] > 0 && stack.pane(pane) != null && stack.focusedPaneId() == pane && !stack.pane(pane).isFloat())
+                    red.add("\nseed " + seed + ": Workspace " + number + " is " + now + " and its window " + pane
+                        + " left the screen after " + run.done);
+                float rests = run.desktop.columnAt(now);
+                for (float column : atOnce) if (column != was && column != rests)
+                    red.add("\nseed " + seed + ": Workspace " + number + " is " + now + " and shows window " + column
+                        + " between " + was + " and " + rests + " after " + run.done);
+            }
+            run.end();
+        }
+        assertEquals(Collections.emptyList(), red);
+        assertTrue("numbers changed " + renumbered + " times", renumbered >= RUNS / 2);
     }
 
     /** Whatever has the focus, a sideways drag of the screen goes on to the window beside the one in view. */
@@ -370,6 +424,32 @@ public class DesktopMixTest {
                     if (c == TilingInput.Command.CLOSE) c = TilingInput.Command.LEFT;
                     run(c);
                 }
+            }
+        }
+
+        /** Three Workspaces with one to three windows more than they had, the last in front. */
+        void threeWorkspaces() {
+            desktop.goTo(Place.workspace(1));
+            for (int w = 1; w <= 3; w++) {
+                for (int k = random.nextInt(3); k >= 0; k--) run(TilingInput.Command.NEW_WINDOW);
+                settle();
+                if (w == 3) return;
+                run(TilingInput.Command.NEW_WINDOW);
+                settle();
+                long pane = desktop.stack().focusedPaneId();
+                did("send " + pane + " to " + (w + 1));
+                desktop.movePane(pane, Place.workspace(w + 1));
+                desktop.goTo(Place.workspace(w + 1));
+                settle();
+            }
+        }
+
+        /** All that runs on Workspace {@code number} ends. */
+        void closeWorkspace(int number) throws RemoteException {
+            did("workspace " + number + " ends");
+            for (TilingPane pane : new ArrayList<>(desktop.stack().workspace(number).panes())) {
+                if (pane.kind() != PaneKind.LINUX_APP) { desktop.closeShellPaneNow(pane.id()); continue; }
+                for (long id : new ArrayList<>(apps.windows.keySet())) if (desktop.paneOfLinux(id) == pane.id()) apps.close(id);
             }
         }
 

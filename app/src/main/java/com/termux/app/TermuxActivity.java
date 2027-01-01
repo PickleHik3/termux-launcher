@@ -4607,6 +4607,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mWallpaperPan.follow(false);
     }
 
+    /** Where the stack stands now; {@code renumbered} when the place in front only has another number. */
+    private void stackStands(float position, @NonNull com.termux.app.tiling.StackStep step, int firstLevel,
+                             int lastLevel, boolean renumbered) {
+        mStackPosition = position;
+        mStackStep = step;
+        mStackFirstLevel = firstLevel;
+        mStackLastLevel = lastLevel;
+        if (mControlBarLayout != null) mControlBarLayout.tellDockCover();
+        // The ground first: where the picture rests, the ink is chosen on both.
+        mGround.onStackMoved(position, step.side);
+        if (renumbered) mWallpaperPan.glide();
+        else mWallpaperPan.follow(false);
+        mRetro.sync();
+    }
+
     /** Whether a scene may drift at all, down or sideways: Wallpaper Drift on, motion not reduced, portrait. */
     private boolean sceneDriftAllowed() {
         return mPreferences != null && mPreferences.isWallpaperParallaxEnabled()
@@ -24376,16 +24391,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (slides) mWallpaperPan.follow(false);
             else mWallpaperPan.glide();
         });
-        mTilingDesktop.setStackWatcher((position, step, firstLevel, lastLevel) -> {
-            mStackPosition = position;
-            mStackStep = step;
-            mStackFirstLevel = firstLevel;
-            mStackLastLevel = lastLevel;
-            if (mControlBarLayout != null) mControlBarLayout.tellDockCover();
-            // The ground first: where the picture rests, the ink is chosen on both.
-            mGround.onStackMoved(position, step.side);
-            mWallpaperPan.follow(false);
-            mRetro.sync();
+        mTilingDesktop.setStackWatcher(new com.termux.app.tiling.desktop.TilingDesktop.StackWatcher() {
+            @Override public void moveStack(float position, @NonNull com.termux.app.tiling.StackStep step, int firstLevel,
+                                            int lastLevel) {
+                stackStands(position, step, firstLevel, lastLevel, false);
+            }
+
+            @Override public void renumberStack(float position, @NonNull com.termux.app.tiling.StackStep step,
+                                                int firstLevel, int lastLevel) {
+                stackStands(position, step, firstLevel, lastLevel, true);
+            }
         });
         applyStackAxis(com.termux.app.tiling.StackAxis.read(
             mPreferences == null ? null : mPreferences.getTrmxWorkspacesPlace()));

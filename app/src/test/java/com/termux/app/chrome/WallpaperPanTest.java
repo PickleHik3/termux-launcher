@@ -127,6 +127,23 @@ public class WallpaperPanTest {
         assertTrue(mPan.atRest());
     }
 
+    /** A Workspace above it closed: the picture goes up a row from where it stood, and not to the side. */
+    @Test public void anotherNumberHasThePictureGlideUpToo() {
+        go(2f, 2f);
+        mPan.follow(false);
+        float stood = mOffset.offsetYPx();
+        go(2f, 1f);
+        mPan.glide();
+        assertEquals("it starts where it stood", stood, mOffset.offsetYPx(), 1f);
+        pass(60);
+        assertTrue("it is on its way: " + mOffset.offsetYPx(), mOffset.offsetYPx() < stood && mOffset.offsetYPx() > stood / 2);
+        assertEquals("not to the side", 250f, mOffset.offsetPx(), 0.01f);
+        pass(3000);
+        assertEquals(stood / 2, mOffset.offsetYPx(), 0.01f);
+        assertEquals(250f, mOffset.offsetPx(), 0.01f);
+        assertTrue(mPan.atRest());
+    }
+
     /** A shader, a video and the Starfield look draw themselves: with no picture behind them they glide too. */
     @Test public void aWallpaperThatDrawsItselfGlidesToo() {
         mPlace.frame = WallpaperFrame.of(0, 0, W, H, true, null, null, 0, 0);

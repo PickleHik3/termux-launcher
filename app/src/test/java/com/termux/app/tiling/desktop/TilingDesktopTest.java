@@ -9269,6 +9269,45 @@ public class TilingDesktopTest {
         assertNotNull(frame(desktop, two).getParent());
     }
 
+    /** What ran on the Workspace above ends: the one in front has another number, and nothing of it moves. */
+    @Test public void aWorkspaceThatClosesAboveMovesNothingOfTheOneInFront() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        long above = desktop.stack().focusedPaneId();
+        startWorkspace(desktop);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        animatorScale(1f);
+        TilingDesktopView view = view(desktop);
+        long pane = desktop.stack().focusedPaneId();
+        TilingDesktopView.PaneFrame frame = frame(desktop, pane);
+        TilingDesktopView.Page page = view.pageAt(2);
+        List<String> told = new ArrayList<>();
+        desktop.setStackWatcher(new TilingDesktop.StackWatcher() {
+            @Override public void moveStack(float position, @NonNull com.termux.app.tiling.StackStep step, int first, int last) {
+                told.add("moved " + position + " shows " + desktop.columnAt(desktop.stack().current().workspaceNumber()));
+            }
+
+            @Override public void renumberStack(float position, @NonNull com.termux.app.tiling.StackStep step, int first, int last) {
+                told.add("is now " + position + " shows " + desktop.columnAt(desktop.stack().current().workspaceNumber()));
+            }
+        });
+        told.clear();
+
+        assertTrue(desktop.closeShellPaneNow(above));
+
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertEquals(1f, view.position(), 0f);
+        assertSame(page, view.pageAt(1));
+        assertSame(frame, frame(desktop, pane));
+        assertEquals(0f, page.getTranslationY(), 0f);
+        assertEquals(View.VISIBLE, page.getVisibility());
+        assertEquals("first the number, and nothing slides", "is now 1.0 shows 1.0", told.get(0));
+        idle();
+        for (String each : told) assertTrue(told.toString(), each.endsWith(" 1.0 shows 1.0"));
+        assertEquals(0f, page.getTranslationY(), 0f);
+    }
+
     @Test public void goToHomeAndGoToTerminalMoveBetweenHomeAndTheLastWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
