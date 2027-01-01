@@ -132,11 +132,24 @@ public final class ShaderEditorPage {
         /** Choose image for the Depth. */
         void onPickDepth(@NonNull String id);
 
+        /**
+         * The draft is about to write a picture of its own, maybe over the saved one: {@code then} runs once the saved
+         * one is safe, with false when it cannot be.
+         */
+        default void beforePicture(@NonNull String id, @NonNull java.util.function.Consumer<Boolean> then) {
+            then.accept(true);
+        }
+
         /** An image the draft no longer uses and never saved: delete the file. */
         void onDropFile(@NonNull String id, @NonNull String name);
 
-        /** Delete, confirmed. */
+        /** Delete, confirmed where it {@link #deletesForGood}. */
         void onDelete(@NonNull String id);
+
+        /** Whether Delete asks first: no Undo brings the shader back. */
+        default boolean deletesForGood() {
+            return true;
+        }
 
         /** Share, with the draft as it is now, as a file another phone can add. */
         default void onShare(@NonNull Draft draft) {}
@@ -689,11 +702,21 @@ public final class ShaderEditorPage {
 
     private void beginRun() {
         if (mTexture == null) return;
-        final Context app = mContext.getApplicationContext();
-        final File dir = ShaderStore.shaderDir(app, mId);
         final int token = ++mRunToken;
         mRun = ImageRowLogic.Run.MAKING;
         mRunPercent = 0;
+        bindImages();
+        updateApply();
+        mActions.beforePicture(mId, safe -> {
+            if (token != mRunToken || mReleased) return;
+            if (safe) makeDepth(token);
+            else depthFailed();
+        });
+    }
+
+    private void makeDepth(int token) {
+        final Context app = mContext.getApplicationContext();
+        final File dir = ShaderStore.shaderDir(app, mId);
         mHandle = TaiDepth.start(app, new File(dir, mTexture), new File(dir, ShaderStore.MADE_DEPTH_FILE),
             new TaiDepth.Listener() {
                 @Override public void onDownloading(int percent) {
@@ -722,13 +745,14 @@ public final class ShaderEditorPage {
                 }
 
                 @Override public void onFailed(@NonNull String code) {
-                    if (token != mRunToken) return;
-                    endRun();
-                    mDepthFailed = true;
-                    bindImages();
-                    updateApply();
+                    if (token == mRunToken) depthFailed();
                 }
             });
+    }
+
+    private void depthFailed() {
+        endRun();
+        mDepthFailed = true;
         bindImages();
         updateApply();
     }
@@ -997,6 +1021,10 @@ public final class ShaderEditorPage {
     }
 
     private void confirmDelete() {
+        if (!mActions.deletesForGood()) {
+            mActions.onDelete(mId);
+            return;
+        }
         new MaterialAlertDialogBuilder(mContext)
             .setTitle(R.string.shader_delete_confirm)
             .setPositiveButton(R.string.shader_delete_yes, (d, w) -> mActions.onDelete(mId))

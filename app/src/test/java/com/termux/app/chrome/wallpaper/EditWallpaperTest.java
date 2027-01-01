@@ -442,7 +442,7 @@ public class EditWallpaperTest {
                         return video;
                     }
 
-                    @Override public void commit() {
+                    @Override public void commit(@androidx.annotation.NonNull Runnable over) {
                         told.add("set");
                     }
                 });
@@ -960,7 +960,7 @@ public class EditWallpaperTest {
                 return true;
             }
 
-            @Override public void commit() {
+            @Override public void commit(@androidx.annotation.NonNull Runnable over) {
                 committed[0]++;
             }
         });

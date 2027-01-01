@@ -22,6 +22,7 @@ import com.termux.shared.logger.Logger;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -233,8 +234,8 @@ public final class EditWallpaper implements ThingProvider {
         /** Whether a previewed video, shader or Back to Photo waits for Done. */
         boolean pending();
 
-        /** Done, with it as the last choice: it goes to the phone. */
-        void commit();
+        /** Done, with it as the last choice: it goes to the phone. {@code over} runs once it has, or could not. */
+        void commit(@NonNull Runnable over);
 
         /**
          * The live screen now shows {@code tried} (a tried copy), or the committed picture when
@@ -260,6 +261,10 @@ public final class EditWallpaper implements ThingProvider {
          * any other; nothing when it plays already.
          */
         default void putOpeningBack() {
+        }
+
+        /** The saved shaders {@code ids} were put back: the pages that show them follow. */
+        default void shadersChanged(@NonNull Collection<String> ids) {
         }
 
         /** Done was pressed, whatever wins it: what the scene's page wrote during the visit stays. */
@@ -483,6 +488,9 @@ public final class EditWallpaper implements ThingProvider {
         }
         // Not on the engine's monitor: a set running on the worker does not hold this up.
         mEngine.setListener(mListener);
+        if (parked == null) VisitShaders.end().letGo();
+        else for (VisitShaders.Change each : VisitShaders.current().rebuilt()) recordShaders(Collections.singletonList(each));
+        VisitShaders.current().setOnItsWay(mSteps::onItsWay);
         settleForeign(parked == null ? null : parked.token);
     }
 
@@ -619,8 +627,9 @@ public final class EditWallpaper implements ThingProvider {
     @MainThread
     public void release() {
         // Parked over a rebuild: the rebuilt window's visit takes the preview, so nothing goes back.
-        final boolean parked = parkedHere();
+        final boolean parked = parkedHere(), open = mOpen;
         endVisit();
+        if (open && !parked) VisitShaders.end().letGo();
         // A Done already posted keeps its writes: they run in its commit job whatever happens here.
         mWatcher = null;
         mParticipants.clear();
@@ -731,6 +740,7 @@ public final class EditWallpaper implements ThingProvider {
         // Done sets the newest Lock try after Home; its copy stays pinned until that set answers.
         final WallpaperSlots.Choice lock = done ? newestLock() : null;
         if (lock != null) mLockTries.remove(mLockTries.size() - 1);
+        final VisitShaders shaders = keep ? VisitShaders.current() : VisitShaders.end();
         endVisit();
         if (commit) mCommitVisit = closing;
         mEnv.onWorker(() -> {
@@ -778,8 +788,36 @@ public final class EditWallpaper implements ThingProvider {
             }
             finish(done, writes, wasPending, committed, now, result);
             if (lock != null) mEnv.onMain(() -> setLock(lock));
+            // What was deleted goes once the wallpaper after it stands: it may have been the one before.
+            if (commit) mEnv.onMain(shaders::keep);
         });
-        if (motionWins) motion.commit();
+        if (motionWins) motion.commit(shaders::keep);
+        else if (!done && !keep) shaders.letGo();
+    }
+
+    /** The Revert button's part for the saved shaders: each as the visit found it, one step for all of them. */
+    @MainThread
+    private void putShadersBack() {
+        List<VisitShaders.Change> changes = VisitShaders.current().putOpeningBack();
+        if (changes.isEmpty()) return;
+        recordShaders(changes);
+        tellShaders(changes);
+    }
+
+    private void tellShaders(@NonNull List<VisitShaders.Change> changes) {
+        if (mPhotoTries == null) return;
+        List<String> ids = new ArrayList<>();
+        for (VisitShaders.Change each : changes) ids.add(each.id);
+        mPhotoTries.shadersChanged(ids);
+    }
+
+    private void recordShaders(@NonNull List<VisitShaders.Change> changes) {
+        final VisitShaders visit = VisitShaders.current();
+        mSteps.record(WallpaperSteps.Kind.OTHER, () -> {
+            for (int i = changes.size() - 1; i >= 0; i--) visit.undo(changes.get(i));
+            tellShaders(changes);
+            return true;
+        });
     }
 
     /**
@@ -1170,6 +1208,7 @@ public final class EditWallpaper implements ThingProvider {
         }
         if (newestLock() != null) recordLock(null);
         PhotoTries tries = mPhotoTries;
+        putShadersBack();
         if (tries != null) tries.putOpeningBack();
         for (DoneParticipant participant : mParticipants) participant.putOpeningBack();
     }
@@ -1180,6 +1219,8 @@ public final class EditWallpaper implements ThingProvider {
      * again; a preview that landed while Revert waited goes too.
      */
     private void revertPhotos() {
+        // Their steps are undone; this is for those the history no longer holds.
+        VisitShaders.current().discard();
         final int visit = mVisit;
         mEnv.onWorker(() -> {
             boolean wasPending = mEngine.isPending();

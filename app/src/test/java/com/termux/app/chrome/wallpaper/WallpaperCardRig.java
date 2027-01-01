@@ -70,16 +70,23 @@ public final class WallpaperCardRig {
     /** The card as edit mode opens it, over settings and shaders of its own; files go in {@code folder}. */
     public WallpaperCardRig(@NonNull Activity activity, @NonNull File folder, @NonNull EditJournal journal)
         throws IOException {
+        this(activity, folder, journal, true);
+    }
+
+    private WallpaperCardRig(@NonNull Activity activity, @NonNull File folder, @NonNull EditJournal journal, boolean anew)
+        throws IOException {
         mActivity = activity;
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(activity, false);
         assertNotNull(prefs);
         mStore = prefs.getSharedPreferences();
-        mStore.edit().clear().commit();
-        for (String id : shaders()) ShaderStore.delete(activity, id);
-        shader("0waves", "Waves");
-        shader("0rain", "Rain");
-        ShaderStore.writeVideoRate(mStore, 30);
-        ShaderStore.apply(activity, mStore, WallpaperMotion.shader("0waves"));
+        if (anew) {
+            mStore.edit().clear().commit();
+            for (String id : shaders()) ShaderStore.delete(activity, id);
+            shader("0waves", "Waves");
+            shader("0rain", "Rain");
+            ShaderStore.writeVideoRate(mStore, 30);
+            ShaderStore.apply(activity, mStore, WallpaperMotion.shader("0waves"));
+        }
 
         // The gallery's list as just read, with nothing in it: the page asks the web for it otherwise.
         ReflectionHelpers.setStaticField(ShaderListPage.class, "sIndex", Collections.emptyList());
@@ -104,6 +111,20 @@ public final class WallpaperCardRig {
         mHost.forCard(EditRows.KIT, () -> { });
         mHost.setStepRecorder(mWallpaper::recordMotion, mWallpaper::recordOther);
         mWallpaper.setPhotoTries(mHost.photoTries());
+        // As the real card does: Done sets the video, shader or Back to Photo tried last. The phone takes it at once.
+        mHost.mApplyOverride = (motion, set) -> {
+            ShaderStore.apply(mActivity, mStore, motion);
+            set.onDone(LiveWallpaperApplier.Result.SET);
+        };
+        mWallpaper.setMotion(new EditWallpaper.Motion() {
+            @Override public boolean pending() {
+                return mHost.hasPendingChanges();
+            }
+
+            @Override public void commit(@NonNull Runnable over) {
+                mHost.commit(over, over);
+            }
+        });
         mRoot = new FrameLayout(activity);
         mRoot.addView(mHost.root());
         // The card shows this row under the pages.
@@ -155,16 +176,83 @@ public final class WallpaperCardRig {
         kinds.check(page == Page.PHOTO ? R.id.segmented_pill_default
             : page == Page.VIDEO ? R.id.segmented_pill_capsule : R.id.segmented_pill_third);
         settle();
-        if (page != Page.EDITOR) return;
-        View pencil = controls().get(mActivity.getString(R.string.shader_edit_named, "Waves"));
-        assertNotNull("the pencil of Waves: " + controls().keySet(), pencil);
+        if (page == Page.EDITOR) assertTrue("the pencil of Waves: " + controls().keySet(), openEditor("Waves", ""));
+    }
+
+    /** Opens the editor of the shader {@code name} with another text, which {@code says} what; false where the list has none. */
+    public boolean openEditor(@NonNull String name, @NonNull String says) throws Exception {
+        show(Page.SHADER);
+        View pencil = controls().get(mActivity.getString(R.string.shader_edit_named, name));
+        if (pencil == null) return false;
         pencil.performClick();
         settle();
         // Read by the editor a moment later: a text that brings up every slider and the colours.
         ((EditText) mRoot.findViewById(R.id.shader_code)).setText(
             "uniform float uWarp; // @param \"Warp\" 0 1 0.2\n"
-            + "void mainImage(out vec4 c, in vec2 p) { c = vec4(tlColor0 * iTime * tlIntensity * uWarp, 1.0); }");
+            + "void mainImage(out vec4 c, in vec2 p) { c = vec4(tlColor0 * iTime * tlIntensity * uWarp, 1.0); } //" + says);
         ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        return true;
+    }
+
+    /** Presses {@code control} on the page that shows. */
+    void press(@NonNull String control) throws Exception {
+        View view = controls().get(control);
+        assertNotNull(control + " among " + controls().keySet(), view);
+        view.performClick();
+        settle();
+    }
+
+    /** A photo that says {@code bytes} is picked in the open editor of {@code id}. Every photo here has the same name. */
+    void pick(@NonNull String id, int bytes) throws Exception {
+        File photo = new File(mActivity.getCacheDir(), "picked-" + bytes);
+        Files.write(photo.toPath(), new byte[] {(byte) bytes});
+        ReflectionHelpers.setField(mHost, "mTextureTarget", id);
+        ReflectionHelpers.callInstanceMethod(mHost, "onTexturePicked",
+            ReflectionHelpers.ClassParameter.from(android.net.Uri.class, android.net.Uri.fromFile(photo)));
+        settle();
+    }
+
+    /** The open editor of a shader goes back to the list, nothing applied. */
+    void closeEditor() throws Exception {
+        assertTrue(mHost.consumeBack());
+        settle();
+    }
+
+    /** The text in the open editor; null when the list shows. */
+    @Nullable
+    String editing() {
+        View code = mRoot.findViewById(R.id.shader_code);
+        return code == null || !code.isShown() ? null : ((EditText) code).getText().toString();
+    }
+
+    /** What is saved of the shader {@code id}, whatever the list says; null when it is gone. */
+    @Nullable
+    String saved(@NonNull String id) {
+        return ShaderStore.readText(ShaderStore.sourceFile(mActivity, id));
+    }
+
+    /** The window goes and comes back in the middle of the visit: another card on the same settings, on {@code journal}. */
+    @NonNull
+    WallpaperCardRig rebuilt(@NonNull File folder, @NonNull EditJournal journal) throws Exception {
+        mWallpaper.park();
+        mWallpaper.leaving(false);
+        mWallpaper.attach(null);
+        mHost.release();
+        mPicker.release();
+        settle();
+        WallpaperCardRig next = new WallpaperCardRig(mActivity, folder, journal, false);
+        mWallpaper.release();
+        next.settle();
+        return next;
+    }
+
+    /** Edit mode is left: kept, or not. Another app in front leaves it unkept with no Discard before it. */
+    void leave(boolean kept) throws Exception {
+        mWallpaper.leaving(kept);
+        mWallpaper.attach(null);
+        mHost.release();
+        mPicker.release();
+        settle();
     }
 
     /** Every control on screen by what it says, in reading order; the page's tabs are left out. */
@@ -233,8 +321,13 @@ public final class WallpaperCardRig {
         for (String id : shaders()) {
             // A bundled shader's own copy, made to play it; it goes again with the visit.
             if (ShippedShaders.isUntouched(mActivity, id)) continue;
+            // Deleted for as long as the visit lasts: its files wait for the end.
+            if (VisitShaders.isOff(id)) continue;
             String[] files = ShaderStore.shaderDir(mActivity, id).list();
             if (files != null) Arrays.sort(files);
+            for (int i = 0; files != null && i < files.length; i++) {
+                files[i] += " " + Arrays.hashCode(read(new File(ShaderStore.shaderDir(mActivity, id), files[i])));
+            }
             out.put("shader " + id, ShaderStore.readText(ShaderStore.sourceFile(mActivity, id)) + " with "
                 + ShaderStore.readText(ShaderStore.metaFile(mActivity, id)) + " in " + Arrays.toString(files));
         }
@@ -242,6 +335,15 @@ public final class WallpaperCardRig {
         out.put("plays", String.valueOf(tried != null ? tried : ShaderStore.readMotion(mStore)));
         out.put("photo", mPort.onScreen);
         return out;
+    }
+
+    @Nullable
+    private static byte[] read(@NonNull File file) {
+        try {
+            return Files.readAllBytes(file.toPath());
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     @NonNull

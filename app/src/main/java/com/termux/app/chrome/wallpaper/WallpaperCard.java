@@ -120,9 +120,10 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
                 return page != null && page.hasPendingChanges();
             }
 
-            @Override public void commit() {
+            @Override public void commit(@NonNull Runnable over) {
                 PickerPage page = mPage;
-                if (page != null) page.commit(() -> { }, () -> { });
+                if (page != null) page.commit(over, over);
+                else over.run();
             }
 
             // A photo tried (or undone) while the crop is up: the crop frames the one now shown.
