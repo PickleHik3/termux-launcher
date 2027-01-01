@@ -113,6 +113,48 @@ public final class AssistantPopupCard {
         void letGo(@NonNull View card);
     }
 
+    /**
+     * The shelf of several cards with room for one: the last that came shows, and once it goes the one it came over is
+     * there again.
+     */
+    static final class Pile implements Shelf {
+        /** That room; no card: it is empty. */
+        interface Room {
+            void show(@Nullable View card, boolean covers, int most);
+        }
+
+        private static final class Lying {
+            final View card;
+            final boolean covers;
+            final int most;
+
+            Lying(@NonNull View card, boolean covers, int most) {
+                this.card = card;
+                this.covers = covers;
+                this.most = most;
+            }
+        }
+
+        @NonNull private final Room room;
+        private final java.util.ArrayList<Lying> cards = new java.util.ArrayList<>();
+
+        Pile(@NonNull Room room) {
+            this.room = room;
+        }
+
+        @Override public void hold(@NonNull View card, boolean covers, int most) {
+            cards.add(new Lying(card, covers, most));
+            room.show(card, covers, most);
+        }
+
+        @Override public void letGo(@NonNull View card) {
+            cards.removeIf(each -> each.card == card);
+            Lying top = cards.isEmpty() ? null : cards.get(cards.size() - 1);
+            if (top == null) room.show(null, false, 0);
+            else room.show(top.card, top.covers, top.most);
+        }
+    }
+
     @Nullable private Shelf shelf;
     /** What stands on {@link #shelf}; null for nothing. */
     @Nullable private View held;

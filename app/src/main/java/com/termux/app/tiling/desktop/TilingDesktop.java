@@ -4136,6 +4136,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         /** The headers its page wore, and its maximised panes: a label refresh re-reads them. */
         @NonNull List<ScrollingColumns.TabStrip> headers = Collections.emptyList();
         @NonNull Set<Long> maximised = Collections.emptySet();
+        /** The focused pane of its window in front, bare or split, or its full-screen pane; none on a Display. */
+        long front = TilingStack.NO_PANE;
+        /** Whether {@link #front} stands bare. */
+        boolean bare;
     }
 
     private static final int NO_TAB = -1;
@@ -4278,10 +4282,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     private void noteStack(float position, @NonNull StackStep step, int firstLevel, int lastLevel) {
+        int ground = groundLevel();
         mStackPosition = position;
         mStackStep = step;
         mStackFirstLevel = firstLevel;
         mStackLastLevel = lastLevel;
+        // A Workspace comes into sight beside Home, or its last part went.
+        if (groundLevel() != ground) tellBareGround();
     }
 
     @Override
@@ -5506,8 +5513,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         List<KeyboardFold.Tab> frontFoldTabs = Collections.emptyList();
         // Where a bare window's title line stands over its pane, and whether the window in front is bare.
         TilingDesktopView.BareLine bareLine = bareLine();
-        long frontLined = TilingStack.NO_PANE;
-        long frontWindow = TilingStack.NO_PANE;
         android.os.Trace.beginSection("Render.pages");
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = mStack.workspace(number);
@@ -5607,13 +5612,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // The Floating chrome stands on the front window's glass, bare or split (2026-12-18):
             // the focused tile's, or with a Float focused the tile in front under it while it is held,
             // else the held tile nearest the screen.
-            if (number == current && fullScreen != null) {
-                frontWindow = frontLined = fullScreen.id();
-            } else if (number == current && !fills) {
-                frontWindow = windowInFront(shownNow.front, state.front(metrics), shown, live, scroll, viewport.width);
-                // Under a focused Float too: its ground and line are what the screen shows round it.
-                if (bareIds.contains(frontWindow)) frontLined = frontWindow;
-            }
+            // Under a focused Float too: its ground and line are what the screen shows round it.
+            drawn.front = fullScreen != null ? fullScreen.id() : fills ? TilingStack.NO_PANE
+                : windowInFront(shownNow.front, state.front(metrics), shown, live, scroll, viewport.width);
+            drawn.bare = bareIds.contains(drawn.front);
             // Every pane wears its header (a group its tabs, a single pane its one); full screen none,
             // and none with Title bar position Off.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
@@ -5641,12 +5643,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mFrontFoldTabs = frontFoldTabs;
         mFrontFoldTabsPlace = mStack.current();
         android.os.Trace.beginSection("Render.titleLine");
+        Drawn inFront = current == 0 ? null : drawn(current);
+        mBareFront = inFront != null && inFront.bare ? inFront.front : TilingStack.NO_PANE;
         // Behind a Float the tile's line comes and goes with it: no bar of the pane's own stands in for it.
-        tellTitleLine(current, frontLined, mView.panesSliding() && !mView.floatOnItsWay(current));
+        tellTitleLine(current, mBareFront, mView.panesSliding() && !mView.floatOnItsWay(current));
         android.os.Trace.endSection();
-        mBareFront = frontLined;
         mDrawnFront = current == 0 ? 0L : mStack.workspace(current).uid();
-        mWindowFront = frontWindow;
         tellTitleLineShare();
         android.os.Trace.beginSection("Render.bareGround");
         tellBareGround();
@@ -7096,8 +7098,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mDrawnFront == 0L ? 0 : mStack.numberOfUid(mDrawnFront);
     }
 
-    /** The focused pane of the window in front, bare or split, or the full-screen pane; none on a Display. */
-    private long mWindowFront = TilingStack.NO_PANE;
+    /**
+     * The Workspace whose window lies on the screen's ground: the one in front or, with Home in front, the one a
+     * step to or from it shows a part of; 0 for none. How much of it shows is the stack's position.
+     */
+    private int groundLevel() {
+        int front = bareFrontPage();
+        if (front > 0 || !(mStackPosition > 0f)) return front;
+        return mStackPosition < 1f ? mStackStep.level : mStackStep.levelAt(mStackPosition, mAxis);
+    }
+
     @Nullable private BareGround mBareGroundTold;
     private boolean mBareTold;
 
@@ -7132,12 +7142,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void tellBareGround() {
         BareGroundSink sink = mBareGroundSink;
         if (sink == null) return;
-        boolean bare = mBareFront != TilingStack.NO_PANE;
-        long front = bare ? mBareFront : mWindowFront;
-        BareGround ground = front == TilingStack.NO_PANE ? null : mView.bareGround(bareFrontPage(), front);
+        int level = groundLevel();
+        Drawn drawn = drawn(level);
+        long front = drawn == null ? TilingStack.NO_PANE : drawn.front;
+        boolean bare = drawn != null && drawn.bare;
+        BareGround ground = front == TilingStack.NO_PANE ? null : mView.bareGround(level, front);
         // A pane that just opened has no ground before its shell is dressed, and tells it then:
         // until so the screen keeps the last window's, or it blinks and its fade is cut short.
-        if (ground != null && mBareGroundTold != null && !mView.groundWorn(bareFrontPage(), front)) {
+        if (ground != null && mBareGroundTold != null && !mView.groundWorn(level, front)) {
             ground = mBareGroundTold;
         }
         if (ground == null) bare = false;
@@ -7162,19 +7174,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void tellBareCurve() {
         BareGroundSink sink = mBareGroundSink;
         if (sink == null) return;
-        if (!mBareTold) {
+        int level = groundLevel();
+        Drawn drawn = mBareTold ? drawn(level) : null;
+        if (drawn == null) {
             mBareCurveTold = false;
             return;
         }
         // Full screen covers what stands round the window once the pane has landed there.
-        if (mBareCurveTold && mView.goesFull(bareFrontPage())) return;
+        if (mBareCurveTold && mView.goesFull(level)) return;
         mBareCurveTold = true;
         float[] rect = mBareCurveRect;
-        float bend = mView.bareCurveOf(bareFrontPage(), mBareFront, rect);
+        float bend = mView.bareCurveOf(level, drawn.front, rect);
         if (bend > 0f) {
             // A bare pane stands at the bare room's corner, a full-screen one at the full room's, and goes
             // on under a camera at its left; a swipe moves it, not where it belongs.
-            RectF room = mView.pageAt(bareFrontPage()).picture().fullScreen() ? mFullRoom : mBareRoom;
+            RectF room = mView.pageAt(level).picture().fullScreen() ? mFullRoom : mBareRoom;
             mView.getLocationOnScreen(mBareCurveAt);
             float x = mBareCurveAt[0] + room.left - mSideLeftPx;
             float y = mBareCurveAt[1] + room.top;
