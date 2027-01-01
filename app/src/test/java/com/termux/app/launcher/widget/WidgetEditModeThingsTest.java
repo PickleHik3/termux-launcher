@@ -393,6 +393,39 @@ public class WidgetEditModeThingsTest {
             com.termux.app.launcher.home.HomeSettings.isLayoutLocked(fixture.activity));
     }
 
+    /** Edit mode's touch owner reads the gestures: the frame round the selected widget lets every press through to it. */
+    @Test public void theEditFrameTakesNoTouchWhileEditModeIsOpen() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
+        fixture.renderAndLayout();
+        fixture.open();
+        fixture.select(1);
+        Rect widget = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+        Rect bare = fixture.paneBounds(new WidgetCellRect(3, 4, 4, 5));
+        assertFalse("a press on the widget", pressesFrame(fixture, widget));
+        assertFalse("a press beside it", pressesFrame(fixture, bare));
+        assertFalse(fixture.pane.widgetEditOverlay().isClickable());
+        assertTrue("the widget stays selected", fixture.pane.widgetEditActive());
+
+        fixture.provider().attach(null);
+        long now = android.os.SystemClock.uptimeMillis();
+        fixture.paneEvent(MotionEvent.ACTION_DOWN, widget.centerX(), widget.centerY(), now, 0L);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            android.view.ViewConfiguration.getLongPressTimeout() + 100, TimeUnit.MILLISECONDS);
+        fixture.paneEvent(MotionEvent.ACTION_UP, widget.centerX(), widget.centerY(), now, 20L);
+        assertTrue("held, it is edited in place", fixture.pane.widgetEditActive());
+        assertTrue("outside edit mode the frame is the one that is pressed", fixture.pane.widgetEditOverlay().isClickable());
+        assertTrue(pressesFrame(fixture, bare));
+        assertFalse("and a press beside the widget ends its edit", fixture.pane.widgetEditActive());
+    }
+
+    private static boolean pressesFrame(Fixture fixture, Rect at) {
+        MotionEvent down = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, at.centerX(), at.centerY(), 0);
+        boolean taken = fixture.pane.widgetEditOverlay().onTouchEvent(down);
+        down.recycle();
+        return taken;
+    }
+
     /** Settings locks the layout while a widget is being edited behind it: the edit closes, its changes kept. */
     @Test public void lockingTheLayoutClosesAnEditUnderWay() {
         Fixture fixture = new Fixture();

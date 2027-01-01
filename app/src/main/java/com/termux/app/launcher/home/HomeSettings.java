@@ -15,7 +15,8 @@ import com.termux.shared.termux.TermuxConstants;
  * needs pinning for existing installs.
  *
  * <p>Settings writes them through its page store, which hands every key {@link #owns} here; the
- * launcher reads them when it comes to the front and when one is written, never per frame.
+ * launcher reads how Home looks when it comes to the front and when one is written. The lock and the folders' density it
+ * reads each time it needs them, a finger's moves included: this is a look into memory, so nothing slower goes behind them.
  */
 public final class HomeSettings {
 
