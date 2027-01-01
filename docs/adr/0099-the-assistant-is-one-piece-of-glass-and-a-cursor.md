@@ -9,9 +9,16 @@ date: 2026-12-31
 
 1. **The Assistant's sign is a terminal's cursor.** Upright at rest. At work it turns in place, an eighth at a time. "!"
    when it needs the user: amber, red where something would be lost. A check at the end, a cross where it failed. With
-   motion off, work is the bar at a slant. It is the same in the Dock, on the page, in a notification and in the share
-   menu (`CursorSign`). There is no face and no mood. It turns at 30 frames a second, not at the
+   motion off, work is the bar at a slant. There is no face and no mood. It turns at 30 frames a second, not at the
    screen's own rate: every frame draws the launcher's whole window again, for as long as a job takes.
+   **On its page it stands alone** (`CursorSign`), since there everything is the Assistant's. **Everywhere else it is cut out
+   of a speech bubble** with three stars at its corner (`BubbleSign`): in Open windows, the widget, the line, a notification,
+   Overview, the keyboard, the app drawer and the share menu. A bar alone told nobody that it leads to the AI page, and left
+   the room beside it empty. At work the cursor turns an eighth and rests, and in each rest one star fades and comes back:
+   one thing moves at a time. A "!", a check or a cross takes the whole bubble, without stars. A question put off is a dot
+   in the large star's place.
+   **Open windows says the state too**, also for a user with no widget in the Dock. On the accent, while the page is in
+   front, the sign keeps the ink that reads there and only its shape changes.
 2. **Its page has no frame.** The wallpaper is blurred from one end of the screen to the other, and what stands on it are
    the chat's own pieces and the field's. With a terminal effect the page keeps the effect's case.
    **It looks like a Workspace's window.** The page wears a window's Opacity, Blur, Grain and Tint, the terminals' background, and the
@@ -60,6 +67,8 @@ date: 2026-12-31
 ## Rejected
 
 - **Working signs that wink, hop or write**: turning is seen from the side of the eye, and needs no room.
+- **The cursor and the stars moving all at once**: too busy for something that stands in sight for minutes.
+- **Stars inside the bubble**, **the letters AI** and **a star beside the cursor** with no bubble: the developer saw each drawn.
 - **Bubbles in the Dock**, and **text on the page**: the developer took one of each.
 - **A second view of the chat for the Dock**: two of everything, and what is typed in one is not in the other.
 - **A widget that opens an answer row under itself**: the Dock would grow for a question the widget has room for.

@@ -16,7 +16,7 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.assistant.cursor.CursorSign;
+import com.termux.app.assistant.cursor.BubbleSign;
 import com.termux.app.controlbar.DockAssistant.State;
 
 import org.junit.Before;
@@ -33,7 +33,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 
 /**
- * HTC, 1 Jan: the Assistant's widget redrew the whole Dock at each step of its cursor, 44 ms a frame and nearly all of them
+ * HTC, 1 Jan: the Assistant's widget redrew the whole Dock at each step of its sign, 44 ms a frame and nearly all of them
  * late; and it turned with the phone's animations off.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -67,7 +67,7 @@ public class SignTurnTest {
         kit.accent = 0xFF8CD0C4;
         ToolDrawer tools = new ToolDrawer(kit, new EnumMap<>(ControlBarTool.class), Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
         drawer = new DockAssistantDrawer(kit, bar, tools, new DockAssistantDrawer.Art(null, null, null, null, null),
-            new DockModelDrawer(kit, tools, null), () -> android.graphics.Typeface.SERIF, CursorSign::new);
+            new DockModelDrawer(kit, tools, null), () -> android.graphics.Typeface.SERIF, BubbleSign::new);
         drawer.setVisible(true);
         drawer.set(new DockAssistant(State.WORKS, false).at("Running tests", false, "", ""), now());
         draw(true);
@@ -134,7 +134,8 @@ public class SignTurnTest {
     @Test
     public void animationsTurnedOffWhileItWorksHoldItAtItsNextStop() {
         animations(0f);
-        idle(1_200L);
+        // It stops once in two seconds.
+        idle(2_100L);
         signFrames = 0;
         idle(1_200L);
         assertEquals(0, signFrames);

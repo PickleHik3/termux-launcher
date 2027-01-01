@@ -5,7 +5,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -14,7 +13,7 @@ import androidx.core.graphics.ColorUtils;
 /**
  * Draws a pages pill (#485, board "Home"): one capsule track behind every pip, the accent thumb
  * where {@link PillThumb} stands it now, and each pip's label (a number, or an icon such as the
- * Assistant's cursor) in the idle ink, turning to the ink on the accent as the thumb covers it.
+ * Assistant's sign) in the idle ink, turning to the ink on the accent as the thumb covers it.
  *
  * <p>The cells come from the {@link MarkStrip} the view placed, the heights from
  * {@link PageSegments}; the caller owns the thumb and its clock and asks for frames while
@@ -22,18 +21,18 @@ import androidx.core.graphics.ColorUtils;
  */
 final class PagePill {
 
-    /** A pip's label: its text, or its icon where the text is null. */
+    /** A pip's label: its text, or an icon where the text is null. */
     interface Labels {
         @Nullable String text(int pip);
 
-        @Nullable Drawable icon(int pip);
+        /** Draws the icon {@code size} px in {@code cell}: in {@code idle}, {@code cover} of the way to {@code onAccent}, {@code shown} of it. */
+        void drawIcon(@NonNull Canvas canvas, @NonNull RectF cell, float size, int idle, int onAccent, float cover, float shown);
     }
 
     /** An icon label's size, in dp: the numbers' cap height and a little. */
     static final float ICON_DP = 15f;
 
     @NonNull private final BarDrawKit mKit;
-    @NonNull private final ToolDrawer mTools;
     @NonNull private final Paint mDigit = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** The digits' widths, kept with what they came from: a glide's frame measures none. */
     @NonNull private final FittedWords.Measure mDigitMeasure = new FittedWords.Measure(mDigit);
@@ -51,9 +50,8 @@ final class PagePill {
     private float mWidestSize;
     @Nullable private Typeface mWidestFace;
 
-    PagePill(@NonNull BarDrawKit kit, @NonNull ToolDrawer tools) {
+    PagePill(@NonNull BarDrawKit kit) {
         mKit = kit;
-        mTools = tools;
         mDigit.setTextAlign(Paint.Align.CENTER);
         mDigit.setTypeface(kit.segmentFace);
         mThumbPaint.setStyle(Paint.Style.FILL);
@@ -134,13 +132,12 @@ final class PagePill {
             float idleShown = shown(strip.cellCentre(i), PageRowScroll.fadePx(strip.cellWidth()));
             float shown = idleShown + (shown(strip.cellCentre(i), strip.cellWidth() / 2f) - idleShown) * cover;
             if (shown <= 0f) continue;
-            int ink = PillThumb.blend(idle, onAccent, cover);
-            ink = ColorUtils.setAlphaComponent(ink, Math.round((ink >>> 24) * shown));
             String text = labels.text(i);
             if (text == null) {
-                mTools.drawIcon(canvas, labels.icon(i), mRect, iconPx(mRect.width(), mRect.height(), mKit.density), ink);
+                labels.drawIcon(canvas, mRect, iconPx(mRect.width(), mRect.height(), mKit.density), idle, onAccent, cover, shown);
                 continue;
             }
+            int ink = AssistantMark.ink(idle, onAccent, cover, shown);
             mDigit.setTextSize(size);
             mDigit.setTextSize(size * PageSegments.labelScale(mDigitMeasure.width(text, mDigit.getTextSize(), mDigit.getTypeface()), mRect.width(), mKit.density));
             mDigit.setColor(ink);

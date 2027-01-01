@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Assistant's cursor in the middle of an adaptive icon, in the colour of the launcher's own. -->
+<!-- The Assistant's sign (ic_rl_assistant) in the middle of an adaptive icon, in the colour of the launcher's own. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:scaleX="2.1" android:scaleY="2.1" android:translateX="28.8" android:translateY="28.8">
-        <path android:fillColor="@color/icon_accent" android:pathData="M12 2.9 A3.3 3.3 0 0 1 15.3 6.2 V17.8 A3.3 3.3 0 0 1 8.7 17.8 V6.2 A3.3 3.3 0 0 1 12 2.9 Z"/>
+    <group android:scaleX="2.1" android:scaleY="2.1" android:translateX="28.3" android:translateY="29.3">
+        <path android:fillColor="@color/icon_accent" android:fillType="evenOdd" android:pathData="M5.4 6.4 Q.6 6.4 .6 11.2 L.6 13.8 Q.6 18.6 5.4 18.6 L5.6 18.6 L5.6 21.7 Q5.6 22.55 5.92 22.7 Q6.25 22.85 6.9 22.3 L11 18.6 L13.4 18.6 Q18.2 18.6 18.2 13.8 L18.2 12.11 Q18.09 12.08 17.98 12.02 Q17.79 11.91 17.64 11.76 Q17.49 11.61 17.38 11.42 Q17.28 11.22 17.23 11.01 Q16.79 8.92 16.08 8.22 Q15.38 7.51 13.29 7.07 Q13.14 7.04 13.01 6.98 Q12.87 6.92 12.75 6.84 Q12.63 6.75 12.53 6.65 Q12.42 6.54 12.34 6.42 Q12.34 6.41 12.33 6.4 Z M7 8.6 A1.75 1.75 0 0 1 8.75 10.35 V14.65 A1.75 1.75 0 0 1 5.25 14.65 V10.35 A1.75 1.75 0 0 1 7 8.6 Z"/>
+        <path android:fillColor="@color/icon_accent" android:strokeColor="@color/icon_accent" android:strokeWidth="0.5" android:strokeLineJoin="round" android:pathData="M18.7 .5C19.41 3.87 20.43 4.89 23.8 5.6C20.43 6.31 19.41 7.33 18.7 10.7C17.99 7.33 16.97 6.31 13.6 5.6C16.97 4.89 17.99 3.87 18.7 .5Z M11.9 1C12.21 2.45 12.65 2.89 14.1 3.2C12.65 3.51 12.21 3.95 11.9 5.4C11.59 3.95 11.15 3.51 9.7 3.2C11.15 2.89 11.59 2.45 11.9 1Z M21.6 11.8C21.91 13.25 22.35 13.69 23.8 14C22.35 14.31 21.91 14.75 21.6 16.2C21.29 14.75 20.85 14.31 19.4 14C20.85 13.69 21.29 13.25 21.6 11.8Z"/>
     </group>
 </vector>

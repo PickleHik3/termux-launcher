@@ -10,19 +10,32 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.DockAssistant;
+import com.termux.app.controlbar.DockAssistantSign;
 import com.termux.app.controlbar.SignTurn;
 
-/** The Assistant's cursor as a view of its own: only it is drawn again while it turns. */
+/** The Assistant's sign as a view of its own: only it is drawn again while it turns. */
 public final class CursorView extends View {
 
-    private final CursorSign sign = new CursorSign();
+    private final DockAssistantSign sign;
     private final SignTurn turn;
     private final int size;
     @Nullable private DockAssistant.State state;
     private int colour;
 
+    /** The cursor, as on the Assistant's page. */
     public CursorView(@NonNull Context context, float sizeDp) {
+        this(context, sizeDp, new CursorSign());
+    }
+
+    /** The cursor in its speech bubble, as everywhere else. */
+    @NonNull
+    public static CursorView inBubble(@NonNull Context context, float sizeDp) {
+        return new CursorView(context, sizeDp, new BubbleSign());
+    }
+
+    private CursorView(@NonNull Context context, float sizeDp, @NonNull DockAssistantSign sign) {
         super(context);
+        this.sign = sign;
         size = Math.round(sizeDp * context.getResources().getDisplayMetrics().density);
         turn = new SignTurn(context, this::invalidate);
         // What stands beside it says the state in words.

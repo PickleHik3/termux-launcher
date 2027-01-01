@@ -89,7 +89,7 @@
     <string name="dock_item_clock">Clock</string>
     <string name="dock_item_model">Model</string>
     <string name="dock_item_assistant">Assistant</string>
-    <!-- What the Assistant's widget says beside its cursor, and what is read out after its name (dock_assistant_asks is only read out, dock_assistant_needs only shown). -->
+    <!-- What the Assistant's widget says beside its sign, and what is read out after its name (dock_assistant_asks is only read out, dock_assistant_needs only shown). -->
     <string name="dock_assistant_works">Working</string>
     <string name="dock_assistant_asks">Waiting for you</string>
     <string name="dock_assistant_needs">Needs you</string>

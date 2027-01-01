@@ -179,7 +179,8 @@ final class AssistantNotices implements AssistantInbox.Listener {
         public void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what, boolean quiet) {
             String says = AssistantInboxRow.asks(app, what).toString();
             asks.add(chatId);
-            post(TAG_ASK + chatId, builder(CHANNEL_ASKS, chatId, title, says, R.string.assistant_notice_asks)
+            int icon = R.drawable.ic_assistant_asks;
+            post(TAG_ASK + chatId, icon, builder(CHANNEL_ASKS, icon, chatId, title, says, R.string.assistant_notice_asks)
                 .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_MESSAGE).setSilent(quiet).build());
         }
 
@@ -193,7 +194,8 @@ final class AssistantNotices implements AssistantInbox.Listener {
         @Override
         public void work(int chats, long chatId, @NonNull String title) {
             boolean one = chats == 1;
-            post(TAG_WORK, builder(CHANNEL_WORK, one ? chatId : AssistantEntry.CHATS, one ? title : app.getString(R.string.assistant_title),
+            int icon = R.drawable.ic_rl_assistant;
+            post(TAG_WORK, icon, builder(CHANNEL_WORK, icon, one ? chatId : AssistantEntry.CHATS, one ? title : app.getString(R.string.assistant_title),
                 one ? app.getString(R.string.assistant_chat_works) : app.getResources().getQuantityString(R.plurals.assistant_notice_works, chats, chats),
                 R.string.assistant_chat_works)
                 .setPriority(NotificationCompat.PRIORITY_LOW).setOngoing(true).setAutoCancel(false).setSilent(true).build());
@@ -203,7 +205,8 @@ final class AssistantNotices implements AssistantInbox.Listener {
         public void ended(int chats, long chatId, @NonNull String title, boolean failed) {
             boolean one = chats == 1;
             int state = failed ? R.string.assistant_inbox_failed : R.string.assistant_group_finished;
-            post(TAG_WORK, builder(CHANNEL_WORK, one ? chatId : AssistantEntry.CHATS, one ? title : app.getString(R.string.assistant_title),
+            int icon = failed ? R.drawable.ic_assistant_failed : R.drawable.ic_assistant_done;
+            post(TAG_WORK, icon, builder(CHANNEL_WORK, icon, one ? chatId : AssistantEntry.CHATS, one ? title : app.getString(R.string.assistant_title),
                 one ? app.getString(state) : app.getResources().getQuantityString(R.plurals.assistant_notice_ended, chats, chats),
                 R.string.assistant_group_finished)
                 .setPriority(NotificationCompat.PRIORITY_LOW).setSilent(true).build());
@@ -230,11 +233,11 @@ final class AssistantNotices implements AssistantInbox.Listener {
 
         /** {@code locked}: all that a locked screen shows of it, where the phone hides what is private. */
         @NonNull
-        private NotificationCompat.Builder builder(String channel, long chatId, String title, String says, int locked) {
+        private NotificationCompat.Builder builder(String channel, int icon, long chatId, String title, String says, int locked) {
             Intent open = AssistantEntry.chat(app, chatId);
             String name = title.isEmpty() ? app.getString(R.string.assistant_chat_title_new) : title;
             return new NotificationCompat.Builder(app, channel)
-                .setSmallIcon(icon(channel))
+                .setSmallIcon(icon)
                 .setContentTitle(name)
                 .setContentText(says)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(says))
@@ -242,18 +245,14 @@ final class AssistantNotices implements AssistantInbox.Listener {
                 .setGroup(channel)
                 .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setPublicVersion(new NotificationCompat.Builder(app, channel).setSmallIcon(icon(channel))
+                .setPublicVersion(new NotificationCompat.Builder(app, channel).setSmallIcon(icon)
                     .setContentTitle(app.getString(R.string.assistant_title)).setContentText(app.getString(locked)).build())
                 .setContentIntent(PendingIntent.getActivity(app, (int) chatId ^ ID, open,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         }
 
-        /** The Assistant's own sign: that it needs the user, or its cursor. */
-        private static int icon(String channel) {
-            return CHANNEL_ASKS.equals(channel) ? R.drawable.ic_assistant_asks : R.drawable.ic_rl_assistant;
-        }
-
-        private void post(String tag, Notification notification) {
+        /** {@code icon}: the Assistant's sign as it is then; Android shows it in one colour, and its shape says the state. */
+        private void post(String tag, int icon, Notification notification) {
             NotificationManager manager = manager();
             if (manager == null || !ShellNotifications.canPost(app)) return;
             if (!channels) {
@@ -266,7 +265,7 @@ final class AssistantNotices implements AssistantInbox.Listener {
             // Without a group Android puts it under one of its own with the terminal's, where a tap opens the
             // launcher and no chat.
             String group = NotificationCompat.getGroup(notification);
-            manager.notify(TAG_GROUP + group, ID, builder(group, AssistantEntry.CHATS, app.getString(R.string.assistant_title), "", R.string.assistant_title)
+            manager.notify(TAG_GROUP + group, ID, builder(group, icon, AssistantEntry.CHATS, app.getString(R.string.assistant_title), "", R.string.assistant_title)
                 .setGroupSummary(true).setSilent(true).build());
         }
 
