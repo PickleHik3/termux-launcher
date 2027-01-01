@@ -45,7 +45,7 @@ import java.util.TreeSet;
  * editor: what one stores or puts on screen is one step of edit mode's journal, and Undo puts it
  * back. The frame rate was stored with no step, so Undo, Revert and Done did not know of it
  * (2026-12-31). Edit mode's own cards and the Dock's are swept by {@code EditCardsSweepTest} and
- * {@code DockCardsSweepTest}, Depth effects have {@code DepthEffectsTest}; the Fonts page, which the
+ * {@code DockCardsSweepTest}, a shader's Apply and Delete through a whole visit by {@code VisitShadersTest}, Depth effects have {@code DepthEffectsTest}; the Fonts page, which the
  * Workspace card opens, is a page of Settings and makes no steps. Not seen here: the editor on a new
  * or a bundled shader, a photo in the editor, a video chosen, and what is greyed out.
  */
@@ -57,9 +57,6 @@ public class WallpaperCardStepsTest {
     /** The controls that store something no Undo puts back whole, and why each may. */
     private static final Map<String, String> WITHOUT_A_STEP = new HashMap<>();
     static {
-        WITHOUT_A_STEP.put("EDITOR / Apply",
-            "it saves the shader itself, over what it was: no Undo brings the old text and settings back");
-        WITHOUT_A_STEP.put("EDITOR / Delete", "a deleted shader is gone, as the question before it says");
         WITHOUT_A_STEP.put("PHOTO / Also set as phone wallpaper", "where Done sets a picture, not a part of the look");
         WITHOUT_A_STEP.put("EDITOR / Also set as phone wallpaper", "the same switch, in the shader's editor");
     }
@@ -100,7 +97,7 @@ public class WallpaperCardStepsTest {
         assertEquals("every excuse is still needed", WITHOUT_A_STEP.keySet(), mExcused);
         // The sweep did reach what it is for.
         for (String control : new String[] {"PHOTO / Recent photo 1", "VIDEO / 60 fps", "VIDEO / Back to photo",
-            "SHADER / Rain", "SHADER / Back to photo", "EDITOR / Back to photo"}) {
+            "SHADER / Rain", "SHADER / Back to photo", "EDITOR / Back to photo", "EDITOR / Apply", "EDITOR / Delete"}) {
             assertTrue(control + " among " + mChanging, mChanging.contains(control));
         }
         for (String control : new String[] {"EDITOR / Speed", "EDITOR / Warp", "EDITOR / 60 fps", "EDITOR / Keep moving"}) {

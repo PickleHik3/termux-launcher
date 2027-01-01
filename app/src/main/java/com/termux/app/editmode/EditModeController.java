@@ -749,7 +749,7 @@ public final class EditModeController {
             // The board's sheet is no card of its own: the Dock card's Layout tab is what stands.
             mArranging ? DOCK_LAYOUT_TAB : mOpenCard == null ? 0 : mCardTab[mOpenCard.ordinal()],
             mStartPlace, mMovedTo, mRise.raised(),
-            mArranging))
+            mArranging, mBoardIsTheDoor))
             + "\n" + saved;
     }
 
@@ -777,6 +777,7 @@ public final class EditModeController {
         if (header.arranging) {
             mCardTab[Card.BAR.ordinal()] = DOCK_LAYOUT_TAB;
             beginArrange();
+            mBoardIsTheDoor = mArranging && header.boardIsTheDoor;
         }
         if (thing != null) selectThing(thing, false, false);
         if (mSelection.isEmpty()) selectThing(placeThing(), false, false);
@@ -816,18 +817,23 @@ public final class EditModeController {
      * names a control (a Settings search hit), on the tab and at the row that hold it.
      */
     public void openAt(@Nullable String extra) {
+        boolean opens = !isOpen();
         open(extra == null ? null : EditModeDoor.cardOf(extra));
         EditModeControls.Control control = EditModeDoor.controlOf(extra);
-        if (control != null && isOpen()) showControl(control);
+        if (control != null && isOpen()) showControl(control, opens);
     }
 
-    /** Brings {@code control}'s row into view on its card, which is open: its tab, then the row itself. */
-    private void showControl(@NonNull EditModeControls.Control control) {
+    /**
+     * Brings {@code control}'s row into view on its card, which is open: its tab, then the row itself. {@code isTheDoor}:
+     * edit mode was opened for it.
+     */
+    private void showControl(@NonNull EditModeControls.Control control, boolean isTheDoor) {
         if (mOpenCard != control.card) return;
         View row = rowOf(control);
         if (row == null && control.card == Card.BAR) {
             // The app icons' rows are on the Pinned apps' own card, in Edit Dock.
             openDockLayout();
+            mBoardIsTheDoor = mArranging && isTheDoor;
             DockBoard board = board();
             String apps = board == null ? null : board.pinnedApps();
             if (apps != null) selectThing(apps, false, false);
@@ -1050,7 +1056,7 @@ public final class EditModeController {
         }
         if (closeCard()) return true;
         if (backInCard()) return true;
-        if (mArranging && mBoardFromCard) {
+        if (mArranging && !mBoardIsTheDoor) {
             setDockTab(0);
             return true;
         }
@@ -3353,10 +3359,12 @@ public final class EditModeController {
      * place and the table stands in the sheet.
      */
     public void openDockLayout() {
-        if (!isOpen() && !build(null)) return;
+        boolean opens = !isOpen();
+        if (opens && !build(null)) return;
         // No Dock to lay out: its card as it stands, on Appearance.
         if (board() != null) mCardTab[Card.BAR.ordinal()] = DOCK_LAYOUT_TAB;
         selectThing(ThingIds.DOCK, false, true);
+        if (opens) mBoardIsTheDoor = mArranging;
         refresh();
         place();
     }
@@ -3380,7 +3388,7 @@ public final class EditModeController {
     private void endArrange() {
         if (!mArranging) return;
         mArranging = false;
-        mBoardFromCard = false;
+        mBoardIsTheDoor = false;
         mGlideNext = true;
         showBin(false);
         DockBoard board = board();
@@ -5753,13 +5761,15 @@ public final class EditModeController {
         return mCardTab[Card.BAR.ordinal()];
     }
 
-    /** Whether Edit Dock was opened from the Dock's own card: Back goes there, and elsewhere leaves edit mode. */
-    private boolean mBoardFromCard;
+    /**
+     * Whether Edit Dock itself is what was opened, as from Settings: Back leaves edit mode there. Opened on the edit page,
+     * by the card's row or a tap on the Dock in the miniature, Back goes to the Dock's card.
+     */
+    private boolean mBoardIsTheDoor;
 
     /** The Dock card's Edit Dock row. */
     public void openDockFromCard() {
         setDockTab(DOCK_LAYOUT_TAB);
-        mBoardFromCard = mArranging;
     }
 
     /** The Dock card (0) or Edit Dock (1): written down for the carry, the sheet fits the new height. */

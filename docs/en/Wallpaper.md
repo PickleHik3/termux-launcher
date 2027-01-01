@@ -32,6 +32,9 @@ someone sends you as a `.tlscene` file opens the same way from Files or the shar
 shader editor's **Import file**; **Share** in a shader's editor sends yours. To put your own scene
 on the gallery, see its [guide](https://github.com/PickleHik3/PickleHik3.github.io/blob/main/CONTRIBUTING.md).
 
+**Apply** and **Delete** in a shader's editor are changes like any other on the edit page: **Undo** takes one back,
+**Discard** all of them, and **Done** keeps them.
+
 Scripts can set a photo with `launcherctl wallpaper set FILE --home|--lock|--both`; see
 [launcherctl](LauncherCtl.md).
 
