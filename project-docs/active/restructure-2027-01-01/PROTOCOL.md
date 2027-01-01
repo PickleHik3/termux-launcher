@@ -14,6 +14,7 @@ folder and in the tree. The developer starts each agent and is the only one who 
 | `./status.sh` | Prints what the tree says: the counts, the boxes, the branches under way. |
 | `boundaries.py`, `boundaries.txt` | Counts the references that break the module layering; the list holds them, and `scripts/contract-tests.sh` fails on a new one. |
 | `structure.py`, `structure.txt` | The same for #564's counts: update methods, calls to them, remembered states, questions to a host, areas that use each other both ways. Without `--check` it prints every figure of the ticket's baseline. |
+| `moves.py` | Checks that a commit marked as a move changed paths, `package` and `import` lines only. |
 
 `STATUS.md` says what was claimed; `status.sh` says what is true. When they differ, the tree is right
 and the difference is a finding.
@@ -66,7 +67,9 @@ elsewhere. If the clone is made again, set it again.
 4. **Before changing code**, search the history of the files you will touch for regressions and
    slowdowns (`git log -i --grep='regress\|revert\|perf' -- <paths>`) and write them into the note as
    things that must not come back.
-5. **Work** under the plan's rules. Run `boundaries.py` again before starting a row of phases 4 to 6:
+5. **Work** under the plan's rules. A commit that moves files ends with the trailer `Move: pure`, and
+   `scripts/contract-tests.sh` fails when it edits anything. A class that will change its package and is
+   named in full inside code gets an import first, in an edit commit of its own. Run `boundaries.py` again before starting a row of phases 4 to 6:
    earlier steps have changed its figures.
 6. **Keep the note current** with every commit. If your session ends without warning, the note and the
    commits are all the next agent has.
@@ -118,8 +121,8 @@ The answer goes into `DECISIONS.md` by whoever receives it, before work goes on.
 
 Besides the project's own review:
 
-- Each move commit is a pure move (step 0.3's check once it exists; before that, `git show -M --stat`
-  and read what is not a rename).
+- Each move commit is a pure move: it carries `Move: pure`, `moves.py` passes, and it names no commit
+  that renames sources without the mark.
 - Edits, move commits not counted, are under 250 changed lines.
 - No count went up; the ones that fell are lowered in the counts files.
 - The evidence line is true: run what it names.
