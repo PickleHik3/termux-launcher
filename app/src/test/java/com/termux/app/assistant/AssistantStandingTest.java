@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -29,8 +30,9 @@ import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Whether an answer runs, asks or has ended, as the Dock, the list with its number, the notifications and the page say it,
- * told of the same steps. {@link #anyOrderOfStepsIsToldRight} works out apart from them what each is to say.
+ * Whether an answer runs, asks or has ended, as the Dock, the list with its number and the notifications say it, and whether it
+ * runs or asks as the page does, told of the same steps. {@link #anyOrderOfStepsIsToldRight} works out apart from them what
+ * each is to say.
  */
 @RunWith(RobolectricTestRunner.class)
 public class AssistantStandingTest {
@@ -50,11 +52,15 @@ public class AssistantStandingTest {
     private String shadeLine = "";
 
     private Chat one, two;
+    /** How many answers have begun. */
+    private long begun;
 
     /** A chat, as the engine has it and as the user would tell it. */
     private static final class Chat {
         final long id;
         long message;
+        /** When its answer began: the engine has the one that began first first. */
+        long began;
         boolean runs, asks;
         /** The user said this to its question, and the engine has not gone on yet. */
         @Nullable AssistantApprovals.Answer said;
@@ -73,8 +79,9 @@ public class AssistantStandingTest {
             this.id = id;
         }
 
-        void begins(long message) {
+        void begins(long message, long began) {
             this.message = message;
+            this.began = began;
             runs = true;
             asks = refused = false;
             said = null;
@@ -133,7 +140,7 @@ public class AssistantStandingTest {
 
             @Override public void work(int chats, long chatId, @NonNull String title) { shadeLine = "works " + chats + " " + chatId; }
 
-            @Override public void ended(int chats, long chatId, @NonNull String title, boolean failed) { shadeLine = "ended"; }
+            @Override public void ended(int chats, long chatId, @NonNull String title, boolean failed) { shadeLine = (failed ? "failed " : "ended ") + chats + " " + chatId; }
 
             @Override public void takeBackWork() { shadeLine = ""; }
 
@@ -160,10 +167,15 @@ public class AssistantStandingTest {
 
     /** The engine stands as the chats do, and nobody is told yet. */
     private void stands() {
-        if (one.runs) engine.answering(one.id, one.message);
+        Chat first = byBeginning().get(0), second = byBeginning().get(1);
+        if (first.runs) engine.answering(first.id, first.message);
         else engine.ends();
-        engine.job = one.job();
-        engine.alsoAnswering(two.runs ? two.id : -1L, two.message, two.job());
+        engine.job = first.job();
+        engine.alsoAnswering(second.runs ? second.id : -1L, second.message, second.job());
+    }
+
+    private List<Chat> byBeginning() {
+        return one.began <= two.began ? Arrays.asList(one, two) : Arrays.asList(two, one);
     }
 
     private void tell(@NonNull Chat of) {
@@ -177,9 +189,13 @@ public class AssistantStandingTest {
     private void ends(@NonNull Chat it, @NonNull String state) {
         it.runs = it.asks = false;
         stands();
-        dock.onEnded(it.id, it.message, state, "How " + it.message + " ended.");
-        inbox.onEnded(it.id, it.message, state, "How " + it.message + " ended.");
+        ended(it, it.message, state);
         tell(it);
+    }
+
+    private void ended(@NonNull Chat it, long message, @NonNull String state) {
+        dock.onEnded(it.id, message, state, "How " + message + " ended.");
+        inbox.onEnded(it.id, message, state, "How " + message + " ended.");
     }
 
     private void asks(@NonNull Chat it) {
@@ -218,7 +234,11 @@ public class AssistantStandingTest {
 
     /** What the Dock, the list, the shade and the page are to say, worked out from the chats and what the user did. */
     private final class Said {
-        /** The answer and the step the user said a word on last, where the Dock hears of it. */
+        /** The chats that ended since the launcher was left, the last one last, each with how. */
+        final Map<Long, String> away = new LinkedHashMap<>();
+        /** The shade has its line: it comes once an answer has worked for a while. */
+        boolean line;
+        /** The answer and the step the user said a word on last, where the Dock hears of it. Of two at once it forgets one (issue 564, A). */
         long answered;
         int answeredStep;
         /** The question on the Dock's open card, by answer and step. */
@@ -242,11 +262,17 @@ public class AssistantStandingTest {
             return card == it.message && cardStep == it.steps;
         }
 
+        /** The chat whose step, words and end the Dock shows. With a question put off it is that one's, whoever works (issue 564, L). */
+        @Nullable
+        Chat shows(@Nullable Chat asks, @Nullable Chat works) {
+            return asks != null ? asks : works != null ? works : dockEnds.isEmpty() ? null : chat(dockEnds.get(dockEnds.size() - 1));
+        }
+
         /** The chat whose question the Dock has: the one on its card, else the first that was not put off. */
         @Nullable
         Chat question() {
             List<Chat> ask = new ArrayList<>();
-            for (Chat it : Arrays.asList(one, two)) if (dockAsks(it)) ask.add(it);
+            for (Chat it : byBeginning()) if (dockAsks(it)) ask.add(it);
             for (Chat it : ask) if (onCard(it)) return it;
             for (Chat it : ask) if (it.later != it.steps) return it;
             return ask.isEmpty() ? null : ask.get(0);
@@ -254,7 +280,7 @@ public class AssistantStandingTest {
 
         @Nullable
         Chat dockWorks() {
-            for (Chat it : Arrays.asList(one, two)) if (it.runs && !dockAsks(it) && !it.rests()) return it;
+            for (Chat it : byBeginning()) if (it.runs && !dockAsks(it) && !it.rests()) return it;
             return null;
         }
 
@@ -275,24 +301,31 @@ public class AssistantStandingTest {
         }
 
         void ended(@NonNull Chat it, @NonNull String state) {
+            ended(it, state, it.message, it.rests());
+        }
+
+        /** {@code rests}: after a no it did no more. */
+        void ended(@NonNull Chat it, @NonNull String state, long message, boolean rests) {
             boolean failed = AssistantMessage.STATE_ERROR.equals(state), done = AssistantMessage.STATE_COMPLETE.equals(state);
             dockEnds.remove(it.id);
             dockEnd.remove(it.id);
-            if (failed || done && !it.rests()) {
+            if (failed || done && !rests) {
                 dockEnds.add(it.id);
                 dockEnd.put(it.id, failed ? State.FAILED : State.DONE);
             }
             goes = onPage && !dockEnds.isEmpty();
-            if (answered == it.message) answered = 0L;
-            // One that was stopped leaves in the list how the chat ended before.
+            if (answered == message) answered = 0L;
+            // One that was stopped leaves in the list, and in the shade, how the chat ended before (issue 564, D).
             if ((failed || done) && !sees(it)) {
                 listEnds.put(it.id, state);
                 listLater.remove(it.id);
+                away.remove(it.id);
+                if (!inFront) away.put(it.id, state);
             }
         }
 
         void check(@NonNull String how) {
-            for (Chat it : Arrays.asList(one, two)) {
+            for (Chat it : byBeginning()) {
                 if (it.runs) {
                     dockEnds.remove(it.id);
                     dockEnd.remove(it.id);
@@ -310,17 +343,16 @@ public class AssistantStandingTest {
             assertEquals(how + " the Dock's question", asks == null ? "" : asks.message + " " + asks.steps,
                 dock.asked() == null ? "" : dock.asked().messageId + " " + dock.asked().step);
             assertEquals(how + " the card", card != 0L, dock.isCardOpen());
-            long of = asks != null ? asks.id : works != null ? works.id : dockEnds.isEmpty() ? 0L : dockEnds.get(dockEnds.size() - 1);
+            long of = shows(asks, works) == null ? 0L : shows(asks, works).id;
             assertEquals(how + " the Dock's chat", of, dock.chat());
             assertEquals(how + " what it does", state == State.REST ? 0L : of, dock.doing().chatId);
-            // With a question put off it has the words of that one's chat, whichever ended.
             assertEquals(how + " how it ended", state == State.DONE && asks == null ? "How " + chat(of).message + " ended." : "", dock.doing().ended);
 
             TreeSet<String> rows = new TreeSet<>(), shade = new TreeSet<>();
             List<Long> working = new ArrayList<>(), asking = new ArrayList<>();
             Map<Long, Conversation.Work> onChats = new TreeMap<>();
             int needs = 0;
-            for (Chat it : Arrays.asList(one, two)) {
+            for (Chat it : byBeginning()) {
                 if (!it.runs) {
                     if (listEnds.containsKey(it.id) && listLater.getOrDefault(it.id, 0L) <= now) rows.add(it.id + " " + listEnds.get(it.id));
                     continue;
@@ -341,7 +373,9 @@ public class AssistantStandingTest {
             TreeSet<String> stands = new TreeSet<>();
             for (Map.Entry<Long, String> each : shadeAsks.entrySet()) stands.add(each.getKey() + " " + each.getValue());
             assertEquals(how + " the shade", inFront ? "[]" : shade.toString(), stands.toString());
-            if (inFront) assertEquals(how + " the shade's line", "", shadeLine);
+            if (inFront) line = false;
+            // Just after the last work went the line stands a moment longer.
+            if (!line || !working.isEmpty() || !away.isEmpty()) assertEquals(how + " the shade's line", !line ? "" : lineSays(working), shadeLine);
 
             assertEquals(how + " the chats", onChats, new TreeMap<>(page.work()));
             Conversation.Snapshot shown = page.snapshot();
@@ -351,10 +385,20 @@ public class AssistantStandingTest {
             assertEquals(how + " the page asks", open != null && open.runs && open.asks, shown.job != null && shown.job.asks());
         }
 
-        /** After a while with no step the line in the shade says who works. */
-        void checkLine(@NonNull String how) {
-            List<Long> working = inbox.working();
-            if (!inFront && !working.isEmpty()) assertEquals(how + " the shade's line", "works " + working.size() + " " + working.get(0), shadeLine);
+        @NonNull
+        private String lineSays(@NonNull List<Long> working) {
+            if (!working.isEmpty()) return "works " + working.size() + " " + working.get(0);
+            if (away.isEmpty()) return "";
+            long last = new ArrayList<>(away.keySet()).get(away.size() - 1);
+            return (AssistantMessage.STATE_ERROR.equals(away.get(last)) ? "failed " : "ended ") + away.size() + " " + last;
+        }
+
+        /** A while goes by with no step. */
+        void passes() {
+            if (goes) forgetDockEnds();
+            boolean works = false;
+            for (Chat it : byBeginning()) works |= it.runs && !it.asks;
+            line = !inFront && (works || line && !away.isEmpty());
         }
     }
 
@@ -376,16 +420,17 @@ public class AssistantStandingTest {
             Random random = new Random(seed);
             StringBuilder how = new StringBuilder("seed " + seed + ":");
             long next = 100L;
+            java.util.Set<Integer> built = new java.util.HashSet<>();
             for (int i = 0; i < 60; i++) {
                 Chat it = random.nextBoolean() ? one : two;
                 String step = "";
-                switch (random.nextInt(16)) {
+                switch (random.nextInt(18)) {
                     case 0:
                     case 1:
                         if (it.runs) break;
                         // Tried again it is the same message, and its steps count from one.
                         boolean again = it.message > 0L && random.nextInt(3) == 0;
-                        it.begins(again ? it.message : next++);
+                        it.begins(again ? it.message : next++, ++begun);
                         tell(it);
                         step = again ? "tries again" : "begins";
                         break;
@@ -412,6 +457,7 @@ public class AssistantStandingTest {
                         step = (strip ? "strip " : "") + (first ? "" : "again ") + word;
                         if (!first) break;
                         it.said = word;
+                        // The Dock does not hear of that one (issue 564, C).
                         if (strip) break;
                         said.answered = it.message;
                         said.answeredStep = it.steps;
@@ -429,6 +475,27 @@ public class AssistantStandingTest {
                         ends(it, state);
                         said.ended(it, state);
                         step = state;
+                        break;
+                    case 16:
+                        // The chat that started it is at work: it alone hears of the end.
+                        if (!it.runs || it.asks) break;
+                        it.runs = false;
+                        tell(it);
+                        // The next one is another.
+                        it.message = 0L;
+                        step = "ends untold";
+                        break;
+                    case 17:
+                        // What was sent to it meanwhile begins before its end is told.
+                        if (!it.runs || it.asks) break;
+                        long before = it.message;
+                        boolean rested = it.rests(), broke = random.nextBoolean();
+                        it.begins(next++, ++begun);
+                        stands();
+                        ended(it, before, broke ? AssistantMessage.STATE_ERROR : AssistantMessage.STATE_COMPLETE);
+                        said.ended(it, broke ? AssistantMessage.STATE_ERROR : AssistantMessage.STATE_COMPLETE, before, rested);
+                        tell(it);
+                        step = "goes on with the next";
                         break;
                     case 10:
                         Chat of = said.question();
@@ -488,6 +555,8 @@ public class AssistantStandingTest {
                         // The window is built again: what it showed is read anew, and the one before lets go of its own after that.
                         AssistantStatus.Listener gone = window;
                         window = now -> heard.add(now);
+                        // It is told at once.
+                        built.add(heard.size());
                         dock.setListener(window);
                         dock.dropListener(gone);
                         page = newPage();
@@ -496,15 +565,15 @@ public class AssistantStandingTest {
                     case 14:
                         said.inFront = !said.inFront;
                         inbox.setInFront(said.inFront);
+                        said.away.clear();
                         said.looks();
                         step = said.inFront ? "in front" : "away";
                         break;
                     default:
                         passes(6_000L);
-                        if (said.goes) said.forgetDockEnds();
+                        said.passes();
                         how.append(" 6 s,");
                         said.check(how.toString());
-                        said.checkLine(how.toString());
                         break;
                 }
                 if (step.isEmpty()) continue;
@@ -514,19 +583,20 @@ public class AssistantStandingTest {
                 if (one.said != null && two.said != null) met.merge("both answered", 1, Integer::sum);
                 said.check(how.toString());
             }
+            for (int i = 1; i < heard.size(); i++) assertFalse(how + " says it twice", heard.get(i).equals(heard.get(i - 1)) && !built.contains(i));
         }
-        for (String each : Arrays.asList("both ask", "both answered", "strip REFUSE", "card later", "later in the list", "window built again", "tries again", "again RUN", "goes on")) {
+        for (String each : Arrays.asList("both ask", "both answered", "strip REFUSE", "card later", "later in the list", "window built again", "tries again", "ends untold", "goes on with the next", "again RUN", "goes on")) {
             assertTrue(each + " was met: " + met, met.getOrDefault(each, 0) > 20);
         }
     }
 
     // ------------------------------------------------------------------------- as it is today
 
-    /** Issue 564: of two words said at once the Dock remembers the last. */
+    /** Issue 564, A: of two words said at once the Dock remembers the last. */
     @Test
     public void ofTwoQuestionsAnsweredAtOnceTheFirstIsAskedAgain() {
-        one.begins(30L);
-        two.begins(50L);
+        one.begins(30L, 1);
+        two.begins(50L, 2);
         asks(one);
         asks(two);
         assertTrue(dock.answer(30L, 1, AssistantApprovals.Answer.RUN));
@@ -537,10 +607,10 @@ public class AssistantStandingTest {
         assertFalse("and takes no word", dock.answer(30L, 1, AssistantApprovals.Answer.RUN));
     }
 
-    /** Issue 564: between its end in the engine and the word of it the Dock rests. */
+    /** Issue 564, B: between its end in the engine and the word of it the Dock rests. */
     @Test
     public void olderNewsThatComesBeforeTheEndRestsTheDock() {
-        one.begins(30L);
+        one.begins(30L, 1);
         tell(one);
         one.runs = false;
         tell(one);
@@ -550,11 +620,11 @@ public class AssistantStandingTest {
         assertEquals(Arrays.asList(State.REST, State.WORKS, State.REST, State.DONE), said);
     }
 
-    /** Issue 564: a no over another app is none for the Dock. */
+    /** Issue 564, C: a no over another app is none for the Dock. */
     @Test
     public void aNoOnTheStripLeavesTheDockAtWork() {
         for (boolean strip : new boolean[] {false, true}) {
-            one.begins(strip ? 31L : 30L);
+            one.begins(strip ? 31L : 30L, 1);
             asks(one);
             assertTrue(strip ? approvals.answer(one.message, 1, AssistantApprovals.Answer.REFUSE) : dock.answer(one.message, 1, AssistantApprovals.Answer.REFUSE));
             one.said = AssistantApprovals.Answer.REFUSE;
@@ -565,14 +635,14 @@ public class AssistantStandingTest {
         }
     }
 
-    /** Issue 564: a question put off in one chat has the Dock say, and stop, that chat where another works or has ended. */
+    /** Issue 564, L: a question put off in one chat has the Dock say, and stop, that chat where another works or has ended. */
     @Test
     public void withAQuestionPutOffTheDockSpeaksOfItsChatWhereAnotherWorks() {
-        one.begins(30L);
+        one.begins(30L, 1);
         asks(one);
         dock.setCardOpen(true, false);
         dock.setCardOpen(false, true);
-        two.begins(50L);
+        two.begins(50L, 2);
         two.steps = 2;
         tell(two);
         assertEquals(State.WORKS, dockSays());
@@ -585,13 +655,13 @@ public class AssistantStandingTest {
         assertEquals("", dock.doing().ended);
     }
 
-    /** Issue 564: the list has the end before the one that was stopped. */
+    /** Issue 564, D: the list has the end before the one that was stopped. */
     @Test
     public void anEndNobodySawIsBackOnceTheNextAnswerWasStopped() {
-        one.begins(30L);
+        one.begins(30L, 1);
         tell(one);
         ends(one, AssistantMessage.STATE_COMPLETE);
-        one.begins(31L);
+        one.begins(31L, 3);
         tell(one);
         assertEquals("[]", rows());
         ends(one, AssistantMessage.STATE_STOPPED);
