@@ -4,15 +4,30 @@ How the Dock works now, for someone changing its code. What the user sees is in
 [the guide](../en/Dock.md), why it is so in [the decisions](#decisions), what the words mean in
 [the glossary](../glossary/dock.md). Change this page in the commit that changes what it says.
 
-The Dock is the launcher's one bar at the bottom of every place. **The code calls it the control bar**
-(`com.termux.app.controlbar`).
+The Dock is the launcher's one bar: at the bottom of every place, or down one side on a phone turned on
+its side (the rail). **The code calls it the control bar** (`com.termux.app.controlbar`).
+
+## Before you change it
+
+These break the Dock in ways a first look does not show:
+
+- **One bad stored line drops all the user's Docks**, and the shipped ones stand in. `DockLayoutText` gives no
+  layouts on any problem, and it checks what is stored against `DockLimits`. So a tighter limit, or a saved
+  word that reads differently, needs a migration.
+- **A drawn row's number may not be its stored number.** A steady layout is drawn without its typing rows
+  (`DockLayout.atRest`). Map it back before an edit, as `DockItemMove` does.
+- **A `DockRow` is a band**, of one or more lines, with pages. The row limits count lines.
+- **The rail is placed by a path of its own**: `ControlBarView.placeGridRail`, beside `placeGrid`. It takes no
+  lent field, and buttons are not slid along it.
+- **A button with typed text, a second action or a label has a name** (`bar.button.<name>`), and every placed copy
+  must equal that definition or the save is refused. Change one with `DockLayouts.withButton`.
 
 ## From a stored line to the screen
 
 ```
-DockLayoutStore ─► DockLayouts ─► ControlBar ─► DockPlacement ─► ControlBarView ─► its drawers
-  lines            the model       what is in     which rows,       draws, and       DockButtonDrawer,
-  (DockLayoutText)                 front          where             reports touch    DeckDrawer, …
+DockLayoutStore ─► DockLayouts ─► ControlBar ─► DockButtonRows ─► ControlBarView
+  the lines        the model       what is in     which rows,       places the items,
+  (DockLayoutText)                 front          how tall          draws, runs the touch
 ```
 
 | Part | Owns |
@@ -20,9 +35,9 @@ DockLayoutStore ─► DockLayouts ─► ControlBar ─► DockPlacement ─►
 | `dock/DockLayoutStore` | The user's lines. A layout is stored only once it differs from what ships (`DockShippedLayouts`), so an untouched one follows the settings |
 | `dock/DockLayouts`, `DockLayout`, `DockRow`, `DockItem` | The model. Immutable, no Android |
 | `dock/DockLimits` | What a layout may be. `dock/DockRefusal` has the reason and the words for each no |
-| `dock/edit/DockEdit` | Every change a user can make: layouts in, layouts or a refusal out |
-| `ControlBar` | The controller: reads the place in front, feeds the views, carries out what a touch asks |
-| `ControlBarView` | Draws and reports touch. Decides nothing. The [top bar](#the-top-bar) is a second one |
+| `dock/edit/DockEdit` | The edits made in Edit Dock or by sliding a held button: layouts in, layouts or a refusal out. Config lines, the A–Z letters' place, the Drawer switch and the extra-keys import change layouts without it |
+| `ControlBar` | The controller: reads the place in front, feeds the views, does what a touch asked for |
+| `ControlBarView` | Places the items, draws them and runs the touch. The [top bar](#the-top-bar) is a second one |
 | `ControlBarLayout`, `ControlBarPlacement` | Where the bar stands, and its ride on the keyboard. The second is pure and the one owner of the bottom number |
 
 `ControlBarView` and `ControlBar` are the two biggest files here. Put new behaviour in a class of its
@@ -30,59 +45,78 @@ own beside them, as `DockFinger` and `RailScroll` are.
 
 ## Layouts
 
-- There are **four** (`DockLayoutKind`): Home, Terminal, Linux apps (on screen: Display) and the
-  Assistant's. The Dock shows the one of the pane in front. Linux apps can follow Terminal's.
-- A line is `DockLayout.UNITS` (2520) wide and an item has any width. **There are no columns.** The twelve
-  cells in Edit Dock are only a landing aid, and are not saved.
-- A line is as tall as its tallest item's least height (`DockBands`): a button 44 dp, a status item 32.
-- At most 4 rows show with the keyboard down and 3 while typing. A row holding only the A–Z letters does not count.
+- There are **four** (`DockLayoutKind`): Home, Terminal, Linux apps (on screen: Display) and the Assistant's. On Home
+  the page in front decides: Home's or the Assistant's. In a Workspace the focused pane does: Linux apps for a
+  Linux app or a display, Terminal for anything else. Linux apps can follow Terminal's.
+- A line is `DockLayout.UNITS` (2520) wide, and an item has any width from its least up. **There are no columns.**
+  The twelve cells in Edit Dock are only a landing aid, and are not saved.
+- A row of one line is as tall as its tallest item's least height (`DockBands`): a button 44 dp, a status item 32, Now
+  playing 56 (32 with its scrolling title), the apps 68. A row of more lines is at least 44 dp a line.
+- At most 4 lines show with the keyboard down and 3 while typing. A row holding only the A–Z letters does not count.
 - A row says when it shows (`DockRow.Show`): always, keyboard down, typing, on top, or, for the letters
   alone, at Home's left or right edge.
-- A new kind of wide item is one line in `DockBlock`; a new button is one in `DockCatalogue`. An action
-  taken out of the catalogue still runs where a user has placed it.
-- `launcherctl config` and `terl.conf` use the same lines (`settings/DockLayoutSettingsAdapter`). A file is taken whole or not at all.
-- The Dock never rearranges itself. Only the drawing may leave out a player while nothing plays
-  (`PlayerAway`); what is stored stays.
+- **A new kind of wide item** starts in `DockBlock`. To be offered it also goes in `DockPickerCatalogue.WIDGETS`. To be
+  drawn at all it needs a case in `ReadingDrawer` or a drawer of its own, and to change with its size, `DockItemForm`. One not
+  marked `item()` also needs a case in `ControlBarView.placeBlock`. `DockBlockKindsTest` checks only the first step.
+- **A new button** goes in `DockCatalogue`. An action taken out of it still runs where a user has placed it.
+- `launcherctl config` and `terl.conf` use the stored lines (`settings/DockLayoutSettingsAdapter`). A file is taken whole or not at all.
+- **The Dock does not rearrange what the user made.** Stored layouts change without an edit only when the Drawer
+  setting flips (Home's) and in one-time migrations. The drawing may differ: an absent player's room goes to
+  its neighbours (`PlayerAway`), and an open chat takes the place of the rows.
 
 ### The top bar
 
-It is a row of the layout that stands at the top of the screen (`Show.TOP`): one page, up to three
-lines, anything but the A–Z letters. `ControlBarView.topSpot` draws it, and `TopSpot` holds what differs.
-**A value both bars read goes through a `DockFeed` slot**, or a top bar that appears late misses it.
+It is a row of the layout that stands at the top of the screen (`Show.TOP`): one page, up to three lines,
+anything but the A–Z letters. The Assistant's layout has none, so Home's stays over its page.
 
-### The Assistant's field
+`TopSpot` holds its place, glass, camera gap and fade. What else differs is spread out: `mTopSpot` branches in
+`ControlBarView`, `topSpot()` branches in `DockFeed` (ink, tint, rows, reading), `StatusItems.topRows` (its lines), and
+`DockButtonRows.ofTop` with `StatusPlacement` (their heights).
 
-The Dock knows nothing about the Assistant. A page lends it a view through `page/PageDock`;
-`DockFieldHolder` stands it over the bar and moves it by translation alone.
+A new value both bars read goes in a `DockFeed` slot, which also reaches a top bar that appears late. The apps, the
+case, the corners and the flush edge are set by hand, so `ControlBar.attachTopBar` has to set them too.
+
+### The Assistant on the Dock
+
+The text field is not the Dock's: the page lends it a view through `page/PageDock`. The Assistant's line over the
+rows in other places, and the chat that opens there, are lent the same way through `page/PlaceLine`. `DockFieldHolder` moves them by
+translation alone. Only the Assistant's widget and its model item are drawn by the Dock's own code.
 
 ## Touch
 
-- `DockFinger` says who has the finger, one owner at a time, by `DockSwipePolicy`. `tiling/ScreenDrag` moves the screen.
-- A swipe anywhere on the Dock moves between places, unless what it began on has a swipe of its own that
-  way: a key's second action, an app with a notification, rows with pages, the window marks.
-- What holding a button does goes by its kind, `DockHold`. A held key acts at once and has no hint.
-- On a side Dock that scrolls (`RailScroll`), up and down scroll and do not change place.
+- With Swipe on the Dock on, a swipe moves the screen: up and down between places, sideways between windows or
+  Home's pages, and past the last of them to the place beside. What it began on keeps a swipe of its own that way: a
+  key's second action, Search's letters, an app with a quick reply waiting, rows with pages, the window marks, the
+  four-arrow button, a Workspaces reel that turns, a lent field that scrolls or is being edited.
+- `DockFinger` says who has the finger among the Dock's own gestures, by `DockSwipePolicy`. A carry, `RailScroll`
+  and `tiling/ScreenDragFinger` take it over from there. The last drives `touch/ScreenDrag`, which moves the screen.
+- What holding a button does goes by its kind, `DockHold`. A held modifier locks, an arrow, Backspace, Delete or a Page key
+  repeats, and any other key waits for the lift. Only the launcher's own buttons have a hint.
+- On a rail too short for its buttons, up and down scroll and never change place. Home's page numbers still slide
+  themselves, and with nothing left below, a button's own swipe up works.
 
 ## Editing
 
 Edit Dock is a page of edit mode. It never draws a Dock of its own: the real one stands in for it
 (`dock/editor/DockEditorStage`), and `DockThings` joins it to edit mode. `DockEditorController` has no
-Android in it. Each step is saved at once and is one Undo (`DockEditSession`). `DockParting` decides how
-neighbours make room, and the live Dock uses the same answer when a held button is moved.
+Android in it. Each step is saved at once. Undo holds 50, and steps that belong together, such as a label being typed,
+are one (`DockEditSession`). `DockParting` decides how neighbours make room, here and for a button slid on the live Dock.
 
 ## What must stay fast
 
-Each of these was slow once:
+Each commit here fixed a slowdown. Don't bring one back:
 
-- **Lay nothing out while something moves.** The keyboard's ride, a slide between places and an item coming or
-  going move what is already placed (`ControlBarLayout.ride`, `DockGlide`, `DockRoomMove`). Measure each place's Dock for that
-  place, never from the one in front: widgets were laid out again on every trip (`ab062e9ebb`).
-- **Place on change, never in `onDraw`**, and keep measured words (`cb9ad56140`).
-- **Redraw only for what the bar shows.** Every reading used to redraw both bars, at rest too (`d13c7e05b3`).
-- **What moves by itself gets an `ItemNode`**, with its clipping box. Without the node the whole bar was drawn
-  again at each step (`95c8a0ba26`); without the box, the glass of its neighbours was made again (`20c652e7e1`: 42 ms a picture, 22 after, on the HTC test phone).
+- **Lay nothing out while something moves.** The keyboard's ride, a trip between places and an item coming or going
+  move what is already placed (`ControlBarLayout.ride`, `PlaceMorph`, `DockRoomMove`). Measure each place's Dock for that
+  place, never from the one in front: Home's widgets were laid out again on every trip (`ab062e9ebb`).
+- **Keep measured words.** A redraw for an ink step or a press should measure none again (`cb9ad56140`). `DockModelDrawer` still does.
+- **Redraw only for what the bar shows.** Both bars used to redraw for readings neither had, at rest too (`d13c7e05b3`).
+- **What keeps moving by itself needs an `ItemNode`** (Android 10 and later), as the song's title and the Assistant's sign have.
+  Without one the whole bar was drawn again at each step (`95c8a0ba26`). Without its clipping box the glass beside it
+  was made again: 42 ms a picture against 22 on the HTC test phone (`20c652e7e1`). A short motion should invalidate only
+  its own box (`ControlBarView.invalidatePart`); Home's page thumb and `DockGlide` still redraw the bar.
 - **Hold a fading Dock as one picture** (`81b861bcab`).
-- **A slider's costly effect waits for a pause** in the drag (`72a64d5594`).
+- **A slider's costly effect waits for a pause** in the drag on a phone that cannot keep up (`72a64d5594`, `editmode/SliderPacing`).
 
 ## Tests
 
