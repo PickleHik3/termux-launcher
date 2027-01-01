@@ -55,6 +55,7 @@ final class AssistantStepLook {
             case FILE: return R.drawable.ic_ms_description;
             case SETTING: return R.drawable.ic_ms_tune;
             case LOOK: return R.drawable.ic_ms_search;
+            case SIGHT: return R.drawable.ic_ms_visibility;
             case PHONE: return R.drawable.ic_ms_touch_app;
             case WEB: return R.drawable.ic_ms_public;
             case AGENT: return R.drawable.ic_ms_smart_toy;

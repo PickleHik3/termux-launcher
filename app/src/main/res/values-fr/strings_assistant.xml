@@ -77,6 +77,12 @@
     <string name="assistant_folder_none">Aucun dossier</string>
     <string name="assistant_folder_refused">Le chat ne peut pas travailler dans ce dossier</string>
     <string name="assistant_folder_pill">Dossier du projet, %1$s</string>
+    <string name="assistant_looked_front">A regardé l’écran</string>
+    <string name="assistant_looked_home">A regardé Accueil</string>
+    <string name="assistant_looked_home_page">A regardé Accueil, page %1$d</string>
+    <string name="assistant_looked_workspace">A regardé votre Workspace</string>
+    <string name="assistant_looked_workspace_n">A regardé le Workspace %1$d</string>
+    <string name="assistant_looked_display">A regardé le Display</string>
     <string name="assistant_picture">Image</string>
     <string name="assistant_file_off">Retirer %1$s</string>
     <string name="assistant_files_failed">Un fichier n’a pas pu être lu</string>

@@ -34,6 +34,7 @@ The web, for an agent that answers in a chat on the launcher's Assistant page:
 The phone and the launcher:
   apps [QUERY]                    the installed apps
   settings find|get|set           the launcher's settings
+  screenshot [PLACE] FILE.png     a picture of Home, a Workspace or what is in front
   clipboard copy|paste            the clipboard
   battery | volume | torch on|off
 
@@ -99,6 +100,7 @@ The launcher itself:
   settings find WORDS | get ID | set ID VALUE       its settings
   config list | get ID | set ID VALUE | export | apply FILE      the same, all at once or as a file
   look | layout                   the glass look; where things sit on a page
+  screenshot [PLACE] FILE.png     a picture of a place, in front or not
   x11 | dns | media | motion-log  the Linux display, DNS, media players, diagnostics
 
 Examples of panes:
@@ -538,6 +540,26 @@ Usage:
   launcherctl battery
 
 Prints health, percentage, plugged, status, temperature (°C) and current (microamperes).
+EOF
+      ;;
+    screenshot) cat <<'EOF'
+launcherctl screenshot - a picture of the launcher as it looks now
+
+Usage:
+  launcherctl screenshot [PLACE] FILE.png
+
+PLACE is front, home, home:N, workspace, workspace:N or display; without it, front: what the person
+sees now. home and workspace alone are the ones they were on last. The place need not be in front,
+and the person stays where they are. The Assistant's page is seen only as front. FILE.png is written
+over when it is there.
+
+Terminals and Linux apps are empty in the picture, but for the terminal this runs in and your own.
+It is of the launcher alone: never of another app, a dialog or Android's own bars and notifications.
+It waits up to four seconds for a launcher that is being touched, and is refused for a place that
+Overview, edit mode, the app drawer or Search covers.
+
+  launcherctl screenshot home home.png
+  launcherctl screenshot workspace:2 ~/w2.png
 EOF
       ;;
     motion-log) cat <<'EOF'
@@ -1529,12 +1551,25 @@ layout() {
   fi
   post /v1/layout
 }
+screenshot() {
+  count "$#" 1 2 "which file? It ends in .png"
+  if [ "$#" -eq 2 ]; then text place "$1"; shift; fi
+  case "$1" in *.png) ;; *) mistake "the file comes last and ends in .png, not: $1" ;; esac
+  text caller "${TERMUX_LAUNCHER_PANE:-${LAUNCHERCTL_CALLER:-}}"
+  text format text
+  # A launcher that is being touched is waited for.
+  API_MAX_TIME=20
+  answer=$(post /v1/screenshot) || refused "$answer"
+  taken="${answer%%"$nl"*}"
+  cp -- "$taken" "$1" || { rm -f -- "$taken"; exit 1; }
+  rm -f -- "$taken"
+  printf '%s: %s\n' "$1" "${answer#*"$nl"}"
+}
 motion_log() {
   case "$SUB" in
     go) count "$#" 1 1 "one place: home:N or workspace:N" ;;
     probe) count "$#" 1 1 "on or off" ;;
     dump|clear|places) count "$#" 0 0 "it takes no words" ;;
-    shot) ;;
     *) mistake "there is no such command" ;;
   esac
   case "$SUB" in
@@ -1549,7 +1584,6 @@ motion_log() {
     clear) api POST /v1/motion-log/clear '{}' ;;
     places) api GET /v1/motion-log/places ;;
     go) text place "$1"; post /v1/motion-log/go ;;
-    shot) text place "${1:-}"; post /v1/screenshot ;;
     probe)
       case "$1" in
         on) field on true ;;
@@ -1745,6 +1779,7 @@ case "$GROUP $SUB" in
   'settings '*) args '' settings "$@" ;;
   'look '*) args 'element= page= kind=' look "$@" ;;
   'layout '*) args '' layout "$@" ;;
+  'screenshot ') args '' screenshot "$@" ;;
   'motion-log '*) args '' motion_log "$@" ;;
   'x11 '*) x11 "$@" ;;
   'dns ') args '' dns "$@" ;;

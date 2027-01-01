@@ -859,6 +859,8 @@ public class AssistantPageView extends PaneContentFrame
             shownDressed = isVisible;
             applyStyle(style);
         }
+        // Gone for a picture of another place, and back before the screen draws: nobody left it.
+        if (com.termux.app.window.AtOnce.on()) return;
         if (isVisible) controller.onShown();
         else controller.onHidden();
     }

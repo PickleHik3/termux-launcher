@@ -25,6 +25,7 @@ import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.editor.DockEditorStage;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.window.AtOnce;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -853,7 +854,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         });
         mView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             // A new size needs glass cut for it; posted, never from inside the layout pass.
-            if (r - l != or - ol || b - t != ob - ot) v.post(this::restyleSized);
+            if (r - l != or - ol || b - t != ob - ot) AtOnce.post(v, this::restyleSized);
             // An open folder popup follows its tile to where the bar is laid out now.
             if ((t != ot || b != ob || l != ol || r != or) && mFolderAnchor != null) {
                 v.post(this::followFolder);
@@ -1165,7 +1166,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private static void fadeAside(@NonNull View view, float alpha, @Nullable Runnable then, long fadeMs) {
         view.animate().cancel();
-        if (com.termux.app.window.AtOnce.on()) view.setAlpha(alpha);
+        if (AtOnce.on()) view.setAlpha(alpha);
         if (view.getAlpha() == alpha) {
             if (then != null) then.run();
             return;
@@ -4663,7 +4664,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // done, or the old row's band is told and every bare shell is resized there and back.
             if (!mTitleLinePosted) {
                 mTitleLinePosted = true;
-                bar.post(() -> {
+                AtOnce.post(bar, () -> {
                     mTitleLinePosted = false;
                     mTitleLineAfterLayout = true;
                     try {
@@ -4748,7 +4749,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             && !mTitleLineSizePosted) {
             // Its layout params ask for a pass, so they follow in the next step.
             mTitleLineSizePosted = true;
-            line.post(() -> {
+            AtOnce.post(line, () -> {
                 mTitleLineSizePosted = false;
                 TitleLine.Place now = line.place();
                 android.view.ViewGroup.LayoutParams p = line.getLayoutParams();
@@ -4846,7 +4847,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             TitleLineView made = line;
             // Out of this layout pass: adding a child asks for one.
-            dock.post(() -> {
+            AtOnce.post(dock, () -> {
                 if (made.getParent() != null || !(mView.getParent() instanceof ViewGroup)) return;
                 ViewGroup host = (ViewGroup) mView.getParent();
                 host.addView(made, host.indexOfChild(mView), new ViewGroup.LayoutParams(0, 0));
@@ -4898,7 +4899,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void sizeLine(@NonNull TitleLineView line, @NonNull TitleLine.Place place) {
         ViewGroup.LayoutParams params = line.getLayoutParams();
         if (params == null || (params.width == place.width() && params.height == place.height())) return;
-        line.post(() -> {
+        AtOnce.post(line, () -> {
             TitleLine.Place now = line.place();
             ViewGroup.LayoutParams p = line.getLayoutParams();
             if (now == null || p == null || (p.width == now.width() && p.height == now.height())) return;

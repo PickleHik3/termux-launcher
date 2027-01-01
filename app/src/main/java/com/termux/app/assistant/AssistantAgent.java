@@ -116,7 +116,7 @@ final class AssistantAgent {
         BooleanSupplier sees = new TaiRemoteSettings(app)::understandsImages;
         ToolRegistry tools = new ToolRegistry().add(new ReadTool(sees)).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
             .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool()).add(new FindTool())
-            .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
+            .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards)).add(AssistantLookTool.of(app, sees));
         File home = new File(TermuxConstants.TERMUX_HOME_DIR_PATH);
         AssistantChatStore chats = AssistantChatStore.getInstance(app);
         AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(chats), new AgentMemory(home, chats::memoryOn));

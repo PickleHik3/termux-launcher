@@ -77,6 +77,12 @@
     <string name="assistant_folder_none">Keine Ordner</string>
     <string name="assistant_folder_refused">Der Chat kann in diesem Ordner nicht arbeiten</string>
     <string name="assistant_folder_pill">Projektordner, %1$s</string>
+    <string name="assistant_looked_front">Bildschirm angesehen</string>
+    <string name="assistant_looked_home">Home angesehen</string>
+    <string name="assistant_looked_home_page">Home angesehen, Seite %1$d</string>
+    <string name="assistant_looked_workspace">Deinen Workspace angesehen</string>
+    <string name="assistant_looked_workspace_n">Workspace %1$d angesehen</string>
+    <string name="assistant_looked_display">Display angesehen</string>
     <string name="assistant_picture">Bild</string>
     <string name="assistant_file_off">%1$s entfernen</string>
     <string name="assistant_files_failed">Eine Datei konnte nicht gelesen werden</string>

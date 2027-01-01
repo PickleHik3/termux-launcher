@@ -9098,6 +9098,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             && ((MotionPlaces) com.termux.app.chrome.MotionLog.places()).owner() == this) {
             com.termux.app.chrome.MotionLog.setPlaces(null);
         }
+        com.termux.app.sight.PlaceSight.drop(mSight);
         // A window made after this one may already have taken the steps.
         com.termux.app.memory.MemoryBudget.of(this).dropSteps(mMemorySteps);
         com.termux.app.x11.GraphicsBenchmarkOnHome.detach();
@@ -20605,7 +20606,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // already travelled there with the slide; this is where what they showed
         // becomes the layout.
         settlePlaceChrome(page);
-        if (page == com.termux.app.page.PageKind.HOME) showNoticesOnHomeArrival();
+        if (page == com.termux.app.page.PageKind.HOME && !com.termux.app.window.AtOnce.on()) showNoticesOnHomeArrival();
         restoreInAppKeyboardTypingClaim();
         syncKeyTarget();
         // The layered photo's sheet reads which kind of page it lies on.
@@ -24408,27 +24409,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mHomePagesDrag;
         });
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
-        com.termux.app.sight.PlaceSight.set(getWindow().getDecorView(), new com.termux.app.sight.PlaceSight.Mover() {
-            private boolean assistant;
-            private com.termux.app.tiling.Place from;
-            private int page;
-            @Override public boolean go(@NonNull String place) {
-                assistant = mInFront.assistant();
-                from = mTilingDesktop.front();
-                page = mHomeSeam.pageInFront();
-                boolean[] went = new boolean[1];
-                mTilingDesktop.unseen(() -> went[0] = new MotionPlaces().go(place));
-                return went[0];
-            }
-            @Override public void back() {
-                mTilingDesktop.unseen(() -> {
-                    mTilingDesktop.goTo(from);
-                    if (assistant) mPaneWallController.goToAssistantPage(false);
-                    else if (from.isHome()) mPaneWallController.goToHomePageAt(page, false);
-                });
-            }
-            @Override public void flush() { mFrames.flush("sight"); }
-        });
+        mSight = new com.termux.app.sight.LauncherSight(() -> isDestroyed() ? null : getWindow().peekDecorView(), mTilingDesktop,
+            mPaneWallController, mFrames, this::coversPlaces);
+        com.termux.app.sight.PlaceSight.set(mSight);
         com.termux.app.chrome.MotionProbe.watch(mWallpaperParallax);
         mShellWatch = newShellWatch();
         if (mIsVisible) mShellWatch.start();
@@ -26923,7 +26906,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The tiling desktop committed {@code front} in front ({@link com.termux.app.tiling.desktop.TilingDesktop.CommitListener}). */
     private void onFrontCommitted(@NonNull com.termux.app.tiling.Place front, boolean fromHome) {
-        if (mAssistantDock != null) mAssistantDock.closeChat();
+        // A place in front for a picture of it is no arrival: the chat that asked may be the one open here.
+        boolean arrives = !com.termux.app.window.AtOnce.on();
+        if (arrives && mAssistantDock != null) mAssistantDock.closeChat();
         // Home arrives without the keyboard, put down once Home is committed,
         // so a drag toward Home that is let go back leaves the Workspace's keyboard (pong, 11-28).
         // It slides down as the one move and is only away for Home: the Workspace coming back
@@ -26938,7 +26923,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // So does a widget edited in place: the edit is kept, as Done keeps it.
         if (!home && mWidgetPaneController != null) mWidgetPaneController.closeInPlaceEditNow();
         // The wall never left Home under the Workspace, so its settle does not bring the cards.
-        if (home && !fromHome) showNoticesOnHomeArrival();
+        if (arrives && home && !fromHome) showNoticesOnHomeArrival();
         // Nor does it tell of a page Home was turned to out of sight: the keyboard is that page's from here on.
         if (home && !fromHome) mResting.turnTo(mHomeSeam.pageInFront());
         if (mInAppKeyboard == null) return;
@@ -29005,6 +28990,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void syncKeyTarget() {
         mKeyTarget.sync(mResting.kind(),
             mPaneController != null && mPaneController.focusedHomeFloat() != null, mExtraKeyModifiers);
+    }
+
+    /** The launcher's places for a picture of them. */
+    @Nullable private com.termux.app.sight.PlaceSight.Launcher mSight;
+
+    /** What stands over every place until it is closed, for a look at a place it hides; null for nothing. */
+    @Nullable
+    private String coversPlaces() {
+        String what = mEditMode.isOpen() || mPicker.isOpen() ? "edit mode" : mOverview != null && mOverview.isOpen() ? "Overview"
+            : mWidgetPaneController != null && mWidgetPaneController.inPlaceEditOpen() ? "a widget's editor"
+            : mSheets.isAppDrawerEngaged() ? "the app drawer" : mSheets.isCommandPaletteOpen() ? "Search" : null;
+        return what == null ? null : "The user has " + what + " open, which covers every place. Ask for the place \"front\" to see it, or wait until it is closed.";
     }
 
     /**

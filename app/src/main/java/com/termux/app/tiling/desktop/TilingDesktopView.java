@@ -1041,6 +1041,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (now != null) now.setCardOpen(true);
     }
 
+    /** What the frame of pane {@code paneId} holds, under its title bar: the terminal, or what an app draws in; null for none. */
+    @Nullable
+    View contentOf(long paneId) {
+        PaneFrame frame = frameOf(paneId);
+        if (frame == null) return null;
+        com.termux.view.TerminalView terminal = frame.terminalIn(frame, 0);
+        if (terminal != null) return terminal;
+        return frame.getChildCount() > 0 ? frame.getChildAt(0) : null;
+    }
+
     /** The frame of pane {@code paneId} on any page, or null. */
     @Nullable
     PaneFrame frameOf(long paneId) {
@@ -2311,11 +2321,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Nullable
         @Override
         public View contentOf(long paneId) {
-            PaneFrame frame = frameOf(paneId);
-            if (frame == null) return null;
-            com.termux.view.TerminalView terminal = frame.terminalIn(frame, 0);
-            if (terminal != null) return terminal;
-            return frame.getChildCount() > 0 ? frame.getChildAt(0) : null;
+            return TilingDesktopView.this.contentOf(paneId);
         }
 
         @Override

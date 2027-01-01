@@ -77,6 +77,12 @@
     <string name="assistant_folder_none">Nenhuma pasta</string>
     <string name="assistant_folder_refused">O chat não pode trabalhar nesta pasta</string>
     <string name="assistant_folder_pill">Pasta do projeto, %1$s</string>
+    <string name="assistant_looked_front">Olhou a tela</string>
+    <string name="assistant_looked_home">Olhou Início</string>
+    <string name="assistant_looked_home_page">Olhou Início, página %1$d</string>
+    <string name="assistant_looked_workspace">Olhou seu Workspace</string>
+    <string name="assistant_looked_workspace_n">Olhou o Workspace %1$d</string>
+    <string name="assistant_looked_display">Olhou o Display</string>
     <string name="assistant_picture">Imagem</string>
     <string name="assistant_file_off">Remover %1$s</string>
     <string name="assistant_files_failed">Não foi possível ler um arquivo</string>

@@ -1305,7 +1305,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             && before.homePageMarks() == after.homePageMarks();
         // The page in front changed: a row of numbers a finger scrolled goes back to it.
         boolean moved = lit != mPillThumb.lit();
-        if (!samePill || mThumbLandsAtOnce || !isAttachedToWindow() || getHeight() <= 0) {
+        if (!samePill || mThumbLandsAtOnce || com.termux.app.window.AtOnce.on() || !isAttachedToWindow() || getHeight() <= 0) {
             mPillThumb.snap(lit);
             if (moved || !samePill) mPageScroll.follow();
             return;

@@ -77,6 +77,12 @@
     <string name="assistant_folder_none">No hay carpetas</string>
     <string name="assistant_folder_refused">El chat no puede trabajar en esta carpeta</string>
     <string name="assistant_folder_pill">Carpeta del proyecto, %1$s</string>
+    <string name="assistant_looked_front">Ha mirado la pantalla</string>
+    <string name="assistant_looked_home">Ha mirado Inicio</string>
+    <string name="assistant_looked_home_page">Ha mirado Inicio, página %1$d</string>
+    <string name="assistant_looked_workspace">Ha mirado tu Workspace</string>
+    <string name="assistant_looked_workspace_n">Ha mirado el Workspace %1$d</string>
+    <string name="assistant_looked_display">Ha mirado el Display</string>
     <string name="assistant_picture">Imagen</string>
     <string name="assistant_file_off">Quitar %1$s</string>
     <string name="assistant_files_failed">No se pudo leer un archivo</string>

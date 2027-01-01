@@ -715,6 +715,45 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (front > 0) mHomeFloatLast = false;
     }
 
+    /**
+     * Where the user is now, for a look at another place that leaves nothing behind ({@code app/sight}): what it gives goes
+     * back there, and forgets that anything was in front meanwhile. {@code wall} puts back the page behind, which going
+     * to a place turns.
+     */
+    @NonNull
+    public Runnable stand(@NonNull Runnable wall) {
+        Place front = mStack.current();
+        int last = lastWorkspace(), assistantBy = mAssistantBy.number(mStack);
+        int homePage = mStack.homePage();
+        boolean homeFloatLast = mHomeFloatLast;
+        long uid = front.isHome() ? 0L : mStack.workspace(front.workspaceNumber()).uid();
+        return () -> {
+            int number = uid == 0L ? 0 : numberOf(uid);
+            goTo(number > 0 ? Place.workspace(number) : front);
+            wall.run();
+            mStack.showHomePage(homePage);
+            if (last > 0) mLastWorkspace.set(mStack, last);
+            else mLastWorkspace.forget();
+            if (assistantBy > 0) mAssistantBy.set(mStack, assistantBy);
+            else mAssistantBy.forget();
+            mHomeFloatLast = homeFloatLast;
+        };
+    }
+
+    /** Goes to the Workspace shown as {@code shown}, 0 for the one the user was last in; false where there is none. */
+    public boolean goToShown(int shown) {
+        if (mDestroyed) return false;
+        if (shown == 0) return goToNamed("workspace");
+        int number = mStack.numberShownAs(shown);
+        return number > 0 && number <= mStack.reachableCount() && goTo(Place.workspace(number));
+    }
+
+    /** What pane {@code paneId} holds, under its title bar and frame; null where it has no view now. */
+    @Nullable
+    public View contentOf(long paneId) {
+        return mView.contentOf(paneId);
+    }
+
     /** The Workspace last in front by its number now, or 0 when none has been; it may since have gone. */
     public int lastWorkspace() {
         return mLastWorkspace.number(mStack);
@@ -6165,7 +6204,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!roomChanged || !homeFloatsShown()) return;
         // Told from a layout pass or a frame's draw: the Floats are laid out after it, drawn in place meanwhile.
         mView.removeCallbacks(mHomeFloorRender);
-        mView.post(mHomeFloorRender);
+        com.termux.app.window.AtOnce.post(mView, mHomeFloorRender);
     }
 
     private float homeFloorAtRest() {
@@ -6245,7 +6284,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void onHomeLayerLaidOut(View layer, int left, int top, int right, int bottom,
                                     int oldLeft, int oldTop, int oldRight, int oldBottom) {
         // The pass that sized it is still running: its Floats are placed after it.
-        if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) mView.post(this::render);
+        if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) com.termux.app.window.AtOnce.post(mView, this::render);
     }
 
     /** Home's layer is sized apart from the Workspaces' view: its Floats follow it. */
