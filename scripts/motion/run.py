@@ -397,7 +397,8 @@ class Pass:
             "'provider&quot;:&quot;[^&]*|cell&quot;:[^}]*' ../../shared_prefs/launcher_widget_repository.xml 2>/dev/null | cksum)", check=False)
         now = dict(phone=self.phone.name, package=PKG, model=said[0].strip(), build=said[1].strip(), version=said[2].split("=")[-1].strip(),
                    home_pages=self.home_pages, settings=self.settings(),
-                   **{k: v.strip() for k, v in re.findall(r"^(wallpaper|widgets) (.+)$", shown, re.M)})
+                   # Of nothing at all the checksum ends in a length of 0: then it is not known.
+                   **{k: v for k, v in re.findall(r"^(wallpaper|widgets) (\d+ [1-9]\d*)$", shown, re.M)})
         kept = self.out / "scene.json"
         if not kept.exists():
             if any(self.out.glob("*/about.txt")):

@@ -244,12 +244,13 @@ class SceneTest(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         self.out = pathlib.Path(self.dir.name)
         self.build, self.now = "0123456789ab", {"look": "frost", "glass.live_blur": "true"}
+        self.shown = "wallpaper 1 2\nwidgets 3 4\n"
 
     def note(self):
         it = run.Pass.__new__(run.Pass)
         it.out, it.home_pages, it.settings = self.out, 2, lambda: self.now
         it.phone = type("Phone", (), dict(name="pong", shell=lambda _, command: f"A065\n{self.build}\n    versionName=2.0.0\n",
-                                          termux=lambda _, script, **k: "wallpaper 1 2\nwidgets 3 4\n"))()
+                                          termux=lambda _, script, **k: self.shown))()
         it.scene()
 
     def test_it_is_written_once_and_the_pass_may_go_on(self):
@@ -277,6 +278,13 @@ class SceneTest(unittest.TestCase):
         (self.out / "drawer.own.time" / "about.txt").write_text("batch drawer\n")
         with self.assertRaises(run.Stop):
             self.note()
+
+    def test_a_wallpaper_that_could_not_be_read_is_not_known(self):
+        self.shown = "wallpaper 4294967295 0\nwidgets 3 4\n"
+        self.note()
+        kept = json.loads((self.out / "scene.json").read_text())
+        self.assertNotIn("wallpaper", kept)
+        self.assertEqual(kept["widgets"], "3 4")
 
     def test_a_phone_that_does_not_name_its_build_stops_the_pass(self):
         self.build = ""
