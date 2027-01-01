@@ -6076,6 +6076,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     private void beginPlaceMove() {
         mPlaceStartMs = -1L;
+        if (com.termux.app.window.AtOnce.on()) {
+            mSnapShown = false;
+            return;
+        }
         if (mRows == null || mKit.form.isRail()) {
             snapshotForMorph();
             return;

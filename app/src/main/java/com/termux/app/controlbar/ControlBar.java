@@ -1165,6 +1165,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private static void fadeAside(@NonNull View view, float alpha, @Nullable Runnable then, long fadeMs) {
         view.animate().cancel();
+        if (com.termux.app.window.AtOnce.on()) view.setAlpha(alpha);
         if (view.getAlpha() == alpha) {
             if (then != null) then.run();
             return;

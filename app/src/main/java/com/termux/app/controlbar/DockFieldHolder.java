@@ -154,7 +154,7 @@ final class DockFieldHolder extends FrameLayout {
         Runnable end = () -> {
             if (!stands) setVisibility(INVISIBLE);
         };
-        if (!isAttachedToWindow() || ms <= 0L || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        if (!isAttachedToWindow() || ms <= 0L || com.termux.app.window.AtOnce.on() || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
             setAlpha(to);
             end.run();
             return;

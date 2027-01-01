@@ -76,6 +76,7 @@ final class DeviceControlRoutes {
             case "/v1/look":
             case "/v1/layout":
             case "/v1/config":
+            case "/v1/screenshot":
                 return "POST".equals(method);
             case "/v1/root/lock":
             case "/v1/root/reboot":
@@ -130,6 +131,8 @@ final class DeviceControlRoutes {
                 return motionPlaces(path.endsWith("/go") ? arguments.optString("place", "") : null);
             case "/v1/motion-log/probe":
                 return motionProbe(arguments.optBoolean("on"));
+            case "/v1/screenshot":
+                return screenshot(context, arguments);
             case "/v1/look":
                 return look(context, arguments);
             case "/v1/layout":
@@ -309,6 +312,28 @@ final class DeviceControlRoutes {
         if (answer instanceof JSONObject) return ok().put("places", answer);
         return Boolean.TRUE.equals(answer) ? ok().put("place", go)
             : error(404, "no_place", "No such place: " + go);
+    }
+
+    @NonNull
+    private static JSONObject screenshot(@NonNull Context context, @NonNull JSONObject arguments) throws JSONException {
+        java.io.File file = new java.io.File(context.getCacheDir(), "sight-" + System.nanoTime() + ".png");
+        java.util.concurrent.CompletableFuture<Boolean> done = new java.util.concurrent.CompletableFuture<>();
+        String did = callOnMain(() -> com.termux.app.sight.PlaceSight.take(arguments.optString("place", ""), 1f, bitmap -> {
+            boolean kept = false;
+            if (bitmap != null) {
+                try (java.io.OutputStream out = new java.io.FileOutputStream(file)) {
+                    kept = bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+                } catch (java.io.IOException e) {
+                    android.util.Log.w("sight", e);
+                }
+            }
+            done.complete(kept);
+        }));
+        try {
+            return ok().put("did", did).put("kept", done.get(5, java.util.concurrent.TimeUnit.SECONDS)).put("file", file.getPath());
+        } catch (Exception e) {
+            return error(500, "failed", did + " " + e);
+        }
     }
 
     /** {@code launcherctl motion-log probe on|off}: {@link com.termux.app.chrome.MotionProbe}, until the app ends. */

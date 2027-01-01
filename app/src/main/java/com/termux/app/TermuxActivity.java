@@ -24408,6 +24408,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mHomePagesDrag;
         });
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
+        com.termux.app.sight.PlaceSight.set(getWindow().getDecorView(), new com.termux.app.sight.PlaceSight.Mover() {
+            private boolean assistant;
+            private com.termux.app.tiling.Place from;
+            private int page;
+            @Override public boolean go(@NonNull String place) {
+                assistant = mInFront.assistant();
+                from = mTilingDesktop.front();
+                page = mHomeSeam.pageInFront();
+                boolean[] went = new boolean[1];
+                mTilingDesktop.unseen(() -> went[0] = new MotionPlaces().go(place));
+                return went[0];
+            }
+            @Override public void back() {
+                mTilingDesktop.unseen(() -> {
+                    mTilingDesktop.goTo(from);
+                    if (assistant) mPaneWallController.goToAssistantPage(false);
+                    else if (from.isHome()) mPaneWallController.goToHomePageAt(page, false);
+                });
+            }
+            @Override public void flush() { mFrames.flush("sight"); }
+        });
         com.termux.app.chrome.MotionProbe.watch(mWallpaperParallax);
         mShellWatch = newShellWatch();
         if (mIsVisible) mShellWatch.start();

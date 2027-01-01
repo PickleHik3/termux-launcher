@@ -1534,6 +1534,7 @@ motion_log() {
     go) count "$#" 1 1 "one place: home:N or workspace:N" ;;
     probe) count "$#" 1 1 "on or off" ;;
     dump|clear|places) count "$#" 0 0 "it takes no words" ;;
+    shot) ;;
     *) mistake "there is no such command" ;;
   esac
   case "$SUB" in
@@ -1548,6 +1549,7 @@ motion_log() {
     clear) api POST /v1/motion-log/clear '{}' ;;
     places) api GET /v1/motion-log/places ;;
     go) text place "$1"; post /v1/motion-log/go ;;
+    shot) text place "${1:-}"; post /v1/screenshot ;;
     probe)
       case "$1" in
         on) field on true ;;
