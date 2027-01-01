@@ -67,5 +67,4 @@
 
 ## Project
 
-- [Developer docs](Developer_Docs.md)
 - [Releases and changelog](https://github.com/PickleHik3/termux-launcher/releases)

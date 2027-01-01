@@ -256,6 +256,6 @@ the launcher, which needs no permission at all.
 - [Nix package management](Nix_Package_Management.md) — the reference for this edition, including
   the full sshd details.
 - [Nix fork differences](Nix_Fork_Differences.md) — what this fork changes versus upstream nix-on-droid.
-- [Using the launcher](Launcher_Usage.md) — the launcher itself is identical across editions.
+- [Learn the launcher](Learn_The_Launcher.md) — the launcher itself is identical across editions.
 - [Nix manual](https://nix.dev) and the
   [nix-on-droid wiki](https://github.com/nix-community/nix-on-droid/wiki) for everything past this page.

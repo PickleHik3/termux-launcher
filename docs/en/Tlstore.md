@@ -112,7 +112,8 @@ holds it there so the next `tlstore upgrade` does not undo it.
 
 When tlstore is about to write a config file you already have and yours is different, it shows you
 the change and asks, defaulting to no. Answering yes leaves a timestamped backup beside your file.
-Either answer is remembered, so you are not asked again until that file itself changes. In a
+Either answer is remembered, so you are not asked again until that file itself changes. Keep your own fish
+settings in `~/.config/fish/conf.d/personal.fish`: the store writes that file once and never touches it again. In a
 script, your file is kept and one line says so.
 
 ## Termux API commands

@@ -157,7 +157,7 @@ In-repo references:
 - [Local AI API](docs/en/LauncherCtl_API.md): OpenAI/Ollama-compatible localhost endpoint, app launch, model management, auth, and route tables.
 - [On-device AI](docs/en/On_Device_AI.md): local model setup, `tai`, OpenAI-compatible clients, and troubleshooting.
 - [Moving to the Trmx edition](docs/en/Moving_To_Trmx.md): from the Nix and VAJ editions, which retire with 2.0.
-- [Developer Docs](docs/en/Developer_Docs.md): advanced API routes, runtime notes, helper scripts, and security details.
+- [Architecture](docs/architecture/overview.md): where things are in the code, and how each part works now.
 - [Contributing](CONTRIBUTING.md): building, testing, branches, and where each kind of doc goes.
 - [Decisions](docs/adr/README.md): why things are the way they are, one record per decision.
 - [Glossary](GLOSSARY-MAP.md): the words the code, the docs and the developer use.
