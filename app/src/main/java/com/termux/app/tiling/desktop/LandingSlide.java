@@ -310,13 +310,7 @@ final class LandingSlide {
     /** How each frame stands now, those on their way out too, into {@code into}: what a slide that turns this one back starts from. */
     void boxesNow(@NonNull Map<TilingDesktopView.PaneFrame, PaneStand> into) {
         float[] pair = new float[2];
-        for (Way way : mWays) {
-            PaneStand now = standNow(way, pair);
-            way.frame.contentShift(pair);
-            now.textX = pair[0];
-            now.textY = pair[1];
-            into.put(way.frame, now);
-        }
+        for (Way way : mWays) into.put(way.frame, standNow(way, pair));
         for (Way way : mLeaving) into.put(way.frame, standNow(way, pair));
     }
 
@@ -330,6 +324,9 @@ final class LandingSlide {
         now.roomTop = pair[0];
         now.roomBottom = pair[1];
         now.cut = way.frame.cutNow();
+        way.frame.contentShift(pair);
+        now.textX = pair[0];
+        now.textY = pair[1];
         return now;
     }
 
@@ -619,7 +616,11 @@ final class LandingSlide {
                 (android.widget.FrameLayout.LayoutParams) frame.getLayoutParams();
             PaneStand stood = stood(frame);
             if (stood == null) way.from.box(lp.leftMargin, lp.topMargin, lp.width, lp.height);
-            else way.from.boxOf(stood);
+            else {
+                way.from.boxOf(stood);
+                // Its text goes out with it from where the last slide had it.
+                frame.setContentShift(Math.round(stood.textX), Math.round(stood.textY));
+            }
             way.from.moveBy(mStartX, mStartY);
             // One that was still opening, or closing already, goes on as see-through as it was.
             way.from.solidFrom = way.to.solidFrom = stood == null || stood.solidFrom == 0f
@@ -1221,8 +1222,9 @@ final class LandingSlide {
         to.roomBottom = room[1];
         if (way.ahead) placeAhead(way);
         // Full screen has no title bar. One that does not go along to its title line comes with that as it lands.
+        // A pane without one keeps its own as it was, for when it is given one.
         from.barShown = frame.barShown();
-        to.barShown = frame.barStays() && !(mFull && look != null && look.lined() && frame.lineShare() < 0f) ? 1f : 0f;
+        to.barShown = !frame.hasTabBar() ? from.barShown : frame.barStays() && !(mFull && look != null && look.lined() && frame.lineShare() < 0f) ? 1f : 0f;
         // It took its look as the drop began, and shows its text where that lands.
         if (way == mCarriedWay) {
             from.textX = to.textX;

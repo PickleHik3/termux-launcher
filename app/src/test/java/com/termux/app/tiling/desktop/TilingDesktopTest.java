@@ -1653,6 +1653,40 @@ public class TilingDesktopTest {
         everyDropIsSmooth(State.LONE_WINDOW_BARE, State.TITLE_ON_A_LINE, State.BAR_AT_BOTTOM);
     }
 
+    /** Panes that slid while title bars were off had none to see once the bars were put back on. */
+    @Test public void panesThatSlidWithoutTitleBarsShowTheirsOnceTheyAreOn() {
+        host.motion = true;
+        for (boolean drop : new boolean[] {false, true}) {
+            TilingDesktop desktop = rows(1, Collections.emptySet());
+            boolean[] off = {true};
+            desktop.setPaneLook(new PaneLook.Source() {
+                @Override public int gapDp() { return 4; }
+                @Override public int cornerDp() { return 12; }
+                @Override public int glassOpacity() { return 100; }
+                @Override public int glassBlurDp() { return 0; }
+                @Override public boolean rimOn() { return true; }
+                @NonNull @Override public String rimColour() { return "accent"; }
+                @Override public int unfocusedDimPercent() { return 0; }
+                @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+                @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+                @Override public boolean titleBarOff() { return off[0]; }
+            });
+            idle();
+            assertFalse(frame(desktop, 1).hasTabBar());
+            if (drop) dropFromBelow(desktop, 1, SIDES[0]);
+            else desktop.split();
+            assertEquals(1, slides(desktop).size());
+            landSlides();
+            idle();
+            off[0] = false;
+            desktop.onRoomChanged();
+            idle();
+            TilingDesktopView.PaneFrame stayed = frame(desktop, 1);
+            assertTrue(stayed.hasTabBar());
+            assertEquals(drop ? "after a drop" : "after a split", 1f, stayed.barShown(), 0f);
+        }
+    }
+
     /** Where on a pane another is let go, as shares of its width and height. */
     private static final float[][] SIDES = {{0.5f, 0.92f}, {0.5f, 0.08f}, {0.15f, 0.5f}, {0.85f, 0.5f}};
 
@@ -1842,10 +1876,11 @@ public class TilingDesktopTest {
 
     /** The same as a pane dragged by its title lands: the one it leaves alone turns bare, in the look it has until then. */
     @Test public void theKeyboardTakesADropOnFromWhereItStands() {
-        List<String> jumps = new ArrayList<>();
+        List<String> all = new ArrayList<>();
         int slid = 0;
         for (State[] states : new State[][] {{}, {State.LONE_WINDOW_BARE, State.TITLE_ON_A_LINE}}) {
             java.util.Set<State> in = new java.util.HashSet<>(Arrays.asList(states));
+            List<String> jumps = new ArrayList<>();
             for (float[] to : new float[][] {{0.004f, 0.5f}, {0.15f, 0.25f}, {0.85f, 0.25f}, {0.5f, 0.05f}}) {
                 String name = in + " dropped at " + Arrays.toString(to) + ", keyboard";
                 host.motion = false;
@@ -1866,11 +1901,12 @@ public class TilingDesktopTest {
                 keepTall(desktop.view(), desktop.view().getHeight());
                 rideUp(desktop, up, name, walk(desktop, BEGUN, name, jumps), jumps);
                 sameLook(name + " ends elsewhere than without motion", shownNow(desktop), end, jumps);
-                withoutTitles(in, jumps);
             }
+            withoutTitles(in, jumps);
+            all.addAll(jumps);
         }
         assertTrue("drops that slid: " + slid, slid >= 6);
-        assertTrue(jumps.size() + " jumps:\n" + String.join("\n", jumps), jumps.isEmpty());
+        assertTrue(all.size() + " jumps:\n" + String.join("\n", all), all.isEmpty());
     }
 
     /** Pulls {@code pane} out by its title and lets it go at the share {@code to} of the view. */
