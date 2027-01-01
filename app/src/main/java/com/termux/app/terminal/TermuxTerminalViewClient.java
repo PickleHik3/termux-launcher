@@ -1599,6 +1599,19 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         return true;
     }
 
+    /**
+     * A key struck where no terminal has the keys (Home, a Workspace with no window), and nothing open took it: the
+     * launcher's own bindings, copy and paste, as {@link #onKeyDown} reads them. False for a key that is none of
+     * these, which is then typed.
+     */
+    public boolean consumeStrokeWithNoTerminal(@NonNull KeyEvent e) {
+        int keyCode = e.getKeyCode();
+        if (e.getAction() == KeyEvent.ACTION_DOWN) return handleHardwareEditKey(keyCode, e) || handleRegistryKeybinds(e);
+        if (keyCode == 0 || keyCode != mEditKeyUpPending) return false;
+        mEditKeyUpPending = 0;
+        return true;
+    }
+
     /** The key whose press a hardware edit chord took, until its release is taken too; 0 for none. */
     private int mEditKeyUpPending;
 

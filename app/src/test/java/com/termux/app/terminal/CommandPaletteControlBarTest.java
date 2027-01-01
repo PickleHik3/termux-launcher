@@ -257,6 +257,27 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
+    public void whatIsTypedWhileItWaitsForItsKeyboardIsInTheQuery() {
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(hostWithViews(), () -> "");
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        trmx.raises = true;
+        palette.setTrmxHost(trmx);
+        assertFalse("shut, it takes nothing", palette.handleSoftKeyboardCodePoint('x', false));
+
+        assertTrue(CommandPaletteHomeTyping.offer('g', false, true, false, palette));
+        for (char typed : "o on".toCharArray())
+            assertTrue(palette.handleSoftKeyboardCodePoint(typed, false));
+        assertFalse("a chord is not text", palette.handleSoftKeyboardCodePoint('v', true));
+        assertFalse(palette.isOpen());
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue(palette.isOpen());
+        assertEquals("go on", palette.query());
+        palette.dismissImmediately();
+        assertFalse(palette.handleSoftKeyboardCodePoint('x', false));
+    }
+
+    @Test
     public void anUnmatchedSearchReachesTheShellOnlyWhenAsked() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
