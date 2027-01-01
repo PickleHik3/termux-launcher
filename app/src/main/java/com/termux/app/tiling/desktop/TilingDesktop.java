@@ -4513,7 +4513,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed) return;
         mPanning = false;
         if (mView.isResizingGap()) endDragOnChange();
-        // dropFromHeader leaves the focus where the spec puts it.
+        // dropFromHeader sets the focus too.
         dropFromHeader(paneId, wholeGroup, level, drop, slot);
         placeChanged();
     }

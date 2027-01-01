@@ -2429,7 +2429,7 @@ public final class ChromeInk {
      * only there to drop the veils recorded against the old one.</p>
      */
     /**
-     * The ground under {@code rootRect} (page-chrome spec C): the wallpaper dim of whichever page,
+     * The ground under {@code rootRect}: the wallpaper dim of whichever page,
      * or both with a seam between, the rect stands on. {@link ChromeRenderer.Surfaces#groundUnder}
      * answers it; {@link #mDimColor} stays the wall-wide dim for answers that have no rect.
      */

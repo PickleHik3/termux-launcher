@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** The miniature screen's geometry (edit-mode-miniature spec, "The screen"). */
+/** The miniature screen's geometry. */
 public class MiniatureGeometryTest {
 
     private static final float DENSITY = 2.625f;

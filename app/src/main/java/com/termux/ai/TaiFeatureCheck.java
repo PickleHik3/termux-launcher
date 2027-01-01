@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The feature check's decisions, pure (tai-feature-load-plan spec, step 2): which runs a feature gets,
+ * The feature check's decisions, pure: which runs a feature gets,
  * what its figure is and how it reads (Smooth, Usable, Slow), whether an answer is sane, whether a
  * result still describes the file and runtime on the phone, what a run says about the GPU verdict,
  * and the stored record that {@link TaiEvidence} reads back as a {@link TaiEvidence.FeatureResult}.

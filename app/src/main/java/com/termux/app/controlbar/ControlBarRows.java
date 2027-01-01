@@ -275,7 +275,7 @@ public final class ControlBarRows {
 
     /**
      * {@link #of(ControlBarFront)} with Home's row holding the Drawer item first when
-     * {@code drawerTool} (the optional item of the spec's Home row).
+     * {@code drawerTool} (an optional item).
      */
     @NonNull
     public static ControlBarRows of(@NonNull ControlBarFront front, boolean drawerTool) {

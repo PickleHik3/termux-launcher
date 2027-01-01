@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * The wall's ground strip (page-chrome spec C): between the wallpaper and the pane wall, it paints
+ * The wall's ground strip: between the wallpaper and the pane wall, it paints
  * each wall page's own ground (the dim, and on the Terminal page the canvas tint when it is not
  * glass), with a soft seam that travels with the page edge during a slide. The bands come from
  * {@link GroundBands}; this view only draws them, and answers {@link #groundUnder} from the same
