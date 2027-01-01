@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -263,17 +264,101 @@ public class EveryDoorChangesTheSameTest {
 
         String told = tool.run(ask, call).text;
         assertTrue(told, told.contains("With it: Reduce idle activity (battery.reduce_idle): true \u2192 false"));
-        assertTrue(told, told.contains("With it: Live blur (glass.live_blur): true \u2192 false"));
+        assertFalse("it was held off, and is off: " + told, told.contains("Live blur"));
         assertEquals("true", registry.shown(REFRACTION));
         SettingsCard card = cards.get(7);
-        assertEquals("the card lists what was asked for", "Glass refraction: Off \u2192 On", card.summary());
+        assertEquals("what was asked for stands first", "Glass refraction: Off \u2192 On", card.summary());
         assertTrue("the next request says all of it", card.note().contains("Reduce idle activity: On \u2192 Off"));
+        assertFalse(card.note(), card.note().contains("Live blur"));
         assertEquals(card.toJson(), SettingsCard.fromJson(card.toJson()).toJson());
 
         assertTrue(cards.undo(7, registry, LauncherSettings.applier()));
         assertEquals("{battery.reduce_idle=true, glass.live_blur=true, glass.refraction=true}",
             values(new String[] {IDLE, REFRACTION, LIVE_BLUR}).toString());
         assertEquals("false", registry.shown(REFRACTION));
+    }
+
+    /** Of two that were asked for, the first moved it: it stands between them. */
+    @Test
+    public void whatMovedAlongStandsUnderWhatMovedIt() throws Exception {
+        Map<String, Object> from = new TreeMap<>();
+        from.put("lazy_mode", true);
+        start(from);
+        String dots = SettingDeclarations.NOTIFICATION_DOTS.id;
+        List<SettingsCard.Item> offered = new ArrayList<>();
+        for (String id : new String[] {REFRACTION, dots}) {
+            String shown = registry.shown(id);
+            offered.add(new SettingsCard.Item(id, registry.declaration(id).title, shown, shown.equals("true") ? "false" : "true", shown, "x"));
+        }
+        AssistantCards cards = new AssistantCards();
+        cards.put(7, SettingsCard.changes(offered, new ArrayList<>()));
+        assertTrue(cards.apply(7, registry, LauncherSettings.applier()));
+        List<String> order = new ArrayList<>();
+        for (SettingsCard.Item item : cards.get(7).items) if (item.moved()) order.add(item.id);
+        assertEquals(Arrays.asList(REFRACTION, IDLE, dots), order);
+    }
+
+    /** Reduce idle activity saves nothing for the other two: it holds them off, and Settings shows them so. */
+    @Test
+    public void theCardNamesWhatASwitchHoldsOff() throws Exception {
+        Map<String, Object> from = new TreeMap<>();
+        from.put("lazy_mode", false);
+        from.put("fancier_glass", true);
+        from.put("live_blur", true);
+        start(from);
+        Map<String, String> before = values(new String[] {IDLE, REFRACTION, LIVE_BLUR});
+        AssistantCards cards = new AssistantCards();
+        List<SettingsCard.Item> offered = new ArrayList<>();
+        offered.add(new SettingsCard.Item(IDLE, registry.declaration(IDLE).title, "false", "true", "Off", "On"));
+        cards.put(7, SettingsCard.changes(offered, new ArrayList<>()));
+        assertTrue(cards.apply(7, registry, LauncherSettings.applier()));
+
+        // As it is once the process has begun anew.
+        SettingsCard card = SettingsCard.fromJson(cards.get(7).toJson());
+        List<String> lines = new ArrayList<>();
+        for (SettingsCard.Item item : card.items) lines.add(item.id + " " + item.oldValue + " to " + item.newValue);
+        assertEquals(Arrays.asList(IDLE + " false to true", REFRACTION + " true to false", LIVE_BLUR + " true to false"), lines);
+        assertTrue(card.note(), card.note().contains(registry.declaration(LIVE_BLUR).title));
+
+        assertTrue(cards.undo(7, registry, LauncherSettings.applier()));
+        assertEquals(before, values(new String[] {IDLE, REFRACTION, LIVE_BLUR}));
+        assertEquals("true", registry.shown(REFRACTION));
+        assertEquals("true", registry.shown(LIVE_BLUR));
+    }
+
+    /** Settings has no row for the two others there. */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void theCardNamesNoSwitchThePhoneDoesNotHave() throws Exception {
+        start(new TreeMap<>());
+        List<String> named = new ArrayList<>();
+        for (SettingsCard.Item item : AssistantCards.make(registry, LauncherSettings.applier(), IDLE, "true").items) named.add(item.id);
+        assertEquals(Arrays.asList(IDLE), named);
+    }
+
+    @Test
+    public void theCardSaysThatNoDotsShowUntilAndroidAllowsThem() throws Exception {
+        start(new TreeMap<>());
+        AssistantCards cards = new AssistantCards();
+        AssistantCards.Made made = AssistantCards.make(registry, LauncherSettings.applier(), SettingDeclarations.NOTIFICATION_DOTS.id, "true");
+        cards.put(7, SettingsCard.restore(SettingsCard.Kind.CHANGES, SettingsCard.State.APPLIED, made.items, new ArrayList<>()));
+        cards.refreshAll(registry);
+        SettingsCard card = cards.get(7);
+        assertTrue(card.isMissing(card.items.get(0)));
+        String said = card.signature();
+
+        android.app.NotificationManager manager = context.getSystemService(android.app.NotificationManager.class);
+        android.content.ComponentName listener = com.termux.app.launcher.notifications.LauncherNotificationAccess.listenerComponent(context);
+        org.robolectric.Shadows.shadowOf(manager).setNotificationListenerAccessGranted(listener, true);
+        cards.refreshAll(registry);
+        assertFalse(card.isMissing(card.items.get(0)));
+        assertFalse("the row is drawn again", said.equals(card.signature()));
+
+        org.robolectric.Shadows.shadowOf(manager).setNotificationListenerAccessGranted(listener, false);
+        cards.refreshAll(registry);
+        assertTrue(card.isMissing(card.items.get(0)));
+        assertTrue(cards.undo(7, registry, LauncherSettings.applier()));
+        assertFalse("nothing is on that could show", card.isMissing(card.items.get(0)));
     }
 
     /**
@@ -311,6 +396,8 @@ public class EveryDoorChangesTheSameTest {
             start(from);
             Map<String, String> before = values(ids);
             StringBuilder what = new StringBuilder("seed " + seed + ", " + from);
+            Map<String, String> sawBefore = new TreeMap<>();
+            for (String id : ids) sawBefore.put(id, registry.shown(id));
             AssistantCards cards = new AssistantCards();
             boolean agent = random.nextBoolean();
             Set<String> asked = new LinkedHashSet<>();
@@ -341,7 +428,7 @@ public class EveryDoorChangesTheSameTest {
                     assertTrue(what.toString(), cards.apply(7, registry, LauncherSettings.applier()));
                 }
                 for (String id : wanted) {
-                    // An agent may not change Live blur by itself; it can still move along, unlisted.
+                    // An agent may not change Live blur by itself; it can still move along, and is not in the summary.
                     SettingDeclaration d = registry.declaration(id);
                     if (d.mayOffer && !registry.get(id).equals(atCall.get(id))) asked.add(d.title);
                 }
@@ -353,6 +440,16 @@ public class EveryDoorChangesTheSameTest {
                 continue;
             }
             for (String title : asked) assertTrue(what + ": " + title + " is not on " + card.summary(), card.summary().contains(title));
+            for (String id : ids) {
+                String now = registry.shown(id);
+                SettingsCard.Item line = null;
+                for (SettingsCard.Item each : card.items) if (each.id.equals(id) && each.moved()) line = each;
+                String told = what + ": " + id + ", " + card.summary();
+                if (!sawBefore.get(id).equals(now)) assertNotNull("moved and is not named, " + told, line);
+                if (line == null) continue;
+                if (line.along) assertNotEquals("named and did not move, " + told, sawBefore.get(id), now);
+                assertEquals(told, sawBefore.get(id) + " to " + now, line.oldValue + " to " + line.newValue);
+            }
             assertTrue(what.toString(), cards.undo(7, registry, LauncherSettings.applier()));
             assertEquals(what.toString(), before, values(ids));
         }

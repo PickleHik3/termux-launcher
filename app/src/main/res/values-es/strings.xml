@@ -42,7 +42,7 @@
     <string name="widget_storage_failure">No se pudo guardar el widget</string>
     <string name="widget_add_failed">El widget no se añadió</string>
     <string name="widget_grid_full">La cuadrícula está llena</string>
-    <string name="widget_wall_reset">Tus widgets han desaparecido. Añádelos de nuevo</string>
+    <string name="widget_wall_reset">Algunos widgets han desaparecido. Añádelos de nuevo.</string>
     <string name="widget_no_room_on_page">No hay sitio en esta página.</string>
     <string name="widget_picker_search_hint">Buscar widgets</string>
     <string name="widget_picker_no_matches">Ningún widget coincide con la búsqueda.</string>

@@ -165,34 +165,30 @@ public class LookCommandTest {
     }
 
     @Test
-    public void theTerminalsBackgroundKeepsItsOwnNumbers() throws Exception {
+    public void theTerminalsBackgroundKeepsItsOwnNumber() throws Exception {
         grid.write(LookGrid.Property.OPACITY, null, 70);
-        JSONObject own = run("{\"op\":\"get\",\"property\":\"opacity\",\"element\":\"background\"}");
+        JSONObject own = run("{\"op\":\"get\",\"property\":\"dim\",\"element\":\"background\"}");
         assertEquals("Terminal", own.getString("from"));
-        assertEquals(String.valueOf(LookCommand.Setting.OPACITY.shipped), own.getString("value"));
+        assertEquals(String.valueOf(LookCommand.Setting.DIM.shipped), own.getString("value"));
 
-        assertTrue(run("{\"op\":\"set\",\"property\":\"blur\",\"value\":\"12dp\",\"element\":\"background\"}")
-            .getBoolean("ok"));
         assertTrue(run("{\"op\":\"set\",\"property\":\"dim\",\"value\":\"30\",\"element\":\"background\"}")
             .getBoolean("ok"));
-        assertEquals(12, background.get(LookCommand.Setting.BLUR));
         assertEquals(30, background.get(LookCommand.Setting.DIM));
-        assertEquals("12dp",
-            run("{\"op\":\"get\",\"property\":\"blur\",\"element\":\"background\"}").getString("value"));
-        run("{\"op\":\"set\",\"property\":\"blur\",\"value\":\"999\",\"element\":\"background\"}");
-        assertEquals(LookCommand.Setting.BLUR.max, background.get(LookCommand.Setting.BLUR));
+        run("{\"op\":\"set\",\"property\":\"dim\",\"value\":\"999\",\"element\":\"background\"}");
+        assertEquals(LookCommand.Setting.DIM.max, background.get(LookCommand.Setting.DIM));
         assertEquals(1, grid.gridKeys().size());
 
         JSONObject reset = run("{\"op\":\"reset\",\"element\":\"background\"}");
-        assertEquals(2, reset.getInt("reset"));
+        assertEquals(1, reset.getInt("reset"));
         assertEquals(LookCommand.Setting.DIM.shipped, background.get(LookCommand.Setting.DIM));
     }
 
     @Test
-    public void theBackgroundTakesOpacityBlurAndDimOnly() throws Exception {
-        assertEquals(400,
-            run("{\"op\":\"set\",\"property\":\"tint\",\"value\":\"1\",\"element\":\"background\"}")
-                .getInt("_statusCode"));
+    public void theBackgroundTakesDimOnly() throws Exception {
+        for (String none : new String[]{"tint", "opacity", "blur", "frost"})
+            assertEquals(none, LookCommand.BACKGROUND_TAKES_DIM,
+                run("{\"op\":\"set\",\"property\":\"" + none + "\",\"value\":\"1\",\"element\":\"background\"}")
+                    .getString("message"));
         assertEquals(LookCommand.DIM_IS_TERMINALS,
             run("{\"op\":\"set\",\"property\":\"dim\",\"value\":\"1\"}").getString("message"));
     }

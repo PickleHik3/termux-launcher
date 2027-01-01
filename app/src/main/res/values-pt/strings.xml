@@ -42,7 +42,7 @@
     <string name="widget_storage_failure">Não foi possível salvar o widget</string>
     <string name="widget_add_failed">O widget não foi adicionado</string>
     <string name="widget_grid_full">A grade está cheia</string>
-    <string name="widget_wall_reset">Seus widgets sumiram — adicione-os de novo</string>
+    <string name="widget_wall_reset">Alguns widgets sumiram. Adicione-os de novo.</string>
     <string name="widget_no_room_on_page">Não há espaço nesta página.</string>
     <string name="widget_picker_search_hint">Buscar widgets</string>
     <string name="widget_picker_no_matches">Nenhum widget corresponde à busca.</string>
