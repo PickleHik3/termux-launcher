@@ -181,6 +181,51 @@ public class WallpaperPanTest {
         assertEquals(125f, mOffset.offsetPx(), 0.01f);
     }
 
+    /** In the middle of the change the place in front is told by its old number: nothing of that shows. */
+    @Test public void whatIsSaidBeforeTheNewPagesShowMovesNothing() {
+        go(1f, 0f);
+        mPan.follow(false);
+        mPlace.placed.clear();
+        mPlace.homePages = 2;
+        go(2f, 0f);
+        mPan.follow(false);
+        mPan.glide();
+        assertFalse("not at rest before it is read", mPan.atRest());
+        go(1f, 0f);
+        mPan.follow(false);
+        pass(3000);
+        assertTrue("stood still: " + mPlace.placed, mPlace.placed.stream().allMatch(column -> column == 1f));
+        assertTrue(mPan.atRest());
+    }
+
+    /** A new page slides in: the slide takes the picture there, and no glide beside it. */
+    @Test public void aNewPageThatSlidesInTakesThePictureAlong() {
+        go(2f, 0f);
+        mPan.follow(false);
+        mPlace.homePages = 4;
+        go(3f, 0f);
+        mPan.follow(false);
+        // The page stands at its start, a screen to the right.
+        go(2f, 0f);
+        mPan.follow(false);
+        pass(16);
+        assertEquals(250f, mOffset.offsetPx(), 0.01f);
+        go(2.5f, 0f);
+        mPan.follow(false);
+        assertEquals("with the page, not ahead of it", 312.5f, mOffset.offsetPx(), 0.01f);
+    }
+
+    @Test public void heldWhileThePagesChangeItMovesNoMore() {
+        go(1f, 0f);
+        mPan.follow(false);
+        mPlace.homePages = 2;
+        go(0f, 0f);
+        mPan.follow(false);
+        mPan.hold();
+        pass(3000);
+        assertEquals(125f, mOffset.offsetPx(), 0f);
+    }
+
     @Test public void withMotionReducedItLandsAtOnce() {
         mPlace.still = true;
         go(3f, 0f);
