@@ -91,11 +91,10 @@ after="$(updated)"
 pid="$("$AD" -s "$DEVICE" shell "pidof $PKG" | tr -d '\r')"
 [ -n "$pid" ] || die "the launcher is not running after the install: check the device"
 
-# An install kills the launcher's process and its sshd with it; agents reach the phone's shell
-# over ssh, so bring it back. Staging and debug are debuggable, which is what lets run-as work.
-files="/data/data/$PKG/files"
-"$AD" -s "$DEVICE" shell "run-as $PKG sh -c 'export PREFIX=$files/usr HOME=$files/home \
-PATH=$files/usr/bin:\$PATH LD_LIBRARY_PATH=$files/usr/lib TMPDIR=$files/usr/tmp; \
-pgrep sshd >/dev/null || sshd'" || echo "pong-install: sshd did not start; start it from a terminal" >&2
+# An install can stop the phone's ssh server with the launcher. The next terminal that opens starts it again
+# (~/.config/fish/conf.d/sshd-autostart.fish on pong). Don't start it from here: one started over adb has no
+# access to shared storage.
+"$AD" -s "$DEVICE" shell "pidof sshd" >/dev/null || \
+  echo "pong-install: no ssh server runs on $DEVICE now, and the next install goes over it: open a terminal there first" >&2
 
 echo "installed $head ($BUILD_TYPE) on $DEVICE at $after (launcher pid $pid)"
