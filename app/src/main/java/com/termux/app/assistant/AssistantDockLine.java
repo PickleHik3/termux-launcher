@@ -52,7 +52,7 @@ final class AssistantDockLine extends FrameLayout {
         row.setPaddingRelative(AssistantUi.dp(context, 12), 0, AssistantUi.dp(context, 1), 0);
         row.setBackground(AssistantUi.lineRipple(context, 16));
         row.setOnClickListener(v -> host.onLine());
-        sign = new CursorView(context, SIGN_DP);
+        sign = CursorView.inBubble(context, SIGN_DP);
         row.addView(sign, own());
         says = AssistantUi.text(context);
         says.setSingleLine(true);
@@ -77,7 +77,7 @@ final class AssistantDockLine extends FrameLayout {
         opens.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         row.addView(opens, new LinearLayout.LayoutParams(touch, touch));
         addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        ask = new AssistantAskView(context, answers);
+        ask = new AssistantAskView(context, answers, false);
         ask.setOnStop(host::onStop);
         ask.setOnAsked(host::onLine);
         addView(ask, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

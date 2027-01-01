@@ -250,10 +250,11 @@ each app. Tap an app's line to open its notification.
 - The summary stays in the chat until you delete it.
 
 ## The Assistant's page
-<!-- asked: where is the new chat button | where do i change the assistant's model | the assistant's title bar is gone | change the buttons under the assistant | add my apps to the assistant's page | where do i type to the assistant | what does the turning bar mean -->
+<!-- asked: where is the new chat button | where do i change the assistant's model | the assistant's title bar is gone | change the buttons under the assistant | add my apps to the assistant's page | where do i type to the assistant | what does the turning bar mean | what is the speech bubble with stars -->
 
 The Assistant's sign is a cursor, a short upright bar. It turns while the Assistant works, is a **!** when it needs you, a
-check when it is done and a cross when something failed.
+check when it is done and a cross when something failed. In the Dock, in notifications and everywhere else outside this page
+it stands in a speech bubble with stars.
 
 At the foot of the page is the text field, with **Chats** beside it and the folder and the model over it. Tap the model to
 choose another, and to set how long it thinks.

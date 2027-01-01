@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One page out of OUTDIR/results.json: what a person would notice first, then every flow with its numbers.
 
-    report.py OUTDIR [TITLE]        writes OUTDIR/report.html, and prints the worst of it
+    report.py OUTDIR [TITLE]        writes OUTDIR/report.html, and prints the worst of it. After compare.py, for what that said
 """
 import collections
 import html
@@ -65,7 +65,7 @@ def summary(rounds, period):
                 when=dict(when), why=worst["why"], period=period)
 
 
-def page(title, results, left):
+def page(title, results, left, compared=""):
     faults, times = gather(results)
     e = html.escape
     about = next((r["about"] for r in results), "")
@@ -75,6 +75,8 @@ def page(title, results, left):
            f"<h1>{e(title)}</h1><p>Build {e(build)}. {len(results)} runs of "
            f"{len({r['batch'] for r in results})} groups of movements, in {len({r['look'] for r in results})} looks. "
            f"The screen was drawn every {period:.1f} ms.</p>"]
+    if compared:
+        out.append(f"<h2>Against an earlier pass</h2><pre>{e(compared)}</pre>")
     hidden = [f for f in faults if f["kind"] == "resize" or f["source"] == "place" and f["shown"] < SHOWN]
     plain = [f for f in faults if f not in hidden]
     out.append(f"<h2>What moves wrongly ({len(plain)})</h2><p>The worst first. “Seen” counts the times it happened, over all "
@@ -121,7 +123,7 @@ CSS = """<style>
 body{background:var(--b);color:var(--t);font:16px/1.5 system-ui,sans-serif;max-width:70rem;margin:2rem auto;padding:0 1rem}
 h1,h2,h3{line-height:1.2;text-wrap:balance}h3{margin:0 0 .3rem;font-size:1.05rem}small{color:var(--s)}
 article{border-top:1px solid var(--l);padding:1rem 0}article img{max-width:100%;border:1px solid var(--l)}article p{margin:.2rem 0 .6rem}
-.wide{overflow-x:auto}table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.9rem}
+pre{white-space:pre-wrap;font-size:.9rem}.wide{overflow-x:auto}table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.9rem}
 th,td{text-align:left;padding:.35rem .7rem .35rem 0;border-bottom:1px solid var(--l);vertical-align:top}.bad td{background:var(--r)}
 </style>"""
 
@@ -130,7 +132,8 @@ def main():
     root = pathlib.Path(sys.argv[1])
     title = sys.argv[2] if len(sys.argv) > 2 else "The motion pass"
     left = (root / "left-out.tsv").read_text().splitlines() if (root / "left-out.tsv").exists() else []
-    text, faults, times = page(title, json.loads((root / "results.json").read_text()), sorted(set(left)))
+    compared = (root / "compare.txt").read_text() if (root / "compare.txt").exists() else ""
+    text, faults, times = page(title, json.loads((root / "results.json").read_text()), sorted(set(left)), compared)
     (root / "report.html").write_text(text)
     for f in faults[:25]:
         print(f"{f['flow']:30s} {f['kind']:8s} {f['size']:8.0f} at {f['at']:5d} ms  x{f['times']}  {f['source']:5s} {f['view']} {f['axis']}"

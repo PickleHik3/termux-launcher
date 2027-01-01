@@ -17,7 +17,7 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 
 import com.termux.R;
-import com.termux.app.assistant.cursor.CursorSign;
+import com.termux.app.assistant.cursor.BubbleSign;
 import com.termux.app.controlbar.DockAssistant.State;
 import com.termux.app.controlbar.dock.DockBlock;
 
@@ -96,7 +96,7 @@ public class DockAssistantRenderTest {
         for (Map.Entry<String, DockAssistant> state : states.entrySet()) {
             DockAssistantDrawer drawer = new DockAssistantDrawer(kit, new android.view.View(context), tools, new DockAssistantDrawer.Art(icon(context, R.drawable.ic_assistant_mic),
                 icon(context, R.drawable.ic_assistant_stop), icon(context, R.drawable.ic_assistant_up), icon(context, R.drawable.ic_assistant_chats),
-                icon(context, R.drawable.ic_symbol_folder)), model, () -> android.graphics.Typeface.SERIF, CursorSign::new);
+                icon(context, R.drawable.ic_symbol_folder)), model, () -> android.graphics.Typeface.SERIF, BubbleSign::new);
             drawer.set(state.getValue(), 0L);
             float x0 = gap + (n % 2) * (390f + gap), y = (n / 2) * each + 14f, x = x0;
             canvas.drawText(state.getKey(), x0 * D, y * D, label);
@@ -130,7 +130,7 @@ public class DockAssistantRenderTest {
         DockAssistantDrawer drawer = new DockAssistantDrawer(kit, new android.view.View(context), tools, new DockAssistantDrawer.Art(icon(context, R.drawable.ic_assistant_mic),
             icon(context, R.drawable.ic_assistant_stop), icon(context, R.drawable.ic_assistant_up), icon(context, R.drawable.ic_assistant_chats),
             icon(context, R.drawable.ic_symbol_folder)), new DockModelDrawer(kit, tools, icon(context, R.drawable.ic_assistant_chevron)),
-            () -> android.graphics.Typeface.SERIF, CursorSign::new);
+            () -> android.graphics.Typeface.SERIF, BubbleSign::new);
         DockAssistant off = new DockAssistant(State.REST, true).next("~", "Qwen3 4B");
         drawer.set(off, 0L);
         assertEquals(context.getString(R.string.assistant_composer_hint), off.line(context));

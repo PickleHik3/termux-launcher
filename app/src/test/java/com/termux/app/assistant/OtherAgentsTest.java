@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -17,6 +18,7 @@ import com.termux.app.assistant.agent.AgentPrompt;
 import com.termux.app.assistant.agent.ApprovalMode;
 import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.tools.BashTool;
+import com.termux.app.assistant.agent.tools.EarlierFiles;
 import com.termux.app.assistant.agent.tools.WriteTool;
 import com.termux.app.assistant.link.AgentLink;
 import com.termux.app.assistant.link.CodingAgent;
@@ -217,7 +219,7 @@ public class OtherAgentsTest {
     }
 
     private void untilEnded(long of) throws InterruptedException {
-        until("chat " + of + " has its answer", () -> !engine.isGenerating(of) && last(of) != null && !AssistantMessage.STATE_WAITING.equals(last(of).state));
+        until("chat " + of + " has its answer", () -> !engine.isGenerating(of) && last(of) != null && !java.util.Arrays.asList(AssistantMessage.STATE_WAITING, AssistantMessage.STATE_STREAMING).contains(last(of).state));
     }
 
     private void ask(String question) throws InterruptedException {
@@ -389,6 +391,96 @@ public class OtherAgentsTest {
         assertEquals("in one conversation", 1, puppet.starts.size());
 
         assertEquals("a folder that is gone", -1L, engine.beginWith(new AgentPick(CodingAgent.CLAUDE, null, null), home + "/gone"));
+    }
+
+    @Test
+    public void whatAnAgentWroteOverCanBePutBack() throws Exception {
+        File root = new File(home, "earlier"), project = new File(home, "app"), file = new File(project, "a.txt");
+        engine.setEarlier(new EarlierFiles(root));
+        assertTrue(project.mkdirs());
+        long own = engine.beginWith(new AgentPick(CodingAgent.CLAUDE, null, null), project.getPath());
+        for (ApprovalMode each : new ApprovalMode[] {ApprovalMode.AUTO, ApprovalMode.FULL}) {
+            mode = each;
+            asked.clear();
+            Files.write(file.toPath(), "one".getBytes());
+            assertNotNull(each + ": the step has what was there", writes(own, "write " + file + " two").earlier);
+            assertEquals("the user was asked", each == ApprovalMode.AUTO ? 1 : 0, asked.size());
+            assertEquals("two", text(file));
+            assertEquals(EarlierFiles.Outcome.BACK, swap(own));
+            assertEquals("one", text(file));
+            assertEquals(EarlierFiles.Outcome.BACK, swap(own));
+            assertEquals("two", text(file));
+        }
+        int kept = new File(root, String.valueOf(own)).list().length;
+        assertNull("it was written before the launcher heard of it", writes(own, "slip " + file + " three").earlier);
+        mode = ApprovalMode.ASK;
+        word = AssistantApprovals.Answer.REFUSE;
+        assertNull("the user said no", writes(own, "write " + file + " four").earlier);
+        assertEquals("three", text(file));
+        word = AssistantApprovals.Answer.RUN;
+        assertNull("it stands there no more", writes(own, "write " + file + " away").earlier);
+        assertFalse(file.exists());
+        assertEquals("nothing is kept for these", kept, new File(root, String.valueOf(own)).list().length);
+    }
+
+    /** Each Put back changes places with what stands there then, whatever came between. */
+    @Test
+    public void inAnyOrderAPutBackGivesWhatStoodBeforeItsStep() throws Exception {
+        File project = new File(home, "app"), file = new File(project, "a.txt");
+        engine.setEarlier(new EarlierFiles(new File(home, "earlier")));
+        assertTrue(project.mkdirs());
+        long seed = System.nanoTime();
+        java.util.Random random = new java.util.Random(seed);
+        long own = engine.beginWith(new AgentPick(CodingAgent.CLAUDE, null, null), project.getPath());
+        String stands = "begin";
+        Files.write(file.toPath(), stands.getBytes());
+        List<Long> answers = new ArrayList<>();
+        List<String> keeps = new ArrayList<>();
+        StringBuilder did = new StringBuilder("seed " + seed);
+        for (int i = 0; i < 40; i++) {
+            int what = random.nextInt(8);
+            if (what < 3) {
+                mode = random.nextBoolean() ? ApprovalMode.FULL : ApprovalMode.ASK;
+                word = AssistantApprovals.Answer.RUN;
+                did.append("\nwrites w").append(i);
+                assertNotNull(did.toString(), writes(own, "write " + file + " w" + i).earlier);
+                answers.add(last(own).id);
+                keeps.add(stands);
+                stands = "w" + i;
+            } else if (what == 3) {
+                mode = ApprovalMode.ASK;
+                word = AssistantApprovals.Answer.REFUSE;
+                did.append("\nrefused");
+                assertNull(did.toString(), writes(own, "write " + file + " no" + i).earlier);
+            } else if (what == 4) {
+                did.append("\nthe user writes u").append(i);
+                stands = "u" + i;
+                Files.write(file.toPath(), stands.getBytes());
+            } else if (!answers.isEmpty()) {
+                int at = random.nextInt(answers.size());
+                did.append("\nputs back ").append(at);
+                assertNotEquals(did.toString(), EarlierFiles.Outcome.FAILED, swap(own, answers.get(at)));
+                stands = keeps.set(at, stands);
+            }
+            assertEquals(did.toString(), stands, text(file));
+        }
+    }
+
+    private AssistantJob.Step writes(long own, String task) throws InterruptedException {
+        long before = last(own) == null ? 0L : last(own).id;
+        assertTrue(engine.send(own, task));
+        until("the answer", () -> !engine.isGenerating(own) && last(own) != null && last(own).id > before && !AssistantMessage.STATE_WAITING.equals(last(own).state));
+        return last(own).job().steps.get(0);
+    }
+
+    private EarlierFiles.Outcome swap(long own) throws InterruptedException {
+        return swap(own, last(own).id);
+    }
+
+    private EarlierFiles.Outcome swap(long own, long answer) throws InterruptedException {
+        BlockingQueue<EarlierFiles.Outcome> told = new LinkedBlockingQueue<>();
+        engine.swapEarlier(own, answer, 0, (outcome, of) -> told.add(outcome));
+        return told.poll(20, java.util.concurrent.TimeUnit.SECONDS);
     }
 
     /** The agent here only asks for it. */

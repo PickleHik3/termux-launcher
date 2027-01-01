@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
-import com.termux.app.assistant.cursor.CursorSign;
+import com.termux.app.assistant.cursor.BubbleSign;
 import com.termux.app.controlbar.ControlBar;
 import com.termux.app.controlbar.DockAssistant;
 import com.termux.app.controlbar.DockAssistantSign;
@@ -355,7 +355,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     @Override
     @NonNull
     public DockAssistantSign sign() {
-        return new CursorSign();
+        return new BubbleSign();
     }
 
     @Override
@@ -415,7 +415,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
                 close();
                 answers.choose(message, step, choice);
             }
-        });
+        }, false);
         AssistantUi.Palette palette = AssistantUi.Palette.read(view);
         view.setPalette(palette);
         view.ask(question(asks));

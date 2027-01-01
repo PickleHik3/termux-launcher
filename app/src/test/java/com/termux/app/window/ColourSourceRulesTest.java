@@ -66,8 +66,9 @@ public class ColourSourceRulesTest {
         "app/chrome/RetroCase.java:2", // a screen effect's own plastic under its own printed letters
         "app/chrome/StatusIcons.java:1",
         "app/controlbar/BarDrawKit.java:1",
+        "app/controlbar/BarSign.java:1",
         "app/controlbar/ControlBarTint.java:3",
-        "app/controlbar/DockAssistantDrawer.java:2",
+        "app/controlbar/DockAssistantDrawer.java:1",
         "app/controlbar/DockButtonDrawer.java:2",
         "app/controlbar/DockClockArt.java:1",
         "app/controlbar/DockScenePainter.java:1",

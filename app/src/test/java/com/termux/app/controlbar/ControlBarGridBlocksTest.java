@@ -53,6 +53,9 @@ public class ControlBarGridBlocksTest {
     private static final float CELL = (WIDTH - 2 * ControlBarView.SIDE_PAD_DP) / 10;
 
     private final List<String> heard = new ArrayList<>();
+    /** What the Assistant's sign was last told to show, and how often one was drawn. */
+    private DockAssistant.State shown;
+    private int signs;
     private Activity activity;
     private ControlBarView view;
 
@@ -61,6 +64,13 @@ public class ControlBarGridBlocksTest {
         view = new ControlBarView(activity, new ControlBarView.Listener() {
             @Override public void onMark(int index) { heard.add("mark " + index); }
             @Override public void onAssistantMark() { heard.add("assistant"); }
+            @Override public DockAssistantSign assistantSign() {
+                return new DockAssistantSign() {
+                    @Override public void show(@NonNull DockAssistant.State state, int lit, long time, boolean still) { shown = state; }
+                    @Override public long waitAt(long time) { return STILL; }
+                    @Override public void draw(@NonNull android.graphics.Canvas canvas, float cx, float cy, float size, long time) { signs++; }
+                };
+            }
             @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) { heard.add("held app " + index); }
@@ -633,13 +643,14 @@ public class ControlBarGridBlocksTest {
     }
 
     /**
-     * The Assistant stands before a Workspace's windows, on one spot however many they are, in every item that holds
-     * a window and a "+n" after it.
+     * The Assistant stands before a Workspace's windows, and one spot leads to it however many they are, in every item
+     * that holds a window and a "+n" after it. It stands as far from them as they do from each other; before one that
+     * shows its name, in the middle between that and what comes before the item.
      */
     @Test public void theAssistantsIconStandsBeforeTheWindowsAndTakesItsRoomFromThem() {
         DockLayout terminal = DockLayoutDefaults.terminal();
         for (int cells : new int[] {3, 4, 7, 10}) {
-            List<Float> spot = null;
+            float spot = Float.NaN;
             for (int count : new int[] {0, 1, 2, 5, 12}) {
                 int lit = Math.max(0, count - 1);
                 List<DockRow> rows = Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, cells)));
@@ -653,8 +664,19 @@ public class ControlBarGridBlocksTest {
                 for (float x = 0f; x < WIDTH; x += 0.5f) {
                     if (view.virtualViewAt(x, y) == ControlBarView.ASSISTANT_NODE) stands.add(x);
                 }
-                if (spot != null) assertEquals(where + ": on its spot", spot, stands);
-                spot = stands;
+                float from = stands.get(0), to = stands.get(stands.size() - 1), middle = (from + to) / 2f;
+                if (Float.isNaN(spot)) spot = middle;
+                assertTrue(where + ": its spot is in " + from + " to " + to, from < spot && spot < to);
+                if (count > 0) {
+                    float[] first = spanOf(with.get(1), y), second = with.size() > 2 && with.get(2) < ControlBarView.TOOL_BASE ? spanOf(with.get(2), y) : null;
+                    if (first[1] - first[0] >= WindowPips.TAB_LEAST_DP - 1f) {
+                        float before = middle - (ControlBarView.SIDE_PAD_DP - StatusRun.GAP_DP), after = first[0] + PageSegments.TRACK_PAD_DP - middle;
+                        assertEquals(where + ": in the middle of its room", before, after, 1f);
+                    } else if (second != null) {
+                        // A window's touches reach into the gap beside it.
+                        assertEquals(where + ": all as far apart", (second[0] + second[1] - first[0] - first[1]) / 2f, (first[0] + first[1]) / 2f - middle, ControlBarView.MARK_GAP_DP);
+                    }
+                }
                 if (count > 0) assertTrue(where + " shows the window in front: " + with, with.contains(lit));
                 assertEquals(where + ": the icon and the windows each have a place of their own", with.size() - 1,
                     view.zoneBounds(ControlBarRows.Zone.MARKS).isEmpty() ? 0 : with.stream().filter(n -> n < ControlBarView.TOOL_BASE).count());
@@ -669,6 +691,43 @@ public class ControlBarGridBlocksTest {
                 org.junit.Assert.assertNull(where, view.labelOf(ControlBarView.ASSISTANT_NODE));
             }
         }
+    }
+
+    /** With no widget of the Assistant's in the Dock, Open windows alone says how its job goes: in a Workspace and on Home. */
+    @Test public void theAssistantsIconSaysHowItsJobGoes() {
+        List<DockRow> rows = Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 7)));
+        for (boolean home : new boolean[] {false, true}) {
+            show(rows, DockLayoutDefaults.terminal(), home ? ControlBarFront.home(2, 0, true, false) : windows(2, 0, true));
+            for (DockAssistant.State state : new DockAssistant.State[] {DockAssistant.State.WORKS, DockAssistant.State.DONE, DockAssistant.State.REST}) {
+                view.setAssistant(new DockAssistant(state, false));
+                signs = 0;
+                view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(WIDTH, 120, android.graphics.Bitmap.Config.ARGB_8888)));
+                assertEquals(state, shown);
+                assertEquals(1, signs);
+                assertEquals(new DockAssistant(state, false).spokenOn(activity, "Assistant page"),
+                    view.labelOf(home ? 0 : ControlBarView.ASSISTANT_NODE).toString());
+            }
+        }
+    }
+
+    /** Two lines tall the windows are cards, and the icon keeps to its own size before them. */
+    @Test public void beforeCardsTheAssistantsIconKeepsItsSmallPlace() {
+        for (int count : new int[] {0, 1, 3}) {
+            show(Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 10).withHeight(2)).withLines(2)), DockLayoutDefaults.terminal(), windows(count, 0, true));
+            float[] icon = spanOf(ControlBarView.ASSISTANT_NODE, view.getHeight() / 2f);
+            assertTrue(count + " windows: " + icon[0] + " to " + icon[1], icon[1] - icon[0] <= PageSegments.HEIGHT_DP + StatusRun.GAP_DP);
+        }
+    }
+
+    /** From where to where along {@code y} a touch is {@code node}'s. */
+    private float[] spanOf(int node, float y) {
+        float[] span = {Float.NaN, Float.NaN};
+        for (float x = 0f; x < WIDTH; x += 0.5f) {
+            if (view.virtualViewAt(x, y) != node) continue;
+            if (Float.isNaN(span[0])) span[0] = x;
+            span[1] = x;
+        }
+        return span;
     }
 
     @Test public void downASideDockTheAssistantsIconStandsOverTheWindows() {
