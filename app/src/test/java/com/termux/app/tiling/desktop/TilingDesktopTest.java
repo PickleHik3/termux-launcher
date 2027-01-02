@@ -4473,9 +4473,11 @@ public class TilingDesktopTest {
             desktop.keyboardMoveFrame(0f);
             desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
             idle();
+            int there = pane.getHeight();
+            assertTrue(mode, there > raised);
             desktop.endKeyboardMove(true);
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1600));
-            assertEquals(mode + ", the room never comes", 2000, pane.getBottom(), 40f);
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1100));
+            assertEquals(mode + ", the room never comes", there, pane.getHeight());
         }
     }
 
