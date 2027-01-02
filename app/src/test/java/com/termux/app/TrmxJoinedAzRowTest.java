@@ -235,7 +235,7 @@ public class TrmxJoinedAzRowTest {
             ReflectionHelpers.setField(screen, "mPaneWallController", wall);
             AzScrubRowView column = ReflectionHelpers.getField(screen, "mAzBarHostRowView");
             com.termux.app.chrome.ScreenGround.Host ground = (com.termux.app.chrome.ScreenGround.Host)
-                ReflectionHelpers.callConstructor(Class.forName("com.termux.app.TermuxActivity$GroundHost"),
+                ReflectionHelpers.callConstructor(GroundHost.class,
                     ReflectionHelpers.ClassParameter.from(TermuxActivity.class, screen));
 
             column.setTextColor(android.graphics.Color.RED);
