@@ -27,7 +27,7 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 ## Phase 1: two editions, one branch
 
 - [x] 1.0 Baseline taken again on the starting commit, by someone not restructuring · needs 0.2
-      done: `baseline.md`, of 9db9d417e8 · boundaries 1743 · full-suite 22,719 tests, 0 failed, 75 skipped · tour twice on `hp-office`, 151 of 151 the same · on `htc` against dac047d874: cold start 2426 against 2341 ms (slower in 3 of 3 rounds), late frames fewer in three movements and more in three · no app code changed
+      done: `baseline.md`, of 9db9d417e8 · boundaries 1743 · full-suite 22,719 tests, 0 failed, 75 skipped · tour twice on `hp-office`, 151 of 151 the same · on `htc` against dac047d874: cold start 2426 against 2341 ms with the stock launcher as home (slower in 3 of 3 rounds); on the mean late frames fewer in three movements and more in three, with either app as home; with `com.termux` home the starting commit's rounds swing (drawer 44, 154, 47) · no app code changed
 - [ ] 1.1 `trmx-edition` merged into `restructure` · needs 0.1
 - [ ] 1.2 Flavors `termux` and `trmx` · needs 1.1
 - [ ] 1.3 Trmx-only files in `app/src/trmx/` · needs 1.2
