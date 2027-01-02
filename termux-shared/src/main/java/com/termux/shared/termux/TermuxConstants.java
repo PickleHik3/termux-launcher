@@ -299,15 +299,9 @@ import java.util.List;
  * for more info.
  *
  * Ideally the only places where changes should be required if changing package name are the following:
- * - The {@link #TERMUX_PACKAGE_NAME} in {@link TermuxConstants}.
- * - The "applicationId" in "build.gradle" of termux-app. This is package name that android and app
- *      stores will use and is also the final package name stored in "AndroidManifest.xml".
- * - The "manifestPlaceholders" values for {@link #TERMUX_PACKAGE_NAME} and *_APP_NAME in
- *      "build.gradle" of termux-app.
- * - The "ENTITY" values for {@link #TERMUX_PACKAGE_NAME} and *_APP_NAME in "strings.xml" of
- *      termux-app and of termux-shared.
- * - The "shortcut.xml" and "*_preferences.xml" files of termux-app since dynamic variables don't
- *      work in it.
+ * - The edition's id in "gradle/editions.gradle". {@link #TERMUX_PACKAGE_NAME}, the "applicationId",
+ *      the manifest's placeholder and "shortcuts.xml" of termux-app are made from it.
+ * - The "ENTITY" values for *_APP_NAME in "strings.xml" of termux-app and of termux-shared.
  * - Optionally the "package" in "AndroidManifest.xml" if modifying project structure of termux-app.
  *      This is package name for java classes project structure and is prefixed if activity and service
  *      names use dot (.) notation. This is currently not advisable since this will break lot of

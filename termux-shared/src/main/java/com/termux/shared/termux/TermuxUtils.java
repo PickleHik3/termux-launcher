@@ -222,7 +222,8 @@ public class TermuxUtils {
                 // If TermuxConstants.TERMUX_PREFIX_DIR_PATH is not a directory or does not have required permissions
                 Error error = TermuxFileUtils.isTermuxPrefixDirectoryAccessible(false, false);
                 if (error != null)
-                    errmsg = currentPackageContext.getString(R.string.error_termux_prefix_dir_path_not_accessible, PackageUtils.getAppNameForPackage(currentPackageContext));
+                    errmsg = currentPackageContext.getString(R.string.error_termux_prefix_dir_path_not_accessible,
+                        PackageUtils.getAppNameForPackage(currentPackageContext), TermuxConstants.TERMUX_PREFIX_DIR_PATH);
             }
         }
         if (errmsg != null)

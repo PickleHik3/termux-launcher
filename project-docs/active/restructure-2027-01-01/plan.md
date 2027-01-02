@@ -136,7 +136,7 @@ First, because every later move would otherwise be merged into `trmx-edition` as
   before it the Trmx edition asks for the settings of `com.termux`, and its test cannot open that window.
 - 1.7: the workflows, `cut-prerelease.sh` and its test still name `app/build/outputs/apk/<type>/`, which is
   `apk/<edition>/<type>/` now. The APKs' file names do not say the edition, and the glossary's "Edition" still has a branch for each.
-- 1.7: the lint reports of `app`, `x11-server` and `loader` are `lint-results-termuxDebug.txt` now; `unit_tests.yml`,
+- 1.7: the lint reports of `app`, `termux-shared`, `x11-server` and `loader` are `lint-results-termuxDebug.txt` now; `unit_tests.yml`,
   `cut-prerelease.sh` and its test look for `lint-results-debug.txt`, and would call a lint error "lint did not run".
 - 1.7: `gradle-slot` and `apk-store`, which are not in this repository, know only the old task and folder;
   `scripts/keep-apk.sh` stands in and goes when they know both.

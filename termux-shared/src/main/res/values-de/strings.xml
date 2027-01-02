@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
     <!ENTITY TERMUX_APP_NAME "Trmx Launcher">
-    <!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
     <string name="msg_directory_absolute_path">Absoluter Pfad des Ordners %1$s: „%2$s“</string>
@@ -34,7 +33,7 @@
     <string name="msg_report_issue">Wenn du dieses Problem melden möchtest, kopiere den Text über das Optionsmenü (3 Punkte oben rechts) und erstelle ein Issue unter einem der folgenden Links. \n\nWenn du einen Absturzbericht einreichst, beschreibe bitte, was du getan hast, als der Absturz auftrat, und wenn möglich, wie er sich wiederholen lässt. \n\nReiche ihn in dem Repository ein, zu dem der Bericht gehört. Issues mit **(teilweisen) Screenshots** statt kopiertem Text oder einer Datei dieses Berichts **werden wahrscheinlich geschlossen**. Du kannst gerätespezifische Angaben entfernen, die du für privat hältst, nicht teilen möchtest oder die für das Problem unwichtig sind. \n\nMelde Probleme mit dieser App in ihrem eigenen Repository, github.com/PickleHik3/termux-launcher, und nicht in den ursprünglichen Termux-Repositorys: Dies ist ein inoffizieller Fork, und dort kann man dir damit nicht helfen.</string>
     <string name="msg_termux_app_required_by_app">Die App %1$s benötigt &TERMUX_APP_NAME;, um &TERMUX_APP_NAME;-Befehle auszuführen.</string>
     <string name="error_termux_app_package_context_not_accessible">Auf die App &TERMUX_APP_NAME; (Paketkontext) kann nicht zugegriffen werden.</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">Die App %1$s kann nicht auf den $PREFIX-Ordner von &TERMUX_APP_NAME; zugreifen. Vielleicht hast du &TERMUX_APP_NAME; nicht installiert oder eingerichtet, oder &TERMUX_APP_NAME; und %1$s haben verschiedene APK-Signaturen, weil sie aus unterschiedlichen Quellen stammen. Es kann auch sein, dass der $PREFIX-Ordner „&TERMUX_PREFIX_DIR_PATH;“ von &TERMUX_APP_NAME; nicht existiert oder ihm Lese-, Schreib- und Ausführungsrechte fehlen.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">Die App %1$s kann nicht auf den $PREFIX-Ordner von &TERMUX_APP_NAME; zugreifen. Vielleicht hast du &TERMUX_APP_NAME; nicht installiert oder eingerichtet, oder &TERMUX_APP_NAME; und %1$s haben verschiedene APK-Signaturen, weil sie aus unterschiedlichen Quellen stammen. Es kann auch sein, dass der $PREFIX-Ordner „%2$s“ von &TERMUX_APP_NAME; nicht existiert oder ihm Lese-, Schreib- und Ausführungsrechte fehlen.</string>
     <string name="action_yes">Ja</string>
     <string name="action_no">Nein</string>
     <string name="action_copy">Kopieren</string>

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
     <!ENTITY TERMUX_APP_NAME "Trmx Launcher">
-    <!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
     <string name="msg_directory_absolute_path">Caminho absoluto da pasta %1$s: “%2$s”</string>
@@ -34,7 +33,7 @@
     <string name="msg_report_issue">Se quiser relatar este problema, copie o texto pelo menu de opções (3 pontos no alto à direita) e abra uma issue em um dos links abaixo. \n\nSe for um relatório de falha, diga o que você estava fazendo quando ela ocorreu e, se possível, como reproduzi-la. \n\nPublique no repositório ao qual o relatório pertence. Issues abertas com **capturas de tela (parciais)** em vez do texto copiado ou de um arquivo deste relatório **provavelmente serão fechadas**. Você pode remover informações do aparelho que considere privadas ou sem relação com o problema. \n\nRelate problemas deste app no repositório dele, github.com/PickleHik3/termux-launcher, e não nos repositórios do Termux: este é um fork não oficial, e o projeto original não pode ajudar com ele.</string>
     <string name="msg_termux_app_required_by_app">O app %1$s precisa do &TERMUX_APP_NAME; para executar comandos do &TERMUX_APP_NAME;.</string>
     <string name="error_termux_app_package_context_not_accessible">O app &TERMUX_APP_NAME; (contexto do pacote) não está acessível.</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">A pasta $PREFIX do app &TERMUX_APP_NAME; não está acessível ao app %1$s. Talvez o app &TERMUX_APP_NAME; não esteja instalado ou configurado, ou os apps &TERMUX_APP_NAME; e %1$s tenham assinaturas de APK diferentes por terem vindo de fontes diferentes. Também é possível que a pasta $PREFIX do &TERMUX_APP_NAME;, “&TERMUX_PREFIX_DIR_PATH;”, não exista ou não tenha permissões de leitura, gravação e execução.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">A pasta $PREFIX do app &TERMUX_APP_NAME; não está acessível ao app %1$s. Talvez o app &TERMUX_APP_NAME; não esteja instalado ou configurado, ou os apps &TERMUX_APP_NAME; e %1$s tenham assinaturas de APK diferentes por terem vindo de fontes diferentes. Também é possível que a pasta $PREFIX do &TERMUX_APP_NAME;, “%2$s”, não exista ou não tenha permissões de leitura, gravação e execução.</string>
     <string name="action_yes">Sim</string>
     <string name="action_no">Não</string>
     <string name="action_copy">Copiar</string>

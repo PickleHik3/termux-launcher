@@ -8,7 +8,6 @@
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 <!ENTITY TERMUX_TASKER_APP_NAME "Termux:Tasker">
 <!ENTITY TERMUX_WIDGET_APP_NAME "Termux:Widget">
-<!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
     <string name="msg_directory_absolute_path">%1$s 目录绝对路径：\"%2$s\"</string>
@@ -53,7 +52,7 @@
     <!-- TermuxUtils -->
     <string name="msg_termux_app_required_by_app">为了运行 &TERMUX_APP_NAME; 命令，您需要 &TERMUX_APP_NAME; %1$s 应用。</string>
     <string name="error_termux_app_package_context_not_accessible">&TERMUX_APP_NAME; 应用（包上下文）不可访问。</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">%1$s 应用无法访问 &TERMUX_APP_NAME; 的 $PREFIX 目录。 这可能是因为您没有安装或配置好 &TERMUX_APP_NAME; 或 &TERMUX_APP_NAME; 应用与 %1$s 应用的 APK 签名不同，因为您从不同的来源安装了这两个应用程序。 也可能是因为 &TERMUX_APP_NAME; 的 $PREFIX 目录\"&TERMUX_PREFIX_DIR_PATH;\" 不存在或没有读取， 写入和执行权限。</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">%1$s 应用无法访问 &TERMUX_APP_NAME; 的 $PREFIX 目录。 这可能是因为您没有安装或配置好 &TERMUX_APP_NAME; 或 &TERMUX_APP_NAME; 应用与 %1$s 应用的 APK 签名不同，因为您从不同的来源安装了这两个应用程序。 也可能是因为 &TERMUX_APP_NAME; 的 $PREFIX 目录\"%2$s\" 不存在或没有读取， 写入和执行权限。</string>
     <!-- Miscellaneous -->
     <string name="action_yes">是</string>
     <string name="action_no">否</string>

@@ -8,7 +8,6 @@
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 <!ENTITY TERMUX_TASKER_APP_NAME "Termux:Tasker">
 <!ENTITY TERMUX_WIDGET_APP_NAME "Termux:Widget">
-<!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
     <string name="error_app_not_installed_or_disabled_warning">%1$s )%2$s( غير مثبت أو معطل</string>
@@ -73,5 +72,5 @@
     <string name="error_exception_received_while_executing_app_shell_command">تم تلقي استثناء أثناء تنفيذ أمر shell الخاص بالتطبيق \"%1$s\".
 \n الاستثناء: %2$s</string>
     <string name="error_termux_app_package_context_not_accessible">&TERMUX_APP_NAME; التطبيق (سياق الحزمة) لا يمكن الوصول إليه.</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">&amp;TERMUX_APP_NAME; لا يمكن الوصول إلى دليل app $PREFIX بواسطة تطبيق %1$s. قد يكون هذا بسبب عدم تثبيت أو إعداد &amp;TERMUX_APP_NAME؛ التطبيق أو &amp;TERMUX_APP_NAME؛ يحتوي كل من التطبيق والتطبيق %1$s على توقيعات APK مختلفة لأنك تمكنت من تثبيت كلا التطبيقين من مصادر مختلفة. قد يكون السبب أيضًا هو أن &amp;TERMUX_APP_NAME; دليل $PREFIX \"&amp;TERMUX_PREFIX_DIR_PATH;\" غير موجود أو ليس لديه أذونات القراءة والكتابة والتنفيذ.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">&amp;TERMUX_APP_NAME; لا يمكن الوصول إلى دليل app $PREFIX بواسطة تطبيق %1$s. قد يكون هذا بسبب عدم تثبيت أو إعداد &amp;TERMUX_APP_NAME؛ التطبيق أو &amp;TERMUX_APP_NAME؛ يحتوي كل من التطبيق والتطبيق %1$s على توقيعات APK مختلفة لأنك تمكنت من تثبيت كلا التطبيقين من مصادر مختلفة. قد يكون السبب أيضًا هو أن &amp;TERMUX_APP_NAME; دليل $PREFIX \"%2$s\" غير موجود أو ليس لديه أذونات القراءة والكتابة والتنفيذ.</string>
 </resources>
