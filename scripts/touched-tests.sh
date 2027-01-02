@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prints the Gradle test filters for a diff: the test classes that changed, plus every test class
-# that names a changed main class. Workers run this in place of a hand-written list, so a change
+# that names a changed main class. What only the Trmx edition has is tested in that edition: its few
+# tests run together, by a task of their own that comes first. Workers run this in place of a hand-written list, so a change
 # in one package still runs the tests in another that drive it.
 #
 #   scripts/touched-tests.sh <base-ref>            # prints: --tests a.B --tests c.D ...
@@ -15,7 +16,11 @@
 # name it are picked, with a note on stderr. When there is nothing to run it exits 3 and prints a
 # filter no test matches: with none, Gradle would run the whole suite.
 set -euo pipefail
-nothing() { echo "touched-tests: ${1:-no test names a changed class}" >&2; echo "--tests no.touched.tests"; exit 3; }
+trmx=""   # the Trmx edition's run, when something of it changed
+nothing() {
+    [ -z "$trmx" ] || { echo "$trmx -x :app:testTermuxDebugUnitTest"; exit 0; }
+    echo "touched-tests: ${1:-no test names a changed class}" >&2; echo "--tests no.touched.tests"; exit 3
+}
 base="${1:-}"
 [ -n "$base" ] || nothing "usage: scripts/touched-tests.sh <base-ref>"
 pack="${PACK:-8}"
@@ -23,14 +28,20 @@ cd "$(git rev-parse --show-toplevel)"
 
 mapfile -t changed < <(git diff --name-only "$base"...HEAD -- '*.java'; git diff --name-only -- '*.java'; git ls-files --others --exclude-standard -- '*.java')
 declare -A tests=()
-names=()
+names=() said=()   # said: what a test of the Trmx edition may name, a shared test it extends among them
 for f in "${changed[@]}"; do
     [ -f "$f" ] || continue
     case "$f" in
-        */src/test/java/*) tests["$f"]=1 ;;
-        */src/main/java/*) names+=("$(basename "$f" .java)") ;;
+        */src/test/java/*) tests["$f"]=1; said+=("$(basename "$f" .java)") ;;
+        */src/main/java/* | */src/trmx/java/* | */src/termux/java/*)
+            n="$(basename "$f" .java)"; names+=("$n"); said+=("$n" "${n}Test") ;;
     esac
 done
+only=(app/src/trmx app/src/testTrmx)
+if [ -n "$(git diff --name-only "$base"...HEAD -- "${only[@]}"; git status --porcelain -- "${only[@]}")" ] ||
+    { [ "${#said[@]}" -gt 0 ] && grep -rqwF "${said[@]/#/-e}" --include='*.java' app/src/testTrmx; }; then
+    trmx=:app:testTrmxDebugUnitTest
+fi
 # A class half the suite names (an activity, a shared store) would pick everything: past HUB
 # test files the rest is left to the whole suite, which CI runs after the merge, and it is named on stderr.
 hub="${HUB:-30}"
@@ -66,10 +77,11 @@ done
 [[ " ${classes[*]}" == *" app "* ]] || echo "touched-tests: no :app tests, its task is left out" >&2
 # A package with more than PACK picked classes is named whole, unless it is shallow (a filter
 # such as com.termux.app.* would also match every package under it).
-printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" -v two="$(grep -l 'editions\.gradle' -- */build.gradle | sed 's|/.*||' | tr '\n' ' ')" '
+printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" -v trmx="$trmx" -v two="$(grep -l 'editions\.gradle' -- */build.gradle | sed 's|/.*||' | tr '\n' ' ')" '
     function task(m) { return ":" m ((" " two) ~ (" " m " ") ? ":testTermuxDebugUnitTest" : ":testDebugUnitTest") }
     { module[NR] = $1; c[NR] = $2; p = $2; sub(/\.[^.]*$/, "", p); pk[NR] = p; n[$1, p]++ }
     END {
+        if (trmx) out = " " trmx
         for (i = 1; i <= NR; i++) {
             m = module[i]; p = pk[i]; depth = split(p, parts, ".")
             if (n[m, p] > pack && depth >= 4) { if ((m, p) in done) continue; done[m, p] = 1; c[i] = p ".*" }

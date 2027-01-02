@@ -4,7 +4,8 @@
     scripts/suite-summary.py [ROOT]
 
 Read by scripts/full-suite.sh and CI's unit_tests.yml after `testDebugUnitTest`. A module with no
-results prints zeros: its tests did not run. A module with two editions runs its tests in the Termux one.
+results prints zeros: its tests did not run. A module with two editions runs its tests in the Termux one,
+and in the Trmx one those of what only that has.
 """
 import glob
 import os
@@ -19,7 +20,7 @@ failed = []
 for module in MODULES:
     tests = skipped = bad = 0
     with open(f'{root}/{module}/build.gradle') as f:
-        task = 'testTermuxDebugUnitTest' if 'editions.gradle' in f.read() else 'testDebugUnitTest'
+        task = 'testT*DebugUnitTest' if 'editions.gradle' in f.read() else 'testDebugUnitTest'
     for path in glob.glob(f'{root}/{module}/build/test-results/{task}/*.xml'):
         suite = ET.parse(path).getroot()
         tests += int(suite.get('tests'))

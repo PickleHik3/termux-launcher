@@ -356,6 +356,38 @@ androidComponents {
     }
 }
 
+// A launcher shortcut names the app it opens in full: Android reads neither a placeholder nor a resource there. The one
+// list, src/main/res/xml/shortcuts.xml, names com.termux, and the other edition's is made from it.
+abstract class EditionShortcuts extends DefaultTask {
+    @org.gradle.api.tasks.InputFile
+    @org.gradle.api.tasks.PathSensitive(org.gradle.api.tasks.PathSensitivity.NONE)
+    abstract RegularFileProperty getTermux()
+
+    @org.gradle.api.tasks.Input
+    abstract Property<String> getApp()
+
+    @org.gradle.api.tasks.OutputDirectory
+    abstract DirectoryProperty getRes()
+
+    @TaskAction
+    void write() {
+        def out = res.get().file("xml/shortcuts.xml").asFile
+        out.parentFile.mkdirs()
+        out.text = termux.get().asFile.text
+            .replace('targetPackage="com.termux"', "targetPackage=\"${app.get()}\"")
+            .replace('"com.termux.app.failsafe_session"', "\"${app.get()}.app.failsafe_session\"")
+    }
+}
+androidComponents {
+    onVariants(selector().withFlavor("edition", "trmx")) { variant ->
+        def task = tasks.register("write${variant.name.capitalize()}Shortcuts", EditionShortcuts) {
+            termux = file("src/main/res/xml/shortcuts.xml")
+            app = variant.applicationId
+        }
+        variant.sources.res.addGeneratedSourceDirectory(task) { it.res }
+    }
+}
+
 // An installed APK runs uncompiled until the phone next optimises its apps, overnight on the
 // charger, and a launcher that is updated often never gets that far: the first use of everything
 // stalled for 60 to 140 ms after each update (pong, 2026-12-24). Android 14 and later compile at
@@ -868,6 +900,15 @@ tasks.withType(Test).configureEach {
         systemProperty 'voice.replay.out', new File(buildDir, 'voice-replay').absolutePath
     }
 }
+
+// The Trmx edition's run has the tests of what only it has (src/testTrmx); all others are the Termux one's.
+tasks.withType(Test).matching { it.name.startsWith('testTrmx') }.configureEach { run ->
+    fileTree('src/testTrmx/java').matching { include '**/*Test.java' }.visit { file ->
+        if (!file.directory) run.filter.includeTestsMatching(file.relativePath.pathString.replace('/', '.') - '.java')
+    }
+}
+tasks.named('testDebugUnitTest').configure { dependsOn 'testTrmxDebugUnitTest' }
+tasks.named('lintDebug').configure { dependsOn 'lintTrmxDebug' }
 
 // Gradle packs a build cache entry under one lock for the whole machine, and a build that waits 60 s for that lock
 // fails. These four made 86% of the packing, and 2 to 9% of their entries were ever read again. So a checkout uses the
