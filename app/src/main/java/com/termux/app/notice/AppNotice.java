@@ -15,6 +15,7 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.annotation.DrawableRes;
+import androidx.annotation.Keep;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -192,7 +193,11 @@ public final class AppNotice {
             undo, false, hint);
     }
 
-    /** An offer: a notice whose tap does {@code action}. The hint says what the tap does, to TalkBack too. */
+    /**
+     * An offer: a notice whose tap does {@code action}. The hint says what the tap does, to TalkBack too.
+     * Kept, for only the Trmx edition has one to make ({@code MadeForTermuxNotice}).
+     */
+    @Keep
     public static void offer(@Nullable Context context, @Nullable CharSequence title,
                              @Nullable CharSequence hint, @DrawableRes int icon,
                              @NonNull Runnable action) {

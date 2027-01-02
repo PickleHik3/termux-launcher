@@ -5,4 +5,5 @@
     <string name="made_for_termux_run_again">Toque para repetir como Termux</string>
     <string name="made_for_termux_failed_title">Falhou como Termux</string>
     <string name="made_for_termux_report">Toque para copiar e relatar</string>
+    <string name="motd_termux_guides">Seguindo um guia do Termux?</string>
 </resources>

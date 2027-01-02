@@ -94,7 +94,7 @@ android {
             ndk { abiFilters 'x86_64', 'armeabi-v7a', 'arm64-v8a' }
         }
         trmx {
-            // Only the ABIs assets/repath carries a tl-repath for: without it the stock
+            // Only the ABIs src/trmx/assets/repath carries a tl-repath for: without it the stock
             // bootstrap cannot be moved to this application id.
             ndk { abiFilters 'x86_64', 'arm64-v8a' }
         }
