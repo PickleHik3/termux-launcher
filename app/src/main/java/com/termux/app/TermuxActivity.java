@@ -651,16 +651,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mVoiceTypingAsked;
     @Nullable private TerminalSession mVoiceTypingTargetSession;
     /** The on-device voice input in progress, from the voice key to its end; null between. */
-    @Nullable private VoiceInputSession mVoiceInput;
-    @Nullable private VoiceListeningIndicator mVoiceIndicator;
+    @Nullable VoiceInputSession mVoiceInput;
+    @Nullable VoiceListeningIndicator mVoiceIndicator;
     /** Read aloud's card, made on the first Read aloud; its own indicator, apart from the dictation's. */
     @Nullable private ReadAloudCard mReadAloudCard;
     /** The dictation in the panel: what has been heard, and the ✓ or Copy waiting for it to settle. */
-    private final VoiceDictation mVoiceDictation = new VoiceDictation();
+    final VoiceDictation mVoiceDictation = new VoiceDictation();
     /** Editing the dictation card's text by hand; built on the first tap of the text. */
     @Nullable private VoiceCardEdit mVoiceCardEdit;
     /** That editor raised the phone's keyboard (the in-app one is off), so it puts it down again. */
-    private boolean mVoiceEditRaisedIme;
+    boolean mVoiceEditRaisedIme;
     /**
      * Tells a program that asked for them (mode 7727 with bracketed paste) when the microphone
      * opens and closes and which paste is dictated; every other program gets today's bytes.
@@ -691,7 +691,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean mVoiceTiedToKeyboard;
     /** The one cleanup pass of the current dictation, from the mic opening until it lands; null with cleanup off. */
-    @Nullable private VoiceSessionCleanup mVoiceCleanup;
+    @Nullable VoiceSessionCleanup mVoiceCleanup;
     /** The speech model's warm-up or the voiced decision's load is still running. */
     private boolean mVoiceSpeechWarming;
     private final Runnable mVoicePillAutoClose = this::closeVoicePill;
@@ -17108,7 +17108,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** The pill's "Warming up" chip: the speech side or the cleanup model is still loading. */
-    private void refreshVoiceWarmUp() {
+    void refreshVoiceWarmUp() {
         if (mVoiceIndicator == null) return;
         VoiceSessionCleanup cleanup = mVoiceCleanup;
         boolean listening = mVoiceInput != null && !mVoiceInput.isStopRequested();
@@ -17430,7 +17430,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** The text is final: it waits, or an early ✓ or Copy uses it now. */
-    private void settleVoiceDictation(@NonNull String text, boolean cleaned) {
+    void settleVoiceDictation(@NonNull String text, boolean cleaned) {
         // The screen stays on while the text waits, until the idle release lets it sleep.
         holdVoiceScreen();
         VoiceDictation.Use early = cleaned ? mVoiceDictation.onCleaned(text) : mVoiceDictation.onSettled(text);
@@ -17446,80 +17446,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private VoiceCardEdit voiceCardEdit() {
         if (mVoiceCardEdit == null) {
-            mVoiceCardEdit = new VoiceCardEdit(mVoiceDictation, new VoiceCardEditHost(),
+            mVoiceCardEdit = new VoiceCardEdit(mVoiceDictation, new VoiceCardEditHost(this),
                 ClipboardText.forContext(this), android.view.ViewConfiguration.get(this).getScaledTouchSlop());
         }
         return mVoiceCardEdit;
-    }
-
-    /** The activity's half of editing the dictation card's text: the microphone, the cleanup, the keyboards. */
-    private final class VoiceCardEditHost implements VoiceCardEdit.Host {
-        @Nullable
-        @Override
-        public VoiceCardEdit.Card card() {
-            VoiceListeningIndicator indicator = mVoiceIndicator;
-            return indicator != null && indicator.isShowing() ? indicator : null;
-        }
-
-        @Override
-        public void stopListening() {
-            VoiceInputSession session = mVoiceInput;
-            if (session != null && !session.isStopRequested()) session.stop(VoiceInputSession.EndReason.USER);
-        }
-
-        @Override
-        public void dropCleanup() {
-            VoiceSessionCleanup cleanup = mVoiceCleanup;
-            mVoiceCleanup = null;
-            if (cleanup != null) cleanup.cancel();
-            refreshVoiceWarmUp();
-            VoiceListeningIndicator indicator = mVoiceIndicator;
-            // The session had ended and only the cleanup was left: nothing else settles the text.
-            if (mVoiceInput == null && mVoiceDictation.phase() == VoiceDictation.Phase.FINISHING
-                && indicator != null && indicator.isShowing()) {
-                indicator.showAsHeard(R.string.voice_input_ready);
-                settleVoiceDictation(mVoiceDictation.raw().trim(), false);
-            }
-        }
-
-        @Override
-        public boolean ensureTypingKeyboard() {
-            return ensureInAppTypingKeyboard();
-        }
-
-        @Override
-        public void showSystemKeyboard() {
-            if (!isImeVisible()) mVoiceEditRaisedIme = true;
-            // Focus stays on the terminal view, which owns the input connection; committed text
-            // reaches the editor through the overlay channel.
-            onSystemImeRequested();
-            KeyboardUtils.showSoftKeyboard(TermuxActivity.this, mTerminalView);
-        }
-
-        @Override
-        public void releaseSystemKeyboard() {
-            if (!mVoiceEditRaisedIme) return;
-            mVoiceEditRaisedIme = false;
-            if (getWindow() == null) return;
-            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView()).hide(Type.ime());
-        }
-
-        @Override
-        public void claimTyping(@Nullable com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler
-                                    .KeyValueInterceptor interceptor) {
-            if (mInAppKeyboard == null) return;
-            if (interceptor != null) {
-                mInAppKeyboard.setKeyValueInterceptor(interceptor);
-            } else {
-                restoreInAppKeyboardTypingClaim();
-            }
-        }
-
-        @Override
-        public boolean isOnTypingKeyboard(float rawX, float rawY) {
-            return isPointOnInAppKeyboard(rawX, rawY)
-                || viewContainsScreenPoint(findViewById(R.id.inapp_keyboard_container), rawX, rawY);
-        }
     }
 
     /** {@link #syncTrackpadSheet}, posted where a layer hides its views after telling us. */
@@ -27689,7 +27619,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The drawer dismissed a visible system IME on engage; restored when the drawer goes. */
     private boolean mSystemImeHiddenForDrawer;
 
-    private boolean isImeVisible() {
+    boolean isImeVisible() {
         View content = findViewById(android.R.id.content);
         if (content == null) {
             return false;
