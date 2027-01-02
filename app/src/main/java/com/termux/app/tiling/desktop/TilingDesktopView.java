@@ -1834,9 +1834,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (page.getVisibility() != visibility) page.setVisibility(visibility);
     }
 
-    /** {@code place} shows as much as it does {@code y} from its rest ({@link SlideFloor#shown}). */
+    /**
+     * {@code place} shows as much as it does {@code y} from its rest, on the way to and from Home
+     * ({@link SlideFloor#shown}). Two Workspaces stand edge to edge, with nothing behind them to fade to.
+     */
     private void fade(@NonNull View place, float y) {
-        float shown = SlideFloor.shown(y, reachPx());
+        float shown = mPosition < 1f ? SlideFloor.shown(y, reachPx()) : 1f;
         if (place.getAlpha() != shown) place.setAlpha(shown);
     }
 

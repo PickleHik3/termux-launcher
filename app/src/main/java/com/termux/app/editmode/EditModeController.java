@@ -3385,6 +3385,7 @@ public final class EditModeController {
         selectThing(ThingIds.DOCK, false, true);
         if (opens) mBoardIsTheDoor = mArranging;
         refresh();
+        if (opens) layOutNow();
         place();
     }
 

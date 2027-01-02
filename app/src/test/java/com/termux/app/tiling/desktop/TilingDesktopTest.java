@@ -2439,6 +2439,33 @@ public class TilingDesktopTest {
         assertEquals("gone again", "none", told.get(told.size() - 1));
     }
 
+    /** Nothing stands behind the seam of two Workspaces: seen through there, the wallpaper lay bare in a band. */
+    @Test public void aWorkspaceFadesBesideHomeAndNeverBesideAnother() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        startWorkspace(desktop);
+        idle();
+        TilingDesktopView view = view(desktop);
+        assertEquals(2f, view.position(), 0f);
+        float reach = view.getHeight();
+        view.placeDragBegin(0);
+        float lowest = 1f;
+        boolean home = false;
+        for (float share = 0.05f; share < 2f; share += 0.05f) {
+            view.placeDragTo(share * reach, beyond(desktop, Windows.UP), beyond(desktop, Windows.DOWN));
+            for (int i = 0; i < view.getChildCount(); i++) {
+                View child = view.getChildAt(i);
+                if (!(child instanceof TilingDesktopView.Page) || child.getVisibility() != View.VISIBLE) continue;
+                if (view.position() >= 1f) assertEquals("at " + view.position(), 1f, child.getAlpha(), 0f);
+                else lowest = Math.min(lowest, child.getAlpha());
+            }
+            home |= view.position() < 0.1f;
+        }
+        if (home) assertTrue("beside Home: " + lowest, lowest < 0.6f);
+        assertTrue("went between the two", view.position() < 2f);
+    }
+
     private static com.termux.app.tiling.Beyond beyond(TilingDesktop desktop, int direction) {
         return org.robolectric.util.ReflectionHelpers.callInstanceMethod(desktop, "beyond",
             org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, direction));

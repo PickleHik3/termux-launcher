@@ -6644,12 +6644,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         boolean known = (open ? mKeyboardUpRoomWidth : mKeyboardDownRoomWidth) == mRoom.width();
         boolean back = known && open != mKeyboardMoveOpening;
         // Before the shells may hear of a new size, so they hear of one.
-        if (back) renderForRoomBack(open);
+        boolean laid = back && renderForRoomBack(open);
         TerminalPaneController panes = mHost.panes();
         if (panes != null) panes.releaseGridForRide();
         // The first keyboard put away after a start with it up: the room it leaves is learnt here.
         boolean ahead = mRoomAheadPx != 0;
-        if (!known || ahead && !back) AtOnce.post(mView, this::onRoomChanged);
+        // And so is the room of a move that turned back before the view had the other one: no size of its tells of it.
+        if (!known || ahead && !back || laid && !ahead) AtOnce.post(mView, this::onRoomChanged);
         else if (ahead) {
             // The view has that room a pass or two from now, and says so (onRoomChanging).
             mRoomBack = true;
@@ -6671,11 +6672,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * The keyboard went back where it came from: the panes are laid out for the room of there now, and the view
      * has it a pass or two from now, once the Dock stands at its rest. Told by the view's new size they came a
      * frame after it: at the height of the room they left, with the bare wallpaper between them and the Dock.
+     * Whether they were not laid out for it yet.
      */
-    private void renderForRoomBack(boolean open) {
+    private boolean renderForRoomBack(boolean open) {
         int more = Math.round((open ? keyboardUpRoomBottom() : keyboardDownRoomBottom()) - mRoom.bottom);
         // The view may not have had the room of the way there yet: that one is taken off again.
-        if (more != 0) renderForRoomAhead(mRoomAheadPx + more);
+        if (more == 0) return false;
+        renderForRoomAhead(mRoomAheadPx + more);
+        return true;
     }
 
     /** The pane menu's Rename: asks for {@code paneId}'s name and gives it; an empty one takes its own title back. */
