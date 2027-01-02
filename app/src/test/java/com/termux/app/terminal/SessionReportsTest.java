@@ -60,6 +60,7 @@ public class SessionReportsTest {
         @Override public void onBell(@NonNull TerminalSession session) { heard.add("bell"); }
         @Override public String onReadTextFromClipboard(@NonNull TerminalSession session) { return "read here"; }
         @Override public void onKittyNotification(@NonNull TerminalSession session, @NonNull KittyNotification n) { heard.add("message"); }
+        @Override public void onCommandFinished(@NonNull TerminalSession session, int exitCode) { heard.add("exit " + exitCode); }
     }
 
     private TermuxService service;
@@ -109,6 +110,20 @@ public class SessionReportsTest {
         other.titleChanged(null, "vim");
         assertEquals(1, first.heard.size());
         assertEquals(Collections.singletonList("title"), second.heard);
+    }
+
+    /** The Made for Termux notice hangs on it. */
+    @Test
+    public void aCommandsEndIsHeardWhereItsShellIsShown() {
+        Screen first = new Screen(true, shell);
+        Screen second = new Screen(true, other);
+        service.attachScreen(first);
+        service.attachScreen(second);
+
+        shell.onCommandFinished(1);
+
+        assertEquals(Collections.singletonList("exit 1"), first.heard);
+        assertEquals(Collections.emptyList(), second.heard);
     }
 
     @Test
