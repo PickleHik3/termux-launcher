@@ -152,7 +152,7 @@ move {ws.handle.half} 300
 move {ws.handle} 300
 up
 wait 1000
-""", covers="KeyboardGeometryChoreographer TermuxInAppKeyboard"),
+""", covers="KeyboardGeometryChoreographer TermuxInAppKeyboard TilingDesktop"),
 
     "keyboard-and-pages": dict(place="workspace:1", needs="", steps="""
 = keyboard-open-then-home
