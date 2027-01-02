@@ -33,7 +33,8 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
       done: ab30b0c9ab · `assembleTermuxDebug` (three ABIs and universal) and `assembleTrmxDebug` (x86_64, arm64) build · the Termux APK against 60aa2dcef6's: the same 2424 entries, different only in dex and in the build ids of small native libraries, which differ between two folders of one commit too · the two editions differ in manifest, resource table, dex and X11 loader, which names its own edition's id · `contract-tests.sh --build` pass, 76 s warm with both · `lintDebug`, `assembleTermuxRelease`, `assembleTrmxStaging` pass; the R8 guard fails both when a package that R8 strips is listed as native · x11-server 38 tests, touched-tests pass · not on a device; the Trmx APK cannot run before 1.4
 - [ ] 1.3 Trmx-only files in `app/src/trmx/` · needs 1.2
 - [ ] 1.4 Package name from a per-flavor constant; literals audited · needs 1.2
-- [ ] 1.5 The emulator's four differing files on trunk · needs 1.1
+- [x] 1.5 The emulator's four differing files on trunk · needs 1.1
+      done: by 1.1's merge, 60aa2dcef6 · all 19 lines `trmx-edition` added to `terminal-emulator` are in, hooks that do nothing by default, and none names an edition · `terminal-emulator/build.gradle` has no flavor · 794 tests of the module passed in 1.1
 - [ ] 1.6 Nix and VAJ deleted; `AppEdition` reads `BuildConfig` · needs 1.2
 - [ ] 1.7 CI and release scripts build both from one commit · needs 1.3, 1.4, 1.5, 1.6
 - [ ] 1.8 Both APKs compared with the branch-built ones; upgrade checked on the test phone · needs 1.7
