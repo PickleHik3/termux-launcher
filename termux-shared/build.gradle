@@ -1,5 +1,6 @@
 apply plugin: 'com.android.library'
 apply plugin: 'maven-publish'
+apply from: rootProject.file('gradle/editions.gradle')
 
 android {
 
@@ -13,6 +14,10 @@ android {
         baseline = file('lint-baseline.xml')
     }
     namespace = "com.termux.shared"
+
+    // The id this edition is installed under, for TermuxConstants: a compile-time constant, as the one it was.
+    buildFeatures { buildConfig = true }
+    productFlavors.configureEach { buildConfigField 'String', 'TERMUX_PACKAGE_NAME', "\"${editions[name]}\"" }
 
     compileSdkVersion project.properties.compileSdkVersion.toInteger()
     ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion

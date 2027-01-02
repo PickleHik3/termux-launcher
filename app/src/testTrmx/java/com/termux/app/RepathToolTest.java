@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import com.termux.shared.termux.TermuxConstants;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -24,7 +26,7 @@ import java.util.stream.Stream;
 /** An app update has to carry its tl-repath into a prefix that is already installed. */
 public class RepathToolTest {
 
-    private static final String PREFIX = "/data/data/io.trmx.tl/files/usr";
+    private static final String PREFIX = TermuxConstants.TERMUX_PREFIX_DIR_PATH;
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
     private File prefix;

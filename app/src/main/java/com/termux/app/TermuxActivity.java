@@ -28284,9 +28284,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Intent stylingIntent = new Intent(TERMUX_ACTIVITY.ACTION_RELOAD_STYLE);
         stylingIntent.putExtra(TERMUX_ACTIVITY.EXTRA_RECREATE_ACTIVITY, recreateActivity);
         // Our own receiver is the only one meant to hear this; without a package an implicit
-        // broadcast is offered to every app on the device. The build's own id, not
-        // TermuxConstants.TERMUX_PACKAGE_NAME — that one is fixed at "com.termux", and an edition
-        // published under another id would be addressing a different app entirely.
+        // broadcast is offered to every app on the device.
         stylingIntent.setPackage(context.getPackageName());
         context.sendBroadcast(stylingIntent);
     }

@@ -91,7 +91,7 @@ if [ "$regenerate" = 1 ]; then
     echo "regenerated the settings corpus and reference, and unused-code.txt (commit them)"
 fi
 
-tasks=(:termux-shared:testDebugUnitTest "${shared_args[@]}" :app:testTermuxDebugUnitTest "${app_args[@]}")
+tasks=(:termux-shared:testTermuxDebugUnitTest "${shared_args[@]}" :app:testTermuxDebugUnitTest "${app_args[@]}")
 [ "$build" = 1 ] && tasks+=(:app:assembleTermuxDebug :app:assembleTrmxDebug :app:testTrmxDebugUnitTest)
 
 # The tree a commit of everything here would have, without touching the index.
@@ -113,7 +113,7 @@ import glob, os, sys, xml.etree.ElementTree as E
 root, started = sys.argv[1], int(sys.argv[2])
 bad = []
 unused = []
-for m, task in (('app', 'testTermuxDebugUnitTest'), ('app', 'testTrmxDebugUnitTest'), ('termux-shared', 'testDebugUnitTest')):
+for m, task in (('app', 'testTermuxDebugUnitTest'), ('app', 'testTrmxDebugUnitTest'), ('termux-shared', 'testTermuxDebugUnitTest')):
     for p in glob.glob(f'{root}/{m}/build/test-results/{task}/*.xml'):
         if os.path.getmtime(p) < started:  # an earlier run's: this one did not get to its tests
             continue

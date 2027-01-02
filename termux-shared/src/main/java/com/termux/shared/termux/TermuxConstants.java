@@ -353,10 +353,10 @@ public final class TermuxConstants {
     public static final String TERMUX_APP_NAME = "Termux";
 
     /**
-     * Termux package name
+     * Termux package name: the id this edition is installed under (gradle/editions.gradle)
      */
     // Default: "com.termux"
-    public static final String TERMUX_PACKAGE_NAME = "com.termux";
+    public static final String TERMUX_PACKAGE_NAME = com.termux.shared.BuildConfig.TERMUX_PACKAGE_NAME;
 
     /**
      * Termux GitHub repo name
