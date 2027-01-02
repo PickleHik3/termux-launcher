@@ -148,7 +148,7 @@ assumes 2.1 and 2.2 are done; 2.3 and 2.4 take a further 181 off it.
 
 | # | Move | To | Refs it clears |
 |---|---|---|---|
-| 2.1 | `ReducedMotion`, `AnimationSpeed`, `Spring`, `AppEdition` | `core:platform` | 93 |
+| 2.1 | `ReducedMotion`, `AnimationSpeed`, `AtOnce`, `Spring`, `AppEdition` | `core:platform` | 93 |
 | 2.2 | `AppNotice`, `AppNoticeItem`, `NotificationTap` and the rest of `notice/` | `core:notice` | 104 |
 | 2.3 | `PaneKind`, `UseAs`, `WindowStateMark`, `X11Apps`, and the dock's model (`DockLayout`, `DockItem`, `DockRow`, `DockAct`, `DockBlock`, `DockButton`, `DockLayoutKind`) | `core:model` | 148 |
 | 2.4 | `LauncherToolRegistry` becomes a registry in `core` that features add tools to | `core:model` | 33 |
@@ -161,7 +161,7 @@ assumes 2.1 and 2.2 are done; 2.3 and 2.4 take a further 181 off it.
 
 | # | Step | Done when |
 |---|---|---|
-| 3.1 | Each feature declares its settings and registers them (the glossary's Setting declaration and Settings registry); `core:settings` knows no feature. | 73 goes to 0. |
+| 3.1 | Each feature declares its settings and registers them (the glossary's Setting declaration and Settings registry); `core:settings` knows no feature. | 73 goes to 0 (86 since `app/state` came on 2 January). |
 | 3.2 | Split `TermuxAppSharedPreferences` (4,918 lines) and the 433 keys of `TermuxPreferenceConstants` by owner. Key strings do not change. | A backup made before the split restores to the same preferences after it, checked by a test with a stored backup. |
 | 3.3 | The 141 files that open SharedPreferences themselves go through their feature's store. | The boundary check refuses `getSharedPreferences` outside a store. |
 
