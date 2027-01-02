@@ -4,6 +4,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockDivider;
+import com.termux.app.controlbar.dock.DockGroup;
+import com.termux.app.controlbar.dock.FrequentShow;
+import com.termux.app.controlbar.dock.MediaLook;
+import com.termux.app.controlbar.dock.PinnedLook;
 import com.termux.shared.termux.tools.ToolAliases;
 import com.termux.app.controlbar.dock.DockCatalogue;
 import com.termux.app.controlbar.dock.DockBlock;
@@ -367,7 +372,7 @@ public final class DockEditorController {
 
     /** The group covering {@code spot}'s cell in the layout edited, or null. */
     @Nullable
-    public com.termux.app.controlbar.dock.DockGroup groupAt(@Nullable DockEdit.Spot spot) {
+    public DockGroup groupAt(@Nullable DockEdit.Spot spot) {
         return DockEdit.groupAt(layout(), spot);
     }
 
@@ -385,7 +390,7 @@ public final class DockEditorController {
     @Nullable
     public DockEdit.Spot groupSpot() {
         DockEdit.Spot at = mSelection.group != null ? mSelection.group : mSelection.single();
-        com.termux.app.controlbar.dock.DockGroup group = groupAt(at);
+        DockGroup group = groupAt(at);
         return group == null ? null : DockEdit.Spot.of(at.row, at.page, group.first(), group.line());
     }
 
@@ -407,7 +412,7 @@ public final class DockEditorController {
     @Nullable private DockLayout mOpenIn;
 
     private void openGroupOf(@Nullable DockEdit.Spot spot) {
-        com.termux.app.controlbar.dock.DockGroup group = groupAt(spot);
+        DockGroup group = groupAt(spot);
         if (group == null) return;
         mOpenGroup = DockEdit.Spot.of(spot.row, spot.page, group.first(), group.line());
         mOpenIn = layout();
@@ -416,7 +421,7 @@ public final class DockEditorController {
     /** The items on the group at {@code spot}, in reading order. */
     @NonNull
     public List<DockEdit.Spot> members(@Nullable DockEdit.Spot spot) {
-        com.termux.app.controlbar.dock.DockGroup group = groupAt(spot);
+        DockGroup group = groupAt(spot);
         List<DockEdit.Spot> members = new ArrayList<>();
         if (group == null) return members;
         for (DockItem item : layout().rows().get(spot.row).pages().get(spot.page)) {
@@ -456,7 +461,7 @@ public final class DockEditorController {
     public boolean dividedFromBeside(@NonNull DockEdit.Spot spot, boolean left) {
         DockEdit.Spot at = dividerSpot(spot, left);
         return layout().rows().get(at.row).trim(at.page).dividers()
-            .contains(new com.termux.app.controlbar.dock.DockDivider(at.line, at.first));
+            .contains(new DockDivider(at.line, at.first));
     }
 
     /** Puts a divider between the item at {@code spot} and the one beside it, or takes it away. */
@@ -472,7 +477,7 @@ public final class DockEditorController {
     /** Whether the cells at {@code a} and {@code b} lie on one plate. */
     private boolean sameGroup(@Nullable DockEdit.Spot a, @Nullable DockEdit.Spot b) {
         if (a == null || b == null || a.row != b.row || a.page != b.page) return false;
-        com.termux.app.controlbar.dock.DockGroup group = groupAt(a);
+        DockGroup group = groupAt(a);
         return group != null && group.equals(groupAt(b));
     }
 
@@ -704,7 +709,7 @@ public final class DockEditorController {
     public void tapNewRow(int before) {
         DockEdit.Spot single = mSelection.single();
         DockItem item = itemAt(single);
-        com.termux.app.controlbar.dock.DockGroup group = groupAt(mSelection.group);
+        DockGroup group = groupAt(mSelection.group);
         if (item != null) {
             move(single, new DockEditorGestures.Drop(DockEditorGestures.Drop.NEW_ROW, single.page, item.first(), before));
         } else if (group != null) {
@@ -1031,7 +1036,7 @@ public final class DockEditorController {
 
     /** Removes the group at {@code spot} with all that stands on it, as one step (a group let go on the bin). */
     public void removeGroup(@NonNull DockEdit.Spot spot) {
-        com.termux.app.controlbar.dock.DockGroup group = groupAt(spot);
+        DockGroup group = groupAt(spot);
         if (group == null) return;
         List<DockEdit.Spot> on = new ArrayList<>();
         for (DockItem item : layout().itemsOf(spot.row, spot.page)) {
@@ -1766,26 +1771,26 @@ public final class DockEditorController {
 
     /** The Pinned apps item's Reflection and Background switches in the layout edited. */
     @NonNull
-    public com.termux.app.controlbar.dock.PinnedLook pinnedLook() {
-        return isOpen() ? layout().look() : com.termux.app.controlbar.dock.PinnedLook.DEFAULT;
+    public PinnedLook pinnedLook() {
+        return isOpen() ? layout().look() : PinnedLook.DEFAULT;
     }
 
     /** A switch turned: one step of the visit. */
-    public void setPinnedLook(@NonNull com.termux.app.controlbar.dock.PinnedLook look) {
+    public void setPinnedLook(@NonNull PinnedLook look) {
         if (!isOpen() || layout().look().equals(look)) return;
         step(DockEdit.setPinnedLook(layouts(), mKind, look), null);
     }
 
     /** How the Now playing item at {@code spot} looks; as an item with nothing chosen where there is none. */
     @NonNull
-    public com.termux.app.controlbar.dock.MediaLook mediaLook(@NonNull DockEdit.Spot spot) {
-        com.termux.app.controlbar.dock.DockItem item = isOpen() ? DockEdit.itemAt(layout(), spot) : null;
-        return item == null ? com.termux.app.controlbar.dock.MediaLook.BUTTONS : item.media();
+    public MediaLook mediaLook(@NonNull DockEdit.Spot spot) {
+        DockItem item = isOpen() ? DockEdit.itemAt(layout(), spot) : null;
+        return item == null ? MediaLook.BUTTONS : item.media();
     }
 
     /** Gives the Now playing item at {@code spot} the look {@code look}, as one step of the visit. */
-    public void setMediaLook(@NonNull DockEdit.Spot spot, @NonNull com.termux.app.controlbar.dock.MediaLook look) {
-        com.termux.app.controlbar.dock.DockItem item = isOpen() ? DockEdit.itemAt(layout(), spot) : null;
+    public void setMediaLook(@NonNull DockEdit.Spot spot, @NonNull MediaLook look) {
+        DockItem item = isOpen() ? DockEdit.itemAt(layout(), spot) : null;
         if (item == null || item.media().equals(look)) return;
         step(DockEdit.setMediaLook(layouts(), mKind, spot, look), spot);
     }
@@ -1801,12 +1806,12 @@ public final class DockEditorController {
 
     /** Which apps the Frequent apps item of the layout edited shows. */
     @NonNull
-    public com.termux.app.controlbar.dock.FrequentShow frequentShow() {
-        return com.termux.app.controlbar.dock.FrequentShow.of(isOpen() ? layout().frequent() : null, mKind);
+    public FrequentShow frequentShow() {
+        return FrequentShow.of(isOpen() ? layout().frequent() : null, mKind);
     }
 
     /** A choice made: one step of the visit. */
-    public void setFrequentShow(@NonNull com.termux.app.controlbar.dock.FrequentShow show) {
+    public void setFrequentShow(@NonNull FrequentShow show) {
         if (!isOpen() || frequentShow() == show) return;
         step(DockEdit.setFrequentShow(layouts(), mKind, show), null);
     }
@@ -1965,7 +1970,7 @@ public final class DockEditorController {
     private void followOpenGroup() {
         if (mOpenGroup == null) return;
         DockEdit.Spot single = mSelection.single();
-        com.termux.app.controlbar.dock.DockGroup group = groupAt(single);
+        DockGroup group = groupAt(single);
         mOpenGroup = group == null ? null : DockEdit.Spot.of(single.row, single.page, group.first(), group.line());
         mOpenIn = layout();
     }
@@ -2001,13 +2006,13 @@ public final class DockEditorController {
         }
         if (selection.group != null) {
             // By the first item on the plate.
-            com.termux.app.controlbar.dock.DockGroup plate = DockEdit.groupAt(before, selection.group);
+            DockGroup plate = DockEdit.groupAt(before, selection.group);
             if (plate == null) return Selection.NONE;
             for (DockItem item : before.itemsOf(selection.group.row, selection.group.page)) {
                 if (!plate.holds(item)) continue;
                 DockEdit.Spot now = DockFollow.item(before, layout(),
                     DockEdit.Spot.at(selection.group.row, selection.group.page, item));
-                com.termux.app.controlbar.dock.DockGroup group = now == null ? null : groupAt(now);
+                DockGroup group = now == null ? null : groupAt(now);
                 return group == null ? Selection.NONE
                     : Selection.group(DockEdit.Spot.of(now.row, now.page, group.first(), group.line()));
             }
@@ -2027,7 +2032,7 @@ public final class DockEditorController {
     private Selection stillStanding(@NonNull Selection selection) {
         if (selection.row >= 0) return selection.row < layout().rows().size() ? selection : Selection.NONE;
         if (selection.group != null) {
-            com.termux.app.controlbar.dock.DockGroup group = groupAt(selection.group);
+            DockGroup group = groupAt(selection.group);
             return group != null && group.first() == selection.group.first && group.line() == selection.group.line
                 ? selection : Selection.NONE;
         }
