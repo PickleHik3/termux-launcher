@@ -9945,7 +9945,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? taskInfo.taskId : taskInfo.id;
     }
 
-    private char searchPrefixChar() {
+    char searchPrefixChar() {
         if (mPreferences == null) {
             return ' ';
         }
@@ -24833,7 +24833,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** As {@link #openOnDesktop}; true when an app started (and was counted). */
-    private boolean openOnDesktopLaunched(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+    boolean openOnDesktopLaunched(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         if (mTilingDesktop == null) return false;
         com.termux.app.launcher.AppOpen.Target target =
             com.termux.app.launcher.AppOpen.targetOf(entry.appRef);
@@ -26878,7 +26878,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (mTrmxPrefixSearch == null) {
             mTrmxPrefixSearch = new com.termux.app.controlbar.TrmxPrefixSearch(
-                new TrmxPrefixSearchHost());
+                new TrmxPrefixSearchHost(this));
             mControlBar.setSearchResultTap(mTrmxPrefixSearch::onResultTapped);
             mControlBar.setSearchEnded(mTrmxPrefixSearch::leave);
         }
@@ -26886,96 +26886,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Nullable private com.termux.app.controlbar.TrmxPrefixSearch mTrmxPrefixSearch;
-    @Nullable private java.util.concurrent.ExecutorService mTrmxSearchExecutor;
-    private final android.os.Handler mTrmxSearchMain =
+    @Nullable java.util.concurrent.ExecutorService mTrmxSearchExecutor;
+    final android.os.Handler mTrmxSearchMain =
         new android.os.Handler(android.os.Looper.getMainLooper());
-
-    /** What the Trmx bar's app search asks of the focused terminal, the catalogue and the bar. */
-    private final class TrmxPrefixSearchHost implements com.termux.app.controlbar.TrmxPrefixSearch.Host {
-        @Nullable
-        private TerminalView view() {
-            TerminalView view = getTerminalView();
-            if (view != null) view.setSplitChar(searchPrefixChar());
-            return view;
-        }
-
-        @Override public boolean barCanShowResults() {
-            return mControlBar != null && mControlBar.canShowSearchResults();
-        }
-
-        @Override public char prefixChar() {
-            return searchPrefixChar();
-        }
-
-        @Nullable @Override public String typedAfterPrefix(@Nullable Character pending) {
-            TerminalView view = view();
-            if (view == null) return null;
-            return pending == null ? view.getCurrentInput() : view.getCurrentInput(pending);
-        }
-
-        @Override public boolean prefixOnLine() {
-            TerminalView view = view();
-            return view != null && view.isCurrentInputAppSearchMode();
-        }
-
-        @Override public boolean alternateBuffer() {
-            TerminalView view = getTerminalView();
-            return view != null && view.isAlternateBufferActive();
-        }
-
-        @Override public void clearTypedLine() {
-            TerminalView view = view();
-            if (view != null) view.clearInputLine();
-        }
-
-        @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> catalogue() {
-            return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this)
-                .getAllApps();
-        }
-
-        @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> rank(
-                @NonNull List<com.termux.app.launcher.model.LauncherAppEntry> catalogue,
-                @NonNull String query) {
-            // The tolerance app search has always had, so the matches are the ones users know.
-            return com.termux.app.launcher.data.LauncherRankingEngine.filterAndRank(catalogue, query, 70);
-        }
-
-        @Override public void runOffMain(@NonNull Runnable task) {
-            if (mTrmxSearchExecutor == null) {
-                java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(
-                    0, 1, 20, java.util.concurrent.TimeUnit.SECONDS,
-                    new java.util.concurrent.LinkedBlockingQueue<>());
-                mTrmxSearchExecutor = pool;
-            }
-            mTrmxSearchExecutor.execute(task);
-        }
-
-        @Override public void runOnMain(@NonNull Runnable task) {
-            mTrmxSearchMain.post(task);
-        }
-
-        @Override public boolean launch(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
-            return openOnDesktopLaunched(entry);
-        }
-
-        @Override public int capacity() {
-            return mControlBar == null ? 0 : mControlBar.searchCapacity();
-        }
-
-        @Override public int showResults(@NonNull List<com.termux.app.launcher.model.LauncherAppEntry> results,
-                                         int focus) {
-            if (mControlBar == null) return 0;
-            com.termux.app.launcher.data.LauncherAppDataProvider provider =
-                com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
-            List<com.termux.app.controlbar.ControlBarView.PinnedApp> apps = new ArrayList<>();
-            for (com.termux.app.launcher.model.LauncherAppEntry entry : results) {
-                apps.add(new com.termux.app.controlbar.ControlBarView.PinnedApp(
-                    provider.icons().artwork(entry), entry.label != null ? entry.label : "",
-                    entry.appRef.packageName, entry));
-            }
-            return mControlBar.showSearchResults(apps, focus);
-        }
-    }
 
     public static void updateTermuxActivityStyling(Context context, boolean recreateActivity) {
         // Make sure that terminal styling is always applied.
