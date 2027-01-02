@@ -15,6 +15,7 @@ folder and in the tree. The developer starts each agent and is the only one who 
 | `boundaries.py`, `boundaries.txt` | Counts the references that break the module layering; the list holds them, and `scripts/contract-tests.sh` fails on a new one. |
 | `structure.py`, `structure.txt` | The same for #564's counts: update methods, calls to them, remembered states, questions to a host, areas that use each other both ways. Without `--check` it prints every figure of the ticket's baseline. |
 | `moves.py` | Checks that a commit marked as a move changed paths, `package` and `import` lines only. |
+| [`baseline.md`](baseline.md), `baseline/` | The figures of the starting commit that 1.8, 7.2 and 7.6 compare with, and the scripts that take them on the test phone. |
 
 `STATUS.md` says what was claimed; `status.sh` says what is true. When they differ, the tree is right
 and the difference is a finding.
