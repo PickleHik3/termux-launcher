@@ -249,6 +249,24 @@ each app. Tap an app's line to open its notification.
 - **Login codes are hidden**, on the card too.
 - The summary stays in the chat until you delete it.
 
+## The first time you open the Assistant
+<!-- asked: who should answer | set up the assistant | the assistant asks for a provider | which ai should i choose | install codex from the assistant | the assistant button is not on my dock -->
+
+The Assistant asks **Who should answer?** Pick one; you can choose another at any time with a tap on the model's name.
+
+- **API** is an [online model](#online-model) with a key of your own. Choose the service, tap **Where to get a free key**, copy
+  the key there, come back and tap **Paste your API key**.
+- **Claude Code**, **Codex** and **OpenCode** are coding agents that answer
+  [with their own account](#chat-with-claude-code-codex-opencode-or-pi). One with a download arrow is installed first.
+  OpenCode also answers without an account, with free models. Their makers may train on what you send.
+- **On device** is Gemma E2B. It is free and nothing leaves the phone, but it only answers and changes settings.
+- **Not now** leaves the page without a model.
+
+Then it shows three things **to try**. A tap puts one in the text field, where you can change it before you send it. After the
+first answer it offers to put the Assistant's button on your Dock.
+
+If you gave a key in setup, or have used the Assistant before, it does not ask.
+
 ## The Assistant's page
 <!-- asked: where is the new chat button | where do i change the assistant's model | the assistant's title bar is gone | change the buttons under the assistant | add my apps to the assistant's page | where do i type to the assistant | what does the turning bar mean | what is the speech bubble with stars -->
 
@@ -290,7 +308,7 @@ tap **×** on **This screen** to leave that out.
   goes to its page.
 
 ## Let the Assistant run commands
-<!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command | hide the assistant's terminal | open the assistant's terminal | change the assistant's instructions | set the temperature of the model | make the model think longer -->
+<!-- asked: can the assistant use the terminal | can the assistant see my home screen | let ai run a command for me | stop the assistant asking before every command | hide the assistant's terminal | open the assistant's terminal | change the assistant's instructions | set the temperature of the model | make the model think longer -->
 
 With an [online model](#online-model), the Assistant can run commands for you. Ask for what
 you want done, such as "build the project in ~/site and fix what fails". A local model answers
@@ -304,10 +322,18 @@ It works in the launcher itself with [launcherctl](LauncherCtl.md): it can open 
 windows are open, go to a Workspace, or open a pane. The panes it opens stand together in one Workspace,
 and you stay where you are unless you ask it to take you there.
 
+- **It can look at the launcher.** With a model that takes pictures, ask why something looks the way it does, or what it would change.
+  The chat says "Looked at Home": tap that step to see the picture the model got. Home goes to the model's server as it is, with
+  its widgets. Your terminals are empty in the picture unless you share them, and no other app is ever in it. You stay where you
+  are, and the launcher stands still for a moment.
 - **It asks before it changes what is yours.** Changing, moving or deleting a file of yours, or changing
-  a setting, waits for your **Run** or **Don't run**. **Always allow** lasts for that chat until the
+  the launcher, waits for your **Run** or **Don't run**. **Always allow** lasts for that chat until the
   launcher restarts. What only looks, such as reading a file of yours, goes ahead, and so does work in the
-  chat's own folder, `~/.assistant/chats`. Choose what it asks about with **Ask before** (below).
+  chat's own folder, in `~/chats`. Choose what it asks about with **Ask before** (below).
+- **It can change the launcher, and it all goes back.** Settings, the Dock, layouts, colours, fonts, the keyboard and the wallpaper: it
+  asks once, and **Allow in this chat** covers the rest of that chat. The launcher saves itself before the first change. What an
+  answer changed stands on a card under it, with **Undo**; after a few such answers the newest card also has **Put everything back**. What you
+  changed again yourself since stays, and the card says so; it also names what could not be put back. [Earlier states](Launcher_Settings.md#earlier-states) in Settings go back further.
 - **A script is read before it runs.** When a shell or Python script would delete or overwrite something
   of yours, the question shows those lines. What a program has `launcherctl` do is looked at again as it
   happens, and may ask while the program runs. Programs in other languages are not looked through, so keep a
@@ -441,7 +467,7 @@ Tap **Chats** on the [Assistant's page](#the-assistants-page). It shows your 15 
 - **Undo a delete**: tap the message that shows at the top for a few seconds.
 
 When the Assistant made files in a chat, the question before it is deleted offers to delete them too. Leave that empty
-and the files stay in `~/.assistant/chats`. To delete every chat, use **Delete all chats** in
+and the files stay in `~/chats`, or in `~/.assistant/chats` for an older chat. To delete every chat, use **Delete all chats** in
 [Storage](#see-and-free-the-room-the-assistant-takes).
 
 ## See and free the room the Assistant takes
@@ -489,7 +515,7 @@ run commands. What you attach stands above your message; tap its **×** to take 
 <!-- asked: make the assistant work in my project | where does the assistant save files | change the assistant's folder | project folder for a chat | does the assistant read AGENTS.md of my project -->
 
 The folder of a chat stands over its text field. A new chat has a folder of its own, such as
-`~/.assistant/chats/42`, and its commands start there.
+`~/chats/42`, and its commands start there.
 
 Tap the folder to choose another. The card lists the folders you used and those of your open terminals, then the ones in your
 home folder; the arrow beside one looks inside it. **Search folders** at the top finds a folder anywhere in your home folder by
@@ -553,20 +579,27 @@ model, and **Default** leaves it to the model. Drag the slider to the level you 
 ## Chat with Claude Code, Codex, OpenCode or pi
 <!-- asked: use my claude subscription in the assistant | sign in to claude code from the launcher | chat with codex without an api key | log in with chatgpt | use the assistant without a model | claude code is not signed in | where do i paste the code -->
 
-If you have Claude Code, Codex, OpenCode or pi in Termux, you can talk with it on the Assistant page. You need no online
-model and no API key for that: it answers with its own account. This is new and may not work well yet, so turn it on first
-in **Settings › AI › Experimental › Other agents**.
+You can talk with Claude Code, Codex, OpenCode or pi on the Assistant page. You need no online model and no API key for that:
+the agent answers with its own account. This is new and may not work well yet. **Settings › AI › Experimental › Other agents**
+switches it off and on; picking an agent switches it on too.
 
-Tap the model's name over the text field. Every model your agents can use has a row of its own, and the mark at the end of the row
+Tap the model's name over the text field. Claude Code, Codex and OpenCode can be installed right there: one you do not have says
+**Not installed** and its size, and a tap installs it with [tlstore](Tlstore.md), in the Termux edition. pi is listed once you
+have installed it yourself.
+
+Every model your agents can use has a row of its own, and the mark at the end of the row
 says which agent it comes from. New chats are held with the one you pick until you pick another. In a chat that has begun,
 another model of the same agent answers from your next message on; any other model opens a new chat.
 
 An agent that is not signed in, or has yet to say its models, has one row with its name.
 
-**Sign in.** When Claude Code or Codex is not signed in, it says so above your message, with a **Sign in** button. For OpenCode
-and pi, **Sign in** stands in the card that opens when you tap the name.
+**Sign in to Claude Code** in a terminal. When it is not signed in, **Open terminal** stands above your message. Tap it, and
+Claude Code starts and asks you for your account. Then come back to the page.
 
-1. Tap **Sign in**. The page of Claude or ChatGPT opens in your browser.
+**Sign in to the others** from the page. Codex says when it is not signed in, with a **Sign in** button above your message. For
+OpenCode and pi, **Sign in** stands in the card that opens when you tap the name.
+
+1. Tap **Sign in**. The page of ChatGPT opens in your browser.
 2. Sign in there, and come back to the launcher. Most often that is all.
 3. If the page shows a code instead, copy it, come back and tap **Paste code**.
 

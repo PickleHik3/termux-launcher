@@ -122,6 +122,7 @@ public final class AssistantStorage {
     }
 
     private final AssistantChatStore store;
+    private final File home;
     private final Map<Kind, File> roots = new EnumMap<>(Kind.class);
     private final LongPredicate works;
     private final File sandbox;
@@ -136,10 +137,11 @@ public final class AssistantStorage {
     AssistantStorage(@NonNull AssistantChatStore store, @NonNull File home, @Nullable File pictures, @Nullable File earlier, @NonNull LongPredicate works) {
         this.earlier = earlier;
         this.store = store;
+        this.home = home;
         this.works = works;
         sandbox = AssistantSandbox.folder(home);
         web = AssistantWeb.folder(home);
-        roots.put(Kind.FILES, new File(home, AssistantAgent.CHATS));
+        roots.put(Kind.FILES, new File(home, AssistantChatStore.CHATS_BEFORE));
         roots.put(Kind.OUTPUT, new File(home, ".assistant/output"));
         if (pictures != null) roots.put(Kind.PICTURES, pictures);
     }
@@ -227,7 +229,7 @@ public final class AssistantStorage {
         Tally tally = new Tally();
         long until = mostMs == Long.MAX_VALUE ? Long.MAX_VALUE : System.nanoTime() / 1_000_000L + mostMs;
         for (long chat : chats) {
-            count(tally, new File(roots.get(kind), String.valueOf(chat)).toPath(), until, but.apply(chat));
+            count(tally, folder(kind, chat).toPath(), until, but.apply(chat));
             if (!tally.whole) break;
         }
         return tally;
@@ -272,13 +274,13 @@ public final class AssistantStorage {
         // A command left running goes on, and keeps the file it writes.
         if (kind == Kind.OUTPUT) SavedOutput.trim(root, 0, Long.MAX_VALUE, each -> !each.equals(name));
         // Its terminal may stand in the folder of a chat that is still there.
-        else if (kind == Kind.FILES) clearFiles(new File(root, name), there);
+        else if (kind == Kind.FILES) clearFiles(folder(kind, chatId), there);
         else clear(new File(root, name), there);
     }
 
     /** Removes what was made in a chat that is being deleted. */
     void deleteFiles(long chatId) {
-        clearFiles(new File(roots.get(Kind.FILES), String.valueOf(chatId)), false);
+        clearFiles(folder(Kind.FILES, chatId), false);
     }
 
     private void clearFiles(File folder, boolean keepFolder) {
@@ -296,7 +298,18 @@ public final class AssistantStorage {
     }
 
     private List<Long> folders(Kind kind) {
-        return folders(roots.get(kind));
+        List<Long> out = folders(roots.get(kind));
+        // Of what is in the user's home, only what was made for a chat.
+        if (kind == Kind.FILES) {
+            java.util.Set<Long> in = store.inHome();
+            out.removeAll(in);
+            for (long chat : folders(new File(home, AssistantChatStore.CHATS))) if (in.contains(chat)) out.add(chat);
+        }
+        return out;
+    }
+
+    private File folder(Kind kind, long chat) {
+        return kind == Kind.FILES ? store.folder(home, chat) : new File(roots.get(kind), String.valueOf(chat));
     }
 
     private static List<Long> folders(@Nullable File root) {

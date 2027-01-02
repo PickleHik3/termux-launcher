@@ -72,6 +72,7 @@ import com.termux.app.wall.BorderGrabber;
 import com.termux.app.wall.EdgeChevrons;
 import com.termux.app.wall.EdgeGlow;
 import com.termux.app.wall.SettleSpring;
+import com.termux.app.window.AtOnce;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1041,6 +1042,26 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (now != null) now.setCardOpen(true);
     }
 
+    /** What the frame of pane {@code paneId} holds, under its title bar: the terminal, or what an app draws in; null for none. */
+    @Nullable
+    View contentOf(long paneId) {
+        PaneFrame frame = frameOf(paneId);
+        if (frame == null) return null;
+        com.termux.view.TerminalView terminal = frame.terminalIn(frame, 0);
+        if (terminal != null) return terminal;
+        return frame.getChildCount() > 0 ? frame.getChildAt(0) : null;
+    }
+
+    /** Every pane that has a frame on any page, tiled or a Float: {@link #frameOf} finds each. */
+    void forEachFrame(@NonNull java.util.function.LongConsumer each) {
+        for (Page page : mPages) {
+            for (long id : page.mFrames.keySet()) each.accept(id);
+            for (long id : page.mFloats.mFrames.keySet()) each.accept(id);
+        }
+        for (long id : mPinned.mFrames.keySet()) each.accept(id);
+        if (mHomeFloats != null) for (long id : mHomeFloats.mFrames.keySet()) each.accept(id);
+    }
+
     /** The frame of pane {@code paneId} on any page, or null. */
     @Nullable
     PaneFrame frameOf(long paneId) {
@@ -1750,7 +1771,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mNav.cancel();
         }
         restOn(front);
-        post(mListener::onRoomChanged);
+        AtOnce.post(this, mListener::onRoomChanged);
     }
 
     /** Home rides above Workspace 1: told only when how far it has gone changed. */
@@ -1773,6 +1794,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         if (mPinnedHost.getTranslationX() != x) mPinnedHost.setTranslationX(x);
         if (mPinnedHost.getTranslationY() != y) mPinnedHost.setTranslationY(y);
+        fade(mPinnedHost, y);
     }
 
     /**
@@ -1807,8 +1829,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float y = mStep.offsetYPx(level, mPosition, reachPx(), mAxis);
         if (page.getTranslationX() != x) page.setTranslationX(x);
         if (page.getTranslationY() != y) page.setTranslationY(y);
+        fade(page, y);
         int visibility = mStep.shows(level, mPosition, mAxis) ? VISIBLE : INVISIBLE;
         if (page.getVisibility() != visibility) page.setVisibility(visibility);
+    }
+
+    /**
+     * {@code place} shows as much as it does {@code y} from its rest, on the way to and from Home
+     * ({@link SlideFloor#shown}). Two Workspaces stand edge to edge, with nothing behind them to fade to, and one above
+     * the Assistant comes in at the top, where no Dock hides it.
+     */
+    private void fade(@NonNull View place, float y) {
+        boolean behindDock = mPosition < 1f && mStep.side != PlaceSide.ABOVE;
+        float shown = behindDock ? SlideFloor.shown(y, reachPx()) : 1f;
+        if (place.getAlpha() != shown) place.setAlpha(shown);
     }
 
     /** At rest on Home nothing of it shows, so it neither draws nor takes Home's touches. */
@@ -1848,12 +1882,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         for (Page page : mPages) placePage(page);
         placePinned();
         // Home's column is written after the pass, never from inside it (review of round 3).
-        post(this::placeHome);
+        AtOnce.post(this, this::placeHome);
         // The pages are laid out again from the controller after this pass, never from inside it:
         // panes resized from inside the layout pass that resized the desktop kept their old size
         // (round 2, full screen's grey gap). Their new layout params lay out in the next pass.
-        post(mListener::onRoomChanged);
-        post(this::trackpadAreaChanged);
+        AtOnce.post(this, mListener::onRoomChanged);
+        AtOnce.post(this, this::trackpadAreaChanged);
     }
 
     @Override
@@ -1869,7 +1903,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mLaidMarginLeft = marginLeft;
         mLaidMarginRight = marginRight;
         // The screen turned right over has the camera at its other side, and leaves the view its size.
-        if (turned && right - left == mLaidWidth) post(mListener::onRoomChanged);
+        if (turned && right - left == mLaidWidth) AtOnce.post(this, mListener::onRoomChanged);
         mLaidWidth = right - left;
     }
 
@@ -2311,11 +2345,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Nullable
         @Override
         public View contentOf(long paneId) {
-            PaneFrame frame = frameOf(paneId);
-            if (frame == null) return null;
-            com.termux.view.TerminalView terminal = frame.terminalIn(frame, 0);
-            if (terminal != null) return terminal;
-            return frame.getChildCount() > 0 ? frame.getChildAt(0) : null;
+            return TilingDesktopView.this.contentOf(paneId);
         }
 
         @Override
@@ -4159,7 +4189,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     void postWhenSettled(@NonNull Runnable r) {
         removeCallbacks(r);
         if (!mSlides.isEmpty()) mAfterSlides = r;
-        else post(r);
+        else AtOnce.post(this, r);
     }
 
     /** The pane un-fading where it stood after a carry let go with nowhere to land, or none. */
@@ -5739,7 +5769,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mNotReady = notReady;
                 addView(notReady, TerminalNotReady.place(getContext()));
                 // Panes are bound while the page lays out, where a request is lost.
-                post(notReady::requestLayout);
+                AtOnce.post(this, notReady::requestLayout);
             }
             offerHeaderAccess();
         }
@@ -6690,7 +6720,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             centreCard();
             // How much of the title line shows was worked out before this layout too: a window just
             // dropped here had no width then. Out of this pass, since the line may ask for one.
-            if (changed && inLine()) post(mTellLine);
+            if (changed && inLine()) AtOnce.post(this, mTellLine);
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
                 if (child == mLayerMask) continue;
@@ -6893,7 +6923,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * Allocation-free.
          */
         boolean aimIfMoved() {
-            if (!wearsGlassPicture() || !isShown()) return false;
+            // Folded away behind a tab it is not drawn (draw), so it would ask again in every frame.
+            if (!wearsGlassPicture() || !isShown() || hiddenByCover()) return false;
             getLocationOnScreen(mAimNow);
             if (mAimNow[0] == mAimedAt[0] && mAimNow[1] == mAimedAt[1]) return false;
             // Out of sight it waits: it is aimed in the frame that brings it into sight. A bar of
@@ -9287,7 +9318,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Override
         protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
             super.onLayout(changed, left, top, right, bottom);
-            if (changed) post(this::reinkBar);
+            if (changed) AtOnce.post(this, this::reinkBar);
             // In the pass that laid it out for the keyboard, so no frame has the one without the other.
             lift();
             // The new margins stand now: the move's offset goes in the same frame.

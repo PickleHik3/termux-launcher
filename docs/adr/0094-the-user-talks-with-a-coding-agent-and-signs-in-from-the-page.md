@@ -22,8 +22,9 @@ had to be signed in to in a terminal first.
    to the folder it began in. If that folder is gone the question is not sent. The sandbox is not for agents.
 4. **Memory, skills and settings are the agent's own**, as in a terminal. Nothing is passed on from one agent to another, nor
    between an agent and the Assistant.
-5. **One way to sign in, for all four** (`AgentAccounts`): the agent's own command (`claude auth login`, `codex login`,
-   `opencode auth login`, `pi auth login`) runs in a terminal nobody sees. The page it wants to open is written to a file by a
+5. **One way to sign in** (`AgentAccounts`). Only Claude Code has no button for it until Anthropic has answered (see
+   "Accounts"): the page opens a terminal with `claude` in it ([ADR 0105](0105-the-first-time-the-assistant-asks-who-answers.md)).
+   The agent's own command (`claude auth login`, `codex login`, `opencode auth login`, `pi auth login`) runs in a terminal nobody sees. The page it wants to open is written to a file by a
    stand-in for `xdg-open`, or else read from what it prints, and opens in the user's browser. The browser tells the command by
    itself, as both are on this phone. Claude Code and pi also take a code; "Paste code" hands them what the user copied.
 6. **The launcher opens only pages of Anthropic and OpenAI there**, and never reads, keeps or logs a sign-in. The code goes
@@ -62,7 +63,7 @@ on Anthropic's or OpenAI's own page. Anthropic's page on this (read 2026-12-30) 
 in their own applications, that users may sign in to an unmodified Claude Code, and that running Claude Code in a product needs
 its commercial terms. Its help pages say that `claude -p`, which the link uses, draws from the subscription, and that Anthropic
 may change that. Whether a button that starts Claude Code's own sign-in is within these words is not said there. The developer
-knows this and settles it with Anthropic before a release. pi offers a sign-in with a Claude account too; it is left out, as pi
+knows this and settles it with Anthropic; until then the page has no such button. pi offers a sign-in with a Claude account too; it is left out, as pi
 is not Claude Code.
 
 ## Limits

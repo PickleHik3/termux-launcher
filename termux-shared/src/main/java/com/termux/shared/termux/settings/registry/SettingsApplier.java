@@ -53,6 +53,17 @@ public final class SettingsApplier {
         for (SettingRefresh refresh : owed) mHost.run(refresh);
     }
 
+    /** Carries out {@code refresh}, now or with the next resume, for what changed without a setting that says so. */
+    public void refresh(@NonNull SettingRefresh refresh) {
+        synchronized (this) {
+            if (!mHost.isLauncherResumed()) {
+                mPending.add(refresh);
+                return;
+            }
+        }
+        mHost.run(refresh);
+    }
+
     private static void owe(@NonNull SettingsRegistry.Change change, @NonNull EnumSet<SettingRefresh> owed) {
         if (change.changed() && change.declaration.refresh.isCarriedOut()) owed.add(change.declaration.refresh);
     }

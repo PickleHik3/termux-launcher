@@ -200,7 +200,11 @@ public final class BashTool implements AgentTool {
         return command instanceof String ? BashRisk.of((String) command, true, context) : Risk.CHANGE;
     }
 
-    /** A setting changed from here has no Undo, and a yes to files is none to it. */
+    @Nullable @Override public Risk besidesLauncher(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return BashRisk.besidesLauncher(args.optString("command"), true, context);
+    }
+
+    /** A yes to files is none to changing the launcher along with something else. */
     @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
         String command = args.optString("command");
         return BashRisk.setsLauncher(command) || savesLasting(command, true, context);

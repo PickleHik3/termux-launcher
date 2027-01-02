@@ -130,12 +130,12 @@ public class AssistantForkExportTest extends AgentHarness {
     @Test
     public void eachChatKeepsItsOwnFiles() throws Exception {
         engine.setImages(new File(home, "kept"));
-        engine.setAttached(new AttachedCopies(new File(home, AssistantAgent.CHATS), new File(home, "notes")));
+        engine.setAttached(new AttachedCopies(chat -> store.folder(home, chat), new File(home, "notes")));
         File paper = new File(home, "report.pdf");
         java.nio.file.Files.write(paper.toPath(), new byte[] {'%', 'P', 'D', 'F'});
         replies.add(says("Read."));
         assertTrue(engine.send(chat, "see", List.of(paper)));
-        File copy = new File(AssistantAgent.folder(home, chat), "attached/report.pdf");
+        File copy = new File(store.folder(home, chat), "attached/report.pdf");
         assertTrue(copy.isFile());
         assertTrue(sent(0).toString(), sent(0).get(0).endsWith("see\n\nAttached file: " + copy));
         assertEquals("the user sees their own words", "see", store.messages(chat).get(0).text);
@@ -143,7 +143,7 @@ public class AssistantForkExportTest extends AgentHarness {
         long fork = engine.fork(chat, store.messages(chat).get(1).id);
         engine.chatDeleted(chat, false);
         assertFalse(copy.exists());
-        File other = new File(AssistantAgent.folder(home, fork), "attached/report.pdf");
+        File other = new File(store.folder(home, fork), "attached/report.pdf");
         assertEquals(other.getPath(), AgentImage.read(store.messages(fork).get(0).images).get(0).path);
         assertTrue(other.isFile());
         assertTrue("the user's own stays", paper.isFile());

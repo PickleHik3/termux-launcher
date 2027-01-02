@@ -114,7 +114,7 @@ public class AssistantComposerTest {
         c.setModel("Fable 5.2", "", PageDock.Model.READY, 62);
         layout(c, dp(c, 358));
         assertEquals("as tall before its folder is known", REST_DP, Math.round(c.getHeight() / dp(c, 1)));
-        c.setExtras(false, "~/.assistant/chats/42", true, Collections.emptyList());
+        c.setExtras(false, "~/chats/42", true, Collections.emptyList());
         layout(c, dp(c, 358));
         View mic = button(c, R.string.assistant_dictate);
         assertEquals(dp(c, 48), mic.getWidth());
@@ -225,9 +225,9 @@ public class AssistantComposerTest {
         find(c, c.getContext().getString(R.string.assistant_file_off, "report.pdf")).performClick();
         find(c, c.getContext().getString(R.string.assistant_sandbox_off)).performClick();
         assertEquals("folder 1 sandbox ", gone.toString());
-        c.setExtras(false, "~/.assistant/chats/42", false, Collections.emptyList());
+        c.setExtras(false, "~/chats/42", false, Collections.emptyList());
         assertNull(find(c, c.getContext().getString(R.string.assistant_file_off, "report.pdf")));
-        View kept = find(c, c.getContext().getString(R.string.assistant_folder_pill, "~/.assistant/chats/42"));
+        View kept = find(c, c.getContext().getString(R.string.assistant_folder_pill, "~/chats/42"));
         assertNotNull("where the chat works is always said", kept);
         assertFalse("an agent's folder stays", kept.isClickable());
         layout(c, dp(c, 358));
@@ -353,7 +353,7 @@ public class AssistantComposerTest {
     public void aQuestionAboutAnAppSaysWhoSeesItAndHasTwoAnswers() {
         AssistantComposer c = composer();
         AssistantJob asks = AssistantJob.NONE.with("Tap \u201cSend\u201d\nThis may send something in Mail.", AssistantJob.State.ASKING, null, 0, false,
-            AssistantJob.Kind.PHONE, Risk.ALWAYS, -1, false).lastAsks(true, null);
+            AssistantJob.Kind.PHONE, Risk.ALWAYS, -1, false).lastAsks(AssistantJob.Yes.ONCE, null);
         c.setQuestion(new AssistantAskView.Question(2, 1, asks.last(), "Gemma"));
         layout(c, dp(c, 358));
         assertNotNull(text(c, "Tap \u201cSend\u201d\nThis may send something in Mail.\n" + c.getContext().getString(R.string.assistant_phone_sent, "Gemma")));
@@ -476,7 +476,7 @@ public class AssistantComposerTest {
         folder.setSingleLine(true);
         folder.setEllipsize(android.text.TextUtils.TruncateAt.START);
         folder.setMinWidth(0);
-        folder.setText("~/.assistant/chats/60~/.assistant/chats/60");
+        folder.setText("~/chats/60~/chats/60");
         model.setMinWidth(300);
         AssistantChipRow row = new AssistantChipRow(activity, folder);
         row.addView(folder);
@@ -644,7 +644,7 @@ public class AssistantComposerTest {
             @Override public void onMic() { did[0] += "mic"; }
         });
         AssistantJob.Step which = AssistantJob.NONE.with("Which one?\nVim\tThe one you know\nNano", AssistantJob.State.RUNNING, null, 0, false,
-            AssistantJob.Kind.CHOICE, Risk.READ, -1, false).lastAsks(true, null).last();
+            AssistantJob.Kind.CHOICE, Risk.READ, -1, false).lastAsks(AssistantJob.Yes.ONCE, null).last();
         c.setGenerating(true);
         c.setQuestion(new AssistantAskView.Question(2, 1, which, "Gemma"));
         layout(c, dp(c, 358));

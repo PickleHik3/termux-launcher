@@ -17,6 +17,9 @@ import androidx.lifecycle.ViewModel;
  * cache drops handed-out frames on a clear and never recycles them. The new backdrop shows it
  * until its own frame lands, which lets it go.</p>
  *
+ * <p>The blurred frames of the glass go the same way ({@link #relaunch}), so the first picture has its blur: the
+ * new cache checks itself what they were cut from.</p>
+ *
  * <p>A {@link ViewModel}, so it lives exactly as long as the activity's non-configuration state:
  * a relaunch keeps it, finishing clears it.</p>
  */
@@ -24,6 +27,8 @@ public final class BackdropCarry extends ViewModel {
 
     @Nullable private Bitmap mFrame;
     private final Rect mRect = new Rect();
+    @Nullable private WallpaperBlurCache.HandOver mBlurred;
+    private boolean mRelaunch;
 
     /** Keeps {@code frame}, captured for {@code rect}, for the activity that comes next. */
     public void hold(@Nullable Bitmap frame, @NonNull Rect rect) {
@@ -33,6 +38,27 @@ public final class BackdropCarry extends ViewModel {
         }
         mFrame = frame;
         mRect.set(rect);
+    }
+
+    /** The activity goes and the next one is made at once: with the glass's {@code blurred} frames, if there are any. */
+    public void relaunch(@Nullable WallpaperBlurCache.HandOver blurred) {
+        mRelaunch = true;
+        mBlurred = blurred;
+    }
+
+    /** Whether the activity being made follows another one that went for it ({@link #relaunch}); true once. */
+    public boolean takeRelaunch() {
+        boolean relaunch = mRelaunch;
+        mRelaunch = false;
+        return relaunch;
+    }
+
+    /** {@link #relaunch}'s frames, once. */
+    @Nullable
+    public WallpaperBlurCache.HandOver takeBlurred() {
+        WallpaperBlurCache.HandOver blurred = mBlurred;
+        mBlurred = null;
+        return blurred;
     }
 
     /**
@@ -76,6 +102,7 @@ public final class BackdropCarry extends ViewModel {
     /** Lets the carried frame go: memory pressure, or the activity finishing for good. */
     public void drop() {
         mFrame = null;
+        mBlurred = null;
         mRect.setEmpty();
     }
 

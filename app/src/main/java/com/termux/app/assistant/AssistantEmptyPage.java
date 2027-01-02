@@ -26,7 +26,7 @@ import com.termux.app.controlbar.DockAssistant;
  * scrolls where not even the words fit.
  */
 final class AssistantEmptyPage extends ScrollView {
-    private static final float CURSOR_DP = 112f, GLOW_DP = 46f, SIDE_DP = 16f;
+    private static final float CURSOR_DP = 112f, ASKS_DP = 64f, TRIES_DP = 90f, GLOW_DP = 46f, SIDE_DP = 16f;
     /** From the cursor to the words, less the room its glow keeps. */
     private static final float UNDER_DP = 38f - GLOW_DP;
     /** How much of the free room is over it. */
@@ -34,7 +34,8 @@ final class AssistantEmptyPage extends ScrollView {
 
     private final LinearLayout column;
     private final Glow mark;
-    private final CursorView cursor;
+    private CursorView cursor;
+    private float cursorDp;
     private final TextView heading, subline;
     private final FrameLayout offer;
     private AssistantUi.Palette palette;
@@ -54,10 +55,9 @@ final class AssistantEmptyPage extends ScrollView {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         addView(column, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         mark = new Glow(context);
-        cursor = new CursorView(context, CURSOR_DP);
-        mark.addView(cursor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        int all = AssistantUi.dp(context, CURSOR_DP + 2 * GLOW_DP), side = AssistantUi.dp(context, SIDE_DP);
-        column.addView(mark, new LinearLayout.LayoutParams(all, all));
+        int side = AssistantUi.dp(context, SIDE_DP);
+        column.addView(mark);
+        size(CURSOR_DP);
         heading = AssistantUi.text(context);
         heading.setText(R.string.assistant_empty_heading);
         heading.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -87,6 +87,23 @@ final class AssistantEmptyPage extends ScrollView {
         heading.setLetterSpacing(-.01f);
         AssistantUi.type(subline, 15f, 22f, false, p.onSurfaceVariant);
         fillOffer();
+    }
+
+    private void size(float dp) {
+        if (cursorDp == dp) return;
+        cursorDp = dp;
+        mark.removeAllViews();
+        cursor = new CursorView(getContext(), dp);
+        cursor.show(DockAssistant.State.REST, palette.primary);
+        mark.addView(cursor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        int all = AssistantUi.dp(getContext(), dp + 2 * GLOW_DP);
+        mark.setLayoutParams(new LinearLayout.LayoutParams(all, all));
+    }
+
+    /** It asks who is to answer, before there is anyone to ask; {@code small}: something stands under it that needs the room. */
+    void setAsksWho(boolean asks, boolean small) {
+        size(asks ? ASKS_DP : small ? TRIES_DP : CURSOR_DP);
+        AssistantUi.setText(heading, getContext().getString(asks ? R.string.assistant_first_who : R.string.assistant_empty_heading));
     }
 
     /** Whether the chosen model runs on the phone. */
@@ -155,11 +172,21 @@ final class AssistantEmptyPage extends ScrollView {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        AssistantUi.setVisible(mark, true);
+        showMark(true);
         super.onMeasure(widthSpec, heightSpec);
         if (MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED || column.getMeasuredHeight() <= MeasureSpec.getSize(heightSpec)) return;
-        AssistantUi.setVisible(mark, false);
+        showMark(false);
         super.onMeasure(widthSpec, heightSpec);
+    }
+
+    /** Without it the words have no glow to stand in, and would be cut at the top. */
+    private void showMark(boolean shows) {
+        AssistantUi.setVisible(mark, shows);
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) heading.getLayoutParams();
+        int top = shows ? AssistantUi.dp(getContext(), UNDER_DP) : 0;
+        if (lp.topMargin == top) return;
+        lp.topMargin = top;
+        heading.setLayoutParams(lp);
     }
 
     /** Where its top stands in a room {@code roomPx} high. */

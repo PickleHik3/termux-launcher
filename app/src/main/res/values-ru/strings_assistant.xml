@@ -57,6 +57,16 @@
     <string name="assistant_card_undo">Отменить</string>
     <string name="assistant_card_undone">Отменено</string>
     <string name="assistant_card_changed_since">Изменилось после применения</string>
+    <string name="assistant_card_undo_chat">Вернуть всё</string>
+    <string name="assistant_card_more">Ещё %1$d</string>
+    <string name="assistant_card_left">Изменено позже, поэтому остаётся: %1$s</string>
+    <string name="assistant_card_part_dock">Dock</string>
+    <string name="assistant_card_part_home">Расположение на главном экране</string>
+    <string name="assistant_card_part_workspaces">Расположение в Workspaces</string>
+    <string name="assistant_card_part_sizes">Размеры Dock и клавиатуры</string>
+    <string name="assistant_card_part_wallpaper">Обои</string>
+    <string name="assistant_card_part_lock">Обои экрана блокировки</string>
+    <string name="assistant_card_part_other">Другие настройки лаунчера</string>
     <string name="assistant_card_no_match">Такой настройки нет</string>
     <string name="assistant_card_dots_access">Точек не будет, пока нет доступа к уведомлениям</string>
     <string name="assistant_card_search_settings">Искать в настройках</string>
@@ -77,6 +87,12 @@
     <string name="assistant_folder_none">Нет папок</string>
     <string name="assistant_folder_refused">Чат не может работать в этой папке</string>
     <string name="assistant_folder_pill">Папка проекта, %1$s</string>
+    <string name="assistant_looked_front">Посмотрел на экран</string>
+    <string name="assistant_looked_home">Посмотрел главный экран</string>
+    <string name="assistant_looked_home_page">Посмотрел главный экран, страница %1$d</string>
+    <string name="assistant_looked_workspace">Посмотрел ваш Workspace</string>
+    <string name="assistant_looked_workspace_n">Посмотрел Workspace %1$d</string>
+    <string name="assistant_looked_display">Посмотрел дисплей</string>
     <string name="assistant_picture">Изображение</string>
     <string name="assistant_file_off">Убрать %1$s</string>
     <string name="assistant_files_failed">Не удалось прочитать файл</string>
@@ -117,6 +133,7 @@
     <string name="assistant_job_run">Выполнить</string>
     <string name="assistant_job_refuse">Не выполнять</string>
     <string name="assistant_job_allow_chat">Всегда</string>
+    <string name="assistant_job_allow_launcher">Разрешить в этом чате</string>
     <string name="assistant_job_open">Открыть в Workspace</string>
     <string name="assistant_job_go">Перейти в «%1$s»</string>
     <string name="assistant_job_show">Показать</string>
@@ -203,7 +220,7 @@
     <string name="assistant_error_empty">Модель не прислала ответ.</string>
     <string name="assistant_error_other">Что-то пошло не так.</string>
     <string name="assistant_error_not_loaded">Модель не загружена.</string>
-    <string name="assistant_error_not_downloaded">Для ответов нужна модель на этом телефоне.</string>
+    <string name="assistant_error_not_downloaded">Для ответов нужен провайдер или модель.</string>
     <string name="assistant_error_memory">Не хватает памяти, чтобы загрузить модель.</string>
     <string name="assistant_error_memory_named">Не хватает памяти, чтобы загрузить %1$s.</string>
     <string name="assistant_error_memory_body">Закройте часть приложений или возьмите Gemma E2B.</string>
@@ -247,8 +264,8 @@
     <string name="assistant_offer_tmp_action">Удалить старые файлы</string>
     <string name="assistant_offer_freed">Освобождено %1$s</string>
     <string name="assistant_offer_nothing_to_clear">Старых файлов нет</string>
-    <string name="assistant_notice_no_model_title">Для ответов нужна модель на этом телефоне.</string>
-    <string name="assistant_notice_no_model_body">Gemma E2B быстрее. Лучше по Wi-Fi.</string>
+    <string name="assistant_notice_no_model_title">Для ответов нужен провайдер или модель.</string>
+    <string name="assistant_notice_no_model_body">Gemma E2B бесплатна и работает на этом телефоне. Лучше по Wi-Fi.</string>
     <string name="assistant_notice_remote_title">Онлайн-модель не настроена.</string>
     <string name="assistant_notice_remote_body">Добавьте её адрес и ключ или выберите модель на телефоне.</string>
     <string name="assistant_notice_downloading_title">Скачивание: %1$s</string>
@@ -349,4 +366,42 @@
         <item quantity="many">Изменено %1$d файлов</item>
         <item quantity="other">Изменено %1$d файла</item>
     </plurals>
+    <string name="assistant_first_who">Кто будет отвечать?</string>
+    <string name="assistant_first_provider">Добавить провайдера</string>
+    <string name="assistant_first_api">API</string>
+    <string name="assistant_first_answers">Только отвечает и меняет настройки</string>
+    <string name="assistant_first_phone">На телефоне</string>
+    <string name="assistant_first_phone_size">%1$s, бесплатно, %2$s</string>
+    <string name="assistant_first_no_key">Сначала скопируйте свой ключ API</string>
+    <string name="assistant_first_key_checks">Проверка ключа</string>
+    <string name="assistant_first_installing">Установка %1$s</string>
+    <string name="assistant_first_not_installed">Не удалось установить %1$s.</string>
+    <string name="assistant_first_still_installing">%1$s ещё устанавливается</string>
+    <string name="assistant_model_not_installed">Не установлено, %1$s</string>
+    <string name="assistant_agent_sign_in_terminal">Войдите в %1$s в терминале</string>
+    <string name="assistant_agent_sign_in_terminal_note">Он запустится там и сам попросит войти. Потом вернитесь сюда.</string>
+    <string name="assistant_first_try">Попробуйте</string>
+    <string name="assistant_first_try_shortcut">Добавь сокращение ll, которое выводит файлы с их размером</string>
+    <string name="assistant_first_try_space">Покажи, что занимает место на этом телефоне</string>
+    <string name="assistant_first_try_workspace">Открой Workspace с часами и тем, что сейчас запущено</string>
+    <string name="assistant_first_try_text">Сделай текст терминала крупнее</string>
+    <string name="assistant_first_try_split">Как разделить терминал?</string>
+    <string name="assistant_first_try_wallpaper">Где поменять обои?</string>
+    <string name="assistant_first_dock">Добавить Ассистента в Dock?</string>
+    <string name="assistant_first_dock_note">Тогда он открывается поверх любого экрана.</string>
+    <string name="assistant_first_dock_full">В Dock нет места. Сначала уберите оттуда что-нибудь.</string>
+
+    <!-- The saved states of the launcher: Settings > System > Backup and restore, and launcherctl state. -->
+    <string name="launcher_state_before_back">Перед возвратом: %1$s</string>
+    <string name="launcher_state_before_chat">До чата «%1$s»</string>
+    <string name="launcher_state_deleted_chat">Удалённый чат</string>
+    <string name="launcher_state_not_back">Не удалось вернуть: %1$s</string>
+    <string name="launcher_state_gone">Это больше нельзя отменить. Лаунчер хранит десять последних состояний.</string>
+    <string name="launcher_state_not_now">Лаунчер занят, ничего не изменено. Попробуйте ещё раз чуть позже.</string>
+    <string name="launcher_state_category">Прежние состояния</string>
+    <string name="launcher_state_confirm_title">Вернуться к этому состоянию?</string>
+    <string name="launcher_state_confirm_chat">Вернётся то, что изменил этот чат. Изменённое позже останется.</string>
+    <string name="launcher_state_confirm_all">Настройки, Dock, расположение и обои станут такими, как тогда, включая то, что вы сами изменили позже.</string>
+    <string name="launcher_state_confirm_action">Вернуться</string>
+    <string name="launcher_state_done">Лаунчер снова такой, как был</string>
 </resources>

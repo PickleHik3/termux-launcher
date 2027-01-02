@@ -73,6 +73,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     boolean mVirtualControlKeyDown, mVirtualFnKeyDown;
 
     private Runnable mShowSoftKeyboardRunnable;
+    /** The show came due while the places moved, and is asked again until one stays. */
+    private boolean mShowWaitsForPlace;
 
     // WP4 installs the activity-owned controller. Null intentionally preserves legacy IME policy.
     private TermuxInAppKeyboard mInAppKeyboardController;
@@ -93,6 +95,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     private static final long KEYBOARD_RESUME_FIRST_RETRY_DELAY_MS = 140L;
     /** Normal fallback retry after an immediate keyboard show request. */
     private static final long KEYBOARD_STANDARD_RETRY_DELAY_MS = 300L;
+    private static final long KEYBOARD_PLACES_MOVE_DELAY_MS = 50L;
     /** Second retry for devices whose resumed window becomes IME-ready later. */
     private static final long KEYBOARD_RESUME_SECOND_RETRY_DELAY_MS = 320L;
     /** Matches kitty's default multi-key mapping timeout. */
@@ -246,6 +249,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     /** The focus went to another pane: its cursor blinks, and the one left stops drawing a hidden one. */
     public void onFocusedPaneChanged() {
+        // It comes back in the same step, and until then nothing may blink.
+        if (com.termux.app.window.AtOnce.on()) return;
         TerminalView pane = mHost.focusedView();
         if (mBlinkingPane != pane || !pane.hasCursorBlinker()) setTerminalCursorBlinkerState(true);
     }
@@ -1323,7 +1328,17 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                     suppressSystemImeForInAppKeyboard();
                     return;
                 }
-                showSystemSoftKeyboard(mHost.focusedView());
+                // Asked half a second ago, as a Workspace came: on the way back to Home it came up over Home, and went
+                // again. It waits for the place that stays: a Workspace has its keyboard then, Home has taken the focus.
+                TerminalView view = mHost.focusedView();
+                boolean waited = mShowWaitsForPlace;
+                mShowWaitsForPlace = view != null && mHost.placesMove();
+                if (mShowWaitsForPlace) {
+                    view.postDelayed(mShowSoftKeyboardRunnable, KEYBOARD_PLACES_MOVE_DELAY_MS);
+                    return;
+                }
+                if (waited && (view == null || !view.hasFocus())) return;
+                showSystemSoftKeyboard(view);
             };
         }
         return mShowSoftKeyboardRunnable;

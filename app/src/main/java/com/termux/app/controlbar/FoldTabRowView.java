@@ -11,6 +11,8 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.window.AtOnce;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -305,7 +307,7 @@ final class FoldTabRowView extends FrameLayout {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         // Placed after this pass: a layout never asks for another from inside itself.
-        if ((w != mPlacedWidth || (mColumn && h != mPlacedHeight)) && !mTabs.isEmpty()) post(mRebuild);
+        if ((w != mPlacedWidth || (mColumn && h != mPlacedHeight)) && !mTabs.isEmpty()) AtOnce.post(this, mRebuild);
     }
 
     /** Makes the pills for the tabs at the width now (after a size change, off the layout pass). */
@@ -357,11 +359,20 @@ final class FoldTabRowView extends FrameLayout {
         invalidate();
     }
 
-    /** Glass cut for the pill's size is ready after its first layout; until then a plain tint. */
+    /** Glass cut for the pill's size is ready after its first layout; until then a plain tint its words read on. */
     @NonNull
     private Drawable plain() {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(0x66000000);
+        GradientDrawable d = new GradientDrawable() {
+            private int mTint;
+
+            @Override
+            public void draw(@NonNull Canvas canvas) {
+                // The bar is told its ink after the first pills are made.
+                int tint = mKit.capsuleBacking;
+                if (tint != mTint) setColor(mTint = tint);
+                super.draw(canvas);
+            }
+        };
         d.setCornerRadius(cornerFor(mHeightPx));
         return d;
     }
@@ -394,7 +405,7 @@ final class FoldTabRowView extends FrameLayout {
     private void askDress() {
         if (mDressAsked) return;
         mDressAsked = true;
-        post(() -> {
+        AtOnce.post(this, () -> {
             mDressAsked = false;
             mPillsMoved.run();
         });

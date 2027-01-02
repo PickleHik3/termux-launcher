@@ -57,6 +57,16 @@
     <string name="assistant_card_undo">Rückgängig</string>
     <string name="assistant_card_undone">Rückgängig gemacht</string>
     <string name="assistant_card_changed_since">Seit dem Anwenden geändert</string>
+    <string name="assistant_card_undo_chat">Alles zurücksetzen</string>
+    <string name="assistant_card_more">%1$d weitere</string>
+    <string name="assistant_card_left">Seitdem erneut geändert und daher unverändert: %1$s</string>
+    <string name="assistant_card_part_dock">Dock</string>
+    <string name="assistant_card_part_home">Layout der Startseite</string>
+    <string name="assistant_card_part_workspaces">Layout der Workspaces</string>
+    <string name="assistant_card_part_sizes">Größen von Dock und Tastatur</string>
+    <string name="assistant_card_part_wallpaper">Hintergrundbild</string>
+    <string name="assistant_card_part_lock">Hintergrundbild des Sperrbildschirms</string>
+    <string name="assistant_card_part_other">Andere Launcher-Einstellungen</string>
     <string name="assistant_card_no_match">Keine passende Einstellung</string>
     <string name="assistant_card_dots_access">Punkte erscheinen erst mit Zugriff auf Benachrichtigungen</string>
     <string name="assistant_card_search_settings">Einstellungen durchsuchen</string>
@@ -77,6 +87,12 @@
     <string name="assistant_folder_none">Keine Ordner</string>
     <string name="assistant_folder_refused">Der Chat kann in diesem Ordner nicht arbeiten</string>
     <string name="assistant_folder_pill">Projektordner, %1$s</string>
+    <string name="assistant_looked_front">Bildschirm angesehen</string>
+    <string name="assistant_looked_home">Home angesehen</string>
+    <string name="assistant_looked_home_page">Home angesehen, Seite %1$d</string>
+    <string name="assistant_looked_workspace">Deinen Workspace angesehen</string>
+    <string name="assistant_looked_workspace_n">Workspace %1$d angesehen</string>
+    <string name="assistant_looked_display">Display angesehen</string>
     <string name="assistant_picture">Bild</string>
     <string name="assistant_file_off">%1$s entfernen</string>
     <string name="assistant_files_failed">Eine Datei konnte nicht gelesen werden</string>
@@ -117,6 +133,7 @@
     <string name="assistant_job_run">Ausführen</string>
     <string name="assistant_job_refuse">Nicht ausführen</string>
     <string name="assistant_job_allow_chat">Immer</string>
+    <string name="assistant_job_allow_launcher">In diesem Chat erlauben</string>
     <string name="assistant_job_open">Im Workspace öffnen</string>
     <string name="assistant_job_go">Zu „%1$s“ wechseln</string>
     <string name="assistant_job_show">Anzeigen</string>
@@ -187,7 +204,7 @@
     <string name="assistant_error_empty">Das Modell hat keine Antwort gesendet.</string>
     <string name="assistant_error_other">Etwas ist schiefgelaufen.</string>
     <string name="assistant_error_not_loaded">Das Modell ist nicht geladen.</string>
-    <string name="assistant_error_not_downloaded">Antworten brauchen ein Modell auf diesem Handy.</string>
+    <string name="assistant_error_not_downloaded">Für Antworten fehlt ein Anbieter oder ein Modell.</string>
     <string name="assistant_error_memory">Nicht genug Speicher, um das Modell zu laden.</string>
     <string name="assistant_error_memory_named">Nicht genug Speicher, um %1$s zu laden.</string>
     <string name="assistant_error_memory_body">Schließe einige Apps oder nutze Gemma E2B.</string>
@@ -229,8 +246,8 @@
     <string name="assistant_offer_tmp_action">Alte Dateien löschen</string>
     <string name="assistant_offer_freed">%1$s freigegeben</string>
     <string name="assistant_offer_nothing_to_clear">Nichts Altes zu löschen</string>
-    <string name="assistant_notice_no_model_title">Antworten brauchen ein Modell auf diesem Handy.</string>
-    <string name="assistant_notice_no_model_body">Gemma E2B ist das schnellere. WLAN empfohlen.</string>
+    <string name="assistant_notice_no_model_title">Für Antworten fehlt ein Anbieter oder ein Modell.</string>
+    <string name="assistant_notice_no_model_body">Gemma E2B ist kostenlos und läuft auf diesem Handy. WLAN empfohlen.</string>
     <string name="assistant_notice_remote_title">Das Online-Modell ist nicht eingerichtet.</string>
     <string name="assistant_notice_remote_body">Gib Adresse und Schlüssel ein oder wähle ein Modell auf diesem Handy.</string>
     <string name="assistant_notice_downloading_title">%1$s wird heruntergeladen</string>
@@ -317,4 +334,42 @@
         <item quantity="one">%1$d Datei geändert</item>
         <item quantity="other">%1$d Dateien geändert</item>
     </plurals>
+    <string name="assistant_first_who">Wer soll antworten?</string>
+    <string name="assistant_first_provider">Anbieter hinzufügen</string>
+    <string name="assistant_first_api">API</string>
+    <string name="assistant_first_answers">Antwortet nur und ändert Einstellungen</string>
+    <string name="assistant_first_phone">Auf dem Gerät</string>
+    <string name="assistant_first_phone_size">%1$s, kostenlos, %2$s</string>
+    <string name="assistant_first_no_key">Kopiere zuerst deinen API-Schlüssel</string>
+    <string name="assistant_first_key_checks">Schlüssel wird geprüft</string>
+    <string name="assistant_first_installing">%1$s wird installiert</string>
+    <string name="assistant_first_not_installed">%1$s wurde nicht installiert.</string>
+    <string name="assistant_first_still_installing">%1$s wird noch installiert</string>
+    <string name="assistant_model_not_installed">Nicht installiert, %1$s</string>
+    <string name="assistant_agent_sign_in_terminal">Bei %1$s in einem Terminal anmelden</string>
+    <string name="assistant_agent_sign_in_terminal_note">Es startet dort und fragt dich selbst. Komm danach hierher zurück.</string>
+    <string name="assistant_first_try">Zum Ausprobieren</string>
+    <string name="assistant_first_try_shortcut">Füge ein Kürzel ll hinzu, das Dateien mit ihrer Größe auflistet</string>
+    <string name="assistant_first_try_space">Zeig, was auf diesem Handy Platz belegt</string>
+    <string name="assistant_first_try_workspace">Öffne einen Workspace mit einer Uhr und dem, was gerade läuft</string>
+    <string name="assistant_first_try_text">Mach den Text im Terminal größer</string>
+    <string name="assistant_first_try_split">Wie teile ich ein Terminal?</string>
+    <string name="assistant_first_try_wallpaper">Wo ändere ich das Hintergrundbild?</string>
+    <string name="assistant_first_dock">Den Assistenten auf dein Dock legen?</string>
+    <string name="assistant_first_dock_note">Dann öffnet er sich über jedem Bildschirm.</string>
+    <string name="assistant_first_dock_full">Auf deinem Dock ist kein Platz dafür. Entferne dort zuerst etwas.</string>
+
+    <!-- The saved states of the launcher: Settings > System > Backup and restore, and launcherctl state. -->
+    <string name="launcher_state_before_back">Vor der Rückkehr: %1$s</string>
+    <string name="launcher_state_before_chat">Vor dem Chat „%1$s“</string>
+    <string name="launcher_state_deleted_chat">Ein gelöschter Chat</string>
+    <string name="launcher_state_not_back">Konnte nicht zurückgesetzt werden: %1$s</string>
+    <string name="launcher_state_gone">Das lässt sich nicht mehr rückgängig machen. Der Launcher behält die zehn neuesten Stände.</string>
+    <string name="launcher_state_not_now">Der Launcher ist beschäftigt, es wurde nichts geändert. Versuche es gleich noch einmal.</string>
+    <string name="launcher_state_category">Frühere Stände</string>
+    <string name="launcher_state_confirm_title">Zu diesem Stand zurückkehren?</string>
+    <string name="launcher_state_confirm_chat">Was dieser Chat geändert hat, wird zurückgesetzt. Was seitdem erneut geändert wurde, bleibt.</string>
+    <string name="launcher_state_confirm_all">Einstellungen, Dock, Layouts und Hintergrundbild werden wie damals, auch was du seitdem selbst geändert hast.</string>
+    <string name="launcher_state_confirm_action">Zurückkehren</string>
+    <string name="launcher_state_done">Der Launcher ist wieder wie zuvor</string>
 </resources>

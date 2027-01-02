@@ -49,6 +49,11 @@ public final class AssistantApprovals {
         return panes != null && panes.contains(sharedPane);
     }
 
+    /** What is asked about at {@code sharedPane} is allowed for the whole chat from now on. */
+    synchronized void allow(long chatId, int sharedPane) {
+        allowed.computeIfAbsent(chatId, id -> new HashSet<>()).add(sharedPane);
+    }
+
     /** Step {@code step} of message {@code messageId} is about to be asked about: its word may come from now on. */
     synchronized void open(long messageId, int step) {
         asked.put(messageId, new Asked(step));
@@ -64,7 +69,7 @@ public final class AssistantApprovals {
                 wait(LOOK_MS);
             }
             Answer answer = mine.answer;
-            if (answer == Answer.ALLOW_CHAT) allowed.computeIfAbsent(chatId, id -> new HashSet<>()).add(sharedPane);
+            if (answer == Answer.ALLOW_CHAT) allow(chatId, sharedPane);
             return answer != Answer.REFUSE;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

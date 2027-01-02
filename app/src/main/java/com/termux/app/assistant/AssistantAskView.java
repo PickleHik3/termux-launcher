@@ -253,9 +253,9 @@ final class AssistantAskView extends LinearLayout {
         words(what, command);
         if (what.kind == AssistantJob.Kind.FILE && palette != null) command.setText(changed(command.getText()));
         if (phone) command.setText(android.text.TextUtils.concat(command.getText(), quiet("\n" + c.getString(what.kind == AssistantJob.Kind.WEB ? R.string.assistant_web_sent : R.string.assistant_phone_sent, q.model))));
-        run.setText(runs(changes, phone));
+        run.setText(runs(what));
         refuse.setText(refuses(changes, phone));
-        AssistantUi.setVisible(allow, !what.once);
+        AssistantUi.setVisible(allow, what.yes == AssistantJob.Yes.EITHER);
         AssistantUi.setVisible(takes, what.takes != null);
         if (what.takes != null) takes.setText(takes(c, what));
         dress(what);
@@ -271,7 +271,7 @@ final class AssistantAskView extends LinearLayout {
         boolean whole = what.kind != AssistantJob.Kind.COMMAND && what.kind != AssistantJob.Kind.PROGRAM && what.kind != AssistantJob.Kind.SETTING
             || q.agent != null || what.builds() || what.kind == AssistantJob.Kind.COMMAND && what.workspace != null;
         return new DockAssistant.Ask(q.messageId, q.step, what.command.trim(), what.isCommand(), what.takes == null ? "" : takes(c, what), what.loses(),
-            c.getString(refuses(changes, phone)), c.getString(runs(changes, phone)), what.once ? "" : c.getString(R.string.assistant_job_allow_chat), whole, above);
+            c.getString(refuses(changes, phone)), c.getString(runs(what)), what.yes != AssistantJob.Yes.EITHER ? "" : c.getString(R.string.assistant_job_allow_chat), whole, above);
     }
 
     private static boolean changes(@NonNull AssistantJob.Step what) {
@@ -279,8 +279,8 @@ final class AssistantAskView extends LinearLayout {
     }
 
     @androidx.annotation.StringRes
-    private static int runs(boolean changes, boolean phone) {
-        return phone ? R.string.assistant_phone_allow : changes ? R.string.assistant_job_change : R.string.assistant_job_run;
+    private static int runs(@NonNull AssistantJob.Step what) {
+        return what.yes == AssistantJob.Yes.CHAT ? R.string.assistant_job_allow_launcher : what.isAbroad() ? R.string.assistant_phone_allow : changes(what) ? R.string.assistant_job_change : R.string.assistant_job_run;
     }
 
     @androidx.annotation.StringRes

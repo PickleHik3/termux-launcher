@@ -45,10 +45,10 @@ public class LauncherCtlCliScriptTest {
     private static final String[] GROUPS = {"launch", "apps", "action", "workspace", "pane", "window", "agent", "notify", "progress",
         "clipboard", "notifications", "keyboard", "vibrate", "torch", "battery", "motion-log", "look", "config", "layout", "volume", "toast",
         "wallpaper", "x11", "linux-apps", "linux-app", "dns", "media", "root", "run", "start", "status", "read", "wait", "send", "stop",
-        "show", "settings"};
+        "show", "settings", "screenshot", "state"};
     /** Those the first page names. */
     private static final String[] FIRST = {"run", "start", "status", "read", "wait", "send", "stop", "show", "launch", "notify", "apps",
-        "settings", "clipboard", "battery", "volume", "torch"};
+        "settings", "clipboard", "battery", "volume", "torch", "screenshot"};
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
@@ -606,6 +606,63 @@ public class LauncherCtlCliScriptTest {
     }
 
     @Test
+    public void aScreenshotIsPutWhereItWasAskedFor() throws Exception {
+        File taken = folder.newFile("taken.png");
+        Files.write(taken.toPath(), new byte[] {1, 2, 3});
+        server.answer(200, "text/plain; charset=utf-8", taken.getPath() + "\n720 x 1600 pixels\n");
+        Run result = run("p7", "screenshot", "workspace:2", "a b.png");
+        assertEquals(result.err, 0, result.code);
+        assertEquals("a b.png: 720 x 1600 pixels\n", result.out);
+        Request sent = server.requests.poll();
+        assertEquals("POST /v1/screenshot", sent.line);
+        assertEquals("{\"place\":\"workspace:2\",\"caller\":\"p7\",\"format\":\"text\"}", sent.body);
+        assertEquals(3, new File(work, "a b.png").length());
+        assertFalse("the launcher's own goes", taken.exists());
+
+        server.answer(409, "application/json", "{\"ok\":false,\"error\":\"no_picture\",\"message\":\"There is no such place now.\"}");
+        Run none = run("p7", "screenshot", "b.png");
+        assertEquals("1 launcherctl: There is no such place now.\n", none.code + " " + none.err);
+        assertEquals("{\"caller\":\"p7\",\"format\":\"text\"}", server.requests.poll().body);
+        for (String wrong : new String[] {"", "home", "home notes.txt", "home 2 a.png"}) {
+            Run mistake = run("p7", ("screenshot " + wrong).trim().split(" "));
+            assertEquals(wrong, 2, mistake.code);
+            assertTrue(mistake.err, mistake.err.contains("usage: launcherctl screenshot "));
+        }
+        assertTrue(server.requests.isEmpty());
+    }
+
+    @Test
+    public void aStateIsSavedListedAndPutBack() throws Exception {
+        server.answer(200, "application/json", "{\"ok\":true}");
+        assertEquals(0, run("p7", "state", "save", "before", "the \"blue\" theme").code);
+        Request sent = server.requests.poll();
+        assertEquals("POST /v1/state {\"name\":\"before the \\\"blue\\\" theme\"}", sent.toString());
+        assertEquals("p7", sent.caller);
+        caller = "assistant-4";
+        server.answer(200, "application/json", "{\"ok\":true}");
+        assertEquals(0, run(null, "state", "restore", "before the blue theme").code);
+        sent = server.requests.poll();
+        assertEquals("POST /v1/state/restore {\"state\":\"before the blue theme\"}", sent.toString());
+        assertEquals("the launcher is told whose change it is", "assistant-4", sent.caller);
+        caller = null;
+        server.answer(200, "text/plain; charset=utf-8", "ab12\t2027-01-02 04:00\tbefore\n");
+        Run list = run(null, "state", "list");
+        assertEquals("0 ab12\t2027-01-02 04:00\tbefore\n", list.code + " " + list.out);
+        sent = server.requests.poll();
+        assertEquals("GET /v1/state", sent.line);
+        assertEquals("", String.valueOf(sent.caller).replace("null", ""));
+        server.answer(200, "application/json", "{\"ok\":true,\"states\":[]}");
+        assertEquals("{\"ok\":true,\"states\":[]}\n", run(null, "state", "list", "--json").out);
+        assertEquals("GET /v1/state?format=json", server.requests.poll().line);
+        for (String wrong : new String[] {"save", "restore", "list now", "forget x"}) {
+            Run mistake = run(null, ("state " + wrong).split(" "));
+            assertEquals(wrong, 2, mistake.code);
+            assertTrue(mistake.err, mistake.err.contains("usage: launcherctl state "));
+        }
+        assertTrue(server.requests.isEmpty());
+    }
+
+    @Test
     public void aChatsCommandSaysFirstWhatItIsAboutToDo() throws Exception {
         server.answer(200, "text/plain; charset=utf-8", "0 fine\n");
         run("p7", "run", "tests", "--", "rm -rf x");
@@ -791,10 +848,13 @@ public class LauncherCtlCliScriptTest {
     private static final class Request {
         final String line;
         final String body;
+        /** Who it says runs launcherctl. */
+        final String caller;
 
-        Request(String line, String body) {
+        Request(String line, String body, String caller) {
             this.line = line;
             this.body = body;
+            this.caller = caller;
         }
 
         @Override public String toString() {
@@ -840,9 +900,12 @@ public class LauncherCtlCliScriptTest {
                     InputStream in = client.getInputStream();
                     String requestLine = readLine(in);
                     int length = 0;
+                    String from = null;
                     for (String header; !(header = readLine(in)).isEmpty(); ) {
                         if (header.toLowerCase(Locale.ROOT).startsWith("content-length:")) {
                             length = Integer.parseInt(header.substring(15).trim());
+                        } else if (header.toLowerCase(Locale.ROOT).startsWith("x-launcherctl-caller:")) {
+                            from = header.substring(21).trim();
                         }
                     }
                     byte[] body = new byte[length];
@@ -852,7 +915,7 @@ public class LauncherCtlCliScriptTest {
                         read += n;
                     }
                     String[] parts = requestLine.split(" ");
-                    Request request = new Request(parts[0] + " " + parts[1], new String(body, StandardCharsets.UTF_8));
+                    Request request = new Request(parts[0] + " " + parts[1], new String(body, StandardCharsets.UTF_8), from);
                     boolean ask = parts[1].startsWith("/v1/ask");
                     (ask ? asked : requests).add(request);
                     String[] answer = ask ? mayGo : answers.poll();

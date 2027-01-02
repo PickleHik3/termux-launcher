@@ -26,6 +26,8 @@ public final class AssistantCards {
     private static final AssistantCards SHARED = new AssistantCards();
 
     private final Map<Long, SettingsCard> cards = new ConcurrentHashMap<>();
+    /** Messages whose card was taken away: a page may still hold the message as it was before. */
+    private final java.util.Set<Long> gone = ConcurrentHashMap.newKeySet();
     @Nullable private volatile AssistantChatStore store;
 
     @NonNull
@@ -39,18 +41,23 @@ public final class AssistantCards {
     }
 
     void put(long messageId, @NonNull SettingsCard card) {
+        gone.remove(messageId);
         cards.put(messageId, card);
         persist(messageId, card);
     }
 
     /** Forgets a message's card, here and in the store (a retried answer starts again). */
     void remove(long messageId) {
+        gone.add(messageId);
         cards.remove(messageId);
         AssistantChatStore s = store;
         if (s != null) s.setCard(messageId, null);
     }
 
-    /** Drops every card held here; the chat store keeps them, and {@link #get} reads them back. */
+    /**
+     * Drops every card held here, with their chats. Never for a page that goes: the next one may stand already, and the one that
+     * goes would bring its cards back as they were when it read the chat ({@link #adopt}).
+     */
     void clear() {
         cards.clear();
     }
@@ -74,11 +81,11 @@ public final class AssistantCards {
 
     /**
      * Brings the cards of a chat's stored messages into this process, so what happened to them
-     * shows after a reopen or a restart. A card already held here is the newer one and stays.
+     * shows after a reopen or a restart. A card already held here is the newer one and stays, and one that was taken away does not come back.
      */
     void adopt(@NonNull java.util.List<AssistantMessage> messages) {
         for (AssistantMessage m : messages) {
-            if (m.card == null || cards.containsKey(m.id)) continue;
+            if (m.card == null || cards.containsKey(m.id) || gone.contains(m.id)) continue;
             SettingsCard stored = SettingsCard.fromJson(m.card);
             if (stored != null) cards.putIfAbsent(m.id, stored);
         }
@@ -278,10 +285,12 @@ public final class AssistantCards {
             || (state != SettingsCard.State.APPLIED && state != SettingsCard.State.CHANGED_SINCE)) return false;
         boolean same = true;
         for (SettingsCard.Item item : card.items) {
-            if (item.written == null) continue;
-            if (!item.written.equals(registry.get(item.id))) same = false;
+            if (item.written == null || item.isPart()) continue;
+            if (!card.recorded && !item.written.equals(registry.get(item.id))) same = false;
             item.missing = missing.computeIfAbsent(item.id, id -> registry.missing(id) != null);
         }
+        // Whether the saved launcher can still go back is looked at once the user taps Undo.
+        if (card.recorded) return false;
         SettingsCard.State next = same ? SettingsCard.State.APPLIED : SettingsCard.State.CHANGED_SINCE;
         if (next == state) return false;
         card.setState(next);

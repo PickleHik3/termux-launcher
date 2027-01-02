@@ -60,6 +60,9 @@ Packages are under `app/src/main/java/com/termux/`.
   itself. New behaviour goes in a class of its own, pure where it can be, so that it is tested without a phone.
 - **One frame order, one writer.** Places, pages, the keyboard and glass move in one table of steps, `app/window/FrameStep`. Code that
   touches a view one of those owns joins as a step there, and only the property's owner writes it ([0028](../adr/0028-one-frame-pipeline-a-view-property-has-one-writer.md)).
+- **What waits for a layout is booked with `AtOnce.post`, not `View.post`.** For a picture of a place that is not in front the launcher goes there, is laid
+  out and comes back in one step of the main thread (`app/sight`). What a plain `post` books is not in that picture. A listener that
+  tells others of a keyboard, a focus or a size asks `AtOnce.on()` first ([0106](../adr/0106-an-agent-sees-the-launcher-as-the-launcher-draws-it.md)).
 - **Nothing draws at rest.** What moves by itself must stop when nobody can see it.
 - **A setting is declared once**, in `SettingDeclarations` ([0041](../adr/0041-the-settings-store-is-the-truth.md)), and
   the contract tests' `--regenerate` rewrites what is made from it.

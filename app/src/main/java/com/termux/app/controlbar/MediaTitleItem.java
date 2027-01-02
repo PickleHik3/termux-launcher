@@ -113,7 +113,8 @@ final class MediaTitleItem {
     void setVisible(boolean visible) {
         mVisible = visible;
         if (visible) {
-            mStill = !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(mHost.getContext())
+            // Within a look at another place nothing moves, which says nothing for after it.
+            if (!com.termux.app.window.AtOnce.on()) mStill = !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(mHost.getContext())
                 || StatusMediaPanel.lazyMode(mHost.getContext());
         } else {
             // Whatever was on its way has arrived by the time anyone sees it.

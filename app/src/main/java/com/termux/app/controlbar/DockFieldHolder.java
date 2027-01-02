@@ -13,6 +13,7 @@ import android.widget.RelativeLayout;
 import androidx.annotation.NonNull;
 
 import com.termux.app.ReducedMotion;
+import com.termux.app.window.AtOnce;
 import com.termux.app.window.WindowLayers;
 
 /**
@@ -104,7 +105,7 @@ final class DockFieldHolder extends FrameLayout {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         // The card's height is asked for after this pass, which it would lay out again.
-        if (h != oldh) post(bar::fieldSized);
+        if (h != oldh) AtOnce.post(this, bar::fieldSized);
         view.invalidate();
         place();
     }
@@ -154,7 +155,7 @@ final class DockFieldHolder extends FrameLayout {
         Runnable end = () -> {
             if (!stands) setVisibility(INVISIBLE);
         };
-        if (!isAttachedToWindow() || ms <= 0L || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        if (!isAttachedToWindow() || ms <= 0L || com.termux.app.window.AtOnce.on() || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
             setAlpha(to);
             end.run();
             return;

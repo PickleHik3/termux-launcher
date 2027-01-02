@@ -77,7 +77,7 @@ public class AssistantSandboxTest extends AgentHarness {
         assertTrue(system, system.contains("Alpine") && system.contains("apk add") && system.contains("Home: /root"));
         assertFalse(system, system.contains("launcherctl") || system.contains("pkg"));
         assertFalse(body.getJSONArray("tools").toString().contains("\"ls\""));
-        assertEquals("x", text(new File(home, ".assistant/chats/" + chat + "/a.txt")));
+        assertEquals("x", text(new File(home, "chats/" + chat + "/a.txt")));
 
         assertTrue(engine.setInSandbox(chat, false));
         call("ls", "{}");
@@ -123,7 +123,7 @@ public class AssistantSandboxTest extends AgentHarness {
         on();
         write(new File(home, "secret.txt"), "the key");
         write(new File(root, "etc/motd"), "the motd");
-        File own = new File(home, ".assistant/chats/" + chat);
+        File own = new File(home, "chats/" + chat);
         assertTrue(own.isDirectory() || own.mkdirs());
         java.nio.file.Files.createSymbolicLink(new File(own, "k").toPath(), new File(home, "secret.txt").toPath());
         java.nio.file.Files.createSymbolicLink(new File(own, "m").toPath(), new File("/etc/motd").toPath());

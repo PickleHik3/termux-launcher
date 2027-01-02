@@ -18,11 +18,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.preference.Preference;
+import androidx.preference.PreferenceCategory;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.ai.TaiModelExport;
 import com.termux.ai.TaiRemoteSettings;
+import com.termux.app.assistant.AssistantChanges;
+import com.termux.app.assistant.LauncherStateWords;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.notice.AppNotice;
@@ -31,12 +34,15 @@ import com.termux.app.settings.backup.SettingsBackupFormat.InvalidBackupExceptio
 import com.termux.app.settings.backup.SettingsBackupIo;
 import com.termux.app.settings.backup.ModelExportService;
 import com.termux.app.settings.backup.SettingsRestart;
+import com.termux.app.state.LauncherStates;
+import com.termux.app.state.SavedStates;
 import com.termux.shared.logger.Logger;
 
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.DateFormat;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -63,6 +69,13 @@ public final class BackupRestorePreferencesFragment extends MaterialPreferenceFr
     private static final String KEY_IMPORT = "settings_backup_import";
     private static final String KEY_EXPORT_MODELS = "settings_backup_export_models";
     private static final String KEY_IMPORT_MODELS = "settings_backup_import_models";
+
+    private static final String KEY_STATES = "launcher_states";
+    /** A row asks and goes back: it opens no page. */
+    public static final String STATE_KEY_PREFIX = "launcher_state:";
+    private static final long SAYS_AFTER_MS = 400L;
+    /** What the page that is drawn anew is to say. */
+    @Nullable private static String sSays;
 
     private static final String MIME_ZIP = "application/zip";
     /** Some pickers report a zip by its generic or legacy type; the reader checks the contents. */
@@ -134,6 +147,94 @@ public final class BackupRestorePreferencesFragment extends MaterialPreferenceFr
         super.onResume();
         if (getActivity() != null) getActivity().setTitle(R.string.settings_destination_backup_restore);
         refreshModelsRow();
+        refreshStates();
+        if (sSays != null && getView() != null) getView().postDelayed(this::say, SAYS_AFTER_MS);
+    }
+
+    /** A notice is part of its page's window, and a theme draws the page anew twice: the one that stays says it. */
+    private void say() {
+        if (sSays == null || !isResumed()) return;
+        AppNotice.show(getActivity(), sSays, false);
+        sSays = null;
+    }
+
+    // ------------------------------------------------------------------ earlier states
+
+    /** A row for each state the launcher saved of itself ({@link AssistantChanges}), under the files; nothing while there is none. */
+    private void refreshStates() {
+        Context context = getContext();
+        if (context == null) return;
+        Context app = context.getApplicationContext();
+        AssistantChanges.work(() -> {
+            List<SavedStates.State> states = AssistantChanges.of(app).saved();
+            List<String> names = new ArrayList<>();
+            for (SavedStates.State each : states) names.add(LauncherStateWords.name(app, each));
+            onMain(() -> showStates(states, names));
+        });
+    }
+
+    private void showStates(@NonNull List<SavedStates.State> states, @NonNull List<String> names) {
+        PreferenceCategory rows = findPreference(KEY_STATES);
+        if (rows == null || !isAdded()) return;
+        rows.removeAll();
+        rows.setVisible(!states.isEmpty());
+        for (int i = 0; i < states.size(); i++) {
+            SavedStates.State state = states.get(i);
+            String name = names.get(i);
+            Preference row = new Preference(rows.getContext());
+            row.setKey(STATE_KEY_PREFIX + state.id);
+            row.setPersistent(false);
+            row.setTitle(name);
+            row.setSummary(LauncherStateWords.when(rows.getContext(), state));
+            row.setOnPreferenceClickListener(tapped -> {
+                confirmState(state, name);
+                return true;
+            });
+            rows.addPreference(row);
+        }
+        SettingsLayoutUtils.applyScreenLayout(this);
+    }
+
+    private void confirmState(@NonNull SavedStates.State state, @NonNull String name) {
+        Context context = getContext();
+        if (context == null || BUSY.get()) return;
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.launcher_state_confirm_title)
+            .setMessage(name + "\n\n" + getString(state.chat == 0L ? R.string.launcher_state_confirm_all : R.string.launcher_state_confirm_chat))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.launcher_state_confirm_action, (dialog, which) -> goBack(state, name))
+            .show();
+    }
+
+    private void goBack(@NonNull SavedStates.State state, @NonNull String name) {
+        Context context = getContext();
+        if (context == null || !BUSY.compareAndSet(false, true)) return;
+        Context app = context.getApplicationContext();
+        AssistantChanges.work(() -> {
+            String said;
+            boolean went = false;
+            try {
+                LauncherStates.Back back = AssistantChanges.of(app).backTo(state, LauncherStateWords.beforeBack(app, name));
+                went = !back.back.isEmpty();
+                said = AssistantChanges.cameTo(app, back);
+            } catch (RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Going back to a saved state failed", e);
+                said = app.getString(R.string.settings_backup_import_partial);
+            }
+            String shown = said;
+            boolean anew = went;
+            onMain(() -> {
+                BUSY.set(false);
+                // The theme and the colours are this page's as well.
+                if (anew && isAdded()) {
+                    sSays = shown;
+                    requireActivity().recreate();
+                } else {
+                    AppNotice.show(app, shown, false);
+                    refreshStates();
+                }
+            });
+        });
     }
 
     // ------------------------------------------------------------------ AI models

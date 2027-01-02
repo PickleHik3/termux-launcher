@@ -76,6 +76,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void undoCard(long messageId) {
         }
 
+        /** Put everything back on the newest card: all the chat changed of the launcher. */
+        default void undoChat(long messageId) {
+        }
+
         /** Where the user can give the launcher notification access, for the dots a card switched on. */
         default void allowDots() {
         }
@@ -1094,6 +1098,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
      * (Applied with Undo, Undone, Not applied) in the same 44 dp row; links draw as outline buttons.
      */
     private static final class CardHolder extends Holder {
+        /** More changes than these stand on a line each, and so many lines before the rest waits for a tap. */
+        private static final int LARGE_MOST = 3, LINES_MOST = 8;
         private final LinearLayout card;
         private final LinearLayout lines;
         private final ButtonRow buttons;
@@ -1102,9 +1108,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final LinearLayout result;
         private final TextView caption;
         private final MaterialButton undo;
+        /** What stayed as it was when the rest went back, and what could not go back. */
+        private final TextView left;
+        private final MaterialButton undoChat;
         private final LinearLayout links;
         private final Actions actions;
         private AssistantRows.Row row;
+        /** The answer whose card shows all of its lines, however many. */
+        private long whole;
 
         CardHolder(@NonNull Context context, @NonNull Actions actions) {
             super(new FrameLayout(context));
@@ -1146,6 +1157,18 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             result.addView(undo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             card.addView(result, rowParams(context));
+            left = AssistantUi.text(context);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = AssistantUi.dp(context, 8);
+            card.addView(left, lp);
+            undoChat = AssistantUi.pill(context);
+            undoChat.setText(R.string.assistant_card_undo_chat);
+            undoChat.setOnClickListener(x -> {
+                if (row != null) actions.undoChat(row.messageId);
+            });
+            LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            up.topMargin = AssistantUi.dp(context, 4);
+            card.addView(undoChat, up);
             links = new LinearLayout(context);
             links.setOrientation(LinearLayout.VERTICAL);
             card.addView(links, rowParams(context));
@@ -1159,6 +1182,18 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.topMargin = AssistantUi.dp(context, 12);
             return lp;
+        }
+
+        /** The card's names for the lines {@code ids}. */
+        @NonNull
+        private static String names(@NonNull Context context, @NonNull SettingsCard c, @NonNull List<String> ids) {
+            List<String> names = new ArrayList<>();
+            for (String id : ids) {
+                String title = id;
+                for (SettingsCard.Item item : c.items) if (item.id.equals(id)) title = item.title;
+                names.add(AssistantChanges.nameOf(context, id, title));
+            }
+            return String.join(", ", names);
         }
 
         @Override
@@ -1180,14 +1215,23 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 line.setText(R.string.assistant_card_no_match);
                 lines.addView(line);
             }
-            boolean first = true;
+            List<SettingsCard.Item> moved = new ArrayList<>();
+            int asked = 0;
             for (SettingsCard.Item item : c.items) {
                 if (!item.moved()) continue;
-                if (item.along) addAlong(context, p, item, first);
-                else addChange(context, p, item, first);
-                if (c.isMissing(item)) addMissing(context, p);
-                first = false;
+                moved.add(item);
+                if (!item.along) asked++;
             }
+            // Many changes are read as a list, a line each; the first of them where they are more than a screen holds.
+            boolean list = asked > LARGE_MOST;
+            int shown = moved.size() <= LINES_MOST + 1 || whole == r.messageId ? moved.size() : LINES_MOST;
+            for (int i = 0; i < shown; i++) {
+                SettingsCard.Item item = moved.get(i);
+                if (list || item.along || item.isPart()) addAlong(context, p, item, i == 0, !item.along && !list);
+                else addChange(context, p, item, i == 0);
+                if (c.isMissing(item)) addMissing(context, p);
+            }
+            if (shown < moved.size()) addMore(context, p, moved.size() - shown);
             boolean proposed = changes && state == SettingsCard.State.PROPOSED;
             AssistantUi.setVisible(buttons, proposed);
             if (proposed) {
@@ -1214,6 +1258,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 AssistantUi.setVisible(undo, showUndo);
                 undo.setEnabled(state == SettingsCard.State.APPLIED);
             }
+            String stays = (c.left.isEmpty() ? "" : context.getString(R.string.assistant_card_left, names(context, c, c.left)))
+                + (c.left.isEmpty() || c.failed.isEmpty() ? "" : "\n")
+                + (c.failed.isEmpty() ? "" : context.getString(R.string.launcher_state_not_back, names(context, c, c.failed)));
+            AssistantUi.setVisible(left, !stays.isEmpty());
+            AssistantUi.type(left, 13f, 18f, false, p.onSurfaceVariant);
+            left.setText(stays);
+            AssistantUi.setVisible(undoChat, r.putsAllBack);
+            if (r.putsAllBack) AssistantUi.outline(undoChat, p);
             for (SettingsCard.Link link : c.links) {
                 MaterialButton button = AssistantUi.pill(context);
                 AssistantUi.outline(button, p);
@@ -1244,7 +1296,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantUi.type(name, 13f, 18f, false, p.onSurfaceVariant);
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            name.setText(TrmxSettings.nameOf(context, item.id, item.title));
+            name.setText(AssistantChanges.nameOf(context, item.id, item.title));
             LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             np.setMarginStart(AssistantUi.dp(context, 10));
             path.addView(name, np);
@@ -1268,27 +1320,58 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             lines.addView(change, cp);
         }
 
-        /** One that moved with the change above it, on one line: its name, and at the end its old value, an arrow and the new one. */
+        /**
+         * One on one line: its name, and at the end its old value, an arrow and the new one. A part of the launcher, as the Dock,
+         * is its name alone; {@code alone}: it stands as the large ones do, with their sign.
+         */
         private void addAlong(@NonNull Context context, @NonNull AssistantUi.Palette p,
-                              @NonNull SettingsCard.Item item, boolean first) {
+                              @NonNull SettingsCard.Item item, boolean first, boolean alone) {
             LinearLayout line = new LinearLayout(context);
             line.setOrientation(LinearLayout.HORIZONTAL);
             line.setGravity(Gravity.CENTER_VERTICAL);
+            if (alone) {
+                ImageView glyph = new ImageView(context);
+                glyph.setImageResource(R.drawable.ic_assistant_sliders);
+                glyph.setColorFilter(p.primary);
+                LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(AssistantUi.dp(context, 20), AssistantUi.dp(context, 20));
+                gp.setMarginEnd(AssistantUi.dp(context, 10));
+                line.addView(glyph, gp);
+            }
             TextView name = AssistantUi.text(context);
-            AssistantUi.type(name, 14f, 20f, false, p.onSurfaceVariant);
-            name.setText(TrmxSettings.nameOf(context, item.id, item.title));
+            if (alone) AssistantUi.typeWeight(name, 16f, 22f, 600, p.onSurface);
+            else AssistantUi.type(name, 14f, 20f, false, item.isPart() ? p.onSurface : p.onSurfaceVariant);
+            name.setText(AssistantChanges.nameOf(context, item.id, item.title));
             LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            np.setMarginEnd(AssistantUi.dp(context, 12));
             line.addView(name, np);
-            TextView from = AssistantUi.text(context);
-            AssistantUi.type(from, 14f, 20f, false, p.onSurfaceVariant);
-            TextView to = AssistantUi.text(context);
-            AssistantUi.type(to, 14f, 20f, true, p.onSurface);
-            addValues(line, p, item, from, to, 6, 14);
+            if (!item.isPart()) {
+                np.setMarginEnd(AssistantUi.dp(context, 12));
+                TextView from = AssistantUi.text(context);
+                AssistantUi.type(from, 14f, 20f, false, p.onSurfaceVariant);
+                TextView to = AssistantUi.text(context);
+                AssistantUi.type(to, 14f, 20f, true, p.onSurface);
+                addValues(line, p, item, from, to, 6, 14);
+            }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (!first) lp.topMargin = AssistantUi.dp(context, 8);
+            if (!first) lp.topMargin = AssistantUi.dp(context, alone ? 12 : 8);
             lines.addView(line, lp);
+        }
+
+        /** The rest of a long list, at a tap. */
+        private void addMore(@NonNull Context context, @NonNull AssistantUi.Palette p, int count) {
+            TextView more = AssistantUi.text(context);
+            AssistantUi.type(more, 14f, 20f, false, p.primary);
+            more.setText(context.getString(R.string.assistant_card_more, count));
+            more.setGravity(Gravity.CENTER_VERTICAL);
+            more.setMinHeight(AssistantUi.dp(context, 48));
+            more.setBackgroundResource(AssistantUi.selectable(context));
+            more.setOnClickListener(x -> {
+                AssistantRows.Row all = row;
+                if (all == null) return;
+                whole = all.messageId;
+                bind(all, p);
+            });
+            lines.addView(more, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
         /** The dots that are on show nothing yet: a line that says so and opens Android's page for it. */

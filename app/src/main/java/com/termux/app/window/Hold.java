@@ -6,6 +6,7 @@ import android.os.SystemClock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
 /**
@@ -36,6 +37,7 @@ public final class Hold {
     private int mFrames;
     @Nullable private String mReason;
     @Nullable private Runnable mOnRelease;
+    @Nullable private BooleanSupplier mReady;
     @Nullable private Handler mTimer;
     private final Runnable mBackstopRun = this::releaseByBackstop;
     /** A hold that cycles too often for the ring: counted always, logged only on a backstop. */
@@ -145,13 +147,22 @@ public final class Hold {
         return true;
     }
 
+    /** Each frame held asks {@code ready}; the first yes is the signal, and that frame draws. */
+    public void endsWhen(@NonNull BooleanSupplier ready) {
+        mReady = ready;
+    }
+
     /**
-     * One frame is about to draw with the hold open: true while it still holds, false once a
-     * backstop ended it (the frame count or the time) or it had ended. Frames are counted only
-     * while held.
+     * One frame is about to draw with the hold open: true while it still holds, false once what it
+     * waits for is there ({@link #endsWhen}), a backstop ended it (the frame count or the time) or
+     * it had ended. Frames are counted only while held.
      */
     public boolean onFrame() {
         if (mReason != null) return false;
+        if (mReady != null && mReady.getAsBoolean()) {
+            signal();
+            return false;
+        }
         if ((mMaxFrames > 0 && mFrames >= mMaxFrames) || heldMs() >= mBackstopMs) {
             releaseByBackstop();
             return false;

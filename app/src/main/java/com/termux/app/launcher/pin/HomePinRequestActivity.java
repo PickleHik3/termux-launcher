@@ -60,6 +60,12 @@ public final class HomePinRequestActivity extends AppCompatActivity {
     private MaterialButton cancel;
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        com.termux.shared.activity.media.AppCompatActivityUtils.wearAppNightModeFromTheStart(this);
+        super.attachBaseContext(base);
+    }
+
+    @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         com.termux.app.theme.TermuxThemeManager.wearLauncherTheme(this);
         super.onCreate(savedInstanceState);

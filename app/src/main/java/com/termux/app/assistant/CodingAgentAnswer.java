@@ -48,7 +48,7 @@ final class CodingAgentAnswer {
         kit.store.setAgentNews(g.chatId, false);
         ToolContext[] made = new ToolContext[1];
         AssistantAgentTurn turn = new AssistantAgentTurn(kit.approvals, g.chatId, g.live.messageId(), g.live::stopped,
-            g.live::worked, g.live::stepSaid, () -> { }, () -> made[0]).answersFor(agent::mode).keepsOfAgentsIn(kit.earlier);
+            g.live::worked, g.live::stepSaid, () -> { }, () -> made[0]).answersFor(agent::mode).keepsOfAgentsIn(kit.earlier).changesIn(kit.changes);
         g.live.works(turn);
         ToolContext context = context(agent, turn, other);
         made[0] = context;

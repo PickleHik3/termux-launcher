@@ -58,15 +58,28 @@ public final class LayoutSettingsAdapter implements SettingAdapter {
     public static final String NOT_ANSWERED = "the launcher did not answer; try again";
 
     /** The device's main thread: the work runs in place when already there, else is posted. */
-    public static final Main DEVICE = new Main() {
+    public static final Main DEVICE = new Device(MAIN_TIMEOUT_SECONDS);
+
+    /** {@link #DEVICE} for one that would rather wait than hear no: the thread may be busy drawing the whole launcher anew. */
+    @NonNull
+    public static Main patient(long seconds) {
+        return new Device(seconds);
+    }
+
+    private static final class Device implements Main {
+        private final long mSeconds;
         @Nullable private Handler mHandler;
+
+        Device(long seconds) {
+            mSeconds = seconds;
+        }
 
         @Override
         public <T> T call(@NonNull Callable<T> work) throws Exception {
             if (Looper.myLooper() == Looper.getMainLooper()) return work.call();
             FutureTask<T> task = new FutureTask<>(work);
             handler().post(task);
-            return await(task, MAIN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            return await(task, mSeconds, TimeUnit.SECONDS);
         }
 
         @NonNull
@@ -74,7 +87,7 @@ public final class LayoutSettingsAdapter implements SettingAdapter {
             if (mHandler == null) mHandler = new Handler(Looper.getMainLooper());
             return mHandler;
         }
-    };
+    }
 
     /**
      * Waits for a posted task. On a timeout the task is cancelled, so a save the main thread has

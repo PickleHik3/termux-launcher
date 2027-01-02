@@ -51,6 +51,7 @@ public class AssistantStorageTest {
         engine = new AssistantEngine(store, (body, sink) -> null, () -> 4096, Runnable::run, Runnable::run, Runnable::run,
             clock::get, null, new AssistantCards(), () -> "remote/model");
         engine.setStorage(storage, planned::add);
+        store.setHome(home);
         chat = store.createChat(1);
     }
 
@@ -67,7 +68,7 @@ public class AssistantStorageTest {
     }
 
     private File made(long chat, String name, int bytes) throws Exception {
-        return file(home, ".assistant/chats/" + chat + "/" + name, bytes);
+        return file(store.folder(home, chat), name, bytes);
     }
 
     @Test
@@ -108,18 +109,18 @@ public class AssistantStorageTest {
         File project = file(home, "project/main.c", 20);
         File locked = made(chat, "go/pkg/mod/x.go", 30).getParentFile();
         assertTrue(locked.setWritable(false));
-        Files.createSymbolicLink(new File(home, ".assistant/chats/" + chat + "/project").toPath(), project.getParentFile().toPath());
+        Files.createSymbolicLink(new File(home, "chats/" + chat + "/project").toPath(), project.getParentFile().toPath());
 
         assertEquals(2, storage.files(Collections.singleton(chat), Long.MAX_VALUE).files);
         storage.delete(Kind.FILES, chat);
         assertTrue(project.exists());
-        assertEquals(0, new File(home, ".assistant/chats/" + chat).list().length);
+        assertEquals(0, new File(home, "chats/" + chat).list().length);
         // The chat itself is a link: that goes, and nothing behind it.
         long linked = store.createChat(3);
-        Files.createSymbolicLink(new File(home, ".assistant/chats/" + linked).toPath(), project.getParentFile().toPath());
+        Files.createSymbolicLink(new File(home, "chats/" + linked).toPath(), project.getParentFile().toPath());
         storage.deleteFiles(linked);
         assertTrue(project.exists());
-        assertFalse(Files.isSymbolicLink(new File(home, ".assistant/chats/" + linked).toPath()));
+        assertFalse(Files.isSymbolicLink(new File(home, "chats/" + linked).toPath()));
     }
 
     @Test
@@ -196,6 +197,64 @@ public class AssistantStorageTest {
         gone(now.getParentFile());
         gone(kept.getParentFile());
         assertTrue(notes.exists() && memory.exists());
+    }
+
+    /** ~/chats is the user's to have too: what stands there is neither worked in nor counted nor deleted. */
+    @Test
+    public void aFolderOfTheUsersIsNeverTakenForAChats() throws Exception {
+        File taken = file(home, "chats/" + (chat + 1) + "/mine.txt", 3), gone = file(home, "chats/500/mine.txt", 3);
+        long next = store.nextChatId();
+        assertEquals(chat + 1, next);
+        assertEquals(next, store.createChat(2));
+        assertEquals("the older place, which is the app's alone", new File(home, ".assistant/chats/" + next), store.folder(home, next));
+        long after = store.createChat(3);
+        assertEquals(new File(home, "chats/" + after), store.folder(home, after));
+        made(after, "a.txt", 1);
+        // Theirs, though the chat's number would fit by now: it was decided.
+        assertEquals(1, storage.read().bytes(Kind.FILES));
+        storage.deleteFiles(next);
+        engine.deleteAllChats(true);
+        gone(new File(home, "chats/" + after));
+        assertTrue(taken.exists() && gone.exists());
+    }
+
+    /** Another start of the launcher, and a chat from before the folders were there. */
+    @Test
+    public void aChatKeepsTheFolderItHas() throws Exception {
+        File now = store.folder(home, chat);
+        long waits = store.nextChatId();
+        store.close();
+        try (android.database.sqlite.SQLiteDatabase raw = android.database.sqlite.SQLiteDatabase.openDatabase(db.getPath(), null, 0)) {
+            raw.execSQL("INSERT INTO chats (id, title, created_ms, updated_ms) VALUES (90, '', 1, 1)");
+        }
+        AssistantChatStore again = new AssistantChatStore(db);
+        again.setHome(home);
+        file(home, "chats/" + waits + "/a.txt", 1);
+        assertEquals(now, again.folder(home, chat));
+        assertEquals("known before its first question", new File(home, "chats/" + waits), again.folder(home, waits));
+        again.close();
+        try (android.database.sqlite.SQLiteDatabase raw = android.database.sqlite.SQLiteDatabase.openDatabase(db.getPath(), null, 0)) {
+            raw.execSQL("DROP TABLE chat_folders");
+        }
+        AssistantChatStore before = new AssistantChatStore(db);
+        before.setHome(home);
+        before.createChat(4);
+        long made = before.createChat(5);
+        assertEquals(new File(home, ".assistant/chats/" + chat), before.folder(home, chat));
+        assertEquals(new File(home, "chats/" + made), before.folder(home, made));
+        before.close();
+    }
+
+    /** What a project on shared storage would bring, or a file of that name. */
+    @Test
+    public void chatsIsAFolderInTheHomeFolderOrItIsNotUsed() throws Exception {
+        file(home, "chats", 1);
+        long next = store.createChat(2);
+        assertEquals(new File(home, ".assistant/chats/" + next), store.folder(home, next));
+        assertTrue(new File(home, "chats").delete());
+        Files.createSymbolicLink(new File(home, "chats").toPath(), cache.toPath());
+        long after = store.createChat(3);
+        assertEquals(new File(home, ".assistant/chats/" + after), store.folder(home, after));
     }
 
     /** The chats list, a chat's row in Settings, all of them in Settings: whichever way, nothing of it is left. */

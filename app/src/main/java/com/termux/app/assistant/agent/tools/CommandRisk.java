@@ -326,6 +326,8 @@ final class CommandRisk {
             case "layout":
             case "wallpaper":
                 return verb.equals("get") ? Risk.READ : Risk.OVERWRITE;
+            case "state":
+                return verb.equals("restore") ? Risk.OVERWRITE : verb.equals("save") ? Risk.CHANGE : Risk.READ;
             case "clipboard":
                 return verb.equals("paste") ? Risk.ALWAYS : Risk.CHANGE;
             case "agent":
@@ -341,6 +343,8 @@ final class CommandRisk {
                 return verb.equals("list") ? Risk.READ : Risk.CHANGE;
             case "action":
                 return verb.equals("list") ? Risk.READ : Risk.CHANGE;
+            case "screenshot":
+                return max(Risk.CHANGE, here.writes(named.get(named.size() - 1)));
             case "volume":
                 return named.size() > 2 ? Risk.CHANGE : Risk.READ;
             case "apps":
@@ -390,7 +394,7 @@ final class CommandRisk {
 
     /** The commands of launcherctl whose second word is a verb; what follows the others may be a text. */
     private static final Set<String> WITH_VERBS = new HashSet<>(Arrays.asList("workspace", "window", "pane", "agent", "clipboard",
-        "keyboard", "wallpaper", "root", "action", "config", "settings", "look", "layout", "motion-log", "x11", "media"));
+        "keyboard", "wallpaper", "state", "root", "action", "config", "settings", "look", "layout", "motion-log", "x11", "media"));
 
     /**
      * Whether launcherctl only prints its help: asked for first, or right after a command or its verb.

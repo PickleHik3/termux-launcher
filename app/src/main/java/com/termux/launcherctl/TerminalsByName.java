@@ -85,6 +85,10 @@ public interface TerminalsByName {
     @NonNull
     String settingsAbout(@NonNull SettingsRegistry settings, @NonNull String query);
 
+    /** Which terminals {@code caller} may read: the one it runs in, its own and those shared with it. Asked on the main thread. */
+    @NonNull
+    java.util.function.Predicate<com.termux.terminal.TerminalSession> readableBy(@NonNull String caller);
+
     /** What a verb came to. */
     final class Answer {
         /** What a script's {@code launcherctl} exits with: a command's own code, 0, or one of launcherctl's. */

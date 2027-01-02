@@ -56,7 +56,8 @@ public final class SettingsBackupFormat {
 
     private SettingsBackupFormat() {}
 
-    public static final int FORMAT_VERSION = 1;
+    /** 2: with the Dock and the layouts, which a launcher that knows only 1 takes for no backup at all. */
+    public static final int FORMAT_VERSION = 2;
 
     /** A single file above this is left out of an export (and refused on import). */
     public static final long MAX_FILE_BYTES = 20L * 1024 * 1024;
@@ -89,7 +90,11 @@ public final class SettingsBackupFormat {
         /** Privileged access switches, {@code termux_privileged_policy}. */
         PRIVILEGED("privileged"),
         /** The page list, {@code wall_pages}: the page ids the {@code @id} look keys name. */
-        WALL_PAGES("wall_pages");
+        WALL_PAGES("wall_pages"),
+        /** What each kind of page has where, and the keyboard's sizes, {@code layouts}. */
+        LAYOUTS("layouts"),
+        /** The Dock's rows, pages and buttons, {@code dock_layouts}. */
+        DOCK("dock_layouts");
 
         @NonNull public final String id;
 
@@ -109,6 +114,7 @@ public final class SettingsBackupFormat {
                 case FONTS: return FONTS_KEYS.contains(key);
                 case PRIVILEGED: return PRIVILEGED_KEYS.contains(key);
                 case WALL_PAGES: return com.termux.app.wall.WallPagesStore.KEY_STATE.equals(key);
+                case LAYOUTS: case DOCK: return true;
                 default: return false;
             }
         }
@@ -274,6 +280,39 @@ public final class SettingsBackupFormat {
         return new JSONObject().put(FIELD_STORE, store.id).put(FIELD_VALUES, values);
     }
 
+    /** Writes {@code value} as the type it is; null takes {@code key} out. */
+    @SuppressWarnings("unchecked")
+    public static void put(@NonNull android.content.SharedPreferences.Editor editor, @NonNull String key, @Nullable Object value) {
+        if (value == null) editor.remove(key);
+        else if (value instanceof Boolean) editor.putBoolean(key, (Boolean) value);
+        else if (value instanceof Integer) editor.putInt(key, (Integer) value);
+        else if (value instanceof Long) editor.putLong(key, (Long) value);
+        else if (value instanceof Float) editor.putFloat(key, (Float) value);
+        else if (value instanceof String) editor.putString(key, (String) value);
+        else if (value instanceof Set) editor.putStringSet(key, (Set<String>) value);
+    }
+
+    /** One value as {@link #encodeStore} writes it, for a store that keeps its values one by one; null for a type it has none for. */
+    @Nullable
+    public static String encoded(@Nullable Object value) {
+        try {
+            JSONObject typed = encodeValue(value);
+            return typed == null ? null : typed.toString();
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** What {@link #encoded} was given; null where it cannot be read. */
+    @Nullable
+    public static Object decoded(@NonNull String value) {
+        try {
+            return decodeValue(new JSONObject(value));
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
     @Nullable
     private static JSONObject encodeValue(@Nullable Object value) throws JSONException {
         if (value instanceof Boolean) return typed(TYPE_BOOLEAN, value);
@@ -318,6 +357,8 @@ public final class SettingsBackupFormat {
             String key = keys.next();
             if (!store.includes(key)) continue;
             Object value = decodeValue(values.optJSONObject(key));
+            // These two hold nothing but text, and would fall over anything else.
+            if ((store == Store.LAYOUTS || store == Store.DOCK) && !(value instanceof String)) continue;
             if (value != null) out.put(key, value);
         }
         return out;
@@ -667,7 +708,7 @@ public final class SettingsBackupFormat {
             .put(FIELD_SKIPPED, skipped);
     }
 
-    /** The manifest, refused unless it names {@link #FORMAT_VERSION}. */
+    /** The manifest, refused when it names a format after {@link #FORMAT_VERSION}. */
     @NonNull
     public static Manifest decodeManifest(@NonNull String text) throws InvalidBackupException {
         JSONObject root;
@@ -678,7 +719,7 @@ public final class SettingsBackupFormat {
         }
         int format = root.optInt(FIELD_FORMAT, -1);
         if (format <= 0) throw new InvalidBackupException(InvalidBackupException.Reason.NOT_A_BACKUP);
-        if (format != FORMAT_VERSION) throw new InvalidBackupException(InvalidBackupException.Reason.NEWER_FORMAT);
+        if (format > FORMAT_VERSION) throw new InvalidBackupException(InvalidBackupException.Reason.NEWER_FORMAT);
         float density;
         try {
             density = Float.parseFloat(root.optString(FIELD_DENSITY, "0"));

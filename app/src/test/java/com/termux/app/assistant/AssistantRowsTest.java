@@ -698,7 +698,7 @@ public class AssistantRowsTest {
 
     private static AssistantJob choice(AssistantJob job, int at, AssistantJob.State state, String chosen) {
         job = job.with("Which one?\nVim\nNano\tSmall", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.CHOICE, at, false);
-        return state == AssistantJob.State.ASKING ? job.lastAsks(true, null) : job.lastBecame(state, null, chosen);
+        return state == AssistantJob.State.ASKING ? job.lastAsks(AssistantJob.Yes.ONCE, null) : job.lastBecame(state, null, chosen);
     }
 
     /** ADR 0092 §6: what was asked stands in the answer's words, and what was tapped as the user's. */

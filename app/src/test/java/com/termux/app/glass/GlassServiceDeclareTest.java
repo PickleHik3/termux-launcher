@@ -87,6 +87,18 @@ public class GlassServiceDeclareTest {
     }
 
     @Test
+    public void anElementItsOwnerDeclaresWithAnotherViewChangesHands() {
+        View before = view();
+        View after = view();
+        glass.declare("o", Collections.singletonList(entry("a", before, null)), false);
+        glass.declare("o", Collections.singletonList(entry("a", after, null)), false);
+        assertSame(after, glass.entry("a").view);
+        assertEquals("the view before lets its picture go", Arrays.asList("detach"), log);
+        glass.undeclare("o");
+        assertNull(glass.entry("a"));
+    }
+
+    @Test
     public void aTwinIsRefusedAndItsUndeclareLeavesTheOtherViewsEntry() {
         View first = view();
         glass.declare("o", Collections.singletonList(entry("a", first, null)), false);

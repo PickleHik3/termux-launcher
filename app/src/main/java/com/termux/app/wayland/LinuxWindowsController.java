@@ -329,6 +329,16 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
 
         @Override
         public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture texture, int w, int h) {
+            View sized = view;
+            if (com.termux.app.window.AtOnce.on() && sized != null) {
+                // A look at another place: the app hears of the size it has once that is over, which is mostly the one it had.
+                sized.post(() -> configure(sized.getWidth(), sized.getHeight()));
+            } else {
+                configure(w, h);
+            }
+        }
+
+        private void configure(int w, int h) {
             try {
                 sendConfigure(this, w, h);
             } catch (RemoteException ignored) {

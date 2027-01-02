@@ -682,7 +682,7 @@ public class TerminalSession extends TerminalOutput {
 
     @Override
     public void onCommandFinished(int exitCode) {
-        mClient.onCommandFinished(this, exitCode);
+        if (mClient != null) mClient.onCommandFinished(this, exitCode);
     }
 
     @Override
