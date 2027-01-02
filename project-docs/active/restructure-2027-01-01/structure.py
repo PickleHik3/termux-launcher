@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Counts how the app is put together, and holds the counts of plan.md's rule 7. From #564, whose figures it makes.
+"""Counts how the app is put together, and holds the counts of plan.md's rule 7. From #564, whose figures it makes,
+but for `files` and `lines`: app/src/debug is read too.
 
     structure.py           every figure of the ticket's baseline
     structure.py --check   fails on an item that structure.txt does not list, and on a line there whose item went
@@ -74,19 +75,23 @@ def host_methods(cls, t):
 
 
 def app_files(files):
-    """{path under com/termux: text} of the app's own modules, without the vendors'."""
-    return {boundaries.SOURCE.match(p)[2].removeprefix('com/termux/') + '.java': t for p, t in files.items()
-            if not boundaries.mod(p).startswith('vendor:') and p.endswith('.java')}
+    """{path: text} of the app's own modules, without the vendors'."""
+    return {p: t for p, t in files.items() if not boundaries.mod(p).startswith('vendor:') and p.endswith('.java')}
+
+
+def inside(p):
+    """The path under com/termux, which is the same in every module."""
+    return boundaries.SOURCE.match(p)[2].removeprefix('com/termux/')
 
 
 def count(src):
     """(the lines of structure.txt, the other figures of the baseline)"""
     code = {k: NOISE.sub(lambda m: '\n' * m.group().count('\n') if m.group()[0] == '/' else '""', v) for k, v in src.items()}
-    activity = code['app/TermuxActivity.java']; f, m = fields(activity), methods(activity); hand = sorted({x for x in m if HAND.match(x)})
+    ta = next(p for p in src if inside(p) == 'app/TermuxActivity'); activity = code[ta]; f, m = fields(activity), methods(activity); hand = sorted({x for x in m if HAND.match(x)})
     calls = collections.Counter(re.findall(r'(?<![\w.])(\w+)\(', activity))
     held = [f'update {h}' for h in hand] + [f'call {h}' for h in hand for _ in range(calls[h] - 1)]
     asks, uses, total, hosts = set(), collections.defaultdict(set), 0, 0
-    area = lambda p: '/'.join(os.path.dirname(p).split('/')[:2])
+    area = lambda p: '/'.join(os.path.dirname(inside(p)).split('/')[:2])
     for k, t in code.items():
         cls = os.path.basename(k)[:-5]; hosts += len(HOST.findall(t))
         held += [f'state {cls} {s}' for s in states(t)]
@@ -96,7 +101,7 @@ def count(src):
         uses[area(k)] |= {'/'.join(i.split('.')[:2]) for i in USE.findall(t)} - {area(k)}
     held += [f'question {n} {q}' for n, q in asks] + [f'pair {a} {b}' for a in uses for b in uses[a] if a < b and a in uses.get(b, ())]
     return held, {
-        'TermuxActivity lines': src['app/TermuxActivity.java'].count('\n'), 'TermuxActivity fields': len(f),
+        'TermuxActivity lines': src[ta].count('\n'), 'TermuxActivity fields': len(f),
         'TermuxActivity fields that change': sum(' final ' not in ' ' + l for l in f.values()), 'TermuxActivity methods': len(m),
         'Host, Callback and Listener interfaces': hosts, 'methods in them': total,
         'questions with the same name in 3 or more of them': sum(n >= 3 for n in collections.Counter(q for _, q in asks).values()),
