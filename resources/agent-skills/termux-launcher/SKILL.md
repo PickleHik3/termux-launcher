@@ -1,6 +1,6 @@
 ---
 name: termux-launcher
-description: Use inside Termux Launcher (TERM_PROGRAM=termux-launcher) to run commands in terminals of their own, give work to another coding agent, show the user something beside the shell (a pane, an image, a web page), notify them, open an app or a place of the launcher, change its settings when asked, or answer how the launcher works and how to set it up.
+description: Use inside Termux Launcher (TERM_PROGRAM=termux-launcher) to run commands in terminals of their own, give work to another coding agent, show the user something beside the shell (a pane, an image, a web page), notify them, open an app or a place of the launcher, change its settings, look, Dock or layout, or answer how the launcher works and how to set it up.
 ---
 
 # Termux Launcher
@@ -44,6 +44,7 @@ leave arguments off to see what a command wants: `launcherctl pane open` alone o
 | Go to, name or fill a Workspace | `launcherctl workspace list` | `launcherctl.md`, *Workspaces* |
 | See how the launcher looks | `launcherctl screenshot home home.png` | `launcherctl.md`, *A picture of the launcher* |
 | Change a setting, the look or a layout | `launcherctl settings find WORDS`, then `launcherctl settings set ID VALUE` | `launcherctl.md`, *Settings, the look and layouts* |
+| Change how the launcher looks or is laid out as a whole: every part, and the words of a Dock line | read `docs/Change_The_Launcher.md` | the same |
 | Save the launcher as it is, and go back to it | `launcherctl state save NAME`, then `launcherctl state restore NAME` | the same |
 | Answer how the launcher works | read the page that `help.md` names | `help.md` |
 
@@ -58,7 +59,8 @@ leave arguments off to see what a command wants: `launcherctl pane open` alone o
 - **Leave the user where they are.** `run`, `start` and `--no-focus` do; `show`, `launch` and an action take them somewhere,
   so use those when they asked to go or to see.
 - **Clean up.** One or two panes, not a wall, and close them when done.
-- **Settings, the look, layouts and the wallpaper are the user's.** Change them when asked, and say what you changed.
+- **Settings, the look, layouts and the wallpaper are the user's**, and a change shows at once. From a pane nothing is saved for you:
+  `launcherctl state save NAME` keeps what was there.
 - **A question that a command puts to the user is theirs to answer.** Don't send a yes for them.
 - **No secrets in a pane.** It is on the screen.
 - **You can see the launcher, and nothing else on the screen.** `launcherctl screenshot [PLACE] FILE.png` makes a picture of

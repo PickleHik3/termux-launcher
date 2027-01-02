@@ -315,9 +315,9 @@ launcherctl wallpaper get                 # ids, live wallpaper, whether the lau
 Output is JSON in the shapes the `termux-*` equivalents print (`volume` wraps its array under
 `streams`). None needs a pane or a visible launcher. `vibrate` obeys the user's haptics setting
 unless `--force`. `wallpaper set` goes through the launcher's own wallpaper path (stored id, glass
-picture), takes seconds for a large image, and is limited to 6 a minute; only change the wallpaper
-when the user asks. If the launcher is not running the wallpaper is still set and the launcher
-catches up on next open (`launcher_refresh: on_next_open`).
+picture), takes seconds for a large image, and is limited to 6 a minute. If the launcher is not
+running the wallpaper is still set and the launcher catches up on next open
+(`launcher_refresh: on_next_open`).
 
 The `termux-*` commands that Termux:API scripts call (`termux-clipboard-get`/`-set`,
 `termux-notification`, `-remove`, `-list`, `termux-toast`, `termux-vibrate`, `termux-torch`,
@@ -356,7 +356,7 @@ down and no chat in its Dock. It prints the file and its size in pixels, and whe
 
 ## Settings, the look and layouts
 
-Change these only when the user asks; they change the user's launcher at once.
+These change the user's launcher at once. `docs/Change_The_Launcher.md` lists every part, the words of a Dock line and the fields of a layout.
 
 ```sh
 launcherctl settings find WORDS...        # the settings these words are about: id, name, value, what it takes

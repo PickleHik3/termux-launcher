@@ -56,7 +56,7 @@ public final class AssistantLauncherTool implements AgentTool {
         return "The launcher's own settings (look, text size, dock, gestures, keyboard and the rest). "
             + SEARCH + " finds settings by words and says what each holds and allows; " + GET + " reads one by id; "
             + SET + " changes up to " + CHANGES_MOST + " at once, each an id and a value it allows, or up or down for one step. "
-            + "Search before you set: never guess an id. Change only what the user asked for.";
+            + "An id that does not exist is refused, with nothing changed for it.";
     }
 
     @NonNull @Override public JSONObject parameters() throws JSONException {
@@ -140,14 +140,9 @@ public final class AssistantLauncherTool implements AgentTool {
     /** The settings {@code query} is about, one a line with its id, what it holds and what it allows; "" for none. */
     @NonNull
     static String found(@NonNull SettingsRegistry settings, @NonNull String query) {
-        AssistantSettingsTurn.Shortlist found = AssistantSettingsTurn.lookup(settings, query);
         StringBuilder out = new StringBuilder();
-        for (AssistantSettingsTurn.Candidate each : found.offered) {
+        for (AssistantSettingsTurn.Candidate each : AssistantSettingsTurn.lookupAll(settings, query)) {
             out.append(line(each.declaration, each.current)).append('\n');
-        }
-        for (SettingDeclaration each : found.linked) {
-            out.append(each.title).append(" | only the user can change this one, in Settings: tell them to search Settings for \"")
-                .append(each.title).append("\"\n");
         }
         return out.toString();
     }
@@ -265,10 +260,11 @@ public final class AssistantLauncherTool implements AgentTool {
         // What the user sees: a switch another one holds off is off, and turning it on is a change.
         String old = settings.shown(asked.id);
         if (d == null || old == null) return new Planned(null, "There is no such setting: find it with " + SEARCH + ".");
-        if (!d.mayOffer) {
+        if (AssistantSettingsTurn.isItsOwn(d)) {
             return new Planned(null, "Only the user can change this one, in Settings: tell them to search Settings for \"" + d.title + "\".");
         }
-        String value = asked.value.toLowerCase(Locale.ROOT);
+        // A text is the user's or a Dock line, where capitals count.
+        String value = d.kind == SettingDeclaration.Kind.TEXT ? asked.value : asked.value.toLowerCase(Locale.ROOT);
         String next;
         if (!d.choices.contains(value) && (value.equals("up") || value.equals("down"))) {
             SettingsRegistry.Change step = settings.previewStep(d.id, value.equals("up")
@@ -297,6 +293,6 @@ public final class AssistantLauncherTool implements AgentTool {
     private static String line(@NonNull SettingDeclaration d, @NonNull String value) {
         return d.id + " | " + d.title + (d.summary.isEmpty() ? "" : " - " + d.summary) + " | "
             + AssistantSettingsTurn.allowed(d) + " | now: " + value
-            + (d.mayOffer ? "" : " | only the user can change this one, in Settings");
+            + (!AssistantSettingsTurn.isItsOwn(d) ? "" : " | only the user can change this one, in Settings");
     }
 }

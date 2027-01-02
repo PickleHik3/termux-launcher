@@ -174,13 +174,17 @@ final class AssistantAgent {
         };
     }
 
+    /** The guide's page on what an agent can change, {@code docs/en}. */
+    static final String CHANGES = "Change_The_Launcher.md";
+
     /** What the prompt says of the launcher itself; as pi tells where its own documentation lies. */
     @NonNull
     static String docs(@NonNull File guide, boolean sandbox) {
         return "<launcher>\n"
-            + "The launcher's user guide, one file a topic (read it when the user asks about the launcher itself or how to do "
-            + "something in it, and before you drive it): " + guide.getPath() + "\n"
-            + "- Its settings: the launcher tool. Search first, then set.\n"
+            + "The launcher's user guide, one file a topic: " + guide.getPath() + "\n"
+            + "- " + CHANGES + " there: every part of the launcher that can be changed, how each is read, written, looked at, drawn ahead of "
+            + "time and put back.\n"
+            + "- Its settings: the launcher tool.\n"
             + (sandbox ? "" : "- Apps, more terminals of your own by name (a server, a build beside other work), notifications, the clipboard "
             + "and the rest: the launcherctl command in bash (launcherctl --help).\n")
             + "- When you tell the user how to do something, name keys, buttons and menus as the guide does.\n"

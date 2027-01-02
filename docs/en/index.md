@@ -35,6 +35,7 @@ The first updates the Termux package environment. The second asks Android for sh
 - [Home screen and apps](Home_Screen_And_Apps.md): Home pages, icons and folders, the drawer, the Terminal entry.
 - [The Dock](Dock.md): its four layouts, buttons, status items, A–Z, pinned apps and quick reply, and arranging it.
 - [Edit mode](Edit_Mode.md): change how everything looks and where it sits, on the live desktop.
+- [Change the launcher by command](Change_The_Launcher.md): the same from a script or an agent, with the words of a Dock line.
 - [Widgets](Widgets.md): the built-in widgets, placing and sizing.
 - [Notifications](Notifications.md): dots, history for the shell.
 - [Layout and full screen](Layout_And_Full_Screen.md): the Dock's form, corners and margin, landscape, full-screen panes.
