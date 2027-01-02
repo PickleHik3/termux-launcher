@@ -16,6 +16,11 @@ import android.widget.RelativeLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.WindowStateMark;
 import com.termux.app.place.KeyboardScene;
@@ -503,11 +508,11 @@ public class ControlBarRideViewTest {
      */
     @Config(sdk = Build.VERSION_CODES.Q)
     @Test public void theTabsRowStandsOnTheBarsDrawnTopBetweenHomeAndAWorkspace() {
-        com.termux.app.controlbar.dock.DockRow row = DockButtonRowsTest.keyRow(
-            com.termux.app.controlbar.dock.DockRow.Show.ALWAYS);
+        DockRow row = DockButtonRowsTest.keyRow(
+            DockRow.Show.ALWAYS);
         bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayouts.linked(
-            com.termux.app.controlbar.dock.DockLayout.of(Arrays.asList(row, row, row)),
-            com.termux.app.controlbar.dock.DockLayout.of(Collections.singletonList(row))));
+            DockLayout.of(Arrays.asList(row, row, row)),
+            DockLayout.of(Collections.singletonList(row))));
         host.addView(bar.foldRowView(), layout.foldRowParams());
         foldTabs = Arrays.asList(
             new ControlBarFront.FoldTab(1, 1, PaneKind.SHELL, "~",
@@ -1011,9 +1016,9 @@ public class ControlBarRideViewTest {
         });
         // One with a clock in it: with buttons alone the field stands free, over no card (FreeField).
         bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false).with(
-            com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT, com.termux.app.controlbar.dock.DockLayout.of(java.util.Collections.singletonList(
-                com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, true, java.util.Collections.singletonList(
-                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CLOCK, 0, com.termux.app.controlbar.dock.DockLayout.UNITS)))))));
+            DockLayoutKind.ASSISTANT, DockLayout.of(java.util.Collections.singletonList(
+                DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, java.util.Collections.singletonList(
+                    DockItem.block(DockBlock.CLOCK, 0, DockLayout.UNITS)))))));
         View field = new View(host.getContext());
         DockFieldHolder holder = new DockFieldHolder(host.getContext(), bar.barView(), bar::fieldSized);
         assertTrue(holder.standIn(host));

@@ -6,7 +6,10 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.DockItemForm.Form;
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.MediaLook;
 
 import org.junit.Test;
 
@@ -123,22 +126,22 @@ public class DockItemFormTest {
     }
 
     @Test public void nowPlayingWithItsScrollingTitleStandsInAReadingsHeight() {
-        com.termux.app.controlbar.dock.MediaLook title = com.termux.app.controlbar.dock.MediaLook.ADDED;
+        MediaLook title = MediaLook.ADDED;
         for (float width : new float[] {40f, 110f, 330f}) {
             assertEquals(Form.MEDIA_TITLE, DockItemForm.of(DockBlock.MEDIA, width, 1, title));
         }
         assertEquals("two lines tall it is as it was", Form.MEDIA_CARD, DockItemForm.of(DockBlock.MEDIA, 190f, 2, title));
-        com.termux.app.controlbar.dock.DockItem item =
-            com.termux.app.controlbar.dock.DockItem.added(DockBlock.MEDIA, 0, 840);
+        DockItem item =
+            DockItem.added(DockBlock.MEDIA, 0, 840);
         assertEquals("what is placed from now on scrolls", title, item.media());
-        com.termux.app.controlbar.dock.DockItem clock = com.termux.app.controlbar.dock.DockItem.block(DockBlock.CLOCK, 840, 420);
+        DockItem clock = DockItem.block(DockBlock.CLOCK, 840, 420);
         assertEquals("no taller than the readings beside it", topDp(clock), topDp(clock, item), 0f);
-        assertTrue(topDp(clock, item.withMedia(com.termux.app.controlbar.dock.MediaLook.BUTTONS)) > topDp(clock));
+        assertTrue(topDp(clock, item.withMedia(MediaLook.BUTTONS)) > topDp(clock));
     }
 
-    private static float topDp(com.termux.app.controlbar.dock.DockItem... items) {
-        return StatusPlacement.topBarDp(java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
-            com.termux.app.controlbar.dock.DockRow.Show.TOP, false, java.util.Arrays.asList(items))));
+    private static float topDp(DockItem... items) {
+        return StatusPlacement.topBarDp(java.util.Collections.singletonList(DockRow.of(
+            DockRow.Show.TOP, false, java.util.Arrays.asList(items))));
     }
 
     /** The Assistant's sign alone on a button's cell; its line, and at two lines and more the larger ones, by how wide it is. */

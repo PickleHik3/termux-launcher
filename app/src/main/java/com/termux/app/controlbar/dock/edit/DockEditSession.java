@@ -3,6 +3,7 @@ package com.termux.app.controlbar.dock.edit;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
@@ -349,7 +350,7 @@ public final class DockEditSession {
         DockLayout terminal = pick(into, known, live, DockLayoutKind.TERMINAL);
         DockLayout linuxApps = java.util.Objects.equals(known.ownLinuxApps(), live.ownLinuxApps())
             ? into.ownLinuxApps() : live.ownLinuxApps();
-        java.util.Map<String, com.termux.app.controlbar.dock.DockButton> buttons =
+        java.util.Map<String, DockButton> buttons =
             known.buttons().equals(live.buttons()) ? into.buttons() : live.buttons();
         DockLayouts out = new DockLayouts(home, terminal, linuxApps, pick(into, known, live, DockLayoutKind.ASSISTANT), buttons);
         return out.equals(into) ? into : out;

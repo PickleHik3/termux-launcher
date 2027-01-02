@@ -300,20 +300,20 @@ public class DockButtonRowsTest {
     /** Developer 12-10: on a short rail the place chip stays whole and the window marks give way. */
     @Test
     public void aShortRailKeepsTheChipWholeAndEachButtonsGlyphWhileTheMarksGive() {
-        com.termux.app.controlbar.dock.DockLayout terminal = com.termux.app.controlbar.dock.DockLayoutDefaults
-            .sets(true, StatusPlacement.TOP, false, false).of(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL);
+        DockLayout terminal = com.termux.app.controlbar.dock.DockLayoutDefaults
+            .sets(true, StatusPlacement.TOP, false, false).of(DockLayoutKind.TERMINAL);
         DockButtonRows rows = DockButtonRows.of(terminal, ControlBarPlacement.Place.WORKSPACE);
-        com.termux.app.controlbar.dock.DockRow row = null;
-        for (com.termux.app.controlbar.dock.DockRow each : terminal.rows()) if (!each.isTop()) row = each;
+        DockRow row = null;
+        for (DockRow each : terminal.rows()) if (!each.isTop()) row = each;
         org.junit.Assert.assertNotNull(row);
         // A 200 px column, no gaps, a glyph's room 28 px: the chip's two shipped keys keep 56, the
         // four buttons 28 each, the marks share the 32 left.
         com.termux.app.controlbar.dock.DockGrid grid = rows.railGrid(row, 0, 0f, 200f, 0f, rail(200f));
-        for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+        for (DockItem item : row.itemsOf(0)) {
             float length = grid.span(item).length();
-            if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
+            if (item.isBlock() && item.block() == DockBlock.PLACE) {
                 assertEquals(56f, length, 0.01f);
-            } else if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS) {
+            } else if (item.isBlock() && item.block() == DockBlock.MARKS) {
                 assertEquals(32f, length, 0.01f);
             } else if (!item.isBlock()) {
                 assertEquals(28f, length, 0.01f);
@@ -375,7 +375,7 @@ public class DockButtonRowsTest {
         int width = DockLayout.UNITS / 12;
         List<DockItem> items = new ArrayList<>();
         for (int i = 0; i < 6; i++) items.add(DockItem.button(DockButton.of(DockAct.key("esc")), i * width, width));
-        items.add(DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 6 * width, 6 * width));
+        items.add(DockItem.block(DockBlock.PINNED_APPS, 6 * width, 6 * width));
         DockButtonRows rows = DockButtonRows.of(DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, true, items))));
         DockRow row = rows.gridRows(true).get(0);
@@ -394,7 +394,7 @@ public class DockButtonRowsTest {
         int width = DockLayout.UNITS / 12;
         List<DockItem> items = new ArrayList<>();
         for (int i = 0; i < 5; i++) items.add(DockItem.button(DockButton.of(DockAct.key("esc")), i * width, width));
-        items.add(DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 5 * width, 7 * width));
+        items.add(DockItem.block(DockBlock.AZ, 5 * width, 7 * width));
         DockButtonRows rows = DockButtonRows.of(DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, true, items))));
         DockRow row = rows.gridRows(true).get(0);

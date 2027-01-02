@@ -20,6 +20,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -27,6 +28,7 @@ import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.MediaLook;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
@@ -153,7 +155,7 @@ public class ControlBarGridPlacementTest {
         int topRow = 0;
         while (topRow < rows.size() && rows.get(topRow).isTop()) topRow++;
         rows.add(topRow, DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(
-            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.UNITS))));
+            DockItem.block(DockBlock.AZ, 0, DockLayout.UNITS))));
         show(rows);
         assertTrue(bar.azRowAsked());
         float band = ControlBarPlacement.AZ_ROW_DP * density;
@@ -182,7 +184,7 @@ public class ControlBarGridPlacementTest {
         List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         List<DockItem> items = new ArrayList<>();
         items.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0, C));
-        items.add(DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 3 * C, 6 * C));
+        items.add(DockItem.block(DockBlock.AZ, 3 * C, 6 * C));
         rows.add(1, DockRow.of(DockRow.Show.ALWAYS, true, items));
         show(rows);
         assertTrue(bar.azRowAsked());
@@ -231,7 +233,7 @@ public class ControlBarGridPlacementTest {
         List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         rows.add(1, keys("esc"));
         rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Collections.singletonList(
-            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.UNITS))));
+            DockItem.block(DockBlock.AZ, 0, DockLayout.UNITS))));
         show(rows);
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(bar.azFollowsGrid());
@@ -280,7 +282,7 @@ public class ControlBarGridPlacementTest {
         // A strip shown with the keyboard down only: the thickness predicted for typing has no letters.
         List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Collections.singletonList(
-            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.UNITS))));
+            DockItem.block(DockBlock.AZ, 0, DockLayout.UNITS))));
         show(rows);
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(bar.azRowAsked(false));
@@ -341,8 +343,8 @@ public class ControlBarGridPlacementTest {
         java.util.Collection<?> told = org.robolectric.util.ReflectionHelpers.getStaticField(
             com.termux.app.statusbar.TopPaneFeed.class, "OBSERVERS");
         int before = told.size();
-        DockItem player = DockItem.block(com.termux.app.controlbar.dock.DockBlock.MEDIA, 0, 5 * C)
-            .withMedia(com.termux.app.controlbar.dock.MediaLook.ADDED.withHides(true));
+        DockItem player = DockItem.block(DockBlock.MEDIA, 0, 5 * C)
+            .withMedia(MediaLook.ADDED.withHides(true));
         DockLayout home = DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(player))));
         DockLayouts layouts = new DockLayouts(home, home, home, Collections.<String, DockButton>emptyMap());

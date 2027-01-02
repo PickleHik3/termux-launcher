@@ -15,7 +15,10 @@ import androidx.annotation.VisibleForTesting;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Drag;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
@@ -700,7 +703,7 @@ final class DockEditorOverlay extends View {
     }
 
     /** The layout last worked out: a row's own settings (when it shows) change it and not the geometry. */
-    @Nullable private com.termux.app.controlbar.dock.DockLayout mLayoutShown;
+    @Nullable private DockLayout mLayoutShown;
 
     /** Works out everything drawn from the controller's geometry and selection; invalidates when it changed. */
     void update() {
@@ -734,7 +737,7 @@ final class DockEditorOverlay extends View {
         List<Float> dots = new ArrayList<>();
         float ring = WidgetEditChrome.RING_OFFSET_DP * mDensity;
         if (selection.group != null) {
-            com.termux.app.controlbar.dock.DockGroup group = mController.groupAt(selection.group);
+            DockGroup group = mController.groupAt(selection.group);
             DockEditorStage.Box plate = group == null ? null : DockEditorGestures.cellsBox(geometry, selection.group.row,
                 group.line(), group.first(), group.lines(), group.width());
             if (plate != null) {
@@ -746,7 +749,7 @@ final class DockEditorOverlay extends View {
         mTypingMarks.clear();
         mStandIns.clear();
         mTopLine.rewind();
-        List<com.termux.app.controlbar.dock.DockRow> layoutRows = mController.layout().rows();
+        List<DockRow> layoutRows = mController.layout().rows();
         for (Row row : geometry.rows) {
             if (mBoard && row.index >= 0 && row.index < layoutRows.size() && layoutRows.get(row.index).isTop()) {
                 mTopLabel = getContext().getString(R.string.dock_board_top);
@@ -779,7 +782,7 @@ final class DockEditorOverlay extends View {
             }
             mRowHandles.add(handle);
             if (mBoard && row.index >= 0 && row.index < layoutRows.size()
-                && layoutRows.get(row.index).show() == com.termux.app.controlbar.dock.DockRow.Show.TYPING) {
+                && layoutRows.get(row.index).show() == DockRow.Show.TYPING) {
                 mTypingMarks.add(new android.graphics.PointF(geometry.dock.left, row.bounds.centerY()));
             }
             addEmptyMarks(row, dots);
@@ -896,7 +899,7 @@ final class DockEditorOverlay extends View {
         DockItem item = mController.itemAt(single);
         if (single != null && item != null) {
             // A step is the narrowest button's width: a unit alone is under a pixel.
-            int step = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
+            int step = DockLayout.LEAST_WIDTH;
             if (action == R.id.dock_editor_action_wider) {
                 return mController.resize(single, new DockEditorGestures.Span(item.first(), item.width() + step));
             }
@@ -958,18 +961,18 @@ final class DockEditorOverlay extends View {
      * still wide enough for a button), where a tap aims the Add sheet.
      */
     static void addEmptyMarks(@NonNull Row row, @NonNull List<Float> dots) {
-        int least = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
-        int standard = com.termux.app.controlbar.dock.DockLayout.STANDARD_WIDTH;
+        int least = DockLayout.LEAST_WIDTH;
+        int standard = DockLayout.STANDARD_WIDTH;
         for (int line = 0; line < row.lines; line++) {
             float y = row.lineCenterY(line);
             int from = 0;
-            while (from < com.termux.app.controlbar.dock.DockLayout.UNITS) {
+            while (from < DockLayout.UNITS) {
                 Item at = row.itemAt(line, from);
                 if (at != null) {
                     from = at.end();
                     continue;
                 }
-                int to = com.termux.app.controlbar.dock.DockLayout.UNITS;
+                int to = DockLayout.UNITS;
                 for (Item item : row.items) {
                     if (line >= item.spot.line && line < item.spot.line + item.height && item.spot.first > from) {
                         to = Math.min(to, item.spot.first);
@@ -1067,7 +1070,7 @@ final class DockEditorOverlay extends View {
     }
 
     private void addStandIn(@NonNull Item item, @NonNull RectF cell) {
-        com.termux.app.controlbar.dock.DockItem held = mController.itemAt(item.spot);
+        DockItem held = mController.itemAt(item.spot);
         if (held == null || !held.isBlock()) return;
         CharSequence name = android.text.TextUtils.ellipsize(DockEditorCards.blockName(getContext(), held.block()),
             new android.text.TextPaint(mTopLabelPaint), cell.width() - 2 * STAND_IN_AIR_DP * mDensity,
@@ -1786,7 +1789,7 @@ final class DockEditorOverlay extends View {
     @VisibleForTesting
     @Nullable
     static RectF span(@NonNull Row row, int first, int width, int line, int height) {
-        if (first < 0 || first + width > com.termux.app.controlbar.dock.DockLayout.UNITS || width < 1) return null;
+        if (first < 0 || first + width > DockLayout.UNITS || width < 1) return null;
         int lines = row.lines;
         int top = Math.max(0, Math.min(lines - 1, line));
         int end = Math.max(top + 1, Math.min(lines, top + Math.max(1, height)));

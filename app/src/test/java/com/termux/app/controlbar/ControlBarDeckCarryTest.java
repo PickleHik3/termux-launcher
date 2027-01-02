@@ -21,6 +21,10 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.launcher.items.ItemTarget;
 import com.termux.app.launcher.items.Payload;
 import com.termux.app.launcher.model.AppRef;
@@ -382,11 +386,11 @@ public class ControlBarDeckCarryTest {
 
     /** A pinned item two lines tall with one row full: a carried app opens the second, and the first slides up to its line. */
     @Test public void aSecondRowOpenedForACarriedAppMovesNoPinAtOnce() {
-        view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(Arrays.asList(
-            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true,
-                Arrays.asList(com.termux.app.controlbar.dock.DockItem.block(
-                    com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 0,
-                    com.termux.app.controlbar.dock.DockLayout.UNITS).withHeight(2))).withLines(2))),
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(Arrays.asList(
+            DockRow.of(DockRow.Show.ALWAYS, true,
+                Arrays.asList(DockItem.block(
+                    DockBlock.PINNED_APPS, 0,
+                    DockLayout.UNITS).withHeight(2))).withLines(2))),
             ControlBarPlacement.Place.HOME));
         int full = 1;
         for (pins(full); deck().rowsShown == 1 && full < 12; pins(full)) full++;
