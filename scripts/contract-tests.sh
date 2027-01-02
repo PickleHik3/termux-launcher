@@ -107,7 +107,6 @@ tree=$(tree_now)
 started=$(date +%s)
 gw --continue "${tasks[@]}" > "$LOG" 2>&1
 code=$?
-[ "$build" = 0 ] || [ "$code" != 0 ] || scripts/keep-apk.sh
 
 python3 -I - "$ROOT" "$started" <<'PY'
 import glob, os, sys, xml.etree.ElementTree as E
@@ -138,6 +137,7 @@ done
 python3 -I scripts/check-docs.py || [ "$code" != 0 ] || code=1
 # "build" when the app was built too; a run without it does not take that back.
 if [ "$code" = 0 ] && [ -n "$tree" ] && [ "$tree" = "$(tree_now)" ]; then
+    [ "$build" = 0 ] || scripts/keep-apk.sh "$(git rev-parse HEAD)"
     passed=$(git rev-parse --git-common-dir)/contract-passed
     mkdir -p "$passed"
     find "$passed" -type f -mtime +30 -delete 2> /dev/null

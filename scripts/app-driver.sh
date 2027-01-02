@@ -533,11 +533,11 @@ built() { # COMMIT: its build, made in a worktree of its own for the time it tak
     echo "== building ${1:0:10}, of which no build is kept" >&2
     trap "git -C '$ROOT' worktree remove --force '$wt' 2>/dev/null" EXIT   # it runs in a $(...) of its own
     git -C "$ROOT" worktree add -f --detach "$wt" "$1" >"$ROOT/build/compare-base.log" 2>&1 &&
-        (cd "$wt" && gradle-slot "$(debug_task "$wt")" && "$ROOT/scripts/keep-apk.sh" "$wt") >>"$ROOT/build/compare-base.log" 2>&1
+        (cd "$wt" && gradle-slot "$(debug_task "$wt")" && "$ROOT/scripts/keep-apk.sh" "$(git rev-parse HEAD)" "$wt") >>"$ROOT/build/compare-base.log" 2>&1
     (cd "$ROOT" && apk-store get "$1" --abi "$ABI")
 }
 compare() { # [BASE]
-    local main base old name kept store
+    local main base old name kept store head=""
     [ -z "$HTC" ] || die "the tour sets the clock as root and wipes the app: take an emulator"
     store=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)/tour
     if [ -f "${1:-}" ]; then old=$1 name=apk-$(md5sum <"$1" | cut -c1-10)
@@ -547,7 +547,8 @@ compare() { # [BASE]
         name=${base:0:10}
     fi
     mkdir -p "$ROOT/build"
-    [ -n "${APK:-}" ] || (cd "$ROOT" && gradle-slot :app:assembleTermuxDebug && scripts/keep-apk.sh) >"$ROOT/build/compare-build.log" 2>&1 ||
+    [ -n "$(git -C "$ROOT" status --porcelain)" ] || head=$(git -C "$ROOT" rev-parse HEAD)
+    [ -n "${APK:-}" ] || (cd "$ROOT" && gradle-slot :app:assembleTermuxDebug && scripts/keep-apk.sh "$head") >"$ROOT/build/compare-build.log" 2>&1 ||
         die "this checkout does not build: $ROOT/build/compare-build.log"
     kept=$store/$name-$(tour_key)
     if [ ! -d "$kept" ]; then

@@ -21,6 +21,6 @@ android {
 // modules by without a word. So the names a module had before it knew two editions stay, for `termux`.
 // --tests needs the real name.
 [testDebugUnitTest: 'testTermuxDebugUnitTest', assembleDebugUnitTest: 'assembleTermuxDebugUnitTest',
- lintDebug: 'lintTermuxDebug'].each { old, own ->
+ lintDebug: 'lintTermuxDebug', updateLintBaselineDebug: 'updateLintBaselineTermuxDebug'].each { old, own ->
     tasks.register(old) { dependsOn own }
 }
