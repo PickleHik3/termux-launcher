@@ -708,6 +708,23 @@ public class ControlBarViewTest {
         assertTrue("the column shows", textsDrawn(row) > 0);
     }
 
+    /** Emulator 01-02: a tab stood dark under dark letters in the light theme until its glass was cut. */
+    @Test public void aTabWithoutItsGlassYetStandsInATintItsLettersReadOn() {
+        showWithTheRow();
+        DockTestRows.setRows(view, foldedTwo("~"));
+        FoldTabRowView row = view.foldRow();
+        float density = row.getResources().getDisplayMetrics().density;
+        sized(row, Math.round(300f * density), Math.round(28f * density));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        android.graphics.drawable.GradientDrawable tint =
+            (android.graphics.drawable.GradientDrawable) row.getChildAt(0).getBackground();
+        for (int[] inkAndTint : new int[][] {{0xFF101010, 0x66FFFFFF}, {0xFFEEEEEE, 0x66000000}}) {
+            view.setInk(inkAndTint[0]);
+            textsDrawn(row);
+            assertEquals(inkAndTint[1], tint.getColor().getDefaultColor());
+        }
+    }
+
     /** Laid out at this size now, and by its parent after. */
     private static void sized(@NonNull View row, int width, int height) {
         row.setLayoutParams(new android.widget.FrameLayout.LayoutParams(width, height));
