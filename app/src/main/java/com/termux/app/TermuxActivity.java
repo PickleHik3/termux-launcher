@@ -591,7 +591,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         new com.termux.app.place.RestRoom(new RestRoomHost(this));
     /** The sheets' own code ({@link com.termux.app.chrome.sheets.SheetsController}). */
     final com.termux.app.chrome.sheets.SheetsController mSheets =
-        new com.termux.app.chrome.sheets.SheetsController(new SheetsControllerHost());
+        new com.termux.app.chrome.sheets.SheetsController(new SheetsControllerHost(this));
     /** Something was moved or faded during this slide, so settle has transforms to put back. */
     boolean mChromeTravelMoved;
     /** How far below its laid-out place a slide between pages holds the keyboard. */
@@ -1006,7 +1006,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     LauncherAzGestureFxView mLauncherAzGestureFxLabelOverlayView;
 
     private LauncherAppDataProvider mLauncherAppDataProvider;
-    private LauncherConfigRepository mLauncherConfigRepository;
+    LauncherConfigRepository mLauncherConfigRepository;
     /** Every surface over the terminal, innermost first; Back, keys, text and teardown derive from it. */
     private final com.termux.app.chrome.OverlayRegistry mOverlays = createOverlayRegistry();
     /** The look the overlays were last read against ({@link #closeOverlaysIfThemeMoved}). */
@@ -2421,7 +2421,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * and the sheets read the same numbers, so they never disagree about the radius or the fill.
      */
     @NonNull
-    private TerminalDress.Source terminalDressSource() {
+    TerminalDress.Source terminalDressSource() {
         if (mTerminalDressSource == null) {
             mTerminalDressSource = new TerminalDress.Source() {
                 @Override public float terminalCornerRadiusPx() {
@@ -2783,7 +2783,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return viewContainsScreenPoint(view, ev.getRawX(), ev.getRawY());
     }
 
-    private static boolean viewContainsScreenPoint(@Nullable View view, float x, float y) {
+    static boolean viewContainsScreenPoint(@Nullable View view, float x, float y) {
         if (view == null || !view.isShown()) return false;
         int[] location = new int[2];
         view.getLocationOnScreen(location);
@@ -8287,7 +8287,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
 
-    private boolean shouldUseWallpaperPassthroughMode() {
+    boolean shouldUseWallpaperPassthroughMode() {
         return mPreferences != null
             && mPreferences.isUseSystemWallpaperEnabled();
     }
@@ -10817,7 +10817,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    private float dpToPx(float dp) {
+    float dpToPx(float dp) {
         return dp * getResources().getDisplayMetrics().density;
     }
 
@@ -13044,7 +13044,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @NonNull
-    private com.termux.app.look.TrmxLookStore trmxLooks() {
+    com.termux.app.look.TrmxLookStore trmxLooks() {
         if (mTrmxLooks == null) {
             mTrmxLookBacking = new com.termux.app.look.PrefsLookStore(
                 mPreferences.getSharedPreferences());
@@ -15143,7 +15143,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mSheets.showTerminalActionSheet(null);
     }
 
-    private static int terminalActionId(
+    static int terminalActionId(
             @NonNull com.termux.app.launcher.home.TerminalActionsSheet.Action action) {
         switch (action) {
             case COMMAND_PALETTE: return CONTEXT_MENU_COMMAND_PALETTE_ID;
@@ -15164,7 +15164,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public com.termux.app.terminal.TerminalCommandPaletteController getCommandPaletteController() { return mSheets.getCommandPaletteController(); }
 
     /** The activity's half of the command palette's seam. */
-    private final class CommandPaletteActivityHost
+    final class CommandPaletteActivityHost
         implements com.termux.app.terminal.TerminalCommandPaletteController.Host {
         /** One reading for the palette, made on first ask, over the Home widgets' sources. */
         @Nullable private com.termux.app.launcher.widget.builtin.GlanceReading mGlanceReading;
@@ -15286,7 +15286,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public com.termux.app.terminal.TerminalSheetController getTerminalSheetController() { return mSheets.getTerminalSheetController(); }
 
     /** The activity's half of the sheet plane's seam. */
-    private final class TerminalSheetHost implements com.termux.app.terminal.TerminalSheetController.Host {
+    final class TerminalSheetHost implements com.termux.app.terminal.TerminalSheetController.Host {
         @NonNull @Override public com.termux.app.chrome.GlassMotion glassMotion() {
             return com.termux.app.chrome.GlassMotion.of(mPreferences);
         }
@@ -15384,7 +15384,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * down and this is still true, since the hardware keys reach the surface through the overlay
      * key channel.
      */
-    private boolean ensureInAppTypingKeyboard() {
+    boolean ensureInAppTypingKeyboard() {
         if (!isInAppKeyboardEnabled() || mInAppKeyboard == null) return false;
         if (!mInAppKeyboard.isHeadingUp()) {
             mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
@@ -15400,7 +15400,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * has to let those touches through: they are the keys it is typed with, and swallowing them
      * would end the interaction on its first keystroke.
      */
-    private boolean isPointOnInAppKeyboard(float rawX, float rawY) {
+    boolean isPointOnInAppKeyboard(float rawX, float rawY) {
         if (mInAppKeyboard == null) return false;
         Rect keyboard = new Rect();
         return mInAppKeyboard.getKeyboardRectOnScreen(keyboard)
@@ -15412,7 +15412,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public com.termux.app.launcher.drawer.AppDrawerController getAppDrawerController() { return mSheets.getAppDrawerController(); }
 
     /** The activity's half of the drawer plane's seam. */
-    private final class AppDrawerHost implements com.termux.app.launcher.drawer.AppDrawerController.Host {
+    final class AppDrawerHost implements com.termux.app.launcher.drawer.AppDrawerController.Host {
         @NonNull @Override public Context context() {
             return TermuxActivity.this;
         }
@@ -15828,7 +15828,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * <p>{@code AppDrawerController} reaches it from the {@code finally} of its own teardown: the
      * flush must run even if restoring the plane's transforms throws.
      */
-    private void flushPendingAccessoryGeometry() {
+    void flushPendingAccessoryGeometry() {
         if (!mAppDrawerGeometryFreezePending || mSheets.isAppDrawerEngaged()) {
             return;
         }
@@ -17510,7 +17510,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Float's or a widget's: the desktop still names a Float after a Home press took them.
      */
     @Nullable
-    private TerminalSession typingShell() {
+    TerminalSession typingShell() {
         if (!homeInFrontNow()) return shellOnScreen();
         return mPaneController == null || !mPages.isCommitted(com.termux.app.page.PageKind.HOME)
             ? null : mPaneController.getActiveSession();
@@ -17746,7 +17746,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * layer closing over the display window would leave the keyboard typing into the terminal
      * hidden behind it.
      */
-    private void restoreInAppKeyboardTypingClaim() {
+    void restoreInAppKeyboardTypingClaim() {
         applyInAppKeyboardTypingClaim(mSheets.isCommandPaletteOpen(), mSheets.isTerminalSheetOpen(),
             isAppDrawerOpen());
     }
@@ -17757,7 +17757,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * caller knows to be so now: a surface mid-open or mid-close is not yet what its own
      * {@code isOpen} says.
      */
-    private void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) {
+    void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) {
         // The palette, the terminal sheet and the drawer open and close through here: the Trackpad
         // cursor follows (without the launcher's keyboard their own doors tell it).
         syncTrackpadSheet();
@@ -19142,59 +19142,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     int travelKeyboardLaidOutPx() {
         if (!isInAppKeyboardShown() || isKeyboardFloating()) return 0;
         return inAppKeyboardKeysPx(Math.max(0, mKeyboardGeometry.desiredHeightPx()));
-    }
-
-    /** What only the activity gives the sheets' controller (chrome.sheets.SheetsController). */
-    private final class SheetsControllerHost
-            implements com.termux.app.chrome.sheets.SheetsController.Host {
-        // -------------------------------------------------------------- window
-        @Override public @NonNull android.app.Activity activity() { return TermuxActivity.this; }
-        @Override public boolean isActivityVisible() { return mIsVisible; }
-        @Override public boolean hasAppShelf() { return mAppShelf != null; }
-        @Override public boolean hasPreferences() { return mPreferences != null; }
-        // -------------------------------------------------------------- notices
-        @Override public @NonNull TerminalDress.Source terminalDressSource() { return TermuxActivity.this.terminalDressSource(); }
-        @Override public boolean isWallpaperPickerOpen() { return mPicker.isOpen(); }
-        // -------------------------------------------------------------- folder rename
-        @Override public @Nullable LauncherConfigRepository launcherConfigRepository() { return mLauncherConfigRepository; }
-        @Override public void restoreInAppKeyboardTypingClaim() { TermuxActivity.this.restoreInAppKeyboardTypingClaim(); }
-        // -------------------------------------------------------------- keyboards and focus
-        @Override public @Nullable TermuxInAppKeyboard inAppKeyboard() { return mInAppKeyboard; }
-        @Override public boolean ensureInAppTypingKeyboard() { return TermuxActivity.this.ensureInAppTypingKeyboard(); }
-        @Override public boolean handKeysToActivePane() { return TermuxActivity.this.handKeysToActivePane(); }
-        @Override public @Nullable TerminalView terminalView() { return mTerminalView; }
-        @Override public void onSystemImeRequested() { TermuxActivity.this.onSystemImeRequested(); }
-        @Override public boolean isPointOnInAppKeyboard(float rawX, float rawY) { return TermuxActivity.this.isPointOnInAppKeyboard(rawX, rawY); }
-        @Override public boolean viewContainsScreenPoint(@Nullable View view, float x, float y) { return TermuxActivity.viewContainsScreenPoint(view, x, y); }
-        // -------------------------------------------------------------- the display's keyboard frame
-        @Override public boolean isDisplayTouchpadFrame() { return mTouchpad.isDisplayTouchpadFrame(); }
-        @Override public @NonNull com.termux.app.x11.DisplayFrameContentPolicy frameContent() { return mFrameContent; }
-        @Override public void applyDisplayFrameDecision(@NonNull com.termux.app.x11.DisplayFrameContentPolicy.Decision decision) { mTouchpad.applyDisplayFrameDecision(decision); }
-        // -------------------------------------------------------------- the sheets still built in the activity
-        // -------------------------------------------------------------- the sheets' own Hosts (still the activity's)
-        @Override public @NonNull com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost() { return new CommandPaletteActivityHost(); }
-        @Override public @NonNull com.termux.app.terminal.CommandPaletteTrmxHost newPaletteTrmxHost() { return new PalettePlaceHost(); }
-        @Override public @NonNull com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost() { return new TerminalSheetHost(); }
-        @Override public @NonNull com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost() { return new AppDrawerHost(); }
-        // -------------------------------------------------------------- the stack and the typing slot
-        @Override public void flushPendingAccessoryGeometry() { TermuxActivity.this.flushPendingAccessoryGeometry(); }
-        @Override public void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) { TermuxActivity.this.applyInAppKeyboardTypingClaim(palette, sheet, drawer); }
-        // -------------------------------------------------------------- the actions sheet
-        @Override public @Nullable TerminalSession currentSession() { return typingShell(); }
-        @Override public void onActionsSheetChanged() { syncTrackpadSheet(); }
-        @Override public boolean shouldUseWallpaperPassthroughMode() { return TermuxActivity.this.shouldUseWallpaperPassthroughMode(); }
-        @Override public boolean isTerminalStylingAvailable() { return TermuxActivity.this.isTerminalStylingAvailable(); }
-        @Override public void handleTerminalAction(@NonNull com.termux.app.launcher.home.TerminalActionsSheet.Action action) { TermuxActivity.this.handleTerminalAction(terminalActionId(action)); }
-        @Override public @Nullable TermuxAppSharedPreferences preferences() { return mPreferences; }
-        // -------------------------------------------------------------- glass and shape
-        @Override public @NonNull com.termux.app.chrome.WallpaperFrostPainter chromeFrost() { return mChrome.frost(); }
-        @Override public @NonNull com.termux.app.chrome.GlassSurfaceFactory chromeGlass() { return mChrome.glass(); }
-        @Nullable @Override public Drawable trmxSheetSurface(float cornerRadiusPx) {
-            if (mPreferences == null) return null;
-            com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
-            return trmxTintSurface(worn, worn.opacityPercent, cornerRadiusPx);
-        }
-        @Override public float dpToPx(float dp) { return TermuxActivity.this.dpToPx(dp); }
     }
 
     /**
@@ -20817,7 +20764,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** One quiet focus request on the active pane; true when the pane really holds the keys. */
-    private boolean handKeysToActivePane() {
+    boolean handKeysToActivePane() {
         return com.termux.app.terminal.PaneKeys.handTo(getTerminalView(), true);
     }
 
@@ -22075,7 +22022,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * decision table is {@link com.termux.app.x11.DisplayFrameContentPolicy}; mouse mode is on
      * for as long as its content is not {@code NONE}.
      */
-    @NonNull private final com.termux.app.x11.DisplayFrameContentPolicy mFrameContent =
+    @NonNull final com.termux.app.x11.DisplayFrameContentPolicy mFrameContent =
         new com.termux.app.x11.DisplayFrameContentPolicy();
     /** The keyboard's clipboard panel, over the keys the way the touchpad is; built on first use. */
     @Nullable private ClipboardPanelController mClipboardPanel;
@@ -25552,7 +25499,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * What the palette asks of the place it opens over: the Trmx desktop and its control bar.
      */
-    private final class PalettePlaceHost implements com.termux.app.terminal.CommandPaletteTrmxHost,
+    final class PalettePlaceHost implements com.termux.app.terminal.CommandPaletteTrmxHost,
             com.termux.app.terminal.CommandPaletteTopRow,
             com.termux.app.terminal.CommandPaletteGlass.Source {
         @Override public boolean windowOpen(@NonNull com.termux.app.launcher.AppOpen.Target target,
@@ -25836,7 +25783,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @NonNull
-    private Drawable trmxTintSurface(@NonNull com.termux.app.look.TrmxGlass.Worn worn, float opacityPercent,
+    Drawable trmxTintSurface(@NonNull com.termux.app.look.TrmxGlass.Worn worn, float opacityPercent,
                                      float cornerRadiusPx) {
         return mChromeGlass.tintSurface(worn, opacityPercent, cornerRadiusPx);
     }
