@@ -7,6 +7,7 @@ import android.os.Build;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.terminal.TerminalWorkspaceStore;
 import com.termux.app.tiling.TilingDesktopStore;
+import com.termux.app.wall.StartInPolicy;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
@@ -234,7 +235,7 @@ public class TrmxUpgradeTest {
     @Test
     public void theWallsStartInIsCarriedOnceWithoutTheUpgrade() {
         // Trmx switched on over a v1 install: the wall says Workspace, the old key still says Home.
-        wallStartsIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        wallStartsIn(StartInPolicy.START_IN_TERMINAL);
         store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "home").commit();
         TrmxUpgrade.carryStartInOnce(app, prefs);
         assertEquals(com.termux.app.tiling.HomePlacePolicy.StartIn.WORKSPACE,
@@ -257,7 +258,7 @@ public class TrmxUpgradeTest {
     @Test
     public void explicitStartInBeforeDesktopWins() {
         // The wall says Workspace; the user picks Home in Settings before the desktop first opens.
-        wallStartsIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        wallStartsIn(StartInPolicy.START_IN_TERMINAL);
         store.edit().putBoolean(TERMUX_APP.KEY_TRMX_DESKTOP, true)
             .putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "workspace").commit();
         com.termux.app.settings.StartInAdapter.over(app).write("home");
@@ -268,7 +269,7 @@ public class TrmxUpgradeTest {
     @Test
     public void aChoiceThatMatchesTheShownValueWinsToo() {
         // Nothing stored reads as Home; choosing Home through the setting is still a choice.
-        wallStartsIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        wallStartsIn(StartInPolicy.START_IN_TERMINAL);
         store.edit().putBoolean(TERMUX_APP.KEY_TRMX_DESKTOP, true)
             .remove(TERMUX_APP.KEY_LAUNCHER_START_IN).commit();
         com.termux.app.settings.StartInAdapter adapter =

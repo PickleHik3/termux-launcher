@@ -8,7 +8,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 
-import com.termux.app.wall.WallRow;
+import com.termux.app.wall.StartInPolicy;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import org.junit.Before;
@@ -43,26 +43,26 @@ public class WallReworkMigrationTest {
     }
 
     @Test public void theTerminalAloneStartsInTheTerminal() {
-        assertEquals(WallRow.START_IN_TERMINAL,
+        assertEquals(StartInPolicy.START_IN_TERMINAL,
             startInAfterMigrating(TERMUX_APP.APP_LAUNCHER_USE_CASE_MODE_TERMINAL));
     }
 
     @Test public void withHomeStartsOnHome() {
-        assertEquals(WallRow.START_IN_HOME,
+        assertEquals(StartInPolicy.START_IN_HOME,
             startInAfterMigrating(TERMUX_APP.APP_LAUNCHER_USE_CASE_MODE_HOME));
     }
 
     @Test public void theOlderSwitchAndUnknownValuesStartOnHome() {
-        assertEquals(WallRow.START_IN_HOME,
+        assertEquals(StartInPolicy.START_IN_HOME,
             startInAfterMigrating(TERMUX_APP.APP_LAUNCHER_USE_CASE_MODE_LAUNCHER));
-        assertEquals(WallRow.START_IN_HOME, WallReworkMigration.startInFor("something"));
-        assertEquals(WallRow.START_IN_HOME, WallReworkMigration.startInFor(null));
-        assertEquals(WallRow.START_IN_TERMINAL, WallReworkMigration.startInFor(" terminal "));
+        assertEquals(StartInPolicy.START_IN_HOME, WallReworkMigration.startInFor("something"));
+        assertEquals(StartInPolicy.START_IN_HOME, WallReworkMigration.startInFor(null));
+        assertEquals(StartInPolicy.START_IN_TERMINAL, WallReworkMigration.startInFor(" terminal "));
     }
 
     @Test public void aStartInAlreadyChosenStands() {
-        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, WallRow.START_IN_HOME).commit();
-        assertEquals(WallRow.START_IN_HOME,
+        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, StartInPolicy.START_IN_HOME).commit();
+        assertEquals(StartInPolicy.START_IN_HOME,
             startInAfterMigrating(TERMUX_APP.APP_LAUNCHER_USE_CASE_MODE_TERMINAL));
     }
 
@@ -149,7 +149,7 @@ public class WallReworkMigrationTest {
         store.edit().putString(TERMUX_APP.KEY_APP_LAUNCHER_USE_CASE_MODE,
             TERMUX_APP.APP_LAUNCHER_USE_CASE_MODE_HOME).commit();
         assertFalse(WallReworkMigration.migrateIfNeeded(store));
-        assertEquals(WallRow.START_IN_TERMINAL,
+        assertEquals(StartInPolicy.START_IN_TERMINAL,
             store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null));
     }
 

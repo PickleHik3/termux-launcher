@@ -97,8 +97,8 @@ public enum UseAs {
     @NonNull
     public String startIn(@Nullable String startIn) {
         String value = StartInPolicy.read(startIn);
-        if (this == TERMINAL && WallRow.START_IN_HOME.equals(value))
-            return WallRow.START_IN_TERMINAL;
+        if (this == TERMINAL && StartInPolicy.START_IN_HOME.equals(value))
+            return StartInPolicy.START_IN_TERMINAL;
         return value;
     }
 
@@ -111,7 +111,7 @@ public enum UseAs {
     public List<Integer> startInChoices(@NonNull List<String> values) {
         List<Integer> kept = new ArrayList<>(values.size());
         for (int i = 0; i < values.size(); i++) {
-            if (this == TERMINAL && WallRow.START_IN_HOME.equals(values.get(i))) continue;
+            if (this == TERMINAL && StartInPolicy.START_IN_HOME.equals(values.get(i))) continue;
             kept.add(i);
         }
         return Collections.unmodifiableList(kept);

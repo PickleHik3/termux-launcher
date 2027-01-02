@@ -24,18 +24,6 @@ public final class WallRow {
     /** Saved-state value of the AI page. */
     public static final String HALF_ASSISTANT = "assistant";
 
-    /** Start in: a cold start shows Home page 1. The default. */
-    public static final String START_IN_HOME = "home";
-    /** Start in: a cold start shows the Terminal, with one fresh shell window if it has none. */
-    public static final String START_IN_TERMINAL = "workspace";
-    /**
-     * Start in: a cold start shows the display window, which starts with the launcher. Only while
-     * that is on; see {@link StartInPolicy}.
-     */
-    public static final String START_IN_DISPLAY = "display";
-    /** Start in when the Assistant page is home. */
-    public static final String START_IN_ASSISTANT = "assistant";
-
     private WallRow() {}
 
     /** The saved-state value of a page of {@code kind}. */
@@ -86,7 +74,7 @@ public final class WallRow {
      */
     @NonNull
     public static PageKind coldStart(@Nullable String startIn) {
-        return START_IN_TERMINAL.equals(startIn) || START_IN_DISPLAY.equals(startIn)
+        return StartInPolicy.START_IN_TERMINAL.equals(startIn) || StartInPolicy.START_IN_DISPLAY.equals(startIn)
             ? PageKind.TERMINAL : PageKind.HOME;
     }
 

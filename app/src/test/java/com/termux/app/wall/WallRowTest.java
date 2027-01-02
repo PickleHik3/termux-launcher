@@ -43,10 +43,10 @@ public class WallRowTest {
 
     @Test
     public void startInDecidesTheColdStartPage() {
-        assertEquals(PageKind.HOME, WallRow.coldStart(WallRow.START_IN_HOME));
-        assertEquals(PageKind.TERMINAL, WallRow.coldStart(WallRow.START_IN_TERMINAL));
+        assertEquals(PageKind.HOME, WallRow.coldStart(StartInPolicy.START_IN_HOME));
+        assertEquals(PageKind.TERMINAL, WallRow.coldStart(StartInPolicy.START_IN_TERMINAL));
         assertEquals("the display window is one of the Terminal's", PageKind.TERMINAL,
-            WallRow.coldStart(WallRow.START_IN_DISPLAY));
+            WallRow.coldStart(StartInPolicy.START_IN_DISPLAY));
         assertEquals("unset is Home", PageKind.HOME, WallRow.coldStart(null));
         assertEquals(PageKind.HOME, WallRow.coldStart("TERMINAL"));
     }
@@ -54,16 +54,16 @@ public class WallRowTest {
     @Test
     public void theOpeningPageIsTheSavedHalfElseStartIn() {
         // A cold start: Start in decides, Home when unset.
-        assertEquals(PageKind.HOME, WallRow.openingKind(null, WallRow.START_IN_HOME));
-        assertEquals(PageKind.TERMINAL, WallRow.openingKind(null, WallRow.START_IN_TERMINAL));
+        assertEquals(PageKind.HOME, WallRow.openingKind(null, StartInPolicy.START_IN_HOME));
+        assertEquals(PageKind.TERMINAL, WallRow.openingKind(null, StartInPolicy.START_IN_TERMINAL));
         assertEquals(PageKind.HOME, WallRow.openingKind(null, null));
         // A recreation: the half it saved, whatever Start in says.
         assertEquals(PageKind.HOME,
-            WallRow.openingKind(WallRow.HALF_HOME, WallRow.START_IN_TERMINAL));
+            WallRow.openingKind(WallRow.HALF_HOME, StartInPolicy.START_IN_TERMINAL));
         assertEquals(PageKind.TERMINAL,
-            WallRow.openingKind(WallRow.HALF_TERMINAL, WallRow.START_IN_HOME));
+            WallRow.openingKind(WallRow.HALF_TERMINAL, StartInPolicy.START_IN_HOME));
         assertEquals("a half this version does not know opens Home", PageKind.HOME,
-            WallRow.openingKind("display", WallRow.START_IN_TERMINAL));
+            WallRow.openingKind("display", StartInPolicy.START_IN_TERMINAL));
     }
 
     /**

@@ -135,7 +135,7 @@ public class PaneWallControllerTest {
         assertFalse("launcherctl's wall.go home is refused", controller.goTo("home"));
         assertFalse(controller.goTo("widgets"));
         controller.goHome(false);
-        controller.landOnColdStart(WallRow.START_IN_HOME);
+        controller.landOnColdStart(StartInPolicy.START_IN_HOME);
         assertEquals(PageKind.TERMINAL, controller.currentPage());
 
         host.useAs = UseAs.HOME;
@@ -275,11 +275,11 @@ public class PaneWallControllerTest {
     @Test public void aColdStartOnHomeGoesToThePressPageAndOneInAWorkspaceMovesNothing() {
         aiPageAndHomes(3);
         controller.goToAssistantPage(false);
-        controller.landOnColdStart(WallRow.START_IN_TERMINAL);
+        controller.landOnColdStart(StartInPolicy.START_IN_TERMINAL);
         assertEquals(PageKind.ASSISTANT, controller.currentPage());
 
         host.homePage = 1;
-        controller.landOnColdStart(WallRow.START_IN_HOME);
+        controller.landOnColdStart(StartInPolicy.START_IN_HOME);
         assertEquals(PageKind.HOME, controller.currentPage());
         assertEquals(0, host.homePage);
 
@@ -592,7 +592,7 @@ public class PaneWallControllerTest {
         controller.goHome(false);
         assertEquals(PageKind.ASSISTANT, controller.currentPage());
         controller.goTo(PageKind.HOME, false);
-        controller.landOnColdStart(WallRow.START_IN_HOME);
+        controller.landOnColdStart(StartInPolicy.START_IN_HOME);
         assertEquals(PageKind.ASSISTANT, controller.currentPage());
     }
 

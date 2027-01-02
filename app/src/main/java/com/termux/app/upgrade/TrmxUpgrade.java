@@ -9,6 +9,7 @@ import androidx.annotation.VisibleForTesting;
 import com.termux.app.place.LayoutReset;
 import com.termux.app.terminal.TerminalWorkspaceStore;
 import com.termux.app.tiling.TilingDesktopStore;
+import com.termux.app.wall.StartInPolicy;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
@@ -174,7 +175,7 @@ public final class TrmxUpgrade {
         try {
             com.termux.app.wall.WallPagesStore wall = com.termux.app.wall.WallPagesStore.open(context);
             if (!wall.wasSeeded() || wall.current().pages().isEmpty()) return null;
-            return com.termux.app.wall.WallRow.START_IN_TERMINAL.equals(wall.current().startIn())
+            return StartInPolicy.START_IN_TERMINAL.equals(wall.current().startIn())
                 ? TermuxPreferenceConstants.TERMUX_APP.LAUNCHER_START_IN_TERMINAL
                 : TermuxPreferenceConstants.TERMUX_APP.LAUNCHER_START_IN_HOME;
         } catch (Throwable t) {

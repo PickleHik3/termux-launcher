@@ -18,6 +18,7 @@ import com.termux.app.settings.LauncherRestartPolicy;
 import com.termux.R;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
+import com.termux.app.wall.StartInPolicy;
 
 /**
  * General: Use as and Start in (the Launcher group, which Use as Terminal only cannot take away
@@ -133,11 +134,11 @@ public class GeneralPreferencesFragment extends MaterialPreferenceFragment {
         String shown = useAs.startIn(
             com.termux.app.wall.WallPagesStore.open(context).current().startIn());
         // The Assistant page as home is a state an older launcher set; the list names it while it holds.
-        if (com.termux.app.wall.WallRow.START_IN_ASSISTANT.equals(shown)) {
+        if (StartInPolicy.START_IN_ASSISTANT.equals(shown)) {
             keptEntries = java.util.Arrays.copyOf(keptEntries, keptEntries.length + 1);
             keptValues = java.util.Arrays.copyOf(keptValues, keptValues.length + 1);
             keptEntries[keptEntries.length - 1] = context.getString(R.string.settings_start_in_assistant);
-            keptValues[keptValues.length - 1] = com.termux.app.wall.WallRow.START_IN_ASSISTANT;
+            keptValues[keptValues.length - 1] = StartInPolicy.START_IN_ASSISTANT;
         }
         startIn.setEntries(keptEntries);
         startIn.setEntryValues(keptValues);

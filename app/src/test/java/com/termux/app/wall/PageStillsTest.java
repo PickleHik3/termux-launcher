@@ -90,7 +90,7 @@ public class PageStillsTest {
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
         layout.layout(0, 0, WIDTH, HEIGHT);
         wall = controller.wall();
-        controller.landOnColdStart(WallRow.START_IN_HOME);
+        controller.landOnColdStart(StartInPolicy.START_IN_HOME);
         assertEquals(1, wall.currentPageId());
     }
 

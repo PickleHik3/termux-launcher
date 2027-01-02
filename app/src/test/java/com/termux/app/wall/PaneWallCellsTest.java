@@ -128,7 +128,7 @@ public class PaneWallCellsTest {
     private void startWithTheAiPageAndThreeHomes() {
         host.aiPage = true;
         start(homes(3));
-        controller.landOnColdStart(WallRow.START_IN_HOME);
+        controller.landOnColdStart(StartInPolicy.START_IN_HOME);
         assertEquals(Arrays.asList(AI, 1, 2, 3), cellIds());
         host.reduced = false;
         controller.refreshPages();
@@ -165,7 +165,7 @@ public class PaneWallCellsTest {
         start(homes(2));
         assertEquals(0, host.callsWhileConstructing);
         assertTrue(host.changes.isEmpty());
-        controller.landOnColdStart(WallRow.START_IN_HOME);
+        controller.landOnColdStart(StartInPolicy.START_IN_HOME);
         assertEquals(1, on());
         assertTrue(wall.isLive(1));
     }
@@ -176,7 +176,7 @@ public class PaneWallCellsTest {
             .add(PageKind.HOME, WallPages.END, null).pages;
         int homeB = pages.homePages().get(1).id;
         start(pages);
-        controller.landOnColdStart(WallRow.START_IN_TERMINAL);
+        controller.landOnColdStart(StartInPolicy.START_IN_TERMINAL);
         assertEquals(Arrays.asList(1, homeB), cellIds());
         assertEquals(PageKind.HOME, controller.currentPage());
         assertFalse(controller.goTo("terminal"));
@@ -204,7 +204,7 @@ public class PaneWallCellsTest {
         int assistant = pages.assistant().id;
         int homeB = pages.homePages().get(1).id;
         start(pages);
-        controller.landOnColdStart(WallRow.START_IN_HOME);
+        controller.landOnColdStart(StartInPolicy.START_IN_HOME);
 
         assertEquals(Arrays.asList(assistant, 1, homeB), cellIds());
         assertEquals(1, on());
@@ -222,7 +222,7 @@ public class PaneWallCellsTest {
     @Test public void theAiPageNeedsNoStoredPageAndLeavesWithItsSwitch() {
         host.aiPage = true;
         start(homes(1));
-        controller.landOnColdStart(WallRow.START_IN_HOME);
+        controller.landOnColdStart(StartInPolicy.START_IN_HOME);
         assertEquals(Arrays.asList(AI, 1), cellIds());
         assertTrue(controller.goToAssistantPage(false));
         idle();
