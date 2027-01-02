@@ -1,9 +1,6 @@
 package com.termux.app.terminal;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-
-import com.termux.terminal.ProgramStatus;
 
 /**
  * The state a window wears as a mark wherever it is shown (#488): on its frame's top right, after
@@ -33,20 +30,5 @@ public enum WindowStateMark {
 
     private int rank() {
         return this == ATTENTION ? 2 : this == FINISHED ? 1 : 0;
-    }
-
-    /**
-     * What a program's own status report ({@code OSC 7501}) says of its pane being finished: done
-     * finishes it, working or blocked means it is running again (null: no news). An error is not a
-     * finish; it asks for the user through {@code PaneAttention} where the signalling raises it.
-     */
-    @Nullable
-    public static Boolean finishedBy(@NonNull ProgramStatus.State state) {
-        switch (state) {
-            case DONE: return Boolean.TRUE;
-            case WORKING:
-            case BLOCKED: return Boolean.FALSE;
-            default: return null;
-        }
     }
 }

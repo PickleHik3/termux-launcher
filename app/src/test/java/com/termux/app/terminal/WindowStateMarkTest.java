@@ -1,9 +1,7 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 
-import com.termux.terminal.ProgramStatus;
 
 import org.junit.Test;
 
@@ -27,14 +25,5 @@ public class WindowStateMarkTest {
         assertEquals(WindowStateMark.FINISHED,
             WindowStateMark.fold(WindowStateMark.NONE, WindowStateMark.FINISHED));
         assertEquals(WindowStateMark.NONE, WindowStateMark.fold(WindowStateMark.NONE, WindowStateMark.NONE));
-    }
-
-    @Test
-    public void aProgramReportingDoneFinishesAndWorkingAgainUnfinishes() {
-        assertEquals(Boolean.TRUE, WindowStateMark.finishedBy(ProgramStatus.State.DONE));
-        assertEquals(Boolean.FALSE, WindowStateMark.finishedBy(ProgramStatus.State.WORKING));
-        assertEquals(Boolean.FALSE, WindowStateMark.finishedBy(ProgramStatus.State.BLOCKED));
-        assertNull("idle says nothing new", WindowStateMark.finishedBy(ProgramStatus.State.IDLE));
-        assertNull("an error is not a finish", WindowStateMark.finishedBy(ProgramStatus.State.ERROR));
     }
 }
