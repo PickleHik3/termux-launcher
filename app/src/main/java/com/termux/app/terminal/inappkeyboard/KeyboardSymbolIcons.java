@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.terminal.io.ExtraKeyActionLabels;
 import com.termux.shared.termux.extrakeys.ExtraKeyIcons;
 
@@ -173,7 +174,7 @@ public final class KeyboardSymbolIcons implements SymbolIcons {
         // A tool key with no glyph of its own (the key card writes none) wears its Dock glyph.
         if (KeyValue.LAUNCHER_TOOL_DEFAULT_SYMBOL.equals(symbol)) {
             int dock = com.termux.app.controlbar.ControlBar.toolGlyphRes(
-                com.termux.app.controlbar.dock.DockAct.action(KeyEdits.dockAction(toolId)));
+                DockAct.action(KeyEdits.dockAction(toolId)));
             if (dock != 0) return dockGlyphLabel(dock);
         }
         String effective = ExtraKeyIcons.effectiveDisplay("tool:" + toolId, symbol);
