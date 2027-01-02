@@ -8,7 +8,6 @@
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 <!ENTITY TERMUX_TASKER_APP_NAME "Termux:Tasker">
 <!ENTITY TERMUX_WIDGET_APP_NAME "Termux:Widget">
-<!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
     <string name="msg_directory_absolute_path">%1$s Đường dẫn tuyệt đối của thư mục: \"%2$s\"</string>
@@ -69,7 +68,7 @@
     <string name="msg_storage_permission_granted_on_request">Quyền lưu trữ do người dùng cấp theo yêu cầu</string>
     <string name="action_disable_launcher_icon">Tắt biểu tượng Trình khởi chạy</string>
     <string name="msg_enabling_launcher_icon">Đang bật biểu tượng trình khởi chạy ứng dụng %1$s</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">Thư mục $PREFIX của ứng dụng &TERMUX_APP_NAME; không thể truy cập được bằng ứng dụng %1$s. Điều này có thể là do bạn chưa cài đặt hoặc thiết lập ứng dụng &TERMUX_APP_NAME; hoặc ứng dụng &TERMUX_APP_NAME; và ứng dụng %1$s đều có chữ ký APK khác nhau vì bạn đã quản lý để cài đặt cả hai ứng dụng từ các nguồn khác nhau. Cũng có thể là do thư mục &TERMUX_APP_NAME; $PREFIX \"&TERMUX_PREFIX_DIR_PATH;\" không tồn tại hoặc không có quyền đọc, ghi và thực thi.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">Thư mục $PREFIX của ứng dụng &TERMUX_APP_NAME; không thể truy cập được bằng ứng dụng %1$s. Điều này có thể là do bạn chưa cài đặt hoặc thiết lập ứng dụng &TERMUX_APP_NAME; hoặc ứng dụng &TERMUX_APP_NAME; và ứng dụng %1$s đều có chữ ký APK khác nhau vì bạn đã quản lý để cài đặt cả hai ứng dụng từ các nguồn khác nhau. Cũng có thể là do thư mục &TERMUX_APP_NAME; $PREFIX \"%2$s\" không tồn tại hoặc không có quyền đọc, ghi và thực thi.</string>
     <string name="msg_disabling_launcher_icon">Đang tắt biểu tượng trình khởi chạy ứng dụng %1$s</string>
     <string name="log_level_unknown">*Không xác định*</string>
     <string name="log_level_value">Mức độ nhật ký logcat được đặt thành \"%1$s\"</string>

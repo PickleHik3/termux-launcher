@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
     <!ENTITY TERMUX_APP_NAME "Trmx Launcher">
-    <!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
     <string name="msg_directory_absolute_path">Chemin absolu du dossier %1$s : « %2$s »</string>
@@ -34,7 +33,7 @@
     <string name="msg_report_issue">Pour signaler ce problème, copiez son texte depuis le menu (3 points en haut à droite) et ouvrez une issue sur l’un des liens suivants. \n\nPour un rapport de plantage, précisez ce que vous faisiez quand il s’est produit et, si possible, comment le reproduire. \n\nPubliez-le dans le dépôt concerné. Les issues ouvertes avec des **captures d’écran (partielles)** au lieu du texte copié ou d’un fichier de ce rapport **seront probablement fermées**. Vous pouvez retirer les informations sur l’appareil que vous jugez privées ou sans rapport. \n\nSignalez les problèmes de cette appli dans son propre dépôt, github.com/PickleHik3/termux-launcher, et non dans ceux de Termux : c’est un fork non officiel, et le projet d’origine ne peut pas vous aider.</string>
     <string name="msg_termux_app_required_by_app">L’appli %1$s a besoin de &TERMUX_APP_NAME; pour exécuter des commandes &TERMUX_APP_NAME;.</string>
     <string name="error_termux_app_package_context_not_accessible">L’appli &TERMUX_APP_NAME; (contexte du paquet) n’est pas accessible.</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">Le dossier $PREFIX de l’appli &TERMUX_APP_NAME; n’est pas accessible à l’appli %1$s. L’appli &TERMUX_APP_NAME; n’est peut-être pas installée ou configurée, ou les applis &TERMUX_APP_NAME; et %1$s ont des signatures APK différentes car elles viennent de sources différentes. Il se peut aussi que le dossier $PREFIX de &TERMUX_APP_NAME;, « &TERMUX_PREFIX_DIR_PATH; », n’existe pas ou n’ait pas les droits de lecture, d’écriture et d’exécution.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">Le dossier $PREFIX de l’appli &TERMUX_APP_NAME; n’est pas accessible à l’appli %1$s. L’appli &TERMUX_APP_NAME; n’est peut-être pas installée ou configurée, ou les applis &TERMUX_APP_NAME; et %1$s ont des signatures APK différentes car elles viennent de sources différentes. Il se peut aussi que le dossier $PREFIX de &TERMUX_APP_NAME;, « %2$s », n’existe pas ou n’ait pas les droits de lecture, d’écriture et d’exécution.</string>
     <string name="action_yes">Oui</string>
     <string name="action_no">Non</string>
     <string name="action_copy">Copier</string>

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
     <!ENTITY TERMUX_APP_NAME "Trmx Launcher">
-    <!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
     <string name="msg_directory_absolute_path">Ruta absoluta de la carpeta %1$s: “%2$s”</string>
@@ -34,7 +33,7 @@
     <string name="msg_report_issue">Si quieres informar de este problema, copia su texto desde el menú de opciones (los 3 puntos de arriba a la derecha) y publica una incidencia en uno de los enlaces siguientes. \n\nSi es un informe de fallo, explica qué estabas haciendo cuando ocurrió y, si es posible, cómo reproducirlo. \n\nPublícalo en el repositorio al que corresponde el informe. Las incidencias con **capturas de pantalla (parciales)** en lugar del texto copiado o un archivo de este informe **probablemente se cerrarán**. Puedes quitar los datos del dispositivo que consideres privados, que no quieras compartir o que no tengan que ver con el problema. \n\nInforma de los problemas de esta app en su propio repositorio, github.com/PickleHik3/termux-launcher, y no en los repositorios originales de Termux: esto es una derivación no oficial y allí no pueden ayudarte con ella.</string>
     <string name="msg_termux_app_required_by_app">La app %1$s necesita &TERMUX_APP_NAME; para ejecutar comandos de &TERMUX_APP_NAME;.</string>
     <string name="error_termux_app_package_context_not_accessible">No se puede acceder a la app &TERMUX_APP_NAME; (contexto del paquete).</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">La app %1$s no puede acceder a la carpeta $PREFIX de &TERMUX_APP_NAME;. Puede que no hayas instalado o configurado &TERMUX_APP_NAME;, o que &TERMUX_APP_NAME; y %1$s tengan firmas de APK distintas por venir de fuentes diferentes. También puede que la carpeta $PREFIX de &TERMUX_APP_NAME;, “&TERMUX_PREFIX_DIR_PATH;”, no exista o no tenga permisos de lectura, escritura y ejecución.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">La app %1$s no puede acceder a la carpeta $PREFIX de &TERMUX_APP_NAME;. Puede que no hayas instalado o configurado &TERMUX_APP_NAME;, o que &TERMUX_APP_NAME; y %1$s tengan firmas de APK distintas por venir de fuentes diferentes. También puede que la carpeta $PREFIX de &TERMUX_APP_NAME;, “%2$s”, no exista o no tenga permisos de lectura, escritura y ejecución.</string>
     <string name="action_yes">Sí</string>
     <string name="action_no">No</string>
     <string name="action_copy">Copiar</string>

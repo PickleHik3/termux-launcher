@@ -48,6 +48,8 @@ public class TermuxLauncherConfigInstallerTest {
         assertTrue(properties.isFile());
         assertTrue("the seeded properties file documents terminal-term",
             readFile(properties).contains("terminal-term"));
+        assertTrue("its example folder is this app's own", readFile(properties).contains(
+            "# default-working-directory = " + com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH + "\n"));
         assertFalse(bindings.canExecute());
 
         // The keyboard layout is never seeded: it would replace the bundled layout.

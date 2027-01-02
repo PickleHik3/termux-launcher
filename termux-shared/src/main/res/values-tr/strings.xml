@@ -8,7 +8,6 @@
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 <!ENTITY TERMUX_TASKER_APP_NAME "Termux:Tasker">
 <!ENTITY TERMUX_WIDGET_APP_NAME "Termux:Widget">
-<!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
     <string name="error_exception_received_while_executing_app_shell_command">\"%1$s\" uygulama kabuğu komutu yürütülürken istisna alındı.
@@ -66,7 +65,7 @@
     <string name="msg_termux_app_required_by_app">&amp;TERMUX_APP_NAME; %1$s uygulaması &amp;TERMUX_APP_NAME\'i çalıştırmak için gereklidir; komutlar.</string>
     <string name="action_disable_launcher_icon">Başlatıcı Simgesini Devre Dışı Bırak</string>
     <string name="action_share">Paylaş</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">&TERMUX_APP_NAME; uygulama $PREFIX dizinine %1$s uygulaması tarafından erişilemiyor. Bunun nedeni, &TERMUX_APP_NAME; uygulamasını yüklememiş veya kurmamış olmanız olabilir; uygulama veya &TERMUX_APP_NAME; her iki uygulamayı da farklı kaynaklardan yüklemeyi başardığınız için, hem uygulamanın hem de %1$s uygulamasının farklı APK imzaları var. Bunun nedeni &TERMUX_APP_NAME; $PREFIX dizini \"&TERMUX_PREFIX_DIR_PATH;\" yok veya okuma, yazma ve çalıştırma izinlerine sahip değil.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">&TERMUX_APP_NAME; uygulama $PREFIX dizinine %1$s uygulaması tarafından erişilemiyor. Bunun nedeni, &TERMUX_APP_NAME; uygulamasını yüklememiş veya kurmamış olmanız olabilir; uygulama veya &TERMUX_APP_NAME; her iki uygulamayı da farklı kaynaklardan yüklemeyi başardığınız için, hem uygulamanın hem de %1$s uygulamasının farklı APK imzaları var. Bunun nedeni &TERMUX_APP_NAME; $PREFIX dizini \"%2$s\" yok veya okuma, yazma ve çalıştırma izinlerine sahip değil.</string>
     <string name="action_copy">Kopyala</string>
     <string name="action_save_to_file">Dosyayı kaydet</string>
     <string name="msg_storage_permission_not_granted_on_request">Depolama izni, kullanıcı isteği tarafından izin verilmedi</string>

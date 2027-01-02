@@ -8,7 +8,6 @@
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 <!ENTITY TERMUX_TASKER_APP_NAME "Termux:Tasker">
 <!ENTITY TERMUX_WIDGET_APP_NAME "Termux:Widget">
-<!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
     <string name="msg_directory_absolute_path">%1$s Jalur Direktori Mutlak: \"%2$s\"</string>
@@ -61,7 +60,7 @@
 \nPengecualian: %2$s</string>
     <string name="error_failed_to_request_permissions">Gagal meminta izin dengan kode permintaan %1$d: %2$s</string>
     <string name="error_has_not_requested_legacy_external_storage">Paket \"%1$s\" menargetkan targetSdkVersion %2$d dan berjalan di android sdk %3$d tetapi belum menetapkan `requestLegacyExternalStorage` ke `true` di manifes aplikasi</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">&TERMUX_APP_NAME; Direktori app $PREFIX tidak dapat diakses oleh aplikasi %1$s. Ini mungkin karena Anda belum memasang atau menyiapkan &TERMUX_APP_NAME; aplikasi atau &TERMUX_APP_NAME; app dan aplikasi %1$s keduanya memiliki tanda tangan APK yang berbeda karena Anda telah berhasil menginstal kedua aplikasi dari sumber yang berbeda. Mungkin juga karena &TERMUX_APP_NAME; $PREFIX direktori \"&TERMUX_PREFIX_DIR_PATH;\" tidak ada atau tidak memiliki izin baca, tulis, dan eksekusi.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">&TERMUX_APP_NAME; Direktori app $PREFIX tidak dapat diakses oleh aplikasi %1$s. Ini mungkin karena Anda belum memasang atau menyiapkan &TERMUX_APP_NAME; aplikasi atau &TERMUX_APP_NAME; app dan aplikasi %1$s keduanya memiliki tanda tangan APK yang berbeda karena Anda telah berhasil menginstal kedua aplikasi dari sumber yang berbeda. Mungkin juga karena &TERMUX_APP_NAME; $PREFIX direktori \"%2$s\" tidak ada atau tidak memiliki izin baca, tulis, dan eksekusi.</string>
     <string name="msg_storage_permission_granted_on_request">Izin penyimpanan diberikan oleh pengguna berdasarkan permintaan</string>
     <string name="msg_storage_permission_not_granted_on_request">Izin penyimpanan tidak diberikan oleh pengguna berdasarkan permintaan</string>
     <string name="action_enable_launcher_icon">Aktifkan Ikon Peluncur</string>

@@ -8,7 +8,6 @@
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 <!ENTITY TERMUX_TASKER_APP_NAME "Termux:Tasker">
 <!ENTITY TERMUX_WIDGET_APP_NAME "Termux:Widget">
-<!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
     <string name="msg_directory_absolute_path">Повний шлях до каталогу %1$s: \"%2$s\"</string>
@@ -63,7 +62,7 @@
     <string name="error_exception_received_while_executing_termux_session_command">Виняток, отриманий під час виконання команди \"%1$s\" сеансу &TERMUX_APP_NAME;.
 \nВиняток: %2$s</string>
     <string name="action_yes">Так</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">$PREFIX каталог додатку &TERMUX_APP_NAME; недоступний через додаток %1$s. Це може бути пов\'язано з тим, що ви не встановили чи не налаштували додаток &TERMUX_APP_NAME; або додаток &TERMUX_APP_NAME; і додаток %1$s мають різні підписи APK, оскільки ви встановили обидва додатки з різних джерел. Це також може бути пов\'язано з тим, що $PREFIX каталог &TERMUX_APP_NAME; \"&TERMUX_PREFIX_DIR_PATH;\" не існує або не має дозволів на читання, запис та виконання.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">$PREFIX каталог додатку &TERMUX_APP_NAME; недоступний через додаток %1$s. Це може бути пов\'язано з тим, що ви не встановили чи не налаштували додаток &TERMUX_APP_NAME; або додаток &TERMUX_APP_NAME; і додаток %1$s мають різні підписи APK, оскільки ви встановили обидва додатки з різних джерел. Це також може бути пов\'язано з тим, що $PREFIX каталог &TERMUX_APP_NAME; \"%2$s\" не існує або не має дозволів на читання, запис та виконання.</string>
     <string name="action_copy">Копіювати</string>
     <string name="action_no">Ні</string>
     <string name="action_share">Поділитися</string>

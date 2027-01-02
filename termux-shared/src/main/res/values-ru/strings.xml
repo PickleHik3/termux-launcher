@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
     <!ENTITY TERMUX_APP_NAME "Trmx Launcher">
-    <!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
     <string name="msg_directory_absolute_path">Полный путь к папке %1$s: «%2$s»</string>
@@ -34,7 +33,7 @@
     <string name="msg_report_issue">Чтобы сообщить об этой проблеме, скопируйте текст через меню (три точки справа вверху) и создайте issue по одной из ссылок ниже. \n\nЕсли это отчёт о сбое, опишите, что вы делали в этот момент, и, если можно, как его повторить. \n\nСоздавайте issue в том репозитории, к которому относится отчёт. Issue со **снимками экрана (частичными)** вместо скопированного текста или файла отчёта **скорее всего, будут закрыты**. Сведения об устройстве, которые вы считаете личными или не относящимися к делу, можно удалить. \n\nО проблемах этого приложения сообщайте в его репозиторий, github.com/PickleHik3/termux-launcher, а не в репозитории Termux: это неофициальный форк, и исходный проект с ним не поможет.</string>
     <string name="msg_termux_app_required_by_app">Приложению %1$s нужен &TERMUX_APP_NAME;, чтобы выполнять команды &TERMUX_APP_NAME;.</string>
     <string name="error_termux_app_package_context_not_accessible">Приложение &TERMUX_APP_NAME; (контекст пакета) недоступно.</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">Папка $PREFIX приложения &TERMUX_APP_NAME; недоступна приложению %1$s. Возможно, &TERMUX_APP_NAME; не установлено или не настроено либо у &TERMUX_APP_NAME; и %1$s разные подписи APK, потому что они установлены из разных источников. Возможно также, что папки $PREFIX приложения &TERMUX_APP_NAME;, «&TERMUX_PREFIX_DIR_PATH;», нет или у неё нет прав на чтение, запись и выполнение.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">Папка $PREFIX приложения &TERMUX_APP_NAME; недоступна приложению %1$s. Возможно, &TERMUX_APP_NAME; не установлено или не настроено либо у &TERMUX_APP_NAME; и %1$s разные подписи APK, потому что они установлены из разных источников. Возможно также, что папки $PREFIX приложения &TERMUX_APP_NAME;, «%2$s», нет или у неё нет прав на чтение, запись и выполнение.</string>
     <string name="action_yes">Да</string>
     <string name="action_no">Нет</string>
     <string name="action_copy">Копировать</string>

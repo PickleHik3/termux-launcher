@@ -299,15 +299,9 @@ import java.util.List;
  * for more info.
  *
  * Ideally the only places where changes should be required if changing package name are the following:
- * - The {@link #TERMUX_PACKAGE_NAME} in {@link TermuxConstants}.
- * - The "applicationId" in "build.gradle" of termux-app. This is package name that android and app
- *      stores will use and is also the final package name stored in "AndroidManifest.xml".
- * - The "manifestPlaceholders" values for {@link #TERMUX_PACKAGE_NAME} and *_APP_NAME in
- *      "build.gradle" of termux-app.
- * - The "ENTITY" values for {@link #TERMUX_PACKAGE_NAME} and *_APP_NAME in "strings.xml" of
- *      termux-app and of termux-shared.
- * - The "shortcut.xml" and "*_preferences.xml" files of termux-app since dynamic variables don't
- *      work in it.
+ * - The edition's id in "gradle/editions.gradle". {@link #TERMUX_PACKAGE_NAME}, the "applicationId",
+ *      the manifest's placeholder and "shortcuts.xml" of termux-app are made from it.
+ * - The "ENTITY" values for *_APP_NAME in "strings.xml" of termux-app and of termux-shared.
  * - Optionally the "package" in "AndroidManifest.xml" if modifying project structure of termux-app.
  *      This is package name for java classes project structure and is prefixed if activity and service
  *      names use dot (.) notation. This is currently not advisable since this will break lot of
@@ -353,10 +347,13 @@ public final class TermuxConstants {
     public static final String TERMUX_APP_NAME = "Termux";
 
     /**
-     * Termux package name
+     * Termux package name: the id this edition is installed under (gradle/editions.gradle)
      */
     // Default: "com.termux"
-    public static final String TERMUX_PACKAGE_NAME = "com.termux";
+    public static final String TERMUX_PACKAGE_NAME = com.termux.shared.BuildConfig.TERMUX_PACKAGE_NAME;
+
+    /** What the names of the app's own classes begin with, whichever id it is installed under. */
+    private static final String TERMUX_CLASSES = "com.termux";
 
     /**
      * Termux GitHub repo name
@@ -1487,25 +1484,25 @@ public final class TermuxConstants {
          * Termux app BuildConfig class name
          */
         // Default: "com.termux.BuildConfig"
-        public static final String BUILD_CONFIG_CLASS_NAME = TERMUX_PACKAGE_NAME + ".BuildConfig";
+        public static final String BUILD_CONFIG_CLASS_NAME = TERMUX_CLASSES + ".BuildConfig";
 
         /**
          * Termux app FileShareReceiverActivity class name
          */
         // Default: "com.termux.app.api.file.FileShareReceiverActivity"
-        public static final String FILE_SHARE_RECEIVER_ACTIVITY_CLASS_NAME = TERMUX_PACKAGE_NAME + ".app.api.file.FileShareReceiverActivity";
+        public static final String FILE_SHARE_RECEIVER_ACTIVITY_CLASS_NAME = TERMUX_CLASSES + ".app.api.file.FileShareReceiverActivity";
 
         /**
          * Termux app FileViewReceiverActivity class name
          */
         // Default: "com.termux.app.api.file.FileViewReceiverActivity"
-        public static final String FILE_VIEW_RECEIVER_ACTIVITY_CLASS_NAME = TERMUX_PACKAGE_NAME + ".app.api.file.FileViewReceiverActivity";
+        public static final String FILE_VIEW_RECEIVER_ACTIVITY_CLASS_NAME = TERMUX_CLASSES + ".app.api.file.FileViewReceiverActivity";
 
         /**
          * Termux app core activity name.
          */
         // Default: "com.termux.app.TermuxActivity"
-        public static final String TERMUX_ACTIVITY_NAME = TERMUX_PACKAGE_NAME + ".app.TermuxActivity";
+        public static final String TERMUX_ACTIVITY_NAME = TERMUX_CLASSES + ".app.TermuxActivity";
 
         /**
          * Termux app core activity.
@@ -1564,13 +1561,13 @@ public final class TermuxConstants {
          * Termux app settings activity name.
          */
         // Default: "com.termux.app.activities.SettingsActivity"
-        public static final String TERMUX_SETTINGS_ACTIVITY_NAME = TERMUX_PACKAGE_NAME + ".app.activities.SettingsActivity";
+        public static final String TERMUX_SETTINGS_ACTIVITY_NAME = TERMUX_CLASSES + ".app.activities.SettingsActivity";
 
         /**
          * Termux app core service name.
          */
         // Default: "com.termux.app.TermuxService"
-        public static final String TERMUX_SERVICE_NAME = TERMUX_PACKAGE_NAME + ".app.TermuxService";
+        public static final String TERMUX_SERVICE_NAME = TERMUX_CLASSES + ".app.TermuxService";
 
         /**
          * Termux app core service.
@@ -1839,7 +1836,7 @@ public final class TermuxConstants {
          * Termux app run command service name.
          */
         // Termux app service to receive commands from 3rd party apps "com.termux.app.RunCommandService"
-        public static final String RUN_COMMAND_SERVICE_NAME = TERMUX_PACKAGE_NAME + ".app.RunCommandService";
+        public static final String RUN_COMMAND_SERVICE_NAME = TERMUX_CLASSES + ".app.RunCommandService";
 
         /**
          * Termux app run command service to receive commands sent by 3rd party apps.
