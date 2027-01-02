@@ -75,10 +75,23 @@ public final class GlassService {
             return false;
         }
 
+        /**
+         * Drops every recording, so the next commit takes each anew: what is beneath was hidden or shown where it stands,
+         * which a layer the graphics chip kept does not hear of when the same view is drawn outside it too.
+         */
+        default void startOver() {
+        }
+
         /** Whether the wall is anywhere but at rest: what is beneath the glass is not looked at then. */
         default boolean moving() {
             return false;
         }
+    }
+
+    /** The next commit records every Live surface anew ({@link LiveCore#startOver}). */
+    public void startLiveOver() {
+        LiveCore core = mCore;
+        if (core != null) core.startOver();
     }
 
     /**

@@ -31,9 +31,10 @@ final class AssistantNoticeView extends LinearLayout {
 
     /** What the notice says. Equal contents are not applied twice. */
     static final class Content {
+        static final int UNKNOWN = -2;
         @NonNull final String title;
         @NonNull final String body;
-        /** 0 to 100 for a determinate bar; -1 for none. */
+        /** 0 to 100 for a determinate bar; -1 for none, {@link #UNKNOWN} for one that says only that it goes on. */
         final int progress;
         final boolean error;
         @Nullable final String secondaryLabel;
@@ -84,12 +85,12 @@ final class AssistantNoticeView extends LinearLayout {
 
         /** Said and answered on one line. */
         boolean isLine() {
-            return (body.isEmpty() || folds()) && progress < 0 && secondaryLabel == null;
+            return (body.isEmpty() || folds()) && progress == -1 && secondaryLabel == null;
         }
 
         /** What went wrong is said on one line, and why once that is tapped. */
         boolean folds() {
-            return error && !body.isEmpty() && progress < 0 && secondaryLabel == null;
+            return error && !body.isEmpty() && progress == -1 && secondaryLabel == null;
         }
 
         /** Its one button stands beside the title where that leaves the title enough ({@code wide}). */
@@ -239,8 +240,17 @@ final class AssistantNoticeView extends LinearLayout {
         AssistantUi.tint(close, palette.onSurfaceVariant);
         AssistantUi.setVisible(body, !content.body.isEmpty() && (!folds || open));
         AssistantUi.setText(body, content.body);
-        AssistantUi.setVisible(progress, content.progress >= 0);
-        if (content.progress >= 0) {
+        boolean unknown = content.progress == Content.UNKNOWN;
+        // It changes its kind only while it is out of sight.
+        if (progress.isIndeterminate() != unknown) {
+            AssistantUi.setVisible(progress, false);
+            progress.setIndeterminate(unknown);
+        }
+        AssistantUi.setVisible(progress, content.progress != -1);
+        if (unknown) {
+            progress.setIndicatorColor(palette.primary);
+            progress.setTrackColor(ColorUtils.setAlphaComponent(palette.primary, 61));
+        } else if (content.progress >= 0) {
             progress.setIndicatorColor(palette.primary);
             progress.setTrackColor(ColorUtils.setAlphaComponent(palette.primary, 61));
             progress.setProgressCompat(content.progress, false);

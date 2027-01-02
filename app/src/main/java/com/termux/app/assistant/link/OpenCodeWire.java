@@ -65,10 +65,15 @@ final class OpenCodeWire extends AgentWire {
 
     /** The first number of {@code said}, a version. One nobody has tried may do all of it unasked, so it is not started. */
     static int known(@NonNull String said) throws IOException {
-        java.util.regex.Matcher number = java.util.regex.Pattern.compile("([0-9]+)\\.[0-9]").matcher(said);
-        int first = number.find() && number.group(1).length() < 4 ? Integer.parseInt(number.group(1)) : 0;
+        int first = first(said);
         if (first == 1 || first == 2) return first;
         throw new IOException(first == 0 ? "OpenCode does not tell its version." : "OpenCode " + first + " is newer than this launcher knows. Update the launcher.");
+    }
+
+    /** 0 where there is none. */
+    static int first(@NonNull String said) {
+        java.util.regex.Matcher number = java.util.regex.Pattern.compile("([0-9]+)\\.[0-9]").matcher(said);
+        return number.find() && number.group(1).length() < 4 ? Integer.parseInt(number.group(1)) : 0;
     }
 
     @NonNull @Override Map<String, String> environment() {

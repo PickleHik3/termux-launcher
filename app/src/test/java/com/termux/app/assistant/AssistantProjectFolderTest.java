@@ -91,7 +91,7 @@ public class AssistantProjectFolderTest extends AgentHarness {
 
     @Test
     public void theChatsOwnFolderIsStillItsOwnAndNoRelativePathOfTheProjectIs() throws Exception {
-        File own = new File(home, ".assistant/chats/" + chat);
+        File own = new File(home, "chats/" + chat);
         assertTrue(own.mkdirs());
         write(new File(own, "mine.sh"), "x");
         write(new File(project, "clean.sh"), "rm b.txt\n");

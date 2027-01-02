@@ -81,7 +81,7 @@ final class AssistantFiles {
         return androidx.core.content.FileProvider.getUriForFile(context, ShareFileProvider.AUTHORITY, given(context.getFilesDir(), file));
     }
 
-    /** Opens it in the user's app for it, to change it there too; says so where none can. */
+    /** Opens it in the user's app for it, to change it there too, but for a picture the chat keeps; says so where none can. */
     static void open(@NonNull Context context, @NonNull File file) {
         if (!file.isFile()) {
             AppNotice.show(context, context.getString(R.string.assistant_file_gone, file.getName()));
@@ -90,7 +90,7 @@ final class AssistantFiles {
         try {
             Uri uri = uri(context, file);
             Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, type(file))
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | (isKept(context, file) ? 0 : Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
             view.setClipData(ClipData.newRawUri("", uri));
             Intent opens = elsewhere(context.getPackageManager(), context.getPackageName(), view);
             if (opens != null) {
@@ -102,6 +102,11 @@ final class AssistantFiles {
             // What opens it went away meanwhile.
         }
         AppNotice.show(context, context.getString(R.string.assistant_file_no_app, file.getName()));
+    }
+
+    /** What a model saw stays as it saw it. */
+    private static boolean isKept(@NonNull Context context, @NonNull File file) {
+        return file.getPath().startsWith(new File(context.getFilesDir(), "assistant").getPath() + "/");
     }
 
     /** {@code file} by the name the provider has for the app's own folder: Android has two, and neither is a link to the other. */

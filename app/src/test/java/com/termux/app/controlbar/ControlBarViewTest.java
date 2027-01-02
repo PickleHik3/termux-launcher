@@ -718,10 +718,10 @@ public class ControlBarViewTest {
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         android.graphics.drawable.GradientDrawable tint =
             (android.graphics.drawable.GradientDrawable) row.getChildAt(0).getBackground();
-        for (int[] inkAndTint : new int[][] {{0xFF101010, 0x66FFFFFF}, {0xFFEEEEEE, 0x66000000}}) {
-            view.setInk(inkAndTint[0]);
+        for (int ink : new int[] {0xFF101010, 0xFFEEEEEE}) {
+            view.setInks(ink, 0xFF6750A4);
             textsDrawn(row);
-            assertEquals(inkAndTint[1], tint.getColor().getDefaultColor());
+            assertEquals(ReadingPill.backingColor(ink), tint.getColor().getDefaultColor());
         }
     }
 

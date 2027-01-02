@@ -23,6 +23,7 @@ public final class ReducedMotion {
      * asks it. The in-app Animation speed setting is separate.
      */
     public static boolean isEnabled(@NonNull Context context) {
+        if (com.termux.app.window.AtOnce.on()) return true;
         try {
             return isReduced(Settings.Global.getFloat(context.getContentResolver(),
                 Settings.Global.ANIMATOR_DURATION_SCALE, 1f));

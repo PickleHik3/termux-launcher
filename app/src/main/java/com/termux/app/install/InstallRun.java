@@ -342,10 +342,10 @@ public final class InstallRun {
         return startedAtMs;
     }
 
-    /** Whether {@code job} is running or waiting in line. */
+    /** Whether {@code job} is running or waiting in line. One that was told to stop is not: started again, it comes after that. */
     @MainThread
     public boolean holds(@NonNull InstallJob other) {
-        if (state == State.RUNNING && other.sameAs(job)) return true;
+        if (state == State.RUNNING && !stopRequested && other.sameAs(job)) return true;
         for (InstallJob queued : queue) if (queued.sameAs(other)) return true;
         return false;
     }
@@ -393,6 +393,22 @@ public final class InstallRun {
     @MainThread
     public boolean waitsForTerminal() {
         return state != State.RUNNING && !queue.isEmpty() && !terminalReady.getAsBoolean();
+    }
+
+    /** Takes {@code other} out of the line, or stops it where it runs; the others go on. */
+    @MainThread
+    public void cancel(@NonNull InstallJob other) {
+        // It may wait behind its own first run, which was stopped and has not ended.
+        boolean waited = queue.removeIf(other::sameAs);
+        if (state == State.RUNNING && !stopRequested && other.sameAs(job)) {
+            List<InstallJob> line = new ArrayList<>(queue);
+            stop();
+            stoppedLine.clear();
+            for (InstallJob waits : line) start(waits);
+        } else if (waited) {
+            keepWaiting();
+            changed();
+        }
     }
 
     /** Stops the running job and drops the line behind it. */

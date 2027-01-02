@@ -107,7 +107,7 @@ public final class PageDockLink implements PageDock {
             if (now != null) {
                 holder.addView(now, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 // Also when it is as tall as what stood there.
-                holder.post(bar::fieldSized);
+                com.termux.app.window.AtOnce.post(holder, bar::fieldSized);
             }
             // Its height comes with its layout; with none it is gone now.
             else bar.fieldSized();

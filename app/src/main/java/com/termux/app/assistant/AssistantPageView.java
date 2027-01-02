@@ -268,7 +268,9 @@ public class AssistantPageView extends PaneContentFrame
 
     /** The field takes the keys, and the keyboard comes. */
     void write() {
-        chat.composer().write();
+        // A new user who is asked who answers has no field, and a keyboard that is up would take the card's room.
+        if (chat.composer().asksWho()) host.lowerKeyboard();
+        else chat.composer().write();
     }
 
     /** Listens: what is said goes into the field. */
@@ -296,6 +298,10 @@ public class AssistantPageView extends PaneContentFrame
     /** The page goes on with the called chat, sent or not. */
     void keepCall() {
         controller.keepCall();
+    }
+
+    boolean stepsBack() {
+        return controller.stepsBack();
     }
 
     boolean isFieldEmpty() {
@@ -859,6 +865,8 @@ public class AssistantPageView extends PaneContentFrame
             shownDressed = isVisible;
             applyStyle(style);
         }
+        // Gone for a picture of another place, and back before the screen draws: nobody left it.
+        if (com.termux.app.window.AtOnce.on()) return;
         if (isVisible) controller.onShown();
         else controller.onHidden();
     }

@@ -303,6 +303,14 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         return 0;
     }
 
+    /** Whether {@code owner} may read what {@code shell} shows: its own, those it set up or named, and what the user shares with it. Main thread. */
+    boolean reads(long owner, @NonNull TerminalSession shell) {
+        Shell own = shells.get(owner);
+        if (own != null && own.session == shell) return true;
+        for (Shell each : panes.getOrDefault(owner, java.util.Collections.emptyList())) if (each != null && each.session == shell) return true;
+        return false;
+    }
+
     /** What the user shares with the chat, in the order they did. Main thread. */
     @NonNull
     List<OpenTerminal> sharedWith(long chatId) {

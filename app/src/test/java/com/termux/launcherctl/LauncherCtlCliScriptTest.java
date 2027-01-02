@@ -45,10 +45,10 @@ public class LauncherCtlCliScriptTest {
     private static final String[] GROUPS = {"launch", "apps", "action", "workspace", "pane", "window", "agent", "notify", "progress",
         "clipboard", "notifications", "keyboard", "vibrate", "torch", "battery", "motion-log", "look", "config", "layout", "volume", "toast",
         "wallpaper", "x11", "linux-apps", "linux-app", "dns", "media", "root", "run", "start", "status", "read", "wait", "send", "stop",
-        "show", "settings"};
+        "show", "settings", "screenshot"};
     /** Those the first page names. */
     private static final String[] FIRST = {"run", "start", "status", "read", "wait", "send", "stop", "show", "launch", "notify", "apps",
-        "settings", "clipboard", "battery", "volume", "torch"};
+        "settings", "clipboard", "battery", "volume", "torch", "screenshot"};
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
@@ -601,6 +601,32 @@ public class LauncherCtlCliScriptTest {
             Run mistake = run(null, ("browser " + wrong).split(" "));
             assertEquals(wrong, 2, mistake.code);
             assertTrue(mistake.err, mistake.err.contains("usage: launcherctl browser "));
+        }
+        assertTrue(server.requests.isEmpty());
+    }
+
+    @Test
+    public void aScreenshotIsPutWhereItWasAskedFor() throws Exception {
+        File taken = folder.newFile("taken.png");
+        Files.write(taken.toPath(), new byte[] {1, 2, 3});
+        server.answer(200, "text/plain; charset=utf-8", taken.getPath() + "\n720 x 1600 pixels\n");
+        Run result = run("p7", "screenshot", "workspace:2", "a b.png");
+        assertEquals(result.err, 0, result.code);
+        assertEquals("a b.png: 720 x 1600 pixels\n", result.out);
+        Request sent = server.requests.poll();
+        assertEquals("POST /v1/screenshot", sent.line);
+        assertEquals("{\"place\":\"workspace:2\",\"caller\":\"p7\",\"format\":\"text\"}", sent.body);
+        assertEquals(3, new File(work, "a b.png").length());
+        assertFalse("the launcher's own goes", taken.exists());
+
+        server.answer(409, "application/json", "{\"ok\":false,\"error\":\"no_picture\",\"message\":\"There is no such place now.\"}");
+        Run none = run("p7", "screenshot", "b.png");
+        assertEquals("1 launcherctl: There is no such place now.\n", none.code + " " + none.err);
+        assertEquals("{\"caller\":\"p7\",\"format\":\"text\"}", server.requests.poll().body);
+        for (String wrong : new String[] {"", "home", "home notes.txt", "home 2 a.png"}) {
+            Run mistake = run("p7", ("screenshot " + wrong).trim().split(" "));
+            assertEquals(wrong, 2, mistake.code);
+            assertTrue(mistake.err, mistake.err.contains("usage: launcherctl screenshot "));
         }
         assertTrue(server.requests.isEmpty());
     }

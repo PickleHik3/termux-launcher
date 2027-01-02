@@ -131,8 +131,8 @@ final class AssistantDockChat implements AssistantPageView.InDock {
     /** Back: what is open in it goes first, then the keyboard, then the chat. */
     boolean onBack() {
         if (page == null) return false;
-        // A call with nothing written is put away whole.
-        if (called && page.isFieldEmpty() || !page.handleBack()) close();
+        // A call with nothing written is put away whole; a new user's key goes back to who answers.
+        if (!page.stepsBack() && (called && page.isFieldEmpty() || !page.handleBack())) close();
         return true;
     }
 

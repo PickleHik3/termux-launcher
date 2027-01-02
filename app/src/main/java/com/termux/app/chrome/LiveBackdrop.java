@@ -642,6 +642,12 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         listen(false);
     }
 
+    @Override
+    public void startOver() {
+        for (int i = 0; i < mPictures.size(); i++) mPictures.get(i).trim();
+        mPlanStamp++;
+    }
+
     /** How many surfaces are live now. */
     public int size() {
         return mPictures.size();

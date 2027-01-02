@@ -588,6 +588,29 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         return goToHomePage(Math.max(0, Math.min(count - 1, index)), animate, true);
     }
 
+    /** The index of the Home page shown, or waiting behind what is in front. */
+    public int homePageShown() {
+        return Math.max(0, Math.min(homePageCount() - 1, mHome.index()));
+    }
+
+    public int homePageCount() {
+        return Math.max(1, mHome.count());
+    }
+
+    /** The page the wall is on and the one Home's frame shows: what it gives puts both back, at once ({@code app/sight}). */
+    @NonNull
+    public Runnable stand() {
+        int page = mWall.currentPageId(), home = homePageShown();
+        return () -> {
+            if (mWall.kindOf(page) != PageKind.HOME) {
+                int id = homeIdAt(home);
+                if (id != PaneWallLayout.NO_PAGE) bindHome(id);
+                else mHome.show(home);
+            }
+            goToPage(page, false);
+        };
+    }
+
     /**
      * Go to the first Home page; false when the wall already rests on it or holds no Home page.
      * The Back chain's tail (ADR 0030 section 3).

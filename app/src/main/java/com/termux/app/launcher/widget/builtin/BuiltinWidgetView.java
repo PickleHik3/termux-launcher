@@ -15,6 +15,8 @@ import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.window.AtOnce;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -539,7 +541,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
                 // Only a card that wraps its content can change size with its layout; the parent
                 // hears of it on the next pass.
                 if (getMeasuredWidth() != wasWidth || getMeasuredHeight() != wasHeight) {
-                    post(this::requestLayout);
+                    AtOnce.post(this, this::requestLayout);
                 }
             }
         }
@@ -965,7 +967,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
     private void restyled() {
         if (!built) return;
         removeCallbacks(restyle);
-        if (isInLayout()) post(restyle);
+        if (isInLayout()) AtOnce.post(this, restyle);
         else rebuild();
     }
 

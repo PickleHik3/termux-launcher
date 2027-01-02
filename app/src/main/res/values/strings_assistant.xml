@@ -81,6 +81,12 @@
     <string name="assistant_folder_none">No folders</string>
     <string name="assistant_folder_refused">The chat can’t work in this folder</string>
     <string name="assistant_folder_pill">Project folder, %1$s</string>
+    <string name="assistant_looked_front">Looked at the screen</string>
+    <string name="assistant_looked_home">Looked at Home</string>
+    <string name="assistant_looked_home_page">Looked at Home, page %1$d</string>
+    <string name="assistant_looked_workspace">Looked at your Workspace</string>
+    <string name="assistant_looked_workspace_n">Looked at Workspace %1$d</string>
+    <string name="assistant_looked_display">Looked at the Display</string>
     <string name="assistant_picture">Picture</string>
     <string name="assistant_file_off">Remove %1$s</string>
     <string name="assistant_files_failed">A file could not be read</string>
@@ -192,7 +198,7 @@
     <string name="assistant_error_empty">The model sent no answer.</string>
     <string name="assistant_error_other">Something went wrong.</string>
     <string name="assistant_error_not_loaded">The model is not loaded.</string>
-    <string name="assistant_error_not_downloaded">Answers need a model on this phone.</string>
+    <string name="assistant_error_not_downloaded">Answers need a provider or a model.</string>
     <string name="assistant_error_memory">Not enough memory to load the model.</string>
     <string name="assistant_error_memory_named">Not enough memory to load %1$s.</string>
     <string name="assistant_error_memory_body">Close some apps, or use Gemma E2B.</string>
@@ -234,8 +240,8 @@
     <string name="assistant_offer_tmp_action">Clear old files</string>
     <string name="assistant_offer_freed">Freed %1$s</string>
     <string name="assistant_offer_nothing_to_clear">Nothing old to clear</string>
-    <string name="assistant_notice_no_model_title">Answers need a model on this phone.</string>
-    <string name="assistant_notice_no_model_body">Gemma E2B is the quicker one. Wi-Fi recommended.</string>
+    <string name="assistant_notice_no_model_title">Answers need a provider or a model.</string>
+    <string name="assistant_notice_no_model_body">Gemma E2B is free and runs on this phone. Wi-Fi recommended.</string>
     <string name="assistant_notice_remote_title">The online model isn\'t set up.</string>
     <string name="assistant_notice_remote_body">Add its address and key, or choose a model on this phone.</string>
     <string name="assistant_notice_downloading_title">Downloading %1$s</string>
@@ -326,4 +332,36 @@
         <item quantity="one">%1$d file changed</item>
         <item quantity="other">%1$d files changed</item>
     </plurals>
+
+    <!-- The first time the Assistant is opened -->
+    <string name="assistant_first_who">Who should answer?</string>
+    <!-- Over Claude Code, Codex, OpenCode and API. -->
+    <string name="assistant_first_provider">Add a provider</string>
+    <!-- A service the user has a key of. -->
+    <string name="assistant_first_api">API</string>
+    <!-- Over the model that runs on the phone: it can do less than the others. -->
+    <string name="assistant_first_answers">Only answers and changes settings</string>
+    <string name="assistant_first_phone">On device</string>
+    <!-- The model’s name and its size: Gemma E2B, free, 2.4 GB -->
+    <string name="assistant_first_phone_size">%1$s, free, %2$s</string>
+    <string name="assistant_first_no_key">Copy your API key first</string>
+    <string name="assistant_first_key_checks">Checking the key</string>
+    <!-- A coding agent’s name -->
+    <string name="assistant_first_installing">Installing %1$s</string>
+    <string name="assistant_first_not_installed">%1$s was not installed.</string>
+    <string name="assistant_first_still_installing">%1$s is still being installed</string>
+    <!-- In the list of models. A size: 200 MB -->
+    <string name="assistant_model_not_installed">Not installed, %1$s</string>
+    <string name="assistant_agent_sign_in_terminal">Sign in to %1$s in a terminal</string>
+    <string name="assistant_agent_sign_in_terminal_note">It starts there and asks you itself. Then come back here.</string>
+    <string name="assistant_first_try">To try</string>
+    <string name="assistant_first_try_shortcut">Add a shortcut, ll, that lists files with their sizes</string>
+    <string name="assistant_first_try_space">Show what takes up space on this phone</string>
+    <string name="assistant_first_try_workspace">Open a Workspace with a clock and what is running</string>
+    <string name="assistant_first_try_text">Make the terminal text larger</string>
+    <string name="assistant_first_try_split">How do I split a terminal?</string>
+    <string name="assistant_first_try_wallpaper">Where do I change the wallpaper?</string>
+    <string name="assistant_first_dock">Put the Assistant on your Dock?</string>
+    <string name="assistant_first_dock_note">It then opens over any screen.</string>
+    <string name="assistant_first_dock_full">Your Dock has no room for it. Remove something there first.</string>
 </resources>

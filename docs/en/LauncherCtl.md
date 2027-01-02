@@ -539,6 +539,24 @@ services → Shizuku**.
 launcherctl root wifi off
 ```
 
+## screenshot
+<!-- asked: take a screenshot of the launcher from a script | can an agent see my home screen | picture of a workspace | what does a screenshot leave out -->
+
+```text
+launcherctl screenshot [PLACE] FILE.png
+```
+
+A picture of the launcher as it looks now. `PLACE` is `home`, `home:N`, `workspace`, `workspace:N`, `display` or `front`, which is what
+you see and what you get without it. The place need not be in front: you stay where you are.
+
+Terminals and Linux apps are empty in the picture, except the terminal the command runs in and the ones it opened. Home
+is shown as it is, with its widgets. Nothing outside the launcher is ever in it.
+
+```sh
+launcherctl screenshot home home.png
+launcherctl screenshot workspace:2 ~/w2.png
+```
+
 ## motion-log
 <!-- asked: how do I dump the motion log | motion log records nothing at all | clear motion log -->
 

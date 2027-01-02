@@ -249,6 +249,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     /** The focus went to another pane: its cursor blinks, and the one left stops drawing a hidden one. */
     public void onFocusedPaneChanged() {
+        // It comes back in the same step, and until then nothing may blink.
+        if (com.termux.app.window.AtOnce.on()) return;
         TerminalView pane = mHost.focusedView();
         if (mBlinkingPane != pane || !pane.hasCursorBlinker()) setTerminalCursorBlinkerState(true);
     }
