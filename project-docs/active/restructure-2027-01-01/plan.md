@@ -131,9 +131,6 @@ First, because every later move would otherwise be merged into `trmx-edition` as
 - The page `Termux_Guides.md` and its line in `SPECIAL_PAGES` stay shared: `GuideIndexCoverageTest` wants every page in the index.
 - 1.7: the Trmx edition's welcome links to that page on the branch `trmx-edition` (`EditionMotd` in `src/trmx/`), which
   is to go.
-- 1.3b: a shell in a separate terminal (`SeparateTerminalScreen`) gets no Made for Termux notice; `trmx-edition` had no such
-  screen. The developer wants it there (`DECISIONS.md`, 2 January): share the activity client's delayed check. After 1.4:
-  before it the Trmx edition asks for the settings of `com.termux`, and its test cannot open that window.
 - 1.7: the workflows, `cut-prerelease.sh` and its test still name `app/build/outputs/apk/<type>/`, which is
   `apk/<edition>/<type>/` now. The APKs' file names do not say the edition, and the glossary's "Edition" still has a branch for each.
 - 1.7: the lint reports of `app`, `termux-shared`, `x11-server` and `loader` are `lint-results-termuxDebug.txt` now; `unit_tests.yml`,
