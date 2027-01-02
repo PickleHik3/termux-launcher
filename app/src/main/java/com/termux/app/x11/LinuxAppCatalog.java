@@ -3,6 +3,7 @@ package com.termux.app.x11;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.io.BufferedReader;

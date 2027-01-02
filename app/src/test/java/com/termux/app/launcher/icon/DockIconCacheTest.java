@@ -10,7 +10,7 @@ import android.os.Build;
 
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 
 import org.junit.Before;
 import org.junit.Test;

@@ -14,8 +14,8 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.termux.R;
 import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.notice.TerminalDress;
-import com.termux.app.x11.X11Apps;
 
 import java.util.ArrayList;
 import java.util.List;

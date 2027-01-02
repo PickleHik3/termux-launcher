@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.material.M3;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -27,7 +28,6 @@ import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Slot;
-import com.termux.app.x11.X11Apps;
 
 import java.util.ArrayList;
 import java.util.Arrays;

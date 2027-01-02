@@ -12,7 +12,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 
-import com.termux.app.tiling.PaneKind;
+import com.termux.app.page.PaneKind;
 import com.termux.app.tiling.TilingStack;
 
 import org.junit.Test;

@@ -24,7 +24,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockRow;
-import com.termux.app.tiling.PaneKind;
+import com.termux.app.page.PaneKind;
 import com.termux.app.tiling.PaneOutcome;
 import com.termux.app.tiling.SplitOutcome;
 

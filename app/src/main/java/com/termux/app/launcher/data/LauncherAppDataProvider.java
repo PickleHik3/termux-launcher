@@ -7,7 +7,7 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;

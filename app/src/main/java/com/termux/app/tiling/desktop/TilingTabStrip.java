@@ -24,8 +24,8 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.R;
 import com.termux.app.chrome.surface.PhysicalSurface;
 import com.termux.app.chrome.surface.PhysicalSurfaceViews;
+import com.termux.app.page.PaneKind;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.PaneKind;
 
 import java.util.ArrayList;
 import java.util.List;

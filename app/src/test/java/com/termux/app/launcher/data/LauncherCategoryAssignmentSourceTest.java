@@ -9,7 +9,7 @@ import android.content.Context;
 
 import com.termux.app.launcher.drawer.AppDrawerCategory;
 import com.termux.app.launcher.drawer.AppDrawerCategoryList;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 
 import org.junit.Before;
 import org.junit.Test;

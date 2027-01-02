@@ -11,7 +11,8 @@ import android.view.View;
 
 import androidx.test.core.app.ApplicationProvider;
 
-import com.termux.app.tiling.PaneKind;
+
+import com.termux.app.page.PaneKind;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;

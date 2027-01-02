@@ -3,6 +3,7 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.page.PaneKind;
 import com.termux.app.tiling.navigation.NavigationDrop;
 
 import java.util.Collections;

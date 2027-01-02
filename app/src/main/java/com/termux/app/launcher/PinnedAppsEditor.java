@@ -45,8 +45,8 @@ import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedFolderItem;
 import com.termux.app.launcher.model.PinnedItem;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.material.M3;
-import com.termux.app.x11.X11Apps;
 
 import java.util.ArrayList;
 import java.util.Collections;

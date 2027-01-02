@@ -9,7 +9,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.launcher.data.LauncherUsageStatsStore;
 import com.termux.app.launcher.drawer.AppDrawerCategoryAssignment.Source;
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 
 import java.util.ArrayList;
 import java.util.Collections;

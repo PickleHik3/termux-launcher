@@ -5,7 +5,8 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.x11.X11Apps;
+
+import com.termux.app.launcher.model.X11Apps;
 
 import java.io.File;
 import java.io.StringReader;

@@ -16,8 +16,8 @@ import androidx.preference.ListPreference;
 
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.x11.X11AppSettingsStore;
-import com.termux.app.x11.X11Apps;
 import com.termux.shared.termux.TermuxConstants;
 
 import org.junit.Before;

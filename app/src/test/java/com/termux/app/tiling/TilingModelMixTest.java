@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.overview.StackOverviewModel;
+import com.termux.app.page.PaneKind;
 import com.termux.app.tiling.navigation.NavigationDrop;
 
 import org.json.JSONObject;

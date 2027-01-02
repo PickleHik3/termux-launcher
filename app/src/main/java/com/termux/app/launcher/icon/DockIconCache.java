@@ -19,8 +19,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.x11.DistroGlyph;
-import com.termux.app.x11.X11Apps;
 
 /**
  * The rendered-icon subsystem behind the dock and the app drawer: it harmonizes raw launcher

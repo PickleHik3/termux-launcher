@@ -3,6 +3,8 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.page.PaneKind;
+
 /**
  * One pane of the tiling desktop. Its id is unique within the stack and grows with each pane
  * opened, so a smaller id has been open longer. The stack owns every change to it.

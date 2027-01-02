@@ -7,10 +7,10 @@ import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.page.PaneKind;
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.AttentionGlass;
 import com.termux.app.tiling.AttentionGlassPainter;
-import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.PaneMarkLook;
 import com.termux.app.tiling.PaneMarkPainter;
 

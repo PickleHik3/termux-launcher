@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.x11.DesktopsPage.Row;
 import com.termux.app.x11.DesktopsPage.RunPhase;
 import com.termux.app.x11.DesktopsPage.Status;

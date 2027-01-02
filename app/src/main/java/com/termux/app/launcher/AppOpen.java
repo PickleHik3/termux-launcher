@@ -3,7 +3,7 @@ package com.termux.app.launcher;
 import androidx.annotation.NonNull;
 
 import com.termux.app.launcher.model.AppRef;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 
 /**
  * What opening an app does on the Trmx desktop (#435), given what it is and whether a pane of it

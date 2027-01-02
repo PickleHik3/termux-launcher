@@ -16,7 +16,7 @@ import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 import com.termux.app.launcher.drawer.AppDrawerCuratedCategoryMap;
 import com.termux.app.launcher.drawer.AppDrawerSystemRoleResolver;
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 
 import java.io.File;
 import java.io.IOException;

@@ -3,7 +3,8 @@ package com.termux.app.tiling.desktop;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
-import com.termux.app.tiling.PaneKind;
+import com.termux.app.page.PaneKind;
+
 
 /**
  * How a pane's titlebar meets the content beside it ({@code docs/architecture/wall-and-workspaces.md}).

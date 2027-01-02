@@ -18,7 +18,7 @@ import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutText;
 import com.termux.app.controlbar.dock.DockLayouts;
-import com.termux.app.tiling.PaneKind;
+import com.termux.app.page.PaneKind;
 
 import org.junit.Before;
 import org.junit.Test;

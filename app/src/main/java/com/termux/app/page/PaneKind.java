@@ -1,4 +1,4 @@
-package com.termux.app.tiling;
+package com.termux.app.page;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;

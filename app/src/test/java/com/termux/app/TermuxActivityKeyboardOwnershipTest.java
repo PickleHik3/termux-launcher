@@ -13,11 +13,11 @@ import android.widget.FrameLayout;
 
 import com.termux.R;
 import com.termux.app.page.PageHost;
+import com.termux.app.page.PaneKind;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
-import com.termux.app.tiling.PaneKind;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.view.TerminalView;

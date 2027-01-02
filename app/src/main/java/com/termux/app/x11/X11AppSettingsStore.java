@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.util.ArrayList;

@@ -10,8 +10,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.page.PaneKind;
 import com.termux.app.terminal.WindowStateMark;
-import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.PaneMarkLook;
 
 import java.util.Map;

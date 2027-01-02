@@ -6,7 +6,7 @@ import com.termux.app.controlbar.dock.FrequentShow;
 import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 
 import org.junit.Test;
 

@@ -3,6 +3,8 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.page.PaneKind;
+
 /** What to open: a pane's kind and what it is restored from. */
 public final class PaneSpec {
 

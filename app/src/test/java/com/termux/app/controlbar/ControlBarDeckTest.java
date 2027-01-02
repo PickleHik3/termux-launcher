@@ -15,7 +15,8 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
-import com.termux.app.tiling.PaneKind;
+
+import com.termux.app.page.PaneKind;
 
 import org.junit.Before;
 import org.junit.Test;
