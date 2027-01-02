@@ -29,7 +29,8 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 - [ ] 1.0 Baseline taken again on the starting commit, by someone not restructuring · needs 0.2
 - [x] 1.1 `trmx-edition` merged into `restructure` · needs 0.1
       done: c157e8be45 · `trmx-edition` at 58e841318a; against the same merge with `trmx-edition` winning every line: ids, ABI rules, version, workflows, `.gitignore`, and the welcome and launcherctl help that `v2-redesign` rewrote · its hooks followed to their callers, one was cut off and is joined again (2c688aa7fe) · boundaries 1743, structure 132, 384, 654, 915, 82, none up · touched-tests: app 3447 (1 skipped), terminal-emulator 794, terminal-view 77, 0 failed · `contract-tests.sh --build` pass, `com.termux` for three ABIs and universal · the Trmx edition not seen on a device: it is not built before 1.2, and 1.8 tests both
-- [ ] 1.2 Flavors `termux` and `trmx` · needs 1.1
+- [x] 1.2 Flavors `termux` and `trmx` · needs 1.1
+      done: ab30b0c9ab · `assembleTermuxDebug` (three ABIs and universal) and `assembleTrmxDebug` (x86_64, arm64) build · the Termux APK against 60aa2dcef6's: the same 2424 entries, different only in dex and in the build ids of small native libraries, which differ between two folders of one commit too · the two editions differ in manifest, resource table, dex and X11 loader, which names its own edition's id · `contract-tests.sh --build` pass, 76 s warm with both · `lintDebug`, `assembleTermuxRelease`, `assembleTrmxStaging` pass; the R8 guard fails both when a package that R8 strips is listed as native · x11-server 38 tests, touched-tests pass · not on a device; the Trmx APK cannot run before 1.4
 - [ ] 1.3 Trmx-only files in `app/src/trmx/` · needs 1.2
 - [ ] 1.4 Package name from a per-flavor constant; literals audited · needs 1.2
 - [ ] 1.5 The emulator's four differing files on trunk · needs 1.1
