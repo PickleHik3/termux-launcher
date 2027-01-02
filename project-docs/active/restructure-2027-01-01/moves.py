@@ -4,13 +4,17 @@
     moves.py              every commit of this branch that is marked; scripts/contract-tests.sh runs it
     moves.py COMMIT...    these, marked or not
 
-A commit is marked by a line among its trailers: `Move: pure`. An import may only follow a class that the same commit
-moved, or come or go: the same short name from another place is an edit. So is a file's mode, and a file that is new or
-gone. In this branch, a commit that renames a source file and is not marked is named too, but it fails nothing.
+A commit is marked by a line of its message that says `Move: pure`. An import may only follow a class that the same
+commit moved, or come or go: the same short name from another place is an edit, but for R and BuildConfig, which a file
+that moved takes from its new module. A file's mode is an edit too, and a file that is new or gone. In this branch, a
+commit that renames a source file and is not marked is named, but it fails nothing. What a merge brought from the
+branches in RELEASES is theirs and is not looked at.
 """
 import collections, difflib, re, subprocess, sys
 
 SOURCE = re.compile(r'\.(?:java|kt|aidl)$')
+MARK = re.compile(r'^Move: pure\s*$', re.M)
+RELEASES = ('refs/remotes/origin/v2-redesign', 'refs/remotes/origin/trmx-edition')
 LINE = re.compile(r'(package|import(?: static)?)\s+([\w.*]+)\s*;?\s*$')
 
 
@@ -26,7 +30,7 @@ def split(path, data):
     for i, l in enumerate(lines):
         m = None if comment else LINE.match(l)
         if m and m[1] == 'package': package = m[2]
-        elif m: imports[m[2] if m[2].endswith('*') else m[2].split('.')[-1]].add(m[2])
+        elif m: imports[m[2].split('.')[-1]].add(m[2])
         elif comment or l.lstrip().startswith(('//', '/*')):
             kept.append(l); comment = '*/' not in l and (comment or l.lstrip().startswith('/*'))
         elif l.strip(): return '\n'.join(kept + lines[i:]), package, imports
@@ -65,25 +69,28 @@ def problems(commit):
                 if not l.startswith(('---', '+++', '@@'))]
             out.append(f'{q}: edited' + ''.join(f'\n      {l}' for l in lines[:6]) + (f'\n      and {len(lines) - 6} lines more' if len(lines) > 6 else ''))
         for s in sorted(was.keys() & now.keys()):   # two static imports can share a short name
+            if p != q and s in ('R', 'BuildConfig'): continue
             went, came = was[s] - now[s], now[s] - was[s]
             out += [f'{q}: {s} was {" ".join(sorted(went))} and is {b}, which this commit did not move' for b in sorted(came) if went and not any(follows(a, b) for a in went)]
     return out
 
 
 def main(args):
+    sys.stdout.reconfigure(errors='backslashreplace')   # a path need not be text
     commits = [git('rev-parse', '--verify', a + '^{commit}').decode().strip() for a in args]
     if not args:
         main_branch = subprocess.run(['git', 'config', 'claude.mainBranch'], capture_output=True, text=True).stdout.strip()
         if not main_branch: return print('moves: no claude.mainBranch is set, so this branch has no start')
-        for l in git('log', '--no-merges', '--format=%H %(trailers:key=Move,valueonly,separator=%x20)', main_branch + '..HEAD').decode().splitlines():
-            commit, mark = l.split(' ', 1)
-            if mark.strip(): commits.append(commit)
-            elif any(SOURCE.search(p) for p in git('diff-tree', '-r', '-M', '--diff-filter=R', '--name-only', '--no-commit-id', commit).decode().splitlines()):
-                print('moves: not marked as a move, but it renames sources:', git('log', '-1', '--format=%h %s', commit).decode().strip())
+        theirs = ['^' + r for r in RELEASES if subprocess.run(['git', 'rev-parse', '-q', '--verify', r], capture_output=True).returncode == 0]
+        for l in git('log', '--no-merges', '--format=%H %B%x00', main_branch + '..HEAD', *theirs).decode(errors='replace').split('\0')[:-1]:
+            commit, message = l.strip().split(' ', 1)
+            if MARK.search(message): commits.append(commit)
+            elif any(SOURCE.search(p) for p in git('diff-tree', '-r', '-M', '--diff-filter=R', '--name-only', '--no-commit-id', commit).decode(errors='replace').splitlines()):
+                print('moves: not marked as a move, but it renames sources:', git('log', '-1', '--format=%h %s', commit).decode(errors='replace').strip())
     bad = 0
     for c in commits:
         found = problems(c); bad += bool(found)
-        if found: print('NOT A MOVE', git('log', '-1', '--format=%h %s', c).decode().strip(), *found, sep='\n    ')
+        if found: print('NOT A MOVE', git('log', '-1', '--format=%h %s', c).decode(errors='replace').strip(), *found, sep='\n    ')
     print(f'moves: {len(commits)} looked at, {bad} not pure')
     return 1 if bad else 0
 

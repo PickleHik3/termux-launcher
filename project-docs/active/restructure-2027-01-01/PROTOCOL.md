@@ -67,7 +67,7 @@ elsewhere. If the clone is made again, set it again.
 4. **Before changing code**, search the history of the files you will touch for regressions and
    slowdowns (`git log -i --grep='regress\|revert\|perf' -- <paths>`) and write them into the note as
    things that must not come back.
-5. **Work** under the plan's rules. A commit that moves files ends with the trailer `Move: pure`, and
+5. **Work** under the plan's rules. A commit that moves files has the line `Move: pure` in its message, and
    `scripts/contract-tests.sh` fails when it edits anything. A class that will change its package and is
    named in full inside code gets an import first, in an edit commit of its own. Run `boundaries.py` again before starting a row of phases 4 to 6:
    earlier steps have changed its figures.
