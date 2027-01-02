@@ -197,7 +197,7 @@ public final class BashTool implements AgentTool {
 
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object command = args.opt("command");
-        return command instanceof String ? BashRisk.of((String) command, true, context) : Risk.CHANGE;
+        return command instanceof String ? BashRisk.ahead((String) command, context) : Risk.CHANGE;
     }
 
     @Nullable @Override public Risk besidesLauncher(@NonNull JSONObject args, @NonNull ToolContext context) {
