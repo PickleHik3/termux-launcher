@@ -41,8 +41,9 @@ elsewhere. If the clone is made again, set it again.
 - `v2-redesign` is merged into `restructure` at least every second day, and always before a step that
   moves files starts, by the agent about to start that step. Git follows the moved files; a conflict
   is resolved towards `v2-redesign`'s behaviour in the file's new place, and reviewed like any branch.
-  What it brings that raises a count is asked first ("Stop and ask"); then `boundaries.py` and
-  `structure.py`, each with `--write --raise`, take it into their lists.
+  What it brings may raise a count without asking, and so may the merge of `trmx-edition` (1.1):
+  `boundaries.py` and `structure.py`, each with `--write --raise`, take it into their lists, and the merge's
+  message says which count rose, from what to what, and through which classes.
 - Nothing flows the other way until the developer says so. `restructure` reaches `v2-redesign` in one
   reviewed merge, after `v2.0.0` is tagged and after an audit and the full suite on its head.
 - CI does not run the full suite on `restructure` by itself. Run `scripts/full-suite.sh` in
@@ -113,7 +114,7 @@ Write the question into the note, commit it, and stop, when:
 
 - a step cannot meet its "done when" as written, or meeting it needs a change a user would notice;
 - a stored or public name would have to change (rule 3);
-- a count would have to go up, even for a while on trunk;
+- a count would have to go up through this work's own commits, even for a while on trunk;
 - the plan is wrong about the code. Say what you found; do not work around it.
 
 The answer goes into `DECISIONS.md` by whoever receives it, before work goes on.
@@ -125,7 +126,8 @@ Besides the project's own review:
 - Each move commit is a pure move: it carries `Move: pure`, `moves.py` passes, and it names no commit
   that renames sources without the mark.
 - Edits, move commits not counted, are under 250 changed lines.
-- No count went up; the ones that fell are lowered in the counts files.
+- No count went up, but by what a merge of `v2-redesign` or `trmx-edition` brought and its message names; the
+  ones that fell are lowered in the counts files.
 - The evidence line is true: run what it names.
 - The step's "done when" is met as written, not nearly.
 
