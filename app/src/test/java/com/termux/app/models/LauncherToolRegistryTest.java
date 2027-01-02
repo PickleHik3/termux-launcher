@@ -24,7 +24,7 @@ public class LauncherToolRegistryTest {
 
     @Before
     public void setUp() {
-        LauncherToolRegistry.resetForTesting();
+        com.termux.app.AppTools.fill();
         registry = LauncherToolRegistry.getInstance();
     }
 
