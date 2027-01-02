@@ -162,9 +162,9 @@ Before a chat of the Assistant's changes the launcher, the launcher saves itself
 chat's title and the time; tap one and then **Go back**. What that chat changed is put back, and what you changed again yourself
 since stays. The list is there once something was saved.
 
-One you or an agent saved by name, with [`launcherctl state save`](LauncherCtl.md#state), puts all of the settings, the Dock, the layouts
+One you or an agent saved by name, with [`launcherctl state save`](LauncherCtl.md#state), puts all of the settings, the Dock, the pinned apps, Home's pages, the layouts
 and the wallpapers back to how they were then. Either way the launcher is saved as it is first, so you can come back.
-Widgets and icons on Home, chats, models and accounts are not part of a state.
+Chats, models and accounts are not part of a state.
 
 #### AI models
 <!-- asked: how do i export ai models | ai model import failed -->

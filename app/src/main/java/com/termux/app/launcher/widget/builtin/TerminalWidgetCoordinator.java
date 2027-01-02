@@ -141,15 +141,20 @@ public final class TerminalWidgetCoordinator {
         }
     }
 
+    /** Whether widget {@code widgetId} is a terminal whose shell is known to be running something. */
+    public boolean isRunning(int widgetId) {
+        TerminalPaneController panes = host.panes();
+        TerminalPaneController.Window window = panes == null ? null : panes.hostedFloatFor(HostedOwner.terminalWidget(widgetId));
+        TerminalSession shell = window == null ? null : window.shell();
+        return shell != null && TerminalWidgetPolicy.removalAsks(host.isShellIdle(shell));
+    }
+
     /**
      * Removing widget {@code widgetId} from Home: done at once, or after the user agrees while its
      * shell is running something. Any other widget is removed at once.
      */
     public void confirmRemoval(@NonNull Context context, int widgetId, @NonNull Runnable remove) {
-        TerminalPaneController panes = host.panes();
-        TerminalPaneController.Window window = panes == null ? null : panes.hostedFloatFor(HostedOwner.terminalWidget(widgetId));
-        TerminalSession shell = window == null ? null : window.shell();
-        if (shell == null || !TerminalWidgetPolicy.removalAsks(host.isShellIdle(shell))) {
+        if (!isRunning(widgetId)) {
             remove.run();
             return;
         }

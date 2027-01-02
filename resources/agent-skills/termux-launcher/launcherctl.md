@@ -366,6 +366,9 @@ launcherctl config list [--json]          # every setting with its value (--json
 launcherctl config export > setup.conf    # the setup as ID = VALUE lines
 launcherctl config apply setup.conf       # checks every line first; one bad line changes nothing
 launcherctl look get|set|reset PROPERTY [VALUE] [--element background]
+launcherctl home get > home.json          # Home's pages (apps, folders, widgets) and the pinned apps
+launcherctl home set home.json            # has Home hold what the file says, all at once
+launcherctl home widgets                  # the launcher's own widgets, their sizes and options
 launcherctl layout get <home|terminal|sizes>   # display = the Terminal's
 launcherctl layout set <kind> FILE
 launcherctl layout picture PLACE FILE... OUT.png   # how home, home:N, workspace, workspace:N or display would look; puts nothing on
@@ -381,13 +384,17 @@ launcherctl state save NAME | list | restore STATE   # STATE: an id or a name fr
 - `look`: Global's `depth`, `shine`, `vibrancy`, `corners` and `margin`;
   with `--element background`, the Terminal's `dim`. A property that moved to
   `config` is refused with the setting to use.
+- `home set`: an item with its `id` needs only what is to change, one without an id is new, one left out is taken
+  off. `pages` or `pinned` left out stay as they are. A wrong file changes nothing, and the answer names all that is
+  wrong. Another app's widget can be moved or taken off, but only the user can add one. With Lock Home layout on
+  (`home.lock_layout`) the pages don't change. What can stand in a file is in `docs/Change_The_Launcher.md`.
 - `layout set` replaces the whole document, so start from `layout get` and change one field; a
   field left out goes back to its default. A value the launcher can't use is refused with the
   field named, and nothing changes.
 - `layout picture`: a FILE is a layout as `layout get` prints it, or Dock lines as in `config export`
   (`bar.home.row.1 = ...`); more than one are drawn together. Other settings, and another
   grid of Home (`widget_columns`, `widget_rows`), can't be drawn ahead of time.
-- `state`: the settings, the Dock, the layouts, the wallpapers and the files that say how the launcher looks, to go back to.
+- `state`: the settings, the Dock, the pinned apps, Home's pages, the layouts, the wallpapers and the files that say how the launcher looks, to go back to.
   In a chat of the Assistant's the launcher saves itself before the first change, and the user has Undo on the chat's card;
   from a pane nothing is saved for you. `restore` names what was changed since and stayed.
 

@@ -466,12 +466,18 @@ public final class WallPages {
         return temporary;
     }
 
-    /** Names a page; null or blank goes back to its default name. */
+    /** Names a page, one that is set aside too; null or blank goes back to its default name. */
     @NonNull
     public Result rename(int id, @Nullable String name) {
         Page page = page(id);
-        if (page == null) return refuse(Error.UNKNOWN_PAGE);
         String value = name == null || name.trim().isEmpty() ? null : name.trim();
+        if (page == null) {
+            for (Page p : detached) if (p.id == id) page = p;
+            if (page == null) return refuse(Error.UNKNOWN_PAGE);
+            List<Page> kept = new ArrayList<>(detached);
+            kept.set(kept.indexOf(page), page.withName(value));
+            return new Result(copy(all, pending, kept, homeId, nextId, homeIsDisplayWindow), ChangeType.RENAMED, page.withName(value), null, -1, -1);
+        }
         return replace(page, page.withName(value), ChangeType.RENAMED);
     }
 
@@ -628,7 +634,7 @@ public final class WallPages {
     /**
      * The same pages with exactly {@code count} Home pages (at least 1): missing ones are added
      * after the last Home page, extra ones dropped from the end. A dropped home page hands home to
-     * the first page. Pure; what the start-up guard and the repository's page changes apply.
+     * the first Home page. Pure; what the start-up guard and the repository's page changes apply.
      */
     @NonNull
     public WallPages withHomeCount(int count) {
@@ -657,6 +663,32 @@ public final class WallPages {
         List<Page> dropped = homes.subList(want, homes.size());
         (inDetached ? kept : list).removeAll(dropped);
         return afterDrop(list, kept, dropped);
+    }
+
+    /** The Home page {@code id}, set aside or not; null where there is none. */
+    @Nullable
+    public Page homePage(int id) {
+        for (Page p : countsDetached() ? detachedHomes() : homePages()) if (p.id == id) return p;
+        return null;
+    }
+
+    /**
+     * The same pages with the Home page {@code id} that is gone made again under its id, after the last one. As it is where
+     * a page has that id, also one whose removal can still be undone, or none ever had. The launcher opens on it again if it
+     * did when it went and no other page was chosen since.
+     */
+    @NonNull
+    public WallPages withHomePageAgain(int id) {
+        if (id <= 0 || id >= nextId || find(id) != null) return this;
+        for (Page p : detached) if (p.id == id) return this;
+        WallPages grown = withHomeCount(homeCount() + 1);
+        List<Page> list = new ArrayList<>(grown.all), kept = new ArrayList<>(grown.detached);
+        for (List<Page> in : java.util.Arrays.asList(list, kept)) {
+            in.replaceAll(p -> p.id == nextId ? new Page(id, PageKind.HOME, null, null) : p);
+        }
+        Page home = home();
+        boolean opens = lastHomePageId == id && home != null && home.kind == PageKind.HOME;
+        return copy(list, pending, kept, opens ? id : homeId, nextId, homeIsDisplayWindow);
     }
 
     /**
@@ -698,12 +730,14 @@ public final class WallPages {
 
     private WallPages afterDrop(List<Page> list, List<Page> kept, List<Page> dropped) {
         List<Integer> marked = new ArrayList<>(pending);
-        int home = homeId;
+        int home = homeId, last = lastHomePageId;
         for (Page d : dropped) if (d.id == homeId && !homeIsDisplayWindow) {
             home = firstVisible(list, marked);
+            for (Page p : list) if (p.kind == PageKind.HOME && !marked.contains(p.id)) { home = p.id; break; }
+            last = d.id;
         }
         return new WallPages(list, marked, kept, home, nextId,
-            homeIsDisplayWindow, lastHomePageId, homeParked);
+            homeIsDisplayWindow, last, homeParked);
     }
 
     private static int firstVisible(List<Page> list, List<Integer> marked) {

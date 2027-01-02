@@ -143,6 +143,7 @@ call applyWidgetGridPreference
 call applyWidgetGridPreference
 call applyWidgetGridPreference
 call applyWidgetGridPreference
+call applyWidgetGridPreference
 call rebuildDrawerSessions
 call rebuildDrawerSessions
 call rebuildDrawerSessions
@@ -835,6 +836,8 @@ question HomePageHost view
 question HomePageHost widgets
 question HomePageOwner addHomePages
 question HomePageOwner homePageIds
+question HomePageOwner nameOf
+question HomePageOwner remakeHomePage
 question HomePagesKeyboard.Host keyboardOf
 question HomePagesKeyboard.Host pageIndex
 question HomePagesKeyboard.Host pages
@@ -1359,6 +1362,7 @@ question WidgetPaneController.Host openEditModeOn
 question WidgetPaneController.Host reducedMotion
 question WidgetPaneController.Host showHomeAppMenu
 question WidgetPaneController.Host visitPages
+question WidgetPaneController.Host widgetRuns
 question WidgetPaneFrame.Host acrossPx
 question WidgetPaneFrame.Host editWidgets
 question WidgetPaneFrame.Host sheetGlass
@@ -1568,6 +1572,7 @@ state HelpOverlayView wasSpec
 state HelpOverlayView wasSpec
 state HelpOverlayView wasView
 state HomeCardSkin mHeldLook
+state HomeCommand wasPinned
 state HomeDrag lastColumn
 state HomeFolderOverlay lastPosition
 state HomeGestures previousX
@@ -1987,6 +1992,7 @@ state VoiceSpeechModelRows shownLabels
 state VoiceSpeechModelRows shownValues
 state WakeLockAsker mSeenAt
 state WallFraming wasLeft
+state WallPages lastHomePageId
 state WallPages lastHomePageId
 state WallPagesStore lastJson
 state WallpaperBackdropView mPreviousFrame

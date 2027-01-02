@@ -45,6 +45,7 @@ leave arguments off to see what a command wants: `launcherctl pane open` alone o
 | See how the launcher looks | `launcherctl screenshot home home.png` | `launcherctl.md`, *A picture of the launcher* |
 | Change a setting, the look or a layout | `launcherctl settings find WORDS`, then `launcherctl settings set ID VALUE` | `launcherctl.md`, *Settings, the look and layouts* |
 | Change how the launcher looks or is laid out as a whole: every part, and the words of a Dock line | read `docs/Change_The_Launcher.md` | the same |
+| Move, add or take off apps, folders and widgets on Home, or change the pinned apps | `launcherctl home get > home.json`, then `launcherctl home set home.json` | the same |
 | Save the launcher as it is, and go back to it | `launcherctl state save NAME`, then `launcherctl state restore NAME` | the same |
 | Answer how the launcher works | read the page that `help.md` names | `help.md` |
 

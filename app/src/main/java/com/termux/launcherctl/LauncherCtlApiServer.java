@@ -1976,6 +1976,7 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/torch", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/battery", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/look", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/home", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("GET:" + StateRoutes.PATH, new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:" + StateRoutes.PATH, new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:" + StateRoutes.RESTORE, new SimpleRateLimiter(30, 60_000));
