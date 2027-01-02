@@ -11,7 +11,7 @@ import com.termux.app.terminal.GeometryScheduler;
  * The scheduler's window side. Static, and weak to the activity and to what it holds paused:
  * the scheduler's callbacks sit on the process-wide main looper (the hold's fail-safe is 500 ms
  * out), and a message still queued there must not keep a destroyed activity — its whole view
- * tree with it — reachable. {@link #onDestroy} withdraws them as well.
+ * tree with it — reachable. {@link TermuxActivity#onDestroy} withdraws them as well.
  */
 final class GeometryHost implements GeometryScheduler.Host {
 
