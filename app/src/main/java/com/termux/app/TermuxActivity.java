@@ -10700,7 +10700,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return dp * getResources().getDisplayMetrics().density;
     }
 
-    private int resolveAzGestureAccentColor() {
+    int resolveAzGestureAccentColor() {
         return MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary,
             ContextCompat.getColor(this, R.color.termux_primary));
     }
@@ -22744,7 +22744,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The launcher keyboard's keys into the quick reply's field; Enter sends. Built once. */
     @Nullable private com.termux.app.assistant.AssistantFieldKeys mQuickReplyKeys;
-    @Nullable private Runnable mQuickReplySend;
+    @Nullable Runnable mQuickReplySend;
 
     @NonNull
     private com.termux.app.assistant.AssistantFieldKeys quickReplyKeys() {
@@ -22755,74 +22755,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.terminal.ClipboardText.forContext(this));
         }
         return mQuickReplyKeys;
-    }
-
-    /** The bar's quick reply (a slide up on the bar): the shade's notifications, the keys and the sheets' glass. */
-    private final class QuickReplyHost implements com.termux.app.controlbar.QuickReply.Host {
-        @Override public boolean hasAccess() {
-            return com.termux.app.launcher.notifications.LauncherNotificationAccess.isEnabled(TermuxActivity.this);
-        }
-        @Nullable @Override public android.service.notification.StatusBarNotification[] active() {
-            return com.termux.launcherctl.LauncherCtlNotificationListener.activeNotifications();
-        }
-        @Nullable @Override public android.service.notification.StatusBarNotification find(@NonNull String key) {
-            return com.termux.launcherctl.LauncherCtlNotificationListener.findActive(key);
-        }
-        @Nullable @Override public Drawable appIcon(@NonNull String packageName) {
-            return com.termux.app.launcher.icon.PackageIcons.artwork(TermuxActivity.this, packageName);
-        }
-        @Nullable @Override public CharSequence appLabel(@NonNull String packageName) {
-            try {
-                android.content.pm.PackageManager pm = getPackageManager();
-                return pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0));
-            } catch (Exception e) {
-                return null;
-            }
-        }
-        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-            // A popup off the Dock: a raised sheet on the stored frame, as every popup's.
-            return trmxFramedSheetGlass(radiusPx, anchor);
-        }
-        @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
-        // The theme's ink, until the card stands somewhere: then the one that reads there.
-        @Override public int ink() { return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this); }
-        @Override public int inkAt(@NonNull View card) { return raisedInk(card); }
-        @Override public int accent() { return resolveAzGestureAccentColor(); }
-        @Override public void claimKeys(@NonNull EditText field, @NonNull Runnable send) {
-            mQuickReplySend = send;
-            boolean inApp = isInAppKeyboardEnabled() && mInAppKeyboard != null;
-            field.setShowSoftInputOnFocus(!inApp);
-            if (!inApp) {
-                // The launcher's keyboard is off: the phone's is the only one, through the ride.
-                onSystemImeRequested();
-                KeyboardUtils.showSoftKeyboard(TermuxActivity.this, field);
-                return;
-            }
-            restoreInAppKeyboardTypingClaim();
-            mTouchpad.showKeysForTyping();
-            // The reply is an entry: it raises the keyboard as its own (KeyboardOwner.Raiser.ENTRY),
-            // and only what it raised goes with it.
-            mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.ENTRY_OPENED,
-                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TEXT_ENTRY,
-                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
-        }
-        @Override public void releaseKeys() {
-            mQuickReplySend = null;
-            if (!(isInAppKeyboardEnabled() && mInAppKeyboard != null)) {
-                View root = mTermuxActivityRootView;
-                if (root != null) KeyboardUtils.hideSoftKeyboard(TermuxActivity.this, root);
-                return;
-            }
-            restoreInAppKeyboardTypingClaim();
-            // Whoever raised it lowers it: a keyboard you claimed meanwhile stays, and one a
-            // hardware keyboard kept down for the reply is forgotten with it.
-            mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.ENTRY_CLOSED,
-                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TEXT_ENTRY,
-                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
-        }
-        @Override public boolean onKeyboard(float rawX, float rawY) {
-            return isPointOnInAppKeyboard(rawX, rawY);
-        }
     }
 
     /** The A–Z rail from the bar's search (#437): the search's catalogue, icons and open path. */
@@ -24361,7 +24293,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applyBarDeck();
         mControlBar.attachSwitcher(this, new SwitcherHost(this, mTilingDesktop));
         watchSheetsForTrackpad();
-        mControlBar.attachQuickReply(this, new QuickReplyHost());
+        mControlBar.attachQuickReply(this, new QuickReplyHost(this));
         mControlBar.setWeatherLocation(this::weatherNeedsLocation, this::askWeatherLocation);
         mControlBar.setNotificationsOpener(this::openDockNotifications);
         mControlBar.setOverviewAhead(() -> overview().prepareOpen());
@@ -25530,7 +25462,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Nullable
-    private Drawable trmxFramedSheetGlass(float radiusPx, @NonNull View anchor) {
+    Drawable trmxFramedSheetGlass(float radiusPx, @NonNull View anchor) {
         return mChromeGlass.framedSheetGlass(radiusPx, anchor);
     }
 
@@ -25758,7 +25690,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** What the control bar reads and does through the activity. */
-    private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
+    final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
         @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandle() {
             return mKeyboardHandleListener;
         }

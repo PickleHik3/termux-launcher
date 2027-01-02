@@ -206,7 +206,7 @@ public class TermuxActivityKeyboardOwnershipTest {
     // ---- Round 8 (review dbeb8) ------------------------------------------------------------
 
     private Object quickReply() throws Exception {
-        return ReflectionHelpers.callConstructor(Class.forName("com.termux.app.TermuxActivity$QuickReplyHost"),
+        return ReflectionHelpers.callConstructor(QuickReplyHost.class,
             ReflectionHelpers.ClassParameter.from(TermuxActivity.class, mActivity));
     }
 
