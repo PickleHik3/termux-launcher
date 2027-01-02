@@ -67,7 +67,26 @@ public final class BashRisk {
      */
     @NonNull
     public static Risk of(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
-        Risk risk = guess(command, Ground.start(Ground.look(context), inChatFolder, null));
+        return of(command, inChatFolder, context, false);
+    }
+
+    /**
+     * The same before a chat runs it in its own folder. Its launcherctl asks for itself once more, with each file there as it is
+     * by then, so one the command is still to write need not ask ahead.
+     */
+    @NonNull
+    static Risk ahead(@NonNull String command, @NonNull ToolContext context) {
+        return of(command, true, context, !HIDES_CALLER.matcher(command).find());
+    }
+
+    /** What may keep launcherctl from knowing which chat it runs for, and so from asking. */
+    private static final Pattern HIDES_CALLER = Pattern.compile("CALLER|\\b(env|environ|unset|exec|eval)\\b");
+
+    @NonNull
+    private static Risk of(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context, boolean askedAgain) {
+        Ground from = Ground.start(Ground.look(context), inChatFolder, null);
+        from.askedAgain = askedAgain;
+        Risk risk = guess(command, from);
         return risk.compareTo(Risk.ALWAYS) < 0 && (ScreenCommands.in(command) || DRIVES_PAGE.matcher(command).find()) ? Risk.ALWAYS : risk;
     }
 

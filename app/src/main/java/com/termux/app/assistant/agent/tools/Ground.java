@@ -141,6 +141,8 @@ final class Ground {
     boolean away;
     /** Whether it runs in a shell of adb's or root's: there, what is not known asks. */
     boolean phone;
+    /** Whether launcherctl asks about it once more when it runs: what cannot be looked into yet is then. */
+    boolean askedAgain;
     /** Takes the lines of scripts that make the command ask; null when nobody reads them. */
     @Nullable List<String> why;
     /** The files the command itself has written so far, with what stands in them: they are not on the phone yet. */
@@ -172,6 +174,7 @@ final class Ground {
         copy.fed = fed;
         copy.away = away;
         copy.phone = phone;
+        copy.askedAgain = askedAgain;
         copy.why = why;
         copy.written = written;
         copy.scripts = scripts;

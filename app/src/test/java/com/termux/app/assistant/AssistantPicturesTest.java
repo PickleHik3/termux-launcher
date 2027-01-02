@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -289,6 +290,24 @@ public class AssistantPicturesTest {
             pictures(chat).get(0).performClick();
             assertEquals(new File(new File(this.folder.getRoot(), folder), "home.png"), opened.get(opened.size() - 1));
         }
+    }
+
+    /** A view that showed a picture and is used again shows what the file holds now. */
+    @Test
+    public void aViewUsedAgainReadsAFileThatWasWrittenAnew() throws IOException {
+        open(String.format(PORTRAIT, "night"), 1f);
+        int[] colours = {0xFF1B2A41, 0xFFB04020};
+        AssistantPictureView[] views = new AssistantPictureView[2];
+        for (int i = 0; i < 2; i++) {
+            home("plan.png", 540, 1170, colours[i], colours[i], 1);
+            assertTrue(file("plan.png").setLastModified(1_000_000L * (i + 1)));
+            answer("![Plan](plan.png)", false);
+            views[i] = pictures(chat).get(0);
+            assertEquals(Integer.toHexString(colours[i]), Integer.toHexString(held(views[i]).getPixel(2, 2)));
+            chat.adapter().submit(new ArrayList<>());
+            settle();
+        }
+        assertSame("the list gave the same view again", views[0], views[1]);
     }
 
     /** As many as an album has: only those near what is in view are held, and each comes as it is scrolled to. */

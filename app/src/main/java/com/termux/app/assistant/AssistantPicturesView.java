@@ -89,6 +89,8 @@ final class AssistantPicturesView extends HorizontalScrollView {
         }
         if (row.getChildCount() > pictures.size()) row.removeViews(pictures.size(), row.getChildCount() - pictures.size());
         if (isLaidOut()) holdNear();
+        // One used again may be as it was in every size, and is still to look whether its files are.
+        else requestLayout();
     }
 
     /** Has the pictures a scroll may bring next read, and those far from it let go of. */

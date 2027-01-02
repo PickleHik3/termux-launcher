@@ -196,6 +196,14 @@ public class BashRiskTest {
             "cat own.conf > dock2.conf; launcherctl config apply dock2.conf", "echo assistant.ask_before = deleting_only > new.conf; launcherctl config apply new.conf"}) {
             assertEquals(command, Risk.ALWAYS, BashRisk.of(command, true, here));
         }
+        // Before a chat runs it, one that is still to be written need not ask: launcherctl looks into it then, and asks.
+        for (String command : new String[] {"launcherctl config export | grep '^bar' > all.conf; launcherctl config apply all.conf", "launcherctl config apply $f"}) {
+            assertEquals(command, Risk.ALWAYS, BashRisk.of(command, true, here));
+            assertEquals(command, Risk.OVERWRITE, BashRisk.ahead(command, here));
+            assertEquals(command, Risk.ALWAYS, BashRisk.ahead("unset LAUNCHERCTL_CALLER; " + command, here));
+            assertEquals(command, Risk.ALWAYS, BashRisk.ahead("env -i sh -c '" + command.replace("'", "") + "'", here));
+        }
+        assertEquals(Risk.ALWAYS, BashRisk.ahead("launcherctl config apply own.conf", here));
         assertEquals(Risk.CHANGE, BashRisk.besidesLauncher("cat > new.conf <<'E'\nlook = prism\nE\nlauncherctl config apply new.conf", true, here));
     }
 
