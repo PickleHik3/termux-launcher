@@ -414,8 +414,21 @@ public class TermuxActivityKeyboardOwnershipTest {
     public void backLeavesAKeyboardUnderTheFinger() {
         rising(0.6f);
         ReflectionHelpers.setField(mActivity, "mKeyboardMoveByHand", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoveDragging", true);
         assertFalse(ReflectionHelpers.<Boolean>callInstanceMethod(mActivity, "closeKeyboardForBack"));
         assertTrue(mKeyboard.isHeadingUp());
+    }
+
+    /** Let go part way it rises on by itself: Back turns it round as it does any other rise. */
+    @Test
+    public void backTurnsRoundAKeyboardTheFingerLetGoOf() {
+        rising(0.6f);
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoveByHand", true);
+        assertTrue(ReflectionHelpers.<Boolean>callInstanceMethod(mActivity, "closeKeyboardForBack"));
+        assertFalse(mKeyboard.isHeadingUp());
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400));
+        assertFalse(mKeyboard.isVisible());
+        assertNull(mKeyboard.owner().owner());
     }
 
     /** Home comes in front of a rise half way: it slides down, is away for Home, and the Workspace has it again. */

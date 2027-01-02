@@ -21202,8 +21202,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.launcher.drawer.AppDrawerController drawer = drawerHoldingKeyboard();
         // Mouse mode's touchpad stands in the keyboard's frame, and is no keyboard to put down.
         boolean touchpad = mTouchpad.isDisplayTouchpadFrame() && !mFrameContent.isKeyboardContent();
-        // One still rising is the topmost thing too: the press turns it round. Under a finger it refuses a hide.
-        boolean rising = mKeyboardMoving && !mKeyboardMoveByHand && mKeyboardMove.opening();
+        // One still rising is the topmost thing too: the press turns it round. Only a finger on it keeps it.
+        boolean rising = mKeyboardMoving && !mKeyboardMoveDragging && mKeyboardMove.opening();
         boolean keyboardUp = (committedKeyboardVisible() || rising) && !touchpad
             && (drawer == null || !drawer.isKeyboardGoingDown());
         // Its height being set holds the keyboard up: Back is that panel's Cancel.
@@ -21212,6 +21212,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
         if (!keyboardUp) return false;
+        // Let go by the finger it settles on as the hand's own, which refuses a hide: the press is the newer wish.
+        if (rising) mKeyboardMoveByHand = false;
         hideKeyboardByHand();
         mSurfaceLongPress.onKeyboardPutDown();
         if (onHome) rememberPlaceKeyboard(com.termux.app.page.PageKind.HOME, false);
