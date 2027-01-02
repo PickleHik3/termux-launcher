@@ -22329,35 +22329,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mQuickReplyKeys;
     }
 
-    /** The A–Z rail from the bar's search (#437): the search's catalogue, icons and open path. */
-    private final class AzRailHost implements com.termux.app.azrail.AzRail.Host {
-        @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> catalogue() {
-            return desktopCatalogue();
-        }
-        @Override public void open(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
-            // As a tap on its row in the bar's search: the palette, if open, goes first.
-            com.termux.app.terminal.TerminalCommandPaletteController palette = openPalette();
-            if (palette != null) palette.collapse();
-            openOnDesktop(entry);
-        }
-        @Nullable @Override public Drawable icon(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
-            return desktopAppIcon(entry);
-        }
-        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-            // A popup off the Dock: a raised sheet on the stored frame, as every popup's.
-            return trmxFramedSheetGlass(radiusPx, anchor);
-        }
-        @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
-        // The theme's ink, until the card stands somewhere: then the one that reads there.
-        @Override public int ink() { return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this); }
-        @Override public int inkAt(@NonNull View card) { return raisedInk(card); }
-        @Override public int accent() { return resolveAzGestureAccentColor(); }
-        @Override public void closeSearch() {
-            com.termux.app.terminal.TerminalCommandPaletteController palette = openPalette();
-            if (palette != null) palette.collapse();
-        }
-    }
-
     /** Overview (#430): the stack's rows, read from and acted on through the tiling desktop. */
     private final class StackOverviewHost implements com.termux.app.overview.StackOverview.Host {
         @NonNull private final com.termux.app.tiling.desktop.TilingDesktop mDesktop;
@@ -23699,7 +23670,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setKeyboardToggle(() -> {
             if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
         });
-        mControlBar.attachAzRail(this, new AzRailHost());
+        mControlBar.attachAzRail(this, new AzRailHost(this));
         // The bar's pinned apps carry the same dots as Home, the drawer and search, and lose them
         // with the same setting.
         if (mAppShelf != null) {
@@ -24385,19 +24356,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The command palette, when it is open; null otherwise. */
     @Nullable
-    private com.termux.app.terminal.TerminalCommandPaletteController openPalette() {
+    com.termux.app.terminal.TerminalCommandPaletteController openPalette() {
         return mSheets.isCommandPaletteOpen() ? mSheets.commandPaletteIfBuilt() : null;
     }
 
     /** The apps the desktop opens: Android apps, Linux apps and the launcher's own entries. */
     @NonNull
-    private List<com.termux.app.launcher.model.LauncherAppEntry> desktopCatalogue() {
+    List<com.termux.app.launcher.model.LauncherAppEntry> desktopCatalogue() {
         return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this).getAllApps();
     }
 
     /** An app's icon for a row of the A–Z rail. */
     @Nullable
-    private Drawable desktopAppIcon(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+    Drawable desktopAppIcon(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         Drawable art = com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this)
             .icons().artwork(entry);
         if (art == null) return null;
@@ -24429,7 +24400,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * started counts as a launch (only when its launch worked), and
      * going back to a Linux app's open window counts as a use of it, not a launch: it may stay open for days.
      */
-    private void openOnDesktop(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+    void openOnDesktop(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         openOnDesktopLaunched(entry);
     }
 
