@@ -167,7 +167,7 @@ assumes 2.1 and 2.2 are done; 2.3 and 2.4 take a further 181 off it.
   `launcherctl` prints, so a test holds the whole order before anything is taken out. 23 test classes ask the registry, and nearly
   all run without `TermuxApplication`, so a feature that is not there must not leave them an empty list unseen.
 - 2.6: the tools that are still in the registry then need their texts (`tool_*` in six languages) in `core:model`'s own resources. Every other
-  feature brings its tools along when it becomes a module, in phases 4 and 5.
+  feature brings its tools along when it becomes a module, in phase 6.
 
 ## Phase 3: settings
 
@@ -206,7 +206,8 @@ The measure is rule 7's counts, not the file's length.
 
 ## Phase 6: features, then surfaces
 
-Cheapest first. A feature's own settings pages, strings, layouts and tests move with it.
+Cheapest first. A feature's own settings pages, strings, layouts and tests move with it, and its tools: it gets a place in
+`LauncherToolRegistry` and `AppTools` fills it, as 2.4b did for the Assistant.
 
 | # | Module | To cut | Mostly |
 |---|---|---|---|
