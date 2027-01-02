@@ -4,13 +4,12 @@ import android.content.Context;
 import android.graphics.Outline;
 import android.view.View;
 import android.view.ViewOutlineProvider;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 
 /** The picture a step took of the launcher, under its line: all of it, as high as a thumb reaches over. */
-final class AssistantSightView extends ImageView {
+final class AssistantSightView extends androidx.appcompat.widget.AppCompatImageView {
     private static final float HIGH_DP = 320f, CORNER_DP = 12f;
 
     private AssistantSightView(@NonNull Context context) {
