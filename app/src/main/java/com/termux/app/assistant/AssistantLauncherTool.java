@@ -272,7 +272,8 @@ public final class AssistantLauncherTool implements AgentTool {
         // A text is the user's or a Dock line, where capitals count.
         String value = d.kind == SettingDeclaration.Kind.TEXT ? asked.value : asked.value.toLowerCase(Locale.ROOT);
         String next;
-        if (!d.choices.contains(value) && (value.equals("up") || value.equals("down"))) {
+        // Up and down are keys too, as a Dock line names them.
+        if (d.kind != SettingDeclaration.Kind.TEXT && !d.choices.contains(value) && (value.equals("up") || value.equals("down"))) {
             SettingsRegistry.Change step = settings.previewStep(d.id, value.equals("up")
                 ? SettingsRegistry.Direction.UP : SettingsRegistry.Direction.DOWN).change();
             if (step == null) return new Planned(null, "It is already at its end. It holds " + old + ".");

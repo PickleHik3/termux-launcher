@@ -1572,7 +1572,7 @@ config() {
     export) count "$#" 0 0 "it takes no words" ;;
     apply)
       count "$#" 1 1 "one file"
-      if [ "$1" = - ]; then field text "$(json_str)"; else
+      if [ "$1" = - ]; then if [ -n "$piped" ]; then field text "$(json "$piped")"; else field text "$(json_str)"; fi; else
         [ -f "$1" ] && [ -r "$1" ] || mistake "cannot read $1"
         field text "$(json_str < "$1")"
       fi
@@ -1799,7 +1799,17 @@ esac
 case "${1:-}" in
   -h|--help) if group_help "$GROUP"; then exit 0; fi ;;
 esac
-may_go "$GROUP" "$@"
+piped= held=
+if [ -n "${LAUNCHERCTL_CALLER:-}" ] && [ "$GROUP ${1:-}" = 'config apply' ]; then
+  for word in "$@"; do [ "$word" != - ] || held=1; done
+fi
+if [ -n "$held" ]; then
+  # What the person is asked about is what is set: it is read once.
+  piped=$(cat)
+  may_go "$GROUP" "$@" "$piped"
+else
+  may_go "$GROUP" "$@"
+fi
 # Those with commands of their own: the first word is one, and without it they explain themselves.
 case "$GROUP" in
   browser|workspace|window|pane|agent|clipboard|keyboard|wallpaper|root|action|config|settings|look|layout|home|state|motion-log|x11|media)
