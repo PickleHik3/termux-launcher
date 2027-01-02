@@ -238,6 +238,21 @@ public final class WallpaperSlots {
         return storedId == 0 && currentId != 0;
     }
 
+    /** Whether Android's lock screen shows Home's picture: it has none of its own, whatever the launcher recorded of it. */
+    @WorkerThread
+    public static boolean lockSharesHome(@NonNull Context ctx) {
+        int lock = ManagedWallpaper.currentLockWallpaperId(ctx);
+        return lock <= 0 || lock == ManagedWallpaper.currentSystemWallpaperId(ctx);
+    }
+
+    /** A copy, the caller's to delete, of the picture Android's lock screen has of its own; null when it may not be read or there is none. */
+    @WorkerThread
+    @Nullable
+    public static File ownLockPicture(@NonNull Context ctx) {
+        Context app = ctx.getApplicationContext();
+        return systemPicture(app, new File(app.getCacheDir(), "lock-own-" + java.util.UUID.randomUUID() + ".png"), WallpaperManager.FLAG_LOCK);
+    }
+
     /**
      * Copies the system's lock picture (Home's when the lock shares it) to
      * {@code wallpaper/slots/lock-system.png}, or null when Android gives no readable file.

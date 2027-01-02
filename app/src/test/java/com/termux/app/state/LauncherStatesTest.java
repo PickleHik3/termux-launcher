@@ -121,10 +121,39 @@ public class LauncherStatesTest {
         launcher.unread.clear();
         // What was not read when it was saved is not taken away either, also after a start.
         states = launcher.states();
-        states.backTo(named("half"), null);
+        assertEquals("it has none of them, and says so", Collections.singleton("property"), states.backTo(named("half"), null).failed);
         assertEquals("2", held.get("property/a"));
         everything(7);
         assertEquals("it can be tried again", "1", held.get("property/a"));
+    }
+
+    /** Two steps of one answer: the first leaves the file so that it cannot be read, the second repairs it. */
+    @Test
+    public void whatAStepDamagedAndTheNextRepairedGoesBack() {
+        set("file/a", "1");
+        Setup before = states.files();
+        set("file/a", "3");
+        launcher.unread.add("file");
+        before = states.byFiles(7, 70, before);
+        assertNull("nobody knows yet what it changed", states.saved().ofChat(7));
+        assertEquals("1", states.files().or(before).entries.get("file/a"));
+        set("file/a", "4");
+        launcher.unread.clear();
+        states.byFiles(7, 70, before);
+        everything(7);
+        assertEquals("1", held.get("file/a"));
+    }
+
+    /** "same" says whose picture the lock screen shows, and not which: where it got a copy of its own, other states still mean Home's. */
+    @Test
+    public void thatTheLockScreenShowsHomesPictureStaysSoInEveryState() throws Exception {
+        set("wallpaper/home", "photo:A");
+        set("wallpaper/lock", "same");
+        states.save("mine");
+        changes(7, 70, "wallpaper/lock", "photo:C");
+        launcher.repacked.put("same", "photo:A:same");
+        everything(7);
+        assertEquals("same", named("mine").whole.entries.get("wallpaper/lock"));
     }
 
     private SavedStates.State named(String name) {

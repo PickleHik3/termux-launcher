@@ -65,8 +65,6 @@ final class SetupStores implements LauncherStates.Stores {
 
     /** A folder of more is not copied. */
     private static final int FILES_MOST = 200;
-    /** What a file holds that is there and was not copied: its length and time. It cannot be put back, and is never taken for one that is gone. */
-    private static final String NOT_KEPT = "?";
     private static final long MAIN_MOST_SECONDS = 60;
 
     @NonNull private final Context app;
@@ -133,7 +131,7 @@ final class SetupStores implements LauncherStates.Stores {
     private void file(@NonNull String path, boolean copied, @NonNull Map<String, String> into) {
         File file = new File(home, path);
         String held = copied ? kept.keep(file) : null;
-        if (held == null && file.isFile()) held = NOT_KEPT + file.length() + ":" + file.lastModified();
+        if (held == null && file.isFile()) held = Setup.NOT_KEPT + file.length() + ":" + file.lastModified();
         if (held != null) into.put(Setup.FILE + "/" + path, held);
     }
 
@@ -247,13 +245,7 @@ final class SetupStores implements LauncherStates.Stores {
         Map<String, String> files = part(parts, Setup.FILE), pictures = part(parts, Setup.WALLPAPER);
         // First: a picture that is set switches on that the launcher shows the phone's, which a setting may say otherwise.
         if (!pictures.isEmpty()) for (String each : SetupWallpaper.write(app, kept, pictures)) failed.add(Setup.WALLPAPER + "/" + each);
-        Map<String, String> there = files.isEmpty() ? Collections.emptyMap() : files(new TreeSet<>());
-        for (Map.Entry<String, String> each : files.entrySet()) {
-            String entry = Setup.FILE + "/" + each.getKey();
-            // No state has what it holds now: gone or written over, it could not come back.
-            boolean kept = !there.getOrDefault(entry, "").startsWith(NOT_KEPT);
-            if (!kept || !writeFile(each.getKey(), each.getValue())) failed.add(entry);
-        }
+        for (Map.Entry<String, String> each : files.entrySet()) if (!writeFile(each.getKey(), each.getValue())) failed.add(Setup.FILE + "/" + each.getKey());
         Boolean wrote = onMain(() -> {
             Map<String, LauncherStates.Value> before = settings();
             for (Map.Entry<String, String> each : part(parts, Setup.PROPERTY).entrySet()) {
@@ -286,7 +278,7 @@ final class SetupStores implements LauncherStates.Stores {
             // The same text written again later is a new wish.
             if (held == null && path.equals(LauncherFiles.CONF)) TrmxConfWatcher.forget(app);
             if (held == null) return !file.exists() || file.delete();
-            if (held.startsWith(NOT_KEPT)) return false;
+            if (held.startsWith(Setup.NOT_KEPT)) return false;
             if (path.equals(LauncherFiles.CONF)) TrmxConfWatcher.takeAsApplied(app, kept.text(held));
             kept.putBack(held, file);
             return true;
