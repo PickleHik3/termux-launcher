@@ -49,7 +49,7 @@ public class UnusedCodeTest {
         entryPoints(made, whole);
         code.follow(made, whole);
         Set<String> ours = sources("src/main/java");
-        ours.addAll(sources("src/termux/java"));
+        ours.addAll(sources("src/" + com.termux.BuildConfig.FLAVOR + "/java"));
         Set<String> unused = code.unreached(ours);
 
         Path list = find("src/test/resources/unused-code.txt");

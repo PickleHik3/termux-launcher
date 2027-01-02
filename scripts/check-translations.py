@@ -32,7 +32,7 @@ LANGUAGES = {
 KINDS = ("string", "plurals", "string-array")
 # Where the app's own words are quoted. Not project-docs, docs/adr and docs/research: records keep the words of their day.
 QUOTING = ("docs/en", "scripts", "*.md", "app/src/main/assets", ":(glob)*/src/*/java/**",
-           ":(glob)*/src/main/res/values/*.xml",
+           ":(glob)*/src/*/res/values/*.xml",
            ":!project-docs", ":!docs/adr", ":!docs/research")
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-.\d]*[a-zA-Z]|%%")
 REFERENCE = re.compile(r"@(?:\w+:)?string/[\w.]+")

@@ -28,17 +28,18 @@ cd "$(git rev-parse --show-toplevel)"
 
 mapfile -t changed < <(git diff --name-only "$base"...HEAD -- '*.java'; git diff --name-only -- '*.java'; git ls-files --others --exclude-standard -- '*.java')
 declare -A tests=()
-names=()
+names=() said=()   # said: what a test of the Trmx edition may name, a shared test it extends among them
 for f in "${changed[@]}"; do
     [ -f "$f" ] || continue
     case "$f" in
-        */src/test/java/*) tests["$f"]=1 ;;
-        */src/main/java/* | */src/trmx/java/* | */src/termux/java/*) names+=("$(basename "$f" .java)") ;;
+        */src/test/java/*) tests["$f"]=1; said+=("$(basename "$f" .java)") ;;
+        */src/main/java/* | */src/trmx/java/* | */src/termux/java/*)
+            n="$(basename "$f" .java)"; names+=("$n"); said+=("$n" "${n}Test") ;;
     esac
 done
 only=(app/src/trmx app/src/testTrmx)
 if [ -n "$(git diff --name-only "$base"...HEAD -- "${only[@]}"; git status --porcelain -- "${only[@]}")" ] ||
-    { [ "${#names[@]}" -gt 0 ] && grep -rqwF "${names[@]/#/-e}" --include='*.java' app/src/testTrmx; }; then
+    { [ "${#said[@]}" -gt 0 ] && grep -rqwF "${said[@]/#/-e}" --include='*.java' app/src/testTrmx; }; then
     trmx=:app:testTrmxDebugUnitTest
 fi
 # A class half the suite names (an activity, a shared store) would pick everything: past HUB

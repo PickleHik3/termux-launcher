@@ -24,7 +24,7 @@ public class IcuRegexCompatTest {
     @Test
     public void noSourceUsesTheUnicodeCharacterClassFlag() throws IOException {
         List<String> hits = new ArrayList<>();
-        try (Stream<Path> files = Files.walk(Paths.get("src/main/java"))) {
+        for (String from : new String[]{"src/main/java", "src/termux/java", "src/trmx/java"}) try (Stream<Path> files = Files.walk(Paths.get(from))) {
             for (Path file : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) {
                 List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
                 for (int i = 0; i < lines.size(); i++) {

@@ -908,6 +908,7 @@ tasks.withType(Test).matching { it.name.startsWith('testTrmx') }.configureEach {
     }
 }
 tasks.named('testDebugUnitTest').configure { dependsOn 'testTrmxDebugUnitTest' }
+tasks.named('lintDebug').configure { dependsOn 'lintTrmxDebug' }
 
 // Gradle packs a build cache entry under one lock for the whole machine, and a build that waits 60 s for that lock
 // fails. These four made 86% of the packing, and 2 to 9% of their entries were ever read again. So a checkout uses the
