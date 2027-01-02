@@ -1079,8 +1079,7 @@ final class AssistantComposer extends FrameLayout {
 
     /** The field takes the keys, and the keyboard comes. */
     void write() {
-        // There is nobody to write to yet, and no field: the keyboard would only take the card's room.
-        if (!asksWho()) type();
+        type();
     }
 
     /** What it is at was tapped: its checklist opens over the line, and the user can write into the answer either way. */

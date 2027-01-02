@@ -172,11 +172,21 @@ final class AssistantEmptyPage extends ScrollView {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        AssistantUi.setVisible(mark, true);
+        showMark(true);
         super.onMeasure(widthSpec, heightSpec);
         if (MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED || column.getMeasuredHeight() <= MeasureSpec.getSize(heightSpec)) return;
-        AssistantUi.setVisible(mark, false);
+        showMark(false);
         super.onMeasure(widthSpec, heightSpec);
+    }
+
+    /** Without it the words have no glow to stand in, and would be cut at the top. */
+    private void showMark(boolean shows) {
+        AssistantUi.setVisible(mark, shows);
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) heading.getLayoutParams();
+        int top = shows ? AssistantUi.dp(getContext(), UNDER_DP) : 0;
+        if (lp.topMargin == top) return;
+        lp.topMargin = top;
+        heading.setLayoutParams(lp);
     }
 
     /** Where its top stands in a room {@code roomPx} high. */

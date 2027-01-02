@@ -90,6 +90,7 @@ public class AssistantPageBackTest {
         assertFalse(view.typesUnfocused('h', false));
         // As a call from the Dock does.
         view.write();
+        assertEquals("a keyboard that was up goes", 1, lowered);
         assertFalse(view.isTyping());
         assertFalse("Back is not spent on it", view.onBack());
     }

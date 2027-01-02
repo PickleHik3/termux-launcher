@@ -268,7 +268,9 @@ public class AssistantPageView extends PaneContentFrame
 
     /** The field takes the keys, and the keyboard comes. */
     void write() {
-        chat.composer().write();
+        // A new user who is asked who answers has no field, and a keyboard that is up would take the card's room.
+        if (chat.composer().asksWho()) host.lowerKeyboard();
+        else chat.composer().write();
     }
 
     /** Listens: what is said goes into the field. */

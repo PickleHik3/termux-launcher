@@ -115,11 +115,11 @@ public class AssistantFirstRenderTest {
         };
     }
 
-    private Step says(AssistantNoticeView.Content notice) {
+    private Step says(AssistantNoticeView.Content notice, boolean asks) {
         return (chat, palette) -> {
             chat.composer().setModel("Codex", "", PageDock.Model.BUSY, 0);
             chat.composer().setNotice(notice);
-            chat.setAsksWho(true);
+            chat.setAsksWho(asks);
         };
     }
 
@@ -152,14 +152,14 @@ public class AssistantFirstRenderTest {
 
     @Test public void whatIsSaidOverTheField() {
         AssistantNoticeView.Content installs = new AssistantNoticeView.Content("Installing Codex", "430 MB", 62, false, null, null, "Stop", () -> { }, false);
-        shoot(DARK, 1f, "installs-dark", says(installs));
-        shoot(LIGHT, 1.3f, "installs-light", says(installs));
-        shoot(DARK, 1f, "failed-dark", says(new AssistantNoticeView.Content("Codex was not installed.", "", -1, true, null, null, "Try again", () -> { }, false).closes(() -> { })));
+        shoot(DARK, 1f, "installs-dark", says(installs, true));
+        shoot(LIGHT, 1.3f, "installs-light", says(installs, true));
+        shoot(DARK, 1f, "failed-dark", says(new AssistantNoticeView.Content("Codex was not installed.", "", -1, true, null, null, "Try again", () -> { }, false).closes(() -> { }), true));
         AssistantNoticeView.Content terminal = new AssistantNoticeView.Content("Sign in to Claude Code in a terminal", "It starts there and asks you itself. Then come back here.", -1, false,
             "Cancel", () -> { }, "Open terminal", () -> { }, true);
-        shoot(DARK, 1f, "claude-dark", says(terminal));
-        shoot(LIGHT, 1.3f, "claude-light", says(terminal));
+        shoot(DARK, 1f, "claude-dark", says(terminal, true));
+        shoot(LIGHT, 1.3f, "claude-light", says(terminal, true));
         shoot(DARK, 1f, "dock-dark", says(new AssistantNoticeView.Content("Put the Assistant on your Dock?", "It then opens over any screen.", -1, false,
-            "Not now", () -> { }, "Add", () -> { }, false)));
+            "Not now", () -> { }, "Add", () -> { }, false), false));
     }
 }
