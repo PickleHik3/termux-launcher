@@ -307,11 +307,11 @@ public final class StackOverview implements OverlayRegistry.Overlay {
     }
 
     /** The sheet last closed, which stands in the window until it has faded out. */
-    @Nullable private StackOverviewView mLeft;
+    @Nullable private java.lang.ref.WeakReference<StackOverviewView> mLeft;
 
     /** Whether its cards are on the screen: open, or closed and still fading out. */
     public boolean isOnScreen() {
-        return mView != null || mLeft != null && mLeft.getParent() != null;
+        return mView != null || mLeft != null && mLeft.get() != null && mLeft.get().getParent() != null;
     }
 
     /** Where the card of pane {@code paneId}'s window stands, in window px; false while it is not in view. */
@@ -855,7 +855,8 @@ public final class StackOverview implements OverlayRegistry.Overlay {
         view.release();
         com.termux.app.chrome.GlassMotion motion = sheetMotion();
         boolean heldKeys = view.hasFocus();
-        mLeft = view;
+        // Not held once it is gone: its cards have the pictures of every pane.
+        mLeft = new java.lang.ref.WeakReference<>(view);
         if (view.leave(motion)) mUnder.fadeBack(motion.exitAlphaMs);
         else mUnder.restore();
         // Left with nobody, the next typed key goes to whatever view Android finds first.

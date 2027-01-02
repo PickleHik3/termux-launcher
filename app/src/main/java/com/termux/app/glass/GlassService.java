@@ -305,8 +305,9 @@ public final class GlassService {
     /**
      * Makes {@code entries} the whole set {@code owner} has registered: new ones register (and,
      * with {@code redressNew}, are told their kind through their redress), the ones declared again
-     * only take the redress, the ones left out are let go. An entry refused as a twin is not the
-     * owner's, so letting go never takes another view's element.
+     * only take the redress, the ones left out are let go. One the owner declares again with another
+     * view changes hands: that view takes its place, and the one before lets go. An entry refused as
+     * a twin is not the owner's, so letting go never takes another view's element.
      */
     public void declare(@NonNull String owner, @NonNull List<GlassEntry> entries,
                         boolean redressNew) {
@@ -316,20 +317,34 @@ public final class GlassService {
             GlassEntry entry = entries.get(i);
             boolean known = old != null && old.contains(entry.element);
             GlassKind kind = register(entry, entry.redress);
+            if (kind == null && known) {
+                letGo(entry.element);
+                kind = register(entry, entry.redress);
+            }
             if (kind == null) continue;
             now.add(entry.element);
             if (!known && redressNew && entry.redress != null) entry.redress.onGranted(kind);
         }
         if (old != null) {
             for (String element : old) {
-                if (now.contains(element)) continue;
-                GlassEntry held = mRegistry.entry(element);
-                if (held != null && mLiveSource != null) mLiveSource.detach(held.view);
-                unregister(element);
+                if (!now.contains(element)) letGo(element);
             }
         }
         if (now.isEmpty()) mDeclared.remove(owner);
         else mDeclared.put(owner, now);
+    }
+
+    /** Takes {@code element}'s picture and entry from the view that holds it. */
+    private void letGo(@NonNull String element) {
+        GlassEntry held = mRegistry.entry(element);
+        if (held != null && mLiveSource != null) mLiveSource.detach(held.view);
+        unregister(element);
+    }
+
+    /** Whether a view other than {@code view} holds {@code element}. */
+    boolean heldByAnother(@NonNull String element, @NonNull View view) {
+        GlassEntry held = mRegistry.entry(element);
+        return held != null && held.view != view;
     }
 
     /** Lets go of everything {@code owner} declared. */

@@ -1048,6 +1048,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }, () -> {
             if (mFoldPillsMoved != null) mFoldPillsMoved.run();
         });
+        mFoldRow.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> standFoldRow());
         mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), mKindIcons, mTools);
         mReelDrawer = new WorkspaceReelDrawer(mKit);
         mReadingDrawer = new ReadingDrawer(mKit, mReadingIcons, mTools,
@@ -1728,6 +1729,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
             if (arriving) mFoldRow.arrive();
         }
+        standFoldRow();
         android.view.ViewGroup.LayoutParams params = mFoldRow.getLayoutParams();
         // A row is as wide as the bar's room and a pill tall; a column is the column's width and as
         // tall as the rail (the layout's rules, ControlBarLayout#syncFoldRowAnchor).
@@ -1756,7 +1758,22 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     public void setTranslationY(float translationY) {
         super.setTranslationY(translationY);
-        if (mFoldRow != null) mFoldRow.setTranslationY(translationY + mFoldRowOffPx);
+        standFoldRow();
+    }
+
+    /**
+     * Stands the folded tabs' row over the bar. Between Home and a Workspace the bar draws its height on its way from the
+     * one's to the other's, and is laid out for the new one a frame later: till it is there the row stands on the
+     * outline's top, from where the two are laid out now. An open palette, or one that closes, never moves it.
+     */
+    private void standFoldRow() {
+        if (mFoldRow == null) return;
+        float y = getTranslationY() + mFoldRowOffPx;
+        if (mFoldRow.getHeight() > 0 && !mKit.form.isRail() && !paletteOpen() && !mPaletteLeaves
+            && placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
+            y = getBottom() + getTranslationY() - outlineHeightPx() - Math.round(dp(FoldTabRow.GAP_DP)) - mFoldRow.getBottom();
+        }
+        mFoldRow.setTranslationY(y);
     }
 
     /** So does their column, with a rail that leaves through its side. */
@@ -5837,7 +5854,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     void rideFoldRow(float offPx) {
         if (offPx == mFoldRowOffPx) return;
         mFoldRowOffPx = offPx;
-        mFoldRow.setTranslationY(getTranslationY() + offPx);
+        standFoldRow();
     }
 
     /** {@link ControlBar#rideRows}: the outline alone moves; the bounds change once at each end. */
@@ -5980,6 +5997,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             animator.addUpdateListener(a -> {
                 invalidateOutline();
                 invalidate();
+                standFoldRow();
                 if (mRowMove.on()) placeAz();
             });
             animator.addListener(new AnimatorListenerAdapter() {
@@ -6015,6 +6033,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         endMorphDrawing();
         invalidateOutline();
         invalidate();
+        standFoldRow();
         if (shrinks) notifyMorphBounds();
         tellSet();
     }
@@ -6339,6 +6358,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         super.onLayout(changed, left, top, right, bottom);
         // The bar moved or the room settled: the staged layout's place in the window may differ.
         if (mStaged) postStageGeometry();
+        standFoldRow();
     }
 
     private void placeCells() {

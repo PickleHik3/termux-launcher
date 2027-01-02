@@ -1112,6 +1112,21 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
+    /** Its first layout is drawn before the screen could be stood again: the sheet is in its place by then. */
+    @Test public void editDockOpenedFromSettingsHasItsSheetInPlaceAtOnce() {
+        controller.registerProvider(new FakeBoard());
+        ShadowLooper.idleMainLooper();
+        assertTrue("the window stands", layer.getHeight() > 0);
+        controller.openDockLayout();
+        assertNotNull("stood before any layout of the window's", controller.pose());
+        View sheet = (View) controller.shelfScroll().getParent();
+        int top = ((FrameLayout.LayoutParams) sheet.getLayoutParams()).topMargin;
+        ShadowLooper.idleMainLooper();
+        assertTrue("at " + top, top > 0);
+        assertEquals("and there it stays", ((FrameLayout.LayoutParams) sheet.getLayoutParams()).topMargin, top);
+        controller.leave();
+    }
+
     /** Settings opens Edit Dock itself: Back from it leaves, after the phone was turned as well. */
     @Test public void backFromEditDockOpenedFromSettingsLeaves() {
         controller.registerProvider(new FakeBoard());

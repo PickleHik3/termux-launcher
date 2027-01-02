@@ -205,6 +205,19 @@ class Trace:
                 yield name.split("#")[0], int(name.split("#")[1]), a, b
 
 
+def drawing_at_rest(flows_found, drawn):
+    """{flow: frames drawn in its last 300 ms}, of those with more than a cursor or a clock makes: something may ask for ever.
+
+    Drawn, not shown: a frame in which nothing changed never reaches the screen, and costs the same work.
+    """
+    out = {}
+    for name, _, a, b in flows_found:
+        n = sum(1 for x in drawn if max(a, b - 300) < x < b)
+        if n > 12:
+            out[name] = max(n, out.get(name, 0))
+    return out
+
+
 def time_of(t):
     """{flow: [numbers of each round]}"""
     out = collections.defaultdict(list)
@@ -500,6 +513,8 @@ def one(target):
         drew[name] += sum(1 for x in t.presents if a <= x[0] < b)
     out["still"] = [n for n, steps in flows.flows_of(about["batch"]) if drew[n] < 4
                     and not (kind == "film" and flows.private(n))]
+    out["drawing"] = drawing_at_rest(
+        t.flows(), [s[2] for s in t.slices if not s[5] and s[4].startswith("DrawFrame")])
     t.tp.close()
     (target / "result.json").write_text(json.dumps(out))
     return out

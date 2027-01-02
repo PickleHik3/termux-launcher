@@ -27414,6 +27414,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mControlBar != null && mControlBar.keyboardHandleShown();
         }
 
+        @Override public boolean placesMove() {
+            return mTilingDesktop != null && mTilingDesktop.pagesAreMoving();
+        }
+
         @Override public boolean isHomeTerminalWidgetFocused() {
             com.termux.app.terminal.TerminalPaneController.Window w = mPaneController == null
                 ? null : mPaneController.focusedHomeFloat();
