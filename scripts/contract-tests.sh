@@ -127,8 +127,8 @@ for m, task in (('app', 'testTermuxDebugUnitTest'), ('app', 'testTrmxDebugUnitTe
 for name in sorted(bad):
     print('FAILED', name)
 print('\n'.join(unused), end='\n' if unused else '')
-if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest')) for n in bad):
-    print('hint: scripts/contract-tests.sh --regenerate, then commit the corpus and reference')
+if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest', 'ToolListTest')) for n in bad):
+    print('hint: scripts/contract-tests.sh --regenerate, then read and commit the corpus, the reference and tool-list.txt')
 PY
 grep -a -m10 -E 'error:|What went wrong' "$LOG" || true
 [ "$code" = 0 ] || grep -aoE "Execution failed for task '[^']+'" "$LOG" | sort -u  # a build step that failed beside a test

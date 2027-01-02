@@ -50,6 +50,7 @@ public class TerminalKeyBindingResolverTest {
     @Before
     public void setUp() {
         // The registry is immutable once built, so only the resolver needs resetting.
+        com.termux.app.AppTools.fill();
         TerminalKeyBindingResolver.resetForTesting();
         resolver = TerminalKeyBindingResolver.getInstance();
     }
