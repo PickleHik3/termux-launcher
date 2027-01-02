@@ -69,6 +69,6 @@ public class StylingFontPickTest {
     private void reload(String what) {
         Intent intent = new Intent(TERMUX_ACTIVITY.ACTION_RELOAD_STYLE);
         if (what != null) intent.putExtra(TERMUX_ACTIVITY.EXTRA_RELOAD_STYLE, what);
-        mActivity.new TermuxActivityBroadcastReceiver().onReceive(mActivity, intent);
+        new TermuxActivityBroadcastReceiver(mActivity).onReceive(mActivity, intent);
     }
 }

@@ -15,9 +15,9 @@ public class AppDrawerLiveApplyGeometryIsolationTest {
         for (String forbidden : new String[]{"reloadActivityStyling", "setMargins(",
                 "requestAccessoryGeometrySync", "updateSize(", "recreate("})
             assertFalse(forbidden, apply.contains(forbidden));
-        String activity = source("app/src/main/java/com/termux/app/TermuxActivity.java");
-        int action = activity.indexOf("case TERMUX_ACTIVITY.ACTION_RELOAD_APP_DRAWER:");
-        String handler = activity.substring(action, activity.indexOf("case TERMUX_ACTIVITY.ACTION_REQUEST_PERMISSIONS", action));
+        String receiver = source("app/src/main/java/com/termux/app/TermuxActivityBroadcastReceiver.java");
+        int action = receiver.indexOf("case TERMUX_ACTIVITY.ACTION_RELOAD_APP_DRAWER:");
+        String handler = receiver.substring(action, receiver.indexOf("case TERMUX_ACTIVITY.ACTION_REQUEST_PERMISSIONS", action));
         assertTrue(handler.contains("onPreferencesReloaded"));
         assertFalse(handler.contains("reloadActivityStyling"));
         assertFalse(handler.contains("requestAccessoryGeometrySync"));
