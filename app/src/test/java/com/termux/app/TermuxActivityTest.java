@@ -18,8 +18,8 @@ public class TermuxActivityTest {
     @Test
     public void keyboardMaterialBackgroundDoesNotContributeToLayoutSize() {
         GradientDrawable capturedBackdrop = new GradientDrawable();
-        TermuxActivity.LayoutNeutralDrawable background =
-            new TermuxActivity.LayoutNeutralDrawable(capturedBackdrop);
+        LayoutNeutralDrawable background =
+            new LayoutNeutralDrawable(capturedBackdrop);
 
         Assert.assertEquals(0, background.getIntrinsicWidth());
         Assert.assertEquals(0, background.getIntrinsicHeight());

@@ -1368,18 +1368,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperSlots.Slot mWallpaperPhotoSlot;
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState mWallpaperPhotoReturn;
 
-    /** A photo pick out when the window saved its state: its slot and where the page was. */
-    private static final class WallpaperPhotoTrip {
-        @Nullable final com.termux.app.chrome.wallpaper.WallpaperSlots.Slot slot;
-        @Nullable final com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState back;
-
-        WallpaperPhotoTrip(@Nullable com.termux.app.chrome.wallpaper.WallpaperSlots.Slot slot,
-                           @Nullable com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState back) {
-            this.slot = slot;
-            this.back = back;
-        }
-    }
-
     /** The photo pick a rebuilt window answers (in process only); taken by the photo's return. */
     @Nullable private static WallpaperPhotoTrip sWallpaperPhotoTrip;
 
@@ -24723,17 +24711,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** An empty Home page as it was before the Undo of its add took it away, to be made again. */
-    private static final class KeptHomePage {
-        @Nullable final String name;
-        @NonNull final java.util.Map<String, Object> look;
-
-        KeptHomePage(@Nullable String name, @NonNull java.util.Map<String, Object> look) {
-            this.name = name;
-            this.look = look;
-        }
-    }
-
     /** Saved Workspaces under Trmx (#431): Save from the Workspace menu, the rest from Overview. */
     @Nullable private com.termux.app.tiling.desktop.SavedWorkspaces mSavedWorkspaces;
 
@@ -29012,57 +28989,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Intent intent = new Intent(context, TermuxActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return intent;
-    }
-
-    /** Drawable delegate whose pixels participate in rendering but never in wrap-content sizing. */
-    static final class LayoutNeutralDrawable extends Drawable
-            implements com.termux.app.chrome.GlassWash.Washed {
-        @NonNull private final Drawable mSource;
-
-        LayoutNeutralDrawable(@NonNull Drawable source) {
-            mSource = source;
-        }
-
-        /** The material this stands in for, for whoever scans a background for what it draws. */
-        @NonNull
-        Drawable source() {
-            return mSource;
-        }
-
-        @Override
-        public void draw(@NonNull Canvas canvas) {
-            mSource.setBounds(getBounds());
-            mSource.draw(canvas);
-        }
-
-        @Override
-        protected void onBoundsChange(Rect bounds) {
-            mSource.setBounds(bounds);
-        }
-
-        @Override
-        public void setAlpha(int alpha) {
-            mSource.setAlpha(alpha);
-            invalidateSelf();
-        }
-
-        @Override
-        public void setColorFilter(@Nullable ColorFilter colorFilter) {
-            mSource.setColorFilter(colorFilter);
-            invalidateSelf();
-        }
-
-        @Override public void setWash(float share) { com.termux.app.chrome.GlassWash.apply(mSource, share); }
-
-        @Override public int getIntrinsicWidth() { return 0; }
-        @Override public int getIntrinsicHeight() { return 0; }
-        @Override public int getMinimumWidth() { return 0; }
-        @Override public int getMinimumHeight() { return 0; }
-
-        @Override
-        public int getOpacity() {
-            return mSource.getOpacity();
-        }
     }
 
     /** Where the Dock's keys went when last looked: the place, or a Home float's terminal. */

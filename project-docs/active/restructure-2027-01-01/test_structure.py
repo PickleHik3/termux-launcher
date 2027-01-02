@@ -83,6 +83,13 @@ class Structure(unittest.TestCase):
         self.java("app/page/Page", PAGE.replace("}\n", "    boolean mWasOpen;\n}\n"))
         self.assertEqual(1, self.run_it("--write", "--moved")[0])
 
+    def test_a_host_that_left_the_activity_takes_its_calls_along_in_the_count(self):
+        self.java("app/TermuxActivity", ACTIVITY.replace("        refreshDock();\n        refreshDock();\n", "        refreshDock();\n"))
+        self.java("app/DockHost", "package com.termux.app;\nfinal class DockHost {\n    void shown() {\n        mActivity.refreshDock();\n    }\n}\n")
+        code, said = self.run_it("--check")
+        self.assertEqual(0, code, said)
+        self.assertNotIn("GONE", said)
+
     def test_a_class_in_a_module_of_its_own_still_counts(self):
         self.java("app/dock/Dock", "").unlink()
         self.java("app/dock/Dock", DOCK, "feature/dock")
