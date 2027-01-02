@@ -27746,7 +27746,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean assistant(@NonNull String tool) {
-            if (mPaneWallController == null) return false;
+            // With no Home there is no page for it (ADR 0043).
+            if (mPaneWallController == null || !mPaneWallController.aiPageCouldShow()) return false;
             if (com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_CALL.equals(tool)) {
                 callAssistant();
                 return true;

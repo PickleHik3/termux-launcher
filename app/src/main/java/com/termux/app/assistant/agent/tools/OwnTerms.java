@@ -43,8 +43,11 @@ final class OwnTerms {
     }
 
     /** Whether {@code launcherctl config apply} of {@code text} may change them; null is a file that cannot be read before it runs. */
-    static boolean applies(@Nullable String text) {
-        return text == null || text.contains(SETTINGS);
+    static boolean applies(@Nullable String text, @NonNull Ground.Look look) {
+        if (text == null) return true;
+        // All of the settings as config export wrote them hold these too, as they are.
+        for (String line : lines(text)) if (!look.settled(line)) return true;
+        return false;
     }
 
     /** Whether saving {@code text} to {@code file} sets one of them. */

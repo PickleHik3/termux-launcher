@@ -204,6 +204,11 @@ public class BashRiskTest {
             assertEquals(command, Risk.ALWAYS, BashRisk.ahead("env -i sh -c '" + command.replace("'", "") + "'", here));
         }
         assertEquals(Risk.ALWAYS, BashRisk.ahead("launcherctl config apply own.conf", here));
+        // All settings as config export writes them hold the Assistant's too. As they are they change nothing of it.
+        here.settled = "assistant.ask_before = deleting_only"::equals;
+        assertEquals(Risk.OVERWRITE, BashRisk.of("launcherctl config apply own.conf", true, here));
+        here.settled = "assistant.ask_before = files_and_settings"::equals;
+        assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config apply own.conf", true, here));
         assertEquals(Risk.CHANGE, BashRisk.besidesLauncher("cat > new.conf <<'E'\nlook = prism\nE\nlauncherctl config apply new.conf", true, here));
     }
 

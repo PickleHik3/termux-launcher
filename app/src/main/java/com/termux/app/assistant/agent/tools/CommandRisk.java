@@ -324,7 +324,7 @@ final class CommandRisk {
                 if (verb.equals("apply")) {
                     String held = named.size() == 3 ? here.text(named.get(2)) : null;
                     // A script may keep launcherctl from asking, out of sight.
-                    return held == null && here.askedAgain && here.file == null || !OwnTerms.applies(held) ? Risk.OVERWRITE : Risk.ALWAYS;
+                    return held == null && here.askedAgain && here.file == null || !OwnTerms.applies(held, here.look) ? Risk.OVERWRITE : Risk.ALWAYS;
                 }
                 return OwnTerms.set(rest) ? Risk.ALWAYS : verb.equals("set") ? Risk.OVERWRITE : Risk.READ;
             case "look":
