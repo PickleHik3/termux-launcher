@@ -16,6 +16,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.app.surfaces.EditSurfaceLook;
 
 /**
@@ -42,6 +43,8 @@ final class DockShelfFlow extends ViewGroup {
     /** The name's text, and a heading's among search results, sp. */
     static final int NAME_SP = 11;
     static final int HEADING_SP = 13;
+    static final int NO_MATCHES_SP = 14;
+    static final int NO_MATCHES_AIR_DP = 24;
     /** What cannot go in again, or not on this phone: drawn at this alpha, neither adds nor carries. */
     static final float STANDS_ALPHA = 0.3f;
 
@@ -362,6 +365,20 @@ final class DockShelfFlow extends ViewGroup {
         androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
         heading.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         return heading;
+    }
+
+    /** What stands in the table when a search finds nothing: that it did, and what was looked for. */
+    @NonNull
+    static TextView noMatches(@NonNull Context context, @NonNull String query) {
+        TextView says = new TextView(context);
+        says.setText(context.getString(R.string.dock_shelf_no_matches, query));
+        says.setTextSize(TypedValue.COMPLEX_UNIT_SP, NO_MATCHES_SP);
+        says.setTextColor(muted(EditSurfaceLook.ink(context)));
+        says.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        int air = Math.round(NO_MATCHES_AIR_DP * context.getResources().getDisplayMetrics().density);
+        says.setPadding(air, air, air, air);
+        says.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        return says;
     }
 
     /** A tile's name: quieter than what the tile itself says, so "Battery" never competes with its 100%. */

@@ -3039,6 +3039,19 @@ public final class EditModeController {
         /** The shelf's widgets drawn again where they stand; no tile is made anew. */
         default void refreshShelfPictures() {
         }
+
+        /** Whether the shelf shows what a search found, and not its sections. */
+        default boolean shelfSearching() {
+            return false;
+        }
+
+        /** Empties the shelf's search: the whole list stands again. */
+        default void clearShelfSearch() {
+        }
+
+        /** {@code told} runs when a search of the shelf begins or ends; null stops it. */
+        default void onShelfSearching(@Nullable Runnable told) {
+        }
     }
 
     /** Every surface's things; edit mode's own (the Global look, the Keyboard…) are always in it. */
@@ -3400,6 +3413,8 @@ public final class EditModeController {
         mRise.set(mRise.raised());
         mGlideNext = true;
         mShelfFor = Integer.MIN_VALUE;
+        // A search is of one visit: words left from the last would hide the list.
+        if (mAddSheet != null) mAddSheet.clearShelfSearch();
         if (mListShown) hideList();
         board.arrange(true, mBin);
     }
@@ -3547,13 +3562,24 @@ public final class EditModeController {
         if (mSubTitle != null && sub != null) mSubTitle.setText(sub);
         refreshStripHint();
         refreshShelfRoom();
-        if (mLayoutFooter != null) mLayoutFooter.setVisibility(sub != null ? View.GONE : View.VISIBLE);
+        // What was looked for to fill Tap or Swipe up is not what the whole list is looked through for.
+        if (subChanged && mAddSheet != null) mAddSheet.clearShelfSearch();
+        refreshLayoutFooter();
         if (subChanged) {
             // The table offers the sub-page's tiles, from its top; and its own again afterwards.
             if (mAddSheet != null) mAddSheet.refreshShelf();
             if (mShelfScroll != null) mShelfScroll.scrollTo(0, 0);
         }
         if (mShelfCard != null) mShelfCard.requestLayout();
+    }
+
+    /**
+     * What ends the list stands under the whole list alone: among what a search found, or under
+     * nothing found, Reset this Dock reads as the way to clear the search.
+     */
+    private void refreshLayoutFooter() {
+        if (mLayoutFooter == null) return;
+        setVisible(mLayoutFooter, mSubShown == null && (mAddSheet == null || !mAddSheet.shelfSearching()));
     }
 
     /** The list stands unless a card has its place, this Dock is Terminal's, or it is on its side. */
@@ -3691,6 +3717,7 @@ public final class EditModeController {
         table.addView(footer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         mLayoutFooter = footer;
+        if (mAddSheet != null) mAddSheet.onShelfSearching(this::refreshLayoutFooter);
         shelfScroll.addView(table, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         column.addView(shelfScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));

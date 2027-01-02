@@ -809,8 +809,10 @@ public final class AddSheetController implements EditModeController.AddSheet {
             @Override public void afterTextChanged(android.text.Editable text) {
                 String query = text.toString();
                 if (query.equals(mShelfQuery)) return;
+                boolean searched = shelfSearching();
                 mShelfQuery = query;
                 refreshShelf();
+                if (searched != shelfSearching() && mShelfSearching != null) mShelfSearching.run();
             }
         });
         bar.addView(search, new android.widget.LinearLayout.LayoutParams(
@@ -849,6 +851,23 @@ public final class AddSheetController implements EditModeController.AddSheet {
         return frame;
     }
 
+    @Override
+    public boolean shelfSearching() {
+        return !mShelfQuery.trim().isEmpty();
+    }
+
+    @Override
+    public void clearShelfSearch() {
+        if (mShelfSearch != null && mShelfSearch.length() > 0) mShelfSearch.setText("");
+    }
+
+    @Override
+    public void onShelfSearching(@Nullable Runnable told) {
+        mShelfSearching = told;
+    }
+
+    /** Told when a search of the table begins or ends. */
+    @Nullable private Runnable mShelfSearching;
     @Nullable private android.widget.EditText mShelfSearch;
     @Nullable private android.widget.LinearLayout mShelfChips;
     @Nullable private View mShelfChipScroll;
@@ -921,7 +940,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         boolean picks = target != null && target.tablePicks();
         java.util.function.Predicate<AddItem> placeable = item -> target != null
             && (picks ? target.tableOffers(item) : target.canPlace(item, null));
-        boolean searching = !mShelfQuery.trim().isEmpty();
+        boolean searching = shelfSearching();
         // What this phone cannot show is no offer; a search still finds it and says what is missing.
         java.util.function.Predicate<AddItem> offers = picks || searching ? placeable
             : item -> placeable.test(item) && target.unavailable(context, item) == null;
@@ -934,6 +953,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
             : DockShelf.cells(items, offers, mShelfQuery, section);
         flow.removeAllViews();
         mShelfWidgets.clear();
+        if (searching && cells.isEmpty()) flow.addView(DockShelfFlow.noMatches(context, mShelfQuery.trim()));
         boolean widgetRow = false;
         for (DockTable.Cell cell : cells) {
             AddItem item = cell.item;

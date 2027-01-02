@@ -97,6 +97,47 @@ public class AddSheetControllerTest {
         assertEquals(Collections.singletonList("Needs something this phone lacks"), f.notices);
     }
 
+    /** A search that finds nothing says so, the cross empties it, and what ends the list is told to step aside. */
+    @Test public void aSearchThatFindsNothingSaysSoAndIsClearedByItsCross() {
+        Fixture f = new Fixture();
+        f.providers.add(new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP));
+        View shelf = f.sheet.shelf(f.activity);
+        List<Boolean> searching = new ArrayList<>();
+        f.sheet.onShelfSearching(() -> searching.add(f.sheet.shelfSearching()));
+        android.widget.EditText field = java.util.Objects.requireNonNull(editor(shelf));
+        com.google.android.material.textfield.TextInputLayout bar = bar(field);
+        assertFalse("nothing to clear", bar.isEndIconVisible());
+
+        field.setText("paste");
+        field.setText("pastezzz");
+
+        assertFalse(field.hasFocus());
+        assertTrue("it stays with the keyboard down", bar.isEndIconVisible());
+        ViewGroup flow = f.sheet.shelfFlowForTest();
+        assertEquals(1, flow.getChildCount());
+        assertEquals(f.activity.getString(R.string.dock_shelf_no_matches, "pastezzz"),
+            ((android.widget.TextView) flow.getChildAt(0)).getText().toString());
+
+        bar.findViewById(com.google.android.material.R.id.text_input_end_icon).performClick();
+
+        assertEquals("", field.getText().toString());
+        assertFalse(bar.isEndIconVisible());
+        assertNotNull("the whole list again", tile(f, ESC.label));
+        assertEquals("told at its start and its end alone", java.util.Arrays.asList(true, false), searching);
+
+        field.setText("esc");
+        f.sheet.clearShelfSearch();
+        assertFalse(f.sheet.shelfSearching());
+        assertNotNull(tile(f, TAB.label));
+    }
+
+    @NonNull
+    private static com.google.android.material.textfield.TextInputLayout bar(@NonNull View field) {
+        android.view.ViewParent at = field.getParent();
+        while (!(at instanceof com.google.android.material.textfield.TextInputLayout)) at = at.getParent();
+        return (com.google.android.material.textfield.TextInputLayout) at;
+    }
+
     /** What may not go in again keeps its place in the list, greyed: a tap or a hold adds nothing, and shows where it is. */
     @Test public void whatMayNotGoInAgainStaysGreyedInItsPlace() {
         Fixture f = new Fixture();

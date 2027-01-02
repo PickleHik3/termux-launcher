@@ -759,6 +759,15 @@ public class MiniatureShellTest {
 
     /** A Dock of one row at the shell's bottom, as the board: its rect and its one key. */
     private final class FakeBoard implements ThingProvider, DockBoard {
+        static final String FOOTER = "Reset";
+
+        @Override public void layoutFooter(@NonNull android.view.ViewGroup holder) {
+            if (holder.getChildCount() > 0) return;
+            android.widget.TextView reset = new android.widget.TextView(holder.getContext());
+            reset.setText(FOOTER);
+            holder.addView(reset);
+        }
+
         boolean arranging;
         boolean typing;
         final Thing dock = new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock",
@@ -1010,6 +1019,58 @@ public class MiniatureShellTest {
         ShadowLooper.idleMainLooper();
         org.junit.Assert.assertNull(board.sub);
         assertFalse(says(layer, "Swipe up"));
+        controller.leave();
+    }
+
+    /** The list's search as edit mode sees it. */
+    private static final class SearchedShelf implements EditModeController.AddSheet {
+        boolean searching;
+        int cleared;
+        @Nullable Runnable told;
+
+        @Override public void open(@Nullable Thing selected, @Nullable String replacing) { }
+        @Nullable @Override public View shelf(@NonNull android.content.Context context) { return new View(context); }
+        @Override public boolean shelfSearching() { return searching; }
+        @Override public void clearShelfSearch() {
+            cleared++;
+            search(false);
+        }
+        @Override public void onShelfSearching(@Nullable Runnable listener) { told = listener; }
+
+        void search(boolean on) {
+            if (searching == on) return;
+            searching = on;
+            if (told != null) told.run();
+        }
+    }
+
+    /**
+     * Under a search that found nothing, Reset this Dock was the one button on the page and read as the
+     * way to clear it; and what was looked for to fill Swipe up hid the whole list afterwards.
+     */
+    @Test public void whatEndsTheListStepsAsideForASearchAndEachPageSearchesForItself() {
+        SearchedShelf shelf = new SearchedShelf();
+        controller.setAddSheet(shelf);
+        FakeBoard board = arrange();
+        assertTrue(says(layer, FakeBoard.FOOTER));
+
+        shelf.search(true);
+        assertFalse(says(layer, FakeBoard.FOOTER));
+        shelf.search(false);
+        assertTrue(says(layer, FakeBoard.FOOTER));
+
+        int before = shelf.cleared;
+        shelf.search(true);
+        board.sub = "Swipe up";
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertEquals("Swipe up starts with no search", before + 1, shelf.cleared);
+        assertFalse("and never offers to reset", says(layer, FakeBoard.FOOTER));
+        shelf.search(true);
+        board.closeSubPage();
+        ShadowLooper.idleMainLooper();
+        assertEquals("nor does it leave its own behind", before + 2, shelf.cleared);
+        assertTrue(says(layer, FakeBoard.FOOTER));
         controller.leave();
     }
 
