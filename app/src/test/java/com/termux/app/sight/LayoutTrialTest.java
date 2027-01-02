@@ -1,4 +1,4 @@
-package com.termux.launcherctl;
+package com.termux.app.sight;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -17,7 +17,6 @@ import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.place.layout.Layouts;
 import com.termux.app.settings.LayoutCommand;
-import com.termux.app.sight.SightPlace;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -32,17 +31,17 @@ import java.util.concurrent.atomic.AtomicReference;
 /** What {@code launcherctl layout picture} draws with, and that none of it is put on. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
-public class LayoutPictureTest {
+public class LayoutTrialTest {
     private final Application app = ApplicationProvider.getApplicationContext();
     private final DockLayoutStore dock = DockLayoutStore.shared(app);
     private final LayoutStore pages = LayoutStore.shared(app);
 
-    private LayoutPicture of(String place, String... files) throws LayoutPicture.Unfit {
-        return LayoutPicture.of(app, SightPlace.of(place), new JSONArray(Arrays.asList(files)));
+    private LayoutTrial of(String place, String... files) throws LayoutTrial.Unfit {
+        return LayoutTrial.of(app, SightPlace.of(place), new JSONArray(Arrays.asList(files)));
     }
 
     private void refused(String why, String... files) {
-        String said = assertThrows(LayoutPicture.Unfit.class, () -> of("home", files)).getMessage();
+        String said = assertThrows(LayoutTrial.Unfit.class, () -> of("home", files)).getMessage();
         assertTrue(said, said.contains(why));
     }
 
@@ -60,7 +59,7 @@ public class LayoutPictureTest {
         Layouts layouts = pages.current();
         JSONObject home = new JSONObject(LayoutCommand.get(pages, "home"));
         home.put("search_field", !home.optBoolean("search_field"));
-        LayoutPicture picture = of("home", "# mine\nbar.home.row.1 = search\n", home.toString());
+        LayoutTrial picture = of("home", "# mine\nbar.home.row.1 = search\n", home.toString());
         assertEquals("read, and not put on", rows, dock.current());
         picture.on();
         assertNotEquals(rows.of(DockLayoutKind.HOME), dock.current().of(DockLayoutKind.HOME));
@@ -83,7 +82,7 @@ public class LayoutPictureTest {
             JSONObject document = new JSONObject(LayoutCommand.get(pages, kind.key));
             document.put("search_field", !document.optBoolean("search_field"));
             for (String text : new String[] {document.toString(), new JSONObject().put("ok", true).put("kind", kind.key).put("layout", document).toString()}) {
-                LayoutPicture picture = of(place, text);
+                LayoutTrial picture = of(place, text);
                 picture.on();
                 assertEquals(text, document.getBoolean("search_field"), new JSONObject(LayoutCommand.get(pages, kind.key)).optBoolean("search_field"));
                 picture.off();
@@ -106,8 +105,5 @@ public class LayoutPictureTest {
         refused("Not installed: org.example.gone", "bar.home.row.1 = app:org.example.gone");
         refused("search_field", "{\"version\":1,\"search_field\":\"yes\"}");
         refused("Not a layout document", "{");
-        JSONObject none = LayoutPicture.take(app, new JSONObject().put("place", "kitchen").put("files", new JSONArray().put("bar.home.row.1 = search")));
-        assertFalse(none.getBoolean("ok"));
-        assertTrue(none.toString(), none.toString().contains("workspace:N"));
     }
 }

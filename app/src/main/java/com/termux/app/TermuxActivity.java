@@ -14759,7 +14759,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void scheduleLayoutsRelayout() {
         // For a picture the next message is too late.
         if (com.termux.app.window.AtOnce.on()) {
-            com.termux.app.window.AtOnce.post(getWindow().getDecorView(), mLayoutsRelayout);
+            com.termux.app.window.AtOnce.post(mTermuxActivityRootView, mLayoutsRelayout);
             return;
         }
         if (mLayoutsRelayoutPosted.compareAndSet(false, true))
