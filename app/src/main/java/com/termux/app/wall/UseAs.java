@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.page.PageKind;
+import com.termux.app.page.StartInPolicy;
 
 import java.util.ArrayList;
 import java.util.Arrays;

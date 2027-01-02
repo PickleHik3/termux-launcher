@@ -4,10 +4,10 @@ import android.app.Application;
 import android.content.SharedPreferences;
 import android.os.Build;
 
+import com.termux.app.page.StartInPolicy;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.terminal.TerminalWorkspaceStore;
 import com.termux.app.tiling.TilingDesktopStore;
-import com.termux.app.wall.StartInPolicy;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;

@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 import android.app.Application;
 import com.termux.app.page.PageKind;
+import com.termux.app.page.StartInPolicy;
 
 /**
  * The wall as one cell per page (ADR 0015, ADR 0043): the AI page while it is on, then Home's

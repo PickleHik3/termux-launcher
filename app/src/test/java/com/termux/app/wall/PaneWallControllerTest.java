@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import android.app.Application;
 import com.termux.app.page.PageKind;
+import com.termux.app.page.StartInPolicy;
 
 /**
  * The controller's jobs on the wall's row: which pages stand on it, the seam out of

@@ -4,9 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.page.StartInPolicy;
 import com.termux.app.terminal.ArrangementRecovery.Saved;
 import com.termux.app.terminal.ArrangementRecovery.Start;
-import com.termux.app.wall.StartInPolicy;
 
 import org.junit.Test;
 

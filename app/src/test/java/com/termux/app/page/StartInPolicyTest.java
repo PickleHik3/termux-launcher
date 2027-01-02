@@ -1,4 +1,4 @@
-package com.termux.app.wall;
+package com.termux.app.page;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;

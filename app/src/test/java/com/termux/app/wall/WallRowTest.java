@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 import com.termux.app.page.PageKind;
+import com.termux.app.page.StartInPolicy;
 
 /**
  * The row's arithmetic: the seam out of Home, steps between windows, where a new

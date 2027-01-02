@@ -8,6 +8,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.page.PageKind;
+import com.termux.app.page.StartInPolicy;
 import com.termux.app.wall.WallPages.Error;
 import com.termux.app.wall.WallPages.Result;
 

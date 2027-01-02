@@ -6,10 +6,10 @@ import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 
+import com.termux.app.page.StartInPolicy;
 import com.termux.app.place.LayoutReset;
 import com.termux.app.terminal.TerminalWorkspaceStore;
 import com.termux.app.tiling.TilingDesktopStore;
-import com.termux.app.wall.StartInPolicy;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;

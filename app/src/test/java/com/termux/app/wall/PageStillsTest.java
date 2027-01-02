@@ -17,6 +17,7 @@ import android.widget.FrameLayout;
 
 import com.termux.app.chrome.ChromeInk;
 import com.termux.app.page.PageKind;
+import com.termux.app.page.StartInPolicy;
 
 import org.junit.Before;
 import org.junit.Test;

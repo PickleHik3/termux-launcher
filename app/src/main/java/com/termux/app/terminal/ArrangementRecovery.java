@@ -3,7 +3,7 @@ package com.termux.app.terminal;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.wall.StartInPolicy;
+import com.termux.app.page.StartInPolicy;
 import com.termux.app.wall.WallRow;
 
 /**

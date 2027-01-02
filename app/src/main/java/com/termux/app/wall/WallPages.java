@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import com.termux.app.page.PageKind;
+import com.termux.app.page.StartInPolicy;
 
 /**
  * The wall's ordered pages and its home (ADR 0015). Immutable: every

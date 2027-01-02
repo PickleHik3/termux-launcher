@@ -13,12 +13,12 @@ import androidx.preference.PreferenceDataStore;
 
 import com.termux.app.TermuxActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.termux.app.page.StartInPolicy;
 import com.termux.app.settings.LauncherRestartPolicy;
 
 import com.termux.R;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
-import com.termux.app.wall.StartInPolicy;
 
 /**
  * General: Use as and Start in (the Launcher group, which Use as Terminal only cannot take away

@@ -3,6 +3,7 @@ package com.termux.app.wall;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.termux.app.page.PageKind;
+import com.termux.app.page.StartInPolicy;
 
 /**
  * The wall's row as a list of pages: Home page 1 … Home page n, then the Terminal's
