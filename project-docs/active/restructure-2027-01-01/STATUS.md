@@ -89,12 +89,12 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 ## Phase 5: the activity becomes wiring
 
 - [ ] 5.1 Nested classes to `shell/`, one box each below · needs 0.2, 0.3
-  - [ ] 5.1 `SettingsRefreshHost`
+  - [x] 5.1 `SettingsRefreshHost`
   - [x] 5.1 `WallpaperPhotoTrip`
   - [ ] 5.1 `WallpaperPanHost`
-  - [ ] 5.1 `GroundGlass`
+  - [x] 5.1 `GroundGlass`
   - [ ] 5.1 `GroundHost`
-  - [ ] 5.1 `AiPagePlaceHost`
+  - [x] 5.1 `AiPagePlaceHost`
   - [ ] 5.1 `GeometryHost`
   - [ ] 5.1 `AzEngineHost`
   - [ ] 5.1 `DepthEffectsHost`
@@ -103,26 +103,26 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
   - [ ] 5.1 `SurfaceKeyboard`
   - [ ] 5.1 `FloatingKeyboardActivityHost`
   - [ ] 5.1 `InAppKeyboardActivityHost`
-  - [ ] 5.1 `KeyThingsHost`
-  - [ ] 5.1 `AssistantRideBar`
+  - [x] 5.1 `KeyThingsHost`
+  - [x] 5.1 `AssistantRideBar`
   - [ ] 5.1 `CommandPaletteActivityHost`
   - [ ] 5.1 `TerminalSheetHost`
   - [ ] 5.1 `AppDrawerHost`
   - [ ] 5.1 `TerminalFindHost`
   - [ ] 5.1 `TerminalRenameHost`
   - [ ] 5.1 `VoiceCardEditHost`
-  - [ ] 5.1 `WallpaperCardHost`
-  - [ ] 5.1 `PickerSurfaceHost`
+  - [x] 5.1 `WallpaperCardHost`
+  - [x] 5.1 `PickerSurfaceHost`
   - [ ] 5.1 `SheetsControllerHost`
-  - [ ] 5.1 `KeyboardMover`
-  - [ ] 5.1 `PageSlideHost`
-  - [ ] 5.1 `HomePagesKeyboardHost`
-  - [ ] 5.1 `RestRoomHost`
-  - [ ] 5.1 `DisplayServerHost`
-  - [ ] 5.1 `TrmxMarks`
+  - [x] 5.1 `KeyboardMover`
+  - [x] 5.1 `PageSlideHost`
+  - [x] 5.1 `HomePagesKeyboardHost`
+  - [x] 5.1 `RestRoomHost`
+  - [x] 5.1 `DisplayServerHost`
+  - [x] 5.1 `TrmxMarks`
   - [ ] 5.1 `DesktopShells`
   - [ ] 5.1 `DesktopShell`
-  - [ ] 5.1 `SwitcherHost`
+  - [x] 5.1 `SwitcherHost`
   - [ ] 5.1 `QuickReplyHost`
   - [ ] 5.1 `AzRailHost`
   - [ ] 5.1 `StackOverviewHost`
@@ -131,17 +131,17 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
   - [ ] 5.1 `PagesHost`
   - [x] 5.1 `KeptHomePage`
   - [ ] 5.1 `ControlBarLayoutHost`
-  - [ ] 5.1 `ControlBarReadingHost`
+  - [x] 5.1 `ControlBarReadingHost`
   - [ ] 5.1 `TrmxHintCardHost`
   - [ ] 5.1 `PalettePlaceHost`
-  - [ ] 5.1 `FrequentAppsHost`
+  - [x] 5.1 `FrequentAppsHost`
   - [ ] 5.1 `ControlBarHost`
   - [ ] 5.1 `TilingHost`
-  - [ ] 5.1 `SavedLinuxAppsHost`
+  - [x] 5.1 `SavedLinuxAppsHost`
   - [ ] 5.1 `PaneHost`
   - [ ] 5.1 `ActivityTerminalHost`
   - [ ] 5.1 `TrmxPrefixSearchHost`
-  - [ ] 5.1 `PackageChangeReceiver`
+  - [x] 5.1 `PackageChangeReceiver`
   - [ ] 5.1 `TermuxActivityBroadcastReceiver`
   - [x] 5.1 `LayoutNeutralDrawable`
   - [ ] 5.1 `MotionPlaces`
