@@ -938,7 +938,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The long-press popup on the dock, the status bar and the keyboard. */
     private final com.termux.app.surfaces.SurfaceLongPress mSurfaceLongPress =
-        new com.termux.app.surfaces.SurfaceLongPress(new SurfaceLongPressHost());
+        new com.termux.app.surfaces.SurfaceLongPress(new SurfaceLongPressHost(this));
 
     /** The first launch's wallpaper picker, on a page of its own. Edit mode's card builds its own. */
     final com.termux.app.chrome.wallpaper.WallpaperPickerSurface mPicker =
@@ -2757,13 +2757,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The popups standing in this window's layer; null before the window has a decor. */
     @Nullable
-    private com.termux.app.launcher.popup.LayerPopups layerPopups() {
+    com.termux.app.launcher.popup.LayerPopups layerPopups() {
         return getWindow() == null ? null
             : com.termux.app.launcher.popup.LayerPopups.of(getWindow().peekDecorView());
     }
 
     /** Every touch nothing above took, to the window's views and the feeds beside them. */
-    private boolean dispatchTouchToViews(@NonNull MotionEvent ev) {
+    boolean dispatchTouchToViews(@NonNull MotionEvent ev) {
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
             // The Home folder popup lives in the Home pane: a press outside the pane closes it.
             if (mWidgetPaneController != null)
@@ -12633,105 +12633,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Stands Home's letters at {@code place}, one of {@code AzEdgeMigration}'s four. The Docks'
      * layout store tells its listener, which resolves Home's arrangement again.
      */
-    private void standHomeLettersAt(@NonNull String place) {
+    void standHomeLettersAt(@NonNull String place) {
         String refused = com.termux.app.controlbar.dock.DockLayoutStore.shared(this).placeAz(place);
         if (refused != null) Logger.logWarn(LOG_TAG, "The A-Z strip could not move: " + refused);
-    }
-
-    /** The activity's half of the long-press popup's seam: its views, its doors, its place. */
-    private final class SurfaceLongPressHost
-            implements com.termux.app.surfaces.SurfaceLongPress.Host {
-        /** The keyboard as the popup meets it: its handles and the type it wears. */
-        private final com.termux.app.surfaces.SurfaceLongPress.Keyboard mSurfaceKeyboard =
-            new SurfaceKeyboard();
-
-        @NonNull @Override public Context context() {
-            return TermuxActivity.this;
-        }
-
-        @NonNull @Override public View root() {
-            // In a window layer, so the card is one of the launcher's popups: Back closes it.
-            View pages = com.termux.app.window.WindowLayers.host(TermuxActivity.this::findViewById,
-                com.termux.app.window.WindowLayer.PAGES);
-            return pages != null ? pages : getWindow().getDecorView();
-        }
-
-        @Nullable @Override public View findView(int id) {
-            return findViewById(id);
-        }
-
-        @Override public boolean pressBlocked(float rawX, float rawY) {
-            com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
-            return mPicker.isOpen() || isAppDrawerOpen()
-                || (popups != null && popups.blocksPress(rawX, rawY));
-        }
-
-        @Override public void cancelViewStream(@NonNull MotionEvent cancel) {
-            if (mInAppKeyboard != null) mInAppKeyboard.dropPresses();
-            dispatchTouchToViews(cancel);
-        }
-
-        @Override public void openCard(@NonNull com.termux.app.surfaces.EditorDoor door) {
-            openSurfaceEditor(door.route(editorDoorPlace(), null));
-        }
-
-        @Override public void hideLetters() {
-            standHomeLettersAt(com.termux.app.controlbar.dock.AzEdgeMigration.OFF);
-        }
-
-        private final class SurfaceKeyboard implements com.termux.app.surfaces.SurfaceLongPress.Keyboard {
-            @Override public void handleBoxes(
-                    @NonNull java.util.List<com.termux.app.surfaces.SurfaceLongPressRoute.Box> out) {
-                com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
-                if (grip != null && grip.shown()) {
-                    // The handle stands over the keys, which a camera at one side has the glass run on past.
-                    View glass = findViewById(R.id.inapp_keyboard_view_host);
-                    com.termux.app.surfaces.SurfaceLongPressRoute.Box host = screenBoxOf(glass);
-                    if (host != null) out.add(com.termux.app.surfaces.SurfaceLongPressRoute.gripBox(
-                        new com.termux.app.surfaces.SurfaceLongPressRoute.Box(host.left + glass.getPaddingLeft(),
-                            host.top, host.right - glass.getPaddingRight(), host.bottom),
-                        grip.bandPx(), dpToPx(com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP)));
-                }
-                // The Floating card's handle band, over its top rim; the keyboard's container stands
-                // in its content host.
-                View container = findViewById(R.id.inapp_keyboard_container);
-                android.view.ViewParent contentHost = container == null ? null : container.getParent();
-                android.view.ViewParent card = contentHost == null ? null : contentHost.getParent();
-                if (card instanceof com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame) {
-                    com.termux.app.surfaces.SurfaceLongPressRoute.Box handle = screenBoxOf(
-                        ((com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame) card).grabHandle());
-                    if (handle != null) out.add(handle);
-                }
-            }
-
-            /** {@code view}'s box on the screen, or null while it is not shown. */
-            @Nullable
-            private com.termux.app.surfaces.SurfaceLongPressRoute.Box screenBoxOf(@Nullable View view) {
-                if (view == null || !view.isShown() || view.getWidth() <= 0 || view.getHeight() <= 0)
-                    return null;
-                view.getLocationOnScreen(mHandleBoxAt);
-                return new com.termux.app.surfaces.SurfaceLongPressRoute.Box(mHandleBoxAt[0],
-                    mHandleBoxAt[1], mHandleBoxAt[0] + view.getWidth(), mHandleBoxAt[1] + view.getHeight());
-            }
-
-            private final int[] mHandleBoxAt = new int[2];
-
-            // The segment reads and writes the layout the keyboard wears, as the handle's pills do.
-            @NonNull @Override public PlaceLayout.KeyboardForm form() {
-                return keyboardFormForCurrentPlace();
-            }
-
-            @Override public void setForm(@NonNull PlaceLayout.KeyboardForm form) {
-                setKeyboardFormForCurrentPlace(form);
-            }
-
-            @Override public void hide() { putKeyboardAwayByUser(); }
-        }
-
-        @Nullable @Override public com.termux.app.surfaces.SurfaceLongPress.Keyboard keyboard() {
-            return mSurfaceKeyboard;
-        }
-
     }
 
     /**
@@ -13542,7 +13446,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * itself ({@link com.termux.app.place.LookScreen#editorLookScreenOf}).
      */
     @Nullable
-    private com.termux.app.page.PageKind editorDoorPlace() {
+    com.termux.app.page.PageKind editorDoorPlace() {
         com.termux.app.page.PageKind place = currentWallPage();
         return place == null ? null : com.termux.app.place.LookScreen.editorLookScreenOf(
             place, useAs().showsHomePage());
@@ -18838,7 +18742,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The keyboard type of the layout the keyboard on screen wears ({@link #keyboardOptions}). */
     @NonNull
-    private PlaceLayout.KeyboardForm keyboardFormForCurrentPlace() {
+    PlaceLayout.KeyboardForm keyboardFormForCurrentPlace() {
         com.termux.app.place.KeyboardOptions page = keyboardOptions();
         return page == null ? PlaceLayout.KeyboardForm.DOCKED : page.form();
     }
@@ -18848,7 +18752,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * ({@link #keyboardOptions}) and re-runs the arrangement, which is what tells the keyboard the
      * type moved. False before there are preferences to write it to.
      */
-    private boolean setKeyboardFormForCurrentPlace(@NonNull PlaceLayout.KeyboardForm form) {
+    boolean setKeyboardFormForCurrentPlace(@NonNull PlaceLayout.KeyboardForm form) {
         com.termux.app.place.KeyboardOptions page = keyboardOptions();
         if (page == null) return false;
         page.setForm(form);
@@ -25460,7 +25364,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** The keyboard's handle inside its own glass; built with the control bar. */
-    @Nullable private com.termux.app.controlbar.KeyboardGrip mKeyboardGrip;
+    @Nullable com.termux.app.controlbar.KeyboardGrip mKeyboardGrip;
 
     @NonNull
     private com.termux.app.controlbar.KeyboardGrip keyboardGrip() {
