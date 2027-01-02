@@ -21,6 +21,9 @@ import android.widget.RelativeLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.UseAs;
 import com.termux.app.page.WindowStateMark;
@@ -1124,12 +1127,12 @@ public class ControlBarFullScreenTest {
     private void thickHome() {
         com.termux.app.controlbar.dock.DockLayouts set = com.termux.app.controlbar.dock.DockLayoutDefaults.sets(
             false, StatusPlacement.TOP, false, false);
-        com.termux.app.controlbar.dock.DockLayoutKind kind = com.termux.app.controlbar.dock.DockLayoutKind.HOME;
-        List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>(set.of(kind).rows());
-        com.termux.app.controlbar.dock.DockRow last = rows.get(rows.size() - 1);
+        DockLayoutKind kind = DockLayoutKind.HOME;
+        List<DockRow> rows = new java.util.ArrayList<>(set.of(kind).rows());
+        DockRow last = rows.get(rows.size() - 1);
         rows.add(last);
         rows.add(last);
-        bar.setDockLayouts(set.with(kind, new com.termux.app.controlbar.dock.DockLayout(rows)));
+        bar.setDockLayouts(set.with(kind, new DockLayout(rows)));
         bar.onFrontChanged();
     }
 
@@ -1694,20 +1697,20 @@ public class ControlBarFullScreenTest {
      * its room up at once and bare wallpaper stood above the Dock while it grew.
      */
     @Test public void aRowOfTheKeyboardDownOpensInTheRoomTheKeyboardLeaves() {
-        assertRowsRide(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN);
+        assertRowsRide(DockRow.Show.KEYBOARD_DOWN);
     }
 
     @Test public void aTypingRowClosesAsTheKeyboardGoes() {
-        assertRowsRide(com.termux.app.controlbar.dock.DockRow.Show.TYPING);
+        assertRowsRide(DockRow.Show.TYPING);
     }
 
     /** The Dock's top is where the panes end on every frame of a keyboard going down, turned round and gone. */
-    private void assertRowsRide(com.termux.app.controlbar.dock.DockRow.Show show) {
-        boolean downOnly = show == com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN;
-        List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>();
+    private void assertRowsRide(DockRow.Show show) {
+        boolean downOnly = show == DockRow.Show.KEYBOARD_DOWN;
+        List<DockRow> rows = new java.util.ArrayList<>();
         rows.add(DockButtonRowsTest.keyRow(show));
-        rows.add(DockButtonRowsTest.keyRow(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS));
-        com.termux.app.controlbar.dock.DockLayout dock = com.termux.app.controlbar.dock.DockLayout.of(rows);
+        rows.add(DockButtonRowsTest.keyRow(DockRow.Show.ALWAYS));
+        DockLayout dock = DockLayout.of(rows);
         bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayouts.linked(dock, dock));
         bar.onFrontChanged();
         RelativeLayout host = new RelativeLayout(activity);

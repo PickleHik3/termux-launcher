@@ -28,6 +28,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.WindowStateMark;
@@ -1871,7 +1872,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean same = weather.equals(mDockWeather);
         mDockWeather = weather;
         if (!same) mReadingDrawer.setDockWeather(weather, mHourSkies);
-        if (!same && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.WEATHER) || drawsDetails()) invalidate();
+        if (!same && mStatusItems.has(DockBlock.WEATHER) || drawsDetails()) invalidate();
     }
 
     @Nullable private DockWeather mDockWeather;
@@ -2085,7 +2086,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * has them instead: they stand once.
      */
     private static boolean endsWithFrequent(@NonNull List<com.termux.app.controlbar.dock.DockRow> grid) {
-        return !gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS) && gridHasFrequentPage(grid);
+        return !gridHolds(grid, DockBlock.FREQUENT_APPS) && gridHasFrequentPage(grid);
     }
 
     private static boolean gridHasFrequentPage(@NonNull List<com.termux.app.controlbar.dock.DockRow> grid) {
@@ -2103,7 +2104,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean leaves = mFrequentPageLeaves;
         mFrequentPageLeaves = mStaged && !mOtherLayout && !asks && mDeckShown && !mPinned.isEmpty()
             && (leaves || mFrequentPageAsked && onFrequentPage())
-            && !gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS);
+            && !gridHolds(grid, DockBlock.FREQUENT_APPS);
         return mStaged && !mOtherLayout && asks && !mFrequentPageAsked;
     }
 
@@ -2289,7 +2290,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         @Override public void apps(@NonNull android.graphics.RecordingCanvas canvas, @NonNull DockRoomMove.Part part,
                                    @NonNull android.graphics.RenderNode leaving) {
             boolean outline = mPinnedLook.outline() && !mPicturing;
-            if (part.item.block() == com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS) {
+            if (part.item.block() == DockBlock.FREQUENT_APPS) {
                 mFrequent.drawMoving(canvas, outline, mPagePos, leaving);
             } else if (mDeckShown && !mDeck.isEmpty()) {
                 mDeckDrawer.drawMoving(canvas, mDeck, mDeckSource, mPagePos, outline, mPageLineLight.level(), mPinsMove, leaving);
@@ -2511,9 +2512,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * one go, so nothing of it is seen. Only while staged; null where it cannot be drawn.
      */
     @Nullable
-    android.graphics.Picture blockPicture(@NonNull com.termux.app.controlbar.dock.DockBlock block, int width) {
+    android.graphics.Picture blockPicture(@NonNull DockBlock block, int width) {
         if (!mStaged || getWidth() <= 0 || mKit.form.isRail() || mTopSpot != null) return null;
-        if (block == com.termux.app.controlbar.dock.DockBlock.CLOCK) {
+        if (block == DockBlock.CLOCK) {
             mMainHandler.removeCallbacks(mPictureMinute);
             mMainHandler.postDelayed(mPictureMinute, MINUTE_MS - System.currentTimeMillis() % MINUTE_MS);
         }
@@ -2533,7 +2534,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mArtFeed.holdDensity(mDeckShown);
         mFrequent.holdArt(mFrequent.onDeck());
         mPicturing = true;
-        if (block == com.termux.app.controlbar.dock.DockBlock.MEDIA) {
+        if (block == DockBlock.MEDIA) {
             // With nothing playing the list still shows what the widget looks like.
             mReadingDrawer.setSampleMedia(new com.termux.app.statusbar.TopPaneMediaState("",
                 getContext().getString(R.string.dock_sample_song), getContext().getString(R.string.dock_sample_artist),
@@ -2569,7 +2570,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** {@link #blockPicture} {@code widthPx} px wide, or as near as the block's least and the line allow. */
     @Nullable
-    android.graphics.Picture blockPictureWide(@NonNull com.termux.app.controlbar.dock.DockBlock block, int widthPx) {
+    android.graphics.Picture blockPictureWide(@NonNull DockBlock block, int widthPx) {
         if (mStageRowRects.isEmpty()) return null;
         // An item's drawn width is its units of the line, less the air to the next one.
         float gap = dp(DockButtonRows.CELL_GAP_DP);
@@ -2730,7 +2731,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Whether the top spot's row holds the pinned apps. */
     private boolean topHoldsDeck() {
         for (com.termux.app.controlbar.dock.DockRow row : mButtonRows.gridRows(false)) {
-            if (row.holds(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS)) return true;
+            if (row.holds(DockBlock.PINNED_APPS)) return true;
         }
         return false;
     }
@@ -3272,8 +3273,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * states at once, so a block may be there twice (Apps always, and again while typing), and but for the
      * status items each kind has one drawing: the copy placed last has it.
      */
-    private final java.util.Map<com.termux.app.controlbar.dock.DockBlock, Long> mDrawnCopies =
-        new java.util.EnumMap<>(com.termux.app.controlbar.dock.DockBlock.class);
+    private final java.util.Map<DockBlock, Long> mDrawnCopies =
+        new java.util.EnumMap<>(DockBlock.class);
 
     /** One item of the grid's row {@code row}, by its place. */
     private static long copyKey(int row, @NonNull com.termux.app.controlbar.dock.DockItem item) {
@@ -3319,12 +3320,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** {@link #drawnShape} for a block. */
     private float blockShape(@NonNull com.termux.app.controlbar.dock.DockItem item, @NonNull RectF out) {
-        com.termux.app.controlbar.dock.DockBlock block = item.block();
-        return pieceShape(block, block == com.termux.app.controlbar.dock.DockBlock.PLACE, out);
+        DockBlock block = item.block();
+        return pieceShape(block, block == DockBlock.PLACE, out);
     }
 
     /** One block's drawn shape as placed ({@code own}: a Place block of its own, the reel); -1 when it draws nothing. */
-    private float pieceShape(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean own, @NonNull RectF out) {
+    private float pieceShape(@NonNull DockBlock block, boolean own, @NonNull RectF out) {
         ControlBarRows rows = placedRows();
         boolean home = rows != null && rows.home;
         float corner = -1f;
@@ -3434,9 +3435,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /** Whether {@code block} is a capsule of app icons: the pinned ones or the frequent ones. */
-    private static boolean isApps(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
-        return block == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS
-            || block == com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS;
+    private static boolean isApps(@NonNull DockBlock block) {
+        return block == DockBlock.PINNED_APPS
+            || block == DockBlock.FREQUENT_APPS;
     }
 
     /** Whether the pinned apps, or the frequent ones, stand among {@code items} on exactly {@code item}'s lines. */
@@ -3597,7 +3598,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean cardAfter = false;
         // A Workspace's window pips stand in its capsule when the layout shows one.
         // The Place block on its own is the Workspaces reel, which carries no pips: the marks draw theirs.
-        boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
+        boolean capsule = !rows.home && gridHolds(grid, DockBlock.PLACE)
             && !gridHoldsOwnPlace(grid);
         float y = startY;
         float pressEnd = startY;
@@ -3613,7 +3614,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (i == givesWay) {
                 // The terminal's app search matches stand in its band, across every cell; the Dock
                 // keeps its height, so nothing above it moves.
-                placeBlock(rows, com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, left, right, y, bottom,
+                placeBlock(rows, DockBlock.PINNED_APPS, left, right, y, bottom,
                     cardPad, tool, capsule, 1);
                 y = bottom;
                 if (!row.holdsOnlyAz()) pressEnd = y;
@@ -3658,7 +3659,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 float blockBottom = Math.max(blockTop, linesGrid.to(item.line(), item.height()) - air);
                 // The marks stand by their content, one gap apart, after what came before
                 // (StatusRun); the badge and the chip stand from their span's start.
-                boolean packs = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS;
+                boolean packs = item.block() == DockBlock.MARKS;
                 float from = packs
                     ? mStatusRun.startPx(item.line(), item.first(), span.from, dp(StatusRun.GAP_DP))
                     : span.from;
@@ -3671,7 +3672,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     to -= pillEndPadPx(to, (from + to) / 2f, centre, pillsBefore, false);
                     to = Math.max(from, to);
                 }
-                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
+                if (item.block() == DockBlock.PLACE) {
                     // Beside the pinned apps on their lines the chip stands as tall as their capsule
                     // (AppDeckLayout#INSET_DP), as the groups there do (matchAppsLine): two capsules
                     // side by side are never of two heights.
@@ -3685,7 +3686,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     float inner = dp(INNER_GAP_DP) - air;
                     float appsFrom = !cellsGrid.startsPart(room.from) ? room.from + inner : span.from;
                     float appsTo = !cellsGrid.endsPart(room.to) ? room.to - inner : span.to;
-                    boolean pins = item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS;
+                    boolean pins = item.block() == DockBlock.PINNED_APPS;
                     if (pins) {
                         placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
                             cardPad, tool, capsule, item.height());
@@ -3775,7 +3776,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         float top = side;
         float bottom = height - side;
         float gap = dp(DockButtonRows.CELL_GAP_DP);
-        boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
+        boolean capsule = !rows.home && gridHolds(grid, DockBlock.PLACE)
             && !gridHoldsOwnPlace(grid);
         float x = cardPad;
         int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
@@ -3868,7 +3869,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private static final List<ControlBarRows.Zone> RAIL_TOOLS = Collections.singletonList(ControlBarRows.Zone.TOOLS);
 
     /** Where the status block just placed ends as drawn, px; NaN when it drew nothing. */
-    private float statusDrawnEnd(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean capsule) {
+    private float statusDrawnEnd(@NonNull DockBlock block, boolean capsule) {
         switch (block) {
             case PLACE:
                 return mBadge.isEmpty() ? Float.NaN : mBadge.right;
@@ -3917,7 +3918,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * One block of a grid row in its span: {@code from} to {@code to} along the row, {@code top}
      * to {@code bottom} across it.
      */
-    private void placeBlock(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private void placeBlock(@NonNull ControlBarRows rows, @NonNull DockBlock block,
                             float from, float to, float top, float bottom, float cardPad, float tool,
                             boolean capsule, int appsLines) {
         float centre = (top + bottom) / 2f;
@@ -4173,7 +4174,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private static boolean gridHoldsOwnPlace(@NonNull List<com.termux.app.controlbar.dock.DockRow> grid) {
         for (com.termux.app.controlbar.dock.DockRow row : grid) {
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
-                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) return true;
+                if (item.block() == DockBlock.PLACE) return true;
             }
         }
         return false;
@@ -4547,13 +4548,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     private static boolean gridHolds(@NonNull List<com.termux.app.controlbar.dock.DockRow> grid,
-                                     @NonNull com.termux.app.controlbar.dock.DockBlock block) {
+                                     @NonNull DockBlock block) {
         for (com.termux.app.controlbar.dock.DockRow row : grid) if (holdsBlock(row, block)) return true;
         return false;
     }
 
     private static boolean holdsBlock(@NonNull com.termux.app.controlbar.dock.DockRow row,
-                                      @NonNull com.termux.app.controlbar.dock.DockBlock block) {
+                                      @NonNull DockBlock block) {
         for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
             if (item.isBlock() && item.block() == block) return true;
         }
@@ -4561,12 +4562,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /** Whether the layout placed now stands on its grid and holds {@code block}. */
-    boolean gridShows(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+    boolean gridShows(@NonNull DockBlock block) {
         return gridShows(block, placedTyping());
     }
 
-    /** {@link #gridShows(com.termux.app.controlbar.dock.DockBlock)} with a keyboard up or down. */
-    boolean gridShows(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean typing) {
+    /** {@link #gridShows(DockBlock)} with a keyboard up or down. */
+    boolean gridShows(@NonNull DockBlock block, boolean typing) {
         return placement(typing) == DockPlacement.Case.CHANGED
             && gridHolds(mButtonRows.gridRows(typing), block);
     }
@@ -5316,7 +5317,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * layout put it, or on a shell's Dock with none the row nearest the keyboard, which gives way.
      */
     boolean canShowSearchResults() {
-        if (gridShows(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS)) return true;
+        if (gridShows(DockBlock.PINNED_APPS)) return true;
         return mMatchesMayGiveWay && placement() == DockPlacement.Case.CHANGED
             && giveWayRow(placedTyping()) >= 0;
     }
@@ -5361,7 +5362,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 if (mDrop.active()) endDrop();
                 mBasePinned = mPinned;
                 // A Dock with no deck gives its row to the matches: the same band, the deck's cells.
-                if (!gridShows(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS)) {
+                if (!gridShows(DockBlock.PINNED_APPS)) {
                     mSearchGivesWay = true;
                     mPinFit = 0;
                 }
@@ -7169,7 +7170,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void drawEmptyFrequentNote(@NonNull Canvas canvas) {
         if (mEmptyFrequentGlyph == null) {
             mEmptyFrequentGlyph = androidx.appcompat.content.res.AppCompatResources.getDrawable(getContext(),
-                com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS.glyphRes());
+                DockBlock.FREQUENT_APPS.glyphRes());
         }
         drawEmptyNote(canvas, mEmptyFrequentGlyph, mFrequent.geometry);
     }
@@ -7178,7 +7179,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void drawEmptyMarksNote(@NonNull Canvas canvas) {
         if (mEmptyMarksGlyph == null) {
             mEmptyMarksGlyph = androidx.appcompat.content.res.AppCompatResources.getDrawable(getContext(),
-                com.termux.app.controlbar.dock.DockBlock.MARKS.glyphRes());
+                DockBlock.MARKS.glyphRes());
         }
         mEmptyDeckCell.set(mStripStart, mStripBandFrom, mStripStart + mStripRoom, mStripBandTo);
         drawEmptyNote(canvas, mEmptyMarksGlyph);
@@ -7262,7 +7263,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean deckEmpty = mDeckShown && mDeck.isEmpty() && !mDrop.active();
         if (deckEmpty && mStaged) drawEmptyDeckNote(canvas);
         boolean pins = mDeckShown && !deckEmpty
-            && !(mAppsApart && mRoomMove.movesApps(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS));
+            && !(mAppsApart && mRoomMove.movesApps(DockBlock.PINNED_APPS));
         if (pins) {
             if (!mLeavesBare) mDeckDrawer.drawPlanes(canvas, mDeck, mPinnedLook.outline() && !mPicturing);
             int armed = mDrop.armed();
@@ -7275,8 +7276,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
         }
         if (mFrequent.onDeck() && !(mAppsApart && mRoomMove.movesApps(mFrequent.asPage()
-                ? com.termux.app.controlbar.dock.DockBlock.PINNED_APPS
-                : com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS))) {
+                ? DockBlock.PINNED_APPS
+                : DockBlock.FREQUENT_APPS))) {
             // With nothing opened yet the item draws nothing, as the apps do with nothing pinned.
             if (mFrequent.empty() && mStaged && (!mFrequent.asPage() || onFrequentPage())) drawEmptyFrequentNote(canvas);
             mFrequent.draw(canvas, !mLeavesBare, mPinnedLook.outline() && !mPicturing, mPagePos,
@@ -7477,7 +7478,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // A picture for the editor's list is drawn with another item's cells: the bar's own stay as drawn.
         if (live) mDrawnMoves = readingMoves();
         if (items > 0) {
-            boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
+            boolean clock = mStatusItems.has(DockBlock.CLOCK);
             String time = clock ? mClock.text() : "";
             mReadingDrawer.beginItems();
             mReadingDrawer.setLineEndPx(getWidth() - dp(SIDE_PAD_DP));
@@ -7493,7 +7494,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 }
                 if (scrollsTitle(cell)) {
                     drawPlayer(canvas, cell);
-                } else if (cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                } else if (cell.block == DockBlock.ASSISTANT) {
                     // In the editor the board is the Dock as it is with nothing going on.
                     mAssistantDrawer.draw(canvas, cell.drawn, DockItemForm.of(cell.block, cell.widthDp, cell.lines), cell.onPlate || glows,
                         mPicturing || mStaged, android.view.animation.AnimationUtils.currentAnimationTimeMillis());
@@ -7502,8 +7503,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         mDotPackages.size(), cell.paired ? cell.line : null);
                 }
                 if (glows) mKit.endDisplay();
-                if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
-                if (live && !mStaged && cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) tickAssistant();
+                if (cell.block == DockBlock.MEDIA) tickMedia(cell);
+                if (live && !mStaged && cell.block == DockBlock.ASSISTANT) tickAssistant();
             }
             mReadingDrawer.endItems();
         } else {
@@ -7514,7 +7515,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mAssistantDrawer.endDraw(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
         }
         mClock.setRunning(items > 0 && isAttachedToWindow() && getVisibility() == VISIBLE
-            && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK));
+            && mStatusItems.has(DockBlock.CLOCK));
     }
 
     /** Now playing with its scrolling title, which moves on its own ({@link MediaTitleItem}). */
@@ -7565,7 +7566,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The plate Now playing stands on by itself is drawn only while something plays; the Layout board always shows it. */
     private void syncPlayerPlate() {
-        boolean away = !mReadingDrawer.shows(com.termux.app.controlbar.dock.DockBlock.MEDIA, 0f, 1, mGlyphs);
+        boolean away = !mReadingDrawer.shows(DockBlock.MEDIA, 0f, 1, mGlyphs);
         for (int i = 0; i < mButtonPills.size(); i++) {
             RectF pill = mButtonPills.get(i);
             if (pill instanceof DockPlate && ((DockPlate) pill).player) ((DockPlate) pill).away = away;
@@ -7626,7 +7627,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     void setDockModel(@NonNull DockModel model) {
         if (model.equals(mModelDrawer.model())) return;
         mModelDrawer.set(model, model.shown(getContext()));
-        if (mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.MODEL)) invalidate();
+        if (mStatusItems.has(DockBlock.MODEL)) invalidate();
     }
 
     @NonNull private final DockAssistantDrawer mAssistantDrawer;
@@ -7650,7 +7651,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             invalidate();
             mAccess.invalidateRoot();
         }
-        boolean here = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.ASSISTANT);
+        boolean here = mStatusItems.has(DockBlock.ASSISTANT);
         // Out of sight it goes on too: it is drawn as far as it is then.
         boolean another = now.state != mAssistantDrawer.value().state;
         mAssistantDrawer.set(now, android.os.SystemClock.uptimeMillis());
@@ -7667,7 +7668,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private StatusItemCells.Cell assistantCell() {
         for (int i = 0; i < mStatusItems.count(); i++) {
             StatusItemCells.Cell cell = mStatusItems.get(i);
-            if (cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) return cell;
+            if (cell.block == DockBlock.ASSISTANT) return cell;
         }
         return null;
     }
@@ -7712,7 +7713,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** What the Notifications item lists beyond the bell, as last read. */
     void setDockNotes(@NonNull DockNotes notes) {
         mReadingDrawer.setDockNotes(notes);
-        if (mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS)) invalidate();
+        if (mStatusItems.has(DockBlock.NOTIFICATIONS)) invalidate();
     }
 
     /** The size the Notifications item draws an app's icon at, px. */
@@ -7966,7 +7967,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             // A status item of its own: a reading's tap opens its page of the popover.
             mItemTouched = mStatusItems.at(x, y);
             finger.land(DockFinger.On.READING, -1);
-            if (mItemTouched.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+            if (mItemTouched.block == DockBlock.ASSISTANT) {
                 pressAssistant(mAssistantDrawer.tapAt(mItemTouched.drawn, mItemTouched.widthDp, mItemTouched.lines, x, y));
             }
         } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
@@ -8603,7 +8604,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /** Where {@code block}'s item stands in the window; false when it is not on the Dock. */
-    boolean itemInWindow(@NonNull com.termux.app.controlbar.dock.DockBlock block, @NonNull Rect out) {
+    boolean itemInWindow(@NonNull DockBlock block, @NonNull Rect out) {
         for (int i = 0; i < mStatusItems.count(); i++) {
             StatusItemCells.Cell cell = mStatusItems.get(i);
             if (cell.block == block) return cellInWindow(viewCell(cell.rect), out);
@@ -8635,15 +8636,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void tapItem(@NonNull StatusItemCells.Cell item, float x, float y) {
         com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
         ReadingKind kind = StatusItemCells.kindOf(item.block);
-        if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null && !scrollsTitle(item)) {
+        if (item.block == DockBlock.MEDIA && playing != null && !scrollsTitle(item)) {
             DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.widthDp, item.lines, x, y), playing);
-        } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
+        } else if (item.block == DockBlock.NOTIFICATIONS) {
             mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.widthDp, item.lines, x, y));
-        } else if (item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
+        } else if (item.block == DockBlock.TEXT_SIZE) {
             mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
-        } else if (item.block == com.termux.app.controlbar.dock.DockBlock.MODEL) {
+        } else if (item.block == DockBlock.MODEL) {
             mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(MODEL_ACTION), false);
-        } else if (item.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+        } else if (item.block == DockBlock.ASSISTANT) {
             mListener.onAssistant(this, mAssistantDrawer.tapAt(item.drawn, item.widthDp, item.lines, x, y), mAssistantDrawer.value());
         } else if (kind != null) {
             mListener.onReading(this, kind);
@@ -9819,7 +9820,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             for (int i = 0; i < mStatusItems.count() && i < NODE_SPAN; i++) {
                 StatusItemCells.Cell cell = mStatusItems.get(i);
                 if (!cell.rect.contains(x, y)) continue;
-                if (cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                if (cell.block == DockBlock.ASSISTANT) {
                     DockAssistant.Tap tap = mAssistantDrawer.tapAt(cell.drawn, cell.widthDp, cell.lines, x, y);
                     if (assistantTaps().contains(tap)) return ASSISTANT_BASE + tap.ordinal();
                 }
@@ -10045,9 +10046,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (isItemNode(id)) {
             StatusItemCells.Cell item = itemOfNode(id);
             if (item == null) return null;
-            if (item.block == com.termux.app.controlbar.dock.DockBlock.MODEL) return mModelDrawer.model().spoken(context);
-            if (item.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) return mAssistantDrawer.value().spoken(context);
-            String clock = item.block == com.termux.app.controlbar.dock.DockBlock.CLOCK ? mClock.text() : "";
+            if (item.block == DockBlock.MODEL) return mModelDrawer.model().spoken(context);
+            if (item.block == DockBlock.ASSISTANT) return mAssistantDrawer.value().spoken(context);
+            String clock = item.block == DockBlock.CLOCK ? mClock.text() : "";
             return StatusItemSpeech.of(context, item.block, mGlyphs, clock, mDotPackages.size());
         }
         if (id >= FREQUENT_BASE) {
@@ -10110,11 +10111,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             // notifications open as a list, a reading's card stands at the item.
             mItemTouched = item;
             com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
-            if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null && !scrollsTitle(item)) {
+            if (item.block == DockBlock.MEDIA && playing != null && !scrollsTitle(item)) {
                 DockMediaActs.run(DockMediaLayout.Target.ELSEWHERE, playing);
-            } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
+            } else if (item.block == DockBlock.NOTIFICATIONS) {
                 mListener.onNotifications(null);
-            } else if (item.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+            } else if (item.block == DockBlock.ASSISTANT) {
                 mListener.onAssistant(this, mAssistantDrawer.main(item.drawn, item.widthDp, item.lines), mAssistantDrawer.value());
             } else {
                 tapItem(item, item.rect.centerX(), item.rect.centerY());
