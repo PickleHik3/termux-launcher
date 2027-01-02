@@ -554,9 +554,10 @@ and the person stays where they are. The Assistant's page is seen only as front.
 over when it is there.
 
 Terminals and Linux apps are empty in the picture, but for the terminal this runs in and your own.
+Every place but front is as it is with the keyboard down and no chat open in its Dock.
 It is of the launcher alone: never of another app, a dialog or Android's own bars and notifications.
 It waits up to four seconds for a launcher that is being touched, and is refused for a place that
-Overview, edit mode, the app drawer or Search covers.
+Overview, edit mode, the app drawer, Search or Android's own keyboard covers.
 
   launcherctl screenshot home home.png
   launcherctl screenshot workspace:2 ~/w2.png

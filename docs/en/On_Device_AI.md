@@ -290,7 +290,7 @@ tap **×** on **This screen** to leave that out.
   goes to its page.
 
 ## Let the Assistant run commands
-<!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command | hide the assistant's terminal | open the assistant's terminal | change the assistant's instructions | set the temperature of the model | make the model think longer -->
+<!-- asked: can the assistant use the terminal | can the assistant see my home screen | let ai run a command for me | stop the assistant asking before every command | hide the assistant's terminal | open the assistant's terminal | change the assistant's instructions | set the temperature of the model | make the model think longer -->
 
 With an [online model](#online-model), the Assistant can run commands for you. Ask for what
 you want done, such as "build the project in ~/site and fix what fails". A local model answers
@@ -304,6 +304,10 @@ It works in the launcher itself with [launcherctl](LauncherCtl.md): it can open 
 windows are open, go to a Workspace, or open a pane. The panes it opens stand together in one Workspace,
 and you stay where you are unless you ask it to take you there.
 
+- **It can look at the launcher.** With a model that takes pictures, ask why something looks the way it does, or what it would change.
+  The chat says "Looked at Home": tap that step to see the picture the model got. Home goes to the model's server as it is, with
+  its widgets. Your terminals are empty in the picture unless you share them, and no other app is ever in it. You stay where you
+  are, and the launcher stands still for a moment.
 - **It asks before it changes what is yours.** Changing, moving or deleting a file of yours, or changing
   a setting, waits for your **Run** or **Don't run**. **Always allow** lasts for that chat until the
   launcher restarts. What only looks, such as reading a file of yours, goes ahead, and so does work in the

@@ -2,7 +2,7 @@
 
 Depth: `docs/X11_Display.md`.
 
-There is **no screenshot route**: you cannot see what the display renders, so say so plainly
+`launcherctl screenshot` leaves Linux apps out: you cannot see what the display renders, so say so plainly
 rather than implying you will check it. For a web page, use terminal-browser (SKILL.md), never a
 browser on the display.
 
@@ -60,7 +60,7 @@ launcherctl keyboard hide --hold     # keep it down while a full-screen program 
 
 ## What you cannot do
 
-- No screenshot of the display or of anything else; you cannot verify what it looks like.
+- See what a Linux app shows: a picture of the launcher has its pane without what is in it.
 - No clipboard read from an X11 app beyond the same OSC 52 rules as the terminal.
 - Settings, the look and layouts can be changed (`launcherctl.md` → *Settings, the look and
   layouts*), but only when the user asks.
