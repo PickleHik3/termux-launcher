@@ -10616,10 +10616,51 @@ public class TilingDesktopTest {
         bitmap.recycle();
     }
 
+    /**
+     * Motion pass of 01-02: with terminals in tabs, the one folded away asked for its glass in every frame after a slide
+     * and was never drawn, so the launcher went on drawing at rest. It is aimed as it comes to the front.
+     */
+    @Test public void aPaneFoldedIntoATabAsksForNoGlassUntilItComesToTheFront() {
+        TilingDesktop desktop = twoRows();
+        final Map<View, int[]> aimedAt = new HashMap<>();
+        desktop.setPaneLook(unblurredGlass(aimedAt, com.termux.app.tiling.KeyboardFold.Mode.FOLD));
+        desktop.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.PaneFrame front = frame(desktop, 2);
+        TilingDesktopView.PaneFrame away = frame(desktop, 1);
+        assertTrue("folded away", away.hiddenByCover());
+        assertTrue(away.wearsGlassPicture());
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(1000, 2000,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        root.draw(canvas);
+
+        View strip = (View) front.getParent();
+        strip.setTranslationY(strip.getTranslationY() - 200f);
+        assertEquals("the one in front alone", 1, view.aimGlass());
+        front.draw(canvas);
+        assertEquals("then nothing is drawn again", 0, view.aimGlass());
+
+        desktop.focusPane(1);
+        idle();
+        assertFalse(away.hiddenByCover());
+        commitAndDraw(view, Collections.singletonList(away), canvas);
+        assertAimedWhereItIs(Collections.singletonList(away), aimedAt);
+        bitmap.recycle();
+    }
+
     /** The unblurred wallpaper glass, as SharedFrameDrawable draws it: {@code aimedAt} is where each pane's was aimed as it drew. */
     @NonNull
     private static PaneLook.Source unblurredGlass(@NonNull Map<View, int[]> aimedAt) {
+        return unblurredGlass(aimedAt, com.termux.app.tiling.KeyboardFold.Mode.SHORTEN);
+    }
+
+    @NonNull
+    private static PaneLook.Source unblurredGlass(@NonNull Map<View, int[]> aimedAt,
+                                                  @NonNull com.termux.app.tiling.KeyboardFold.Mode keyboardMode) {
         return new PaneLook.Source() {
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() { return keyboardMode; }
             @Override public int gapDp() { return 8; }
             @Override public int cornerDp() { return 14; }
             @Override public int glassOpacity() { return 0; }

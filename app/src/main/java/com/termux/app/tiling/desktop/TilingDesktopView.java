@@ -6901,7 +6901,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * Allocation-free.
          */
         boolean aimIfMoved() {
-            if (!wearsGlassPicture() || !isShown()) return false;
+            // Folded away behind a tab it is not drawn (draw), so it would ask again in every frame.
+            if (!wearsGlassPicture() || !isShown() || hiddenByCover()) return false;
             getLocationOnScreen(mAimNow);
             if (mAimNow[0] == mAimedAt[0] && mAimNow[1] == mAimedAt[1]) return false;
             // Out of sight it waits: it is aimed in the frame that brings it into sight. A bar of
