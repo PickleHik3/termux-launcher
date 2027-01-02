@@ -330,7 +330,7 @@ public class WindowSourceRulesTest {
     @Test
     public void nothingIsAddedToTheDecorOrBesideTheRoot() throws IOException {
         assertNone(SourceRules.compare("decor or content add",
-            SourceRules.decorOrContentAdds(sources()), DECOR_OR_CONTENT_ADDS));
+            SourceRules.decorOrContentAdds(SourceRules.hostsInTheActivity(sources())), DECOR_OR_CONTENT_ADDS));
     }
 
     @Test

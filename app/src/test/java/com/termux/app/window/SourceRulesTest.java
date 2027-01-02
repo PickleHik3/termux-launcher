@@ -87,11 +87,15 @@ public class SourceRulesTest {
 
     @Test
     public void aHostThatLeftTheActivityIsReadWithIt() {
-        String both = SourceRules.activityWithItsHosts(sources(
-            "app/TermuxActivity.java", "class TermuxActivity {}",
+        Map<String, String> read = SourceRules.hostsInTheActivity(sources(
+            "app/TermuxActivity.java", "class TermuxActivity {} // one still inside: WeakReference<TermuxActivity> mActivity;",
             "app/BarHost.java", "private final TermuxActivity mActivity; void f() { mActivity.redressBar(); }",
             "app/Other.java", "void g() { redressOther(); }",
             "app/dock/Plank.java", "private final TermuxActivity mActivity; void h() { mActivity.redressPlank(); }"));
+        String both = read.get("app/TermuxActivity.java");
+        assertEquals("the host is not read twice", Arrays.asList("app/Other.java", "app/TermuxActivity.java", "app/dock/Plank.java"),
+            Arrays.asList(new java.util.TreeSet<>(read.keySet()).toArray()));
+        assertEquals("nor is the activity", 2, both.split("class TermuxActivity", -1).length);
         assertTrue(both, both.contains("class TermuxActivity {}") && both.contains("redressBar()"));
         assertTrue(both, !both.contains("redressOther") && !both.contains("redressPlank"));
     }
