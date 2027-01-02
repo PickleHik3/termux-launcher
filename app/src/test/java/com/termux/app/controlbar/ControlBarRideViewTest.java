@@ -67,6 +67,8 @@ public class ControlBarRideViewTest {
     private ControlBar bar;
     private ControlBarLayout layout;
     private boolean keyboardUp;
+    /** Android's keyboard shows, or is on its way in. */
+    private boolean phoneKeyboardUp;
     /** Home in front: its bar is two rows with the keyboard down. */
     private boolean homeFront;
     private int searchGrowth;
@@ -127,7 +129,7 @@ public class ControlBarRideViewTest {
             // The in-app keyboard stays laid out while it is down.
             @Override public int keyboardDownLaidOutPx() { return KEYBOARD; }
             @Override public boolean launcherKeyboardShown() { return keyboardUp; }
-            @Override public boolean phoneKeyboardShown() { return false; }
+            @Override public boolean phoneKeyboardShown() { return phoneKeyboardUp; }
             @Override public boolean terminalMode() { return false; }
             @NonNull @Override public ControlBarPlacement.RailSide railSide() { return ControlBarPlacement.RailSide.RIGHT; }
             @Override public int cutoutClearPx(int cutoutPx) { return 0; }
@@ -241,6 +243,63 @@ public class ControlBarRideViewTest {
             settle();
             assertEquals("a layout on the way moves nothing", stands, screen - drawnBottom(), 0.5f);
         }
+    }
+
+    /**
+     * Motion pass of 01-02: the row of apps was gone in one frame as Android's keyboard was called, and an empty Dock
+     * shrank before any of the keyboard showed. It goes, and comes, with that keyboard.
+     */
+    @Test public void androidsKeyboardTakesTheDocksRowsEvenly() {
+        accessory.setVisibility(View.GONE);
+        int keyboard = 300;
+        int take = keyboard - REST;
+        phoneKeyboardUp = true;
+        float up = restsAt(take);
+        phoneKeyboardUp = false;
+        float down = restsAt(0);
+        assertTrue("fewer rows over the keyboard", up < down - 20f);
+        phoneKeyboardUp = true;
+        for (int shown : new int[] {0, REST, 100, 200, 290}) {
+            layout.ride(keyboard - shown, shown - keyboard, take);
+            assertEquals("coming, at " + shown, 1f, rowsLeft(up, down, take, shown), 0.01f);
+            runPosted();
+            settle();
+            assertEquals("coming, laid out at " + shown, 1f, rowsLeft(up, down, take, shown), 0.01f);
+        }
+        assertEquals(up, restsAt(take), 0.5f);
+        assertTrue(bar.typing());
+
+        // Its own row of suggestions comes: the keyboard grows, and the Dock's rows stay as they are.
+        layout.ride(40f, -40f, take + 40);
+        assertEquals("a taller keyboard", up, bar.barView().outlineHeightPx(), 0.5f);
+        layout.ride(0f, 0f, take);
+
+        phoneKeyboardUp = false;
+        for (int shown : new int[] {keyboard, 200, 100, REST}) {
+            layout.ride(0f, shown, 0);
+            runPosted();
+            settle();
+            assertEquals("going, at " + shown, 1f, rowsLeft(up, down, take, shown), 0.01f);
+        }
+        assertEquals(down, restsAt(0), 0.5f);
+        assertFalse(bar.typing());
+    }
+
+    /** The Dock's height with Android's keyboard at rest, {@code take} of the host taken. */
+    private float restsAt(int take) {
+        layout.sync();
+        settle();
+        layout.ride(0f, 0f, take);
+        runPosted();
+        settle();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        return bar.barView().outlineHeightPx();
+    }
+
+    /** How tall the Dock is drawn against how tall it should be with that much of Android's keyboard showing. */
+    private float rowsLeft(float up, float down, int take, int shown) {
+        float share = Math.max(0f, Math.min(1f, (shown - REST) / (float) take));
+        return bar.barView().outlineHeightPx() / (down + (up - down) * share);
     }
 
     private float drawnBottom() {
