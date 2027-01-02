@@ -287,7 +287,7 @@ public class TrmxJoinedAzRowTest {
 
             com.termux.app.surfaces.SurfaceLongPress.Host popup =
                 (com.termux.app.surfaces.SurfaceLongPress.Host) ReflectionHelpers.callConstructor(
-                    Class.forName("com.termux.app.TermuxActivity$SurfaceLongPressHost"),
+                    SurfaceLongPressHost.class,
                     ReflectionHelpers.ClassParameter.from(TermuxActivity.class, screen));
             popup.hideLetters();
             ReflectionHelpers.callInstanceMethod(screen, "forgetPageLayouts");
