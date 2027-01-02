@@ -1025,7 +1025,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * The {@link TermuxActivity} broadcast receiver for various things like terminal style configuration changes.
      */
-    private final BroadcastReceiver mTermuxActivityBroadcastReceiver = new TermuxActivityBroadcastReceiver();
+    private final BroadcastReceiver mTermuxActivityBroadcastReceiver = new TermuxActivityBroadcastReceiver(this);
     private final BroadcastReceiver mPackageChangeReceiver = new PackageChangeReceiver(this);
     private boolean mPackageChangeReceiverRegistered = false;
     /**
@@ -1115,7 +1115,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * place layout and chrome pass) was a quarter of a second of main thread right after the
      * first frame of every cold start.
      */
-    private boolean mFirstSessionRestyleWanted;
+    boolean mFirstSessionRestyleWanted;
 
     /**
      * If activity was restarted like due to call to {@link #recreate()} after receiving
@@ -1297,14 +1297,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Read from the saved state: the card sheet to put back once the content view is up. */
     private boolean mSetupCardsWereShowing;
 
-    private static final String LOG_TAG = "TermuxActivity";
+    static final String LOG_TAG = "TermuxActivity";
     private static final int IN_APP_KEYBOARD_MARGIN_SLIDER_STEPS_PER_UNIT = 100;
     private static final int IN_APP_KEYBOARD_RADIUS_SLIDER_STEPS_PER_DP = 10;
-    private static volatile boolean sPendingStyleReloadOnNextResume = false;
-    private static volatile boolean sPendingAppDrawerReloadOnNextResume = false;
+    static volatile boolean sPendingStyleReloadOnNextResume = false;
+    static volatile boolean sPendingAppDrawerReloadOnNextResume = false;
 
     private static final long EMPTY_SESSION_RECOVERY_DEBOUNCE_MS = 1500L;
-    private static volatile boolean sPendingStyleReloadRecreateActivity = true;
+    static volatile boolean sPendingStyleReloadRecreateActivity = true;
     /**
      * This process has started its first shell, or settled that its cold start keeps the
      * Terminal empty. The Terminal may be empty after that: an empty
@@ -12458,7 +12458,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * preferences (the panes' listener dresses every pane again), the terminals' text look
      * through the paths edit mode takes, so every terminal follows at once.
      */
-    private final com.termux.app.editmode.CursorAndColours mEditModePanes =
+    final com.termux.app.editmode.CursorAndColours mEditModePanes =
         new com.termux.app.editmode.CursorAndColours(new com.termux.app.editmode.CursorAndColours.Host() {
             @Nullable @Override public String property(@NonNull String key) {
                 return mProperties == null ? null : mProperties.getPropertyValue(key, null, true);
@@ -28180,7 +28180,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    private void refreshCalendarIconsIfDayChanged() {
+    void refreshCalendarIconsIfDayChanged() {
         Calendar now = Calendar.getInstance();
         int dayKey = (now.get(Calendar.YEAR) * 400) + now.get(Calendar.DAY_OF_YEAR);
         if (mLastLauncherIconDayKey == Integer.MIN_VALUE) {
@@ -28288,62 +28288,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPackageChangeReceiverRegistered = false;
     }
 
-    private void fixTermuxActivityBroadcastReceiverIntent(Intent intent) {
+    void fixTermuxActivityBroadcastReceiverIntent(Intent intent) {
         if (intent == null)
             return;
         String extraReloadStyle = intent.getStringExtra(TERMUX_ACTIVITY.EXTRA_RELOAD_STYLE);
         if ("storage".equals(extraReloadStyle)) {
             intent.removeExtra(TERMUX_ACTIVITY.EXTRA_RELOAD_STYLE);
             intent.setAction(TERMUX_ACTIVITY.ACTION_REQUEST_PERMISSIONS);
-        }
-    }
-
-    class TermuxActivityBroadcastReceiver extends BroadcastReceiver {
-
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (intent == null)
-                return;
-            // Before the visibility gate: Termux:Styling normally broadcasts while this activity is in
-            // the background, and the user's pick must not be dropped for that.
-            StylingAppPicks.heed(TermuxActivity.this, intent, mPreferences, mEditModePanes::forgetScheme);
-            if (mIsVisible) {
-                fixTermuxActivityBroadcastReceiverIntent(intent);
-                switch(intent.getAction()) {
-                    case TERMUX_ACTIVITY.ACTION_NOTIFY_APP_CRASH:
-                        Logger.logDebug(LOG_TAG, "Received intent to notify app crash");
-                        TermuxCrashUtils.notifyAppCrashFromCrashLogFile(context, LOG_TAG);
-                        return;
-                    case TERMUX_ACTIVITY.ACTION_RELOAD_STYLE:
-                        if (intent.getBooleanExtra(TermuxService.EXTRA_FIRST_SESSION_RESTYLE, false)) {
-                            if (!mFirstSessionRestyleWanted) {
-                                Logger.logDebug(LOG_TAG, "First shell's styling already on screen; not reloading");
-                                return;
-                            }
-                            mFirstSessionRestyleWanted = false;
-                        }
-                        Logger.logDebug(LOG_TAG, "Received intent to reload styling");
-                        sPendingStyleReloadOnNextResume = false;
-                        sPendingStyleReloadRecreateActivity = true;
-                        reloadActivityStyling(intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_RECREATE_ACTIVITY, true));
-                        return;
-                    case TERMUX_ACTIVITY.ACTION_RELOAD_APP_DRAWER:
-                        sPendingAppDrawerReloadOnNextResume = false;
-                        if (mSheets.appDrawerControllerIfBuilt() != null)
-                            mSheets.appDrawerControllerIfBuilt().onPreferencesReloaded();
-                        return;
-                    case TERMUX_ACTIVITY.ACTION_REQUEST_PERMISSIONS:
-                        Logger.logDebug(LOG_TAG, "Received intent to request storage permissions");
-                        requestStoragePermission(false);
-                        return;
-                    case Intent.ACTION_DATE_CHANGED:
-                    case Intent.ACTION_TIME_CHANGED:
-                    case Intent.ACTION_TIMEZONE_CHANGED:
-                        refreshCalendarIconsIfDayChanged();
-                        return;
-                    default:
-                }
-            }
         }
     }
 

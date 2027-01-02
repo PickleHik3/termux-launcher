@@ -31,10 +31,11 @@ public class FirstSessionRestyleTest {
     @Test
     public void activitySkipsTheMarkedReloadUnlessABootstrapRan() throws Exception {
         String activity = source("app/src/main/java/com/termux/app/TermuxActivity.java");
-        int action = activity.indexOf("case TERMUX_ACTIVITY.ACTION_RELOAD_STYLE:");
-        String handler = activity.substring(action,
-            activity.indexOf("case TERMUX_ACTIVITY.ACTION_RELOAD_APP_DRAWER", action));
-        int skip = handler.indexOf("if (!mFirstSessionRestyleWanted)");
+        String receiver = source("app/src/main/java/com/termux/app/TermuxActivityBroadcastReceiver.java");
+        int action = receiver.indexOf("case TERMUX_ACTIVITY.ACTION_RELOAD_STYLE:");
+        String handler = receiver.substring(action,
+            receiver.indexOf("case TERMUX_ACTIVITY.ACTION_RELOAD_APP_DRAWER", action));
+        int skip = handler.indexOf("if (!mActivity.mFirstSessionRestyleWanted)");
         assertTrue(skip > 0);
         assertTrue(skip < handler.indexOf("reloadActivityStyling("));
 
