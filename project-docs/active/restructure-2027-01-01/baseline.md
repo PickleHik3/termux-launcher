@@ -68,6 +68,10 @@ No failing test. Gradle's time was 779 s (13 min), **on a busy machine**: load 2
 with another session's builds and scoped tests running beside it. It is not a figure to hold a later
 suite time against closely. #564: 22,227 run, 69 skipped, 0 failed, 14 min 30 s.
 
+**Build time** was not taken, and #564 has none. 7.6 reports it, and the suite's: build and test
+9db9d417e8 and the last commit in turns, in the same hours, rather than set a time of another day's load
+beside these.
+
 `full-suite.sh` refuses a branch that is not merged. It was started while this branch was still at
 9db9d417e8 (the note of this step was committed while it ran; documents only).
 
@@ -125,20 +129,28 @@ lease; nothing from that window is in the figures (the settings copy that ran ac
 and taken again at 05:15).
 
 ```bash
+S=project-docs/active/restructure-2027-01-01/baseline
+export RAW                  # a new, empty folder when this is repeated
+export NEW_APK=$(apk-store get 9db9d417e8 --abi arm64-v8a)
+export OLD_APK=$HOME/reports/hardening-2026-12-31/baseline/v2-dac047d874-arm64-v8a.apk
 ad -s htc lease acquire --for 180 "restructure baseline"   # `ad` is ~/.claude/skills/android-control/ad
-$RAW/scripts/before.sh      # what is on the phone, and its APK (htc/before.apk)
-$RAW/scripts/keep.sh save   # its settings and data, without the key's file; `keep.sh back` puts them back
-$RAW/scripts/phone.sh > $RAW/htc/phone.log          # all six rounds: htc/start.tsv, htc/frames.tsv
-$RAW/scripts/swipes.sh > $RAW/htc-swipes.log        # the finger swipes: htc-swipes/turns.tsv
-python3 -I $RAW/scripts/summarize.py                # the medians and means below
+$S/before.sh                # what is on the phone, and its APK (htc/before.apk)
+$S/keep.sh save             # its settings and data, without the key's file; `keep.sh back` puts them back
+$S/phone.sh > $RAW/phone.log                        # all six rounds: htc/start.tsv, htc/frames.tsv
+$S/swipes.sh > $RAW/htc-swipes.log                  # the finger swipes: htc-swipes/turns.tsv
+python3 -I $S/summarize.py                          # the medians and means below
+# then: install htc/before.apk, `keep.sh back`, `keep.sh forget`, and release the lease
 ```
 
-For 1.8 and 7.6: `phone.sh` and `swipes.sh` name the two builds in their `APK=` line, and `base.sh`,
-`turns.sh` and `phone.sh` name `scripts/app-driver.sh` in this step's worktree (`wt-rs-1.0`); point both
-at what is being measured. Empty `RAW/htc/` first, since the scripts add to the files there, and take
-`keep.sh save` anew. The scripts call every lease for 180 minutes.
+For 1.8 and 7.6: the build that is measured goes into `NEW_APK` and 9db9d417e8 into `OLD_APK`, both
+measured anew on the same day. Every lease is for 180 minutes, so that no other session takes the phone
+in between. The scripts use the `app-driver.sh` of the checkout they are in.
 
-Changes from #564's scripts, which are in `RAW/scripts/`:
+The scripts in `baseline/` are the ones these figures were taken with (kept in `RAW/scripts/`), with the
+fixed paths taken out and the parts no step used. Run against a stand-in for the phone, both send the
+same commands in the same order; the ones in `baseline/` have not run on the phone itself.
+
+Changes from #564's scripts:
 
 - The stock launcher is home while measuring, and `com.termux` is home again afterwards. With
   `com.termux` as home, as this phone was found, Android restarts it right after the force-stop and `am
