@@ -348,6 +348,21 @@ public class FramePipelineTest {
         assertEquals(FramePipeline.LOG_FIRST_FRAME + " signal", log.get(log.size() - 1));
     }
 
+    /** After a theme change Android keeps the window, and the new root is in it from the start. */
+    @Test
+    public void aNewRootInAKeptWindowHasItsFirstFrameAhead() {
+        android.app.Activity screen = org.robolectric.Robolectric.buildActivity(android.app.Activity.class)
+            .setup().get();
+        android.widget.FrameLayout window = screen.findViewById(android.R.id.content);
+        View root = newRoot();
+        window.addView(root);
+        assertTrue(root.isAttachedToWindow());
+        frames.attach(root);
+
+        assertTrue(frames.isBeforeFirstFrame());
+        assertNotNull(frames.holdFirstFrame("relaunch-glass", 300L, Hold.NO_FRAME_LIMIT));
+    }
+
     @Test
     public void aRelaunchHoldNeverOutlastsItsFrameBackstop() {
         View root = newRoot();

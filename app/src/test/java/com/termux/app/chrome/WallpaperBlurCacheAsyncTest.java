@@ -66,8 +66,10 @@ public class WallpaperBlurCacheAsyncTest {
 
     @Test
     public void aMissAnswersNullAndTheFrameLandsWhenTheWorkerIsDone() {
+        assertFalse("nothing was asked for", cache.allLanded());
         assertNull(cache.obtain(12, wallpaperFrame));
         assertTrue(cache.isPending(12));
+        assertFalse(cache.allLanded());
         assertEquals("the capture is handed to the worker, not run here", 1, source.captureCount);
         assertEquals(0, cache.residentRadiiCount());
         assertEquals(0, framesReady);
@@ -75,6 +77,7 @@ public class WallpaperBlurCacheAsyncTest {
         runWorker();
 
         assertFalse(cache.isPending(12));
+        assertTrue(cache.allLanded());
         assertEquals(1, cache.residentRadiiCount());
         assertEquals(1, framesReady);
         Bitmap frame = cache.obtain(12, wallpaperFrame);

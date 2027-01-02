@@ -152,7 +152,8 @@ public final class FramePipeline {
             mFirstFrameDrawn = true;
             return;
         }
-        mFirstFrameDrawn = root.isAttachedToWindow();
+        // A relaunch keeps the window: its new root is attached at once, and has been drawn nowhere yet.
+        mFirstFrameDrawn = root.isLaidOut();
         // A detached view hands out its floating observer, which the window adopts on attach.
         root.getViewTreeObserver().addOnPreDrawListener(mPreDraw);
     }
