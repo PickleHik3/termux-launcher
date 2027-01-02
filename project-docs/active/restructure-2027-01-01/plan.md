@@ -132,7 +132,8 @@ First, because every later move would otherwise be merged into `trmx-edition` as
 - 1.7: the Trmx edition's welcome links to that page on the branch `trmx-edition` (`EditionMotd` in `src/trmx/`), which
   is to go.
 - 1.3b: a shell in a separate terminal (`SeparateTerminalScreen`) gets no Made for Termux notice; `trmx-edition` had no such
-  screen. The developer wants it there (`DECISIONS.md`, 2 January): share the activity client's delayed check.
+  screen. The developer wants it there (`DECISIONS.md`, 2 January): share the activity client's delayed check. After 1.4:
+  before it the Trmx edition asks for the settings of `com.termux`, and its test cannot open that window.
 - 1.4: `RepathToolTest.theCompiledToolsAreForThisApp` compares with a literal, for the constant is `com.termux` here. Give it
   the flavor's id again, or an id changed without `repath/build.sh` passes.
 - 1.7: the workflows, `cut-prerelease.sh` and its test still name `app/build/outputs/apk/<type>/`, which is
