@@ -632,11 +632,8 @@ com.termux.app.controlbar.WorkspaceCapsule.Plan.shows(int)
 com.termux.app.controlbar.WorkspaceReelGeometry.edgeFade(float)
 com.termux.app.controlbar.WorkspaceReelGeometry.visible(float)
 com.termux.app.controlbar.WorkspaceReelMotion.target()
-com.termux.app.controlbar.dock.DockCells.isFree(List, int, int)
 com.termux.app.controlbar.dock.DockGrid.Span.length()
 com.termux.app.controlbar.dock.DockGrid.cellSize()
-com.termux.app.controlbar.dock.DockLayout.empty()
-com.termux.app.controlbar.dock.DockLayout.withSteady(boolean)
 com.termux.app.controlbar.dock.DockLayoutDefaults.linuxApps()
 com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(boolean, boolean, boolean)
 com.termux.app.controlbar.dock.DockLayoutDefaults.statusRow(int)
@@ -656,7 +653,6 @@ com.termux.app.controlbar.dock.DockNames.actionIds()
 com.termux.app.controlbar.dock.DockRefusal.ARG
 com.termux.app.controlbar.dock.DockRefusal.argCount()
 com.termux.app.controlbar.dock.DockRefusal.wordsUses()
-com.termux.app.controlbar.dock.DockRow.withoutPage(int)
 com.termux.app.controlbar.dock.edit.DockEdit.AZ_NOT_ON_TOP
 com.termux.app.controlbar.dock.edit.DockEdit.BLOCK_FIRST_PAGE
 com.termux.app.controlbar.dock.edit.DockEdit.GROUPS_OVERLAP
@@ -704,6 +700,10 @@ com.termux.app.controlbar.dock.editor.DockEditorStage.Row.new(int, Box, int, int
 com.termux.app.controlbar.dock.editor.DockThings.showTyping(boolean)
 com.termux.app.controlbar.dock.editor.LauncherDockEditorHost.mSystemImeOwned
 com.termux.app.controlbar.dock.editor.keys.KeyEditSteps.store()
+com.termux.app.controlbar.dock.model.DockCells.isFree(List, int, int)
+com.termux.app.controlbar.dock.model.DockLayout.empty()
+com.termux.app.controlbar.dock.model.DockLayout.withSteady(boolean)
+com.termux.app.controlbar.dock.model.DockRow.withoutPage(int)
 com.termux.app.dock.IconSizeCap.sCount
 com.termux.app.dock.IconSizeCap.sFitColumns
 com.termux.app.dock.IconSizeCap.sFitEdgeDp
