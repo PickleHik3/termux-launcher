@@ -2022,6 +2022,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         sLiveActivity = new java.lang.ref.WeakReference<>(this);
         setContentView(R.layout.activity_termux);
         mFrames.attach(findViewById(R.id.activity_termux_root_view));
+        // Read before a pass wears the glass's frames, which lets the carried one go.
+        boolean wallpaperCarried = backdropCarry().holds();
         mFrames.bind(com.termux.app.window.FrameStep.PAGE_SETTLE, this::flushLandedFrameSettle);
         mFrames.bind(com.termux.app.window.FrameStep.PAGE_FRONT, mPages::applyFront);
         mFrames.bind(com.termux.app.window.FrameStep.GEOMETRY, mGeometryHost::runBookedFrame);
@@ -2377,7 +2379,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } else {
             resumeFirstRunAfterRestart();
         }
-        if (backdropCarry().takeRelaunch()) holdForTerminals();
+        if (backdropCarry().takeRelaunch()) holdForTerminals(wallpaperCarried);
     }
 
     /**
@@ -4839,9 +4841,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * keeps, for as long as it takes, blurred frames still in the making too; where it takes the window away (the
      * phone's own dark mode) only for a while.
      */
-    private void holdForTerminals() {
+    private void holdForTerminals(boolean wallpaperCarried) {
         boolean kept = mFrames.inKeptWindow();
-        boolean withGlass = kept && backdropCarry().holds() && isTerminalPaneGlassActive();
+        boolean withGlass = kept && wallpaperCarried && isTerminalPaneGlassActive();
         com.termux.app.window.Hold hold = mFrames.holdFirstFrame("relaunch-glass",
             kept ? RELAUNCH_KEPT_BACKSTOP_MS : RELAUNCH_BACKSTOP_MS, com.termux.app.window.Hold.NO_FRAME_LIMIT);
         if (hold != null) hold.endsWhen(() -> terminalsStand(withGlass));
@@ -4856,7 +4858,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * and puts their title line there).
      */
     private boolean terminalsStand(boolean withGlass) {
-        boolean stand = mTermuxService != null && (!withGlass || mChrome.blurCache().allLanded())
+        // A frame whose wallpaper file is still being read is not pending in the cache yet.
+        boolean stand = mTermuxService != null
+            && (!withGlass || mChrome.blurCache().allLanded() && !mManagedWallpaperSource.isReading())
             && !mChrome.isRenderSyncPending() && !mChrome.isCommitPending()
             && (mControlBar == null || !mControlBar.titleLineToCome());
         mStandingFrames = stand ? mStandingFrames + 1 : 0;

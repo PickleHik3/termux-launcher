@@ -162,9 +162,12 @@ public class WallpaperBlurCacheAsyncTest {
     @Test
     public void theNextLauncherWearsTheBlurOfTheLastInItsFirstPicture() {
         Bitmap[] frames = handOver();
+        int[] settled = {0};
+        cache.setOnSettled(() -> settled[0]++);
 
         assertSame(frames[0], cache.obtain(12, wallpaperFrame));
         assertSame(frames[1], cache.obtain(0, wallpaperFrame));
+        assertEquals("a level nobody wants any more may go", 1, settled[0]);
         assertTrue(cache.allLanded());
         assertFalse(frames[0].isRecycled());
         assertEquals("nothing is made again", 0, source.captureCount);

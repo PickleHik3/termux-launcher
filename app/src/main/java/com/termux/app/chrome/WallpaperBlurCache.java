@@ -1860,6 +1860,8 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         mHandedOver = null;
         mWearsHandedOver = true;
         mByRadius.putAll(from.mFrames);
+        // A level the last launcher was about to let go comes along: booked anew, as a stored frame does.
+        if (!choosing() && mOnSettled != null) mOnSettled.run();
         mVibrancy = vibrancy;
         mCut = from.mCut;
         recordSource(frameRect, orientation, managedSource, systemWallpaperId, managedLastModified, managedLength);
