@@ -8,6 +8,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.termux.app.chrome.FramedPicture;
+import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.app.chrome.wallpaper.HomeWallpaper;
 import com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper;
@@ -19,6 +21,7 @@ import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.io.File;
+import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -30,13 +33,19 @@ import java.util.TreeSet;
  * <p>Home reads as {@code KIND:PICTURE:ID}: {@code photo} the phone has too, {@code own} one only the launcher shows,
  * {@code layered} one with Depth effects, {@code shader} or {@code video} with the picture beneath. Lock is {@code same},
  * or {@code photo:PICTURE}; with {@code :same} at the end it is a picture of its own although it is to be the same: Android
- * leaves it the old one where Home alone was set. {@code elsewhere} is one that cannot be read, and so not put back.
+ * leaves it the old one where Home alone was set; after it stands which of the launcher's pictures that is, where it is known.
+ * {@code elsewhere} is one that cannot be read, and so not put back.
+ *
+ * <p>A PICTURE is its file's name among the kept ones, and with a plus before each: the part of it that the user chose
+ * ({@link WallCanvasRecord}), and the whole photo Depth effects is made from with its own part, where that is another.
  */
 final class SetupWallpaper {
     static final String HOME = "home", LOCK = "lock";
     private static final String NONE = "-";
     /** The lock screen shows Home's picture. */
     static final String SAME = "same";
+    /** In {@link KeptFiles#note}: which picture Android's own file was made of, and which photo an original was. */
+    private static final String MADE_OF = "made-of:", ORIGINAL = "original:";
     private static final String ELSEWHERE = "elsewhere", PHOTO = "photo", OWN = "own", LAYERED = "layered";
 
     private SetupWallpaper() {
@@ -49,9 +58,10 @@ final class SetupWallpaper {
         WallpaperSlots.State slots = WallpaperSlots.read(app);
         SharedPreferences prefs = prefs(app);
         File picture = slots.home.photoFile != null ? slots.home.photoFile : WallpaperSlots.systemHomePicture(app);
-        String held = picture == null ? null : kept.keep(picture);
+        String held = picture == null ? null : framed(kept, picture);
         WallpaperMotion motion = ShaderStore.readMotion(prefs);
         String layered = LayeredPhotoWallpaper.activeId(prefs);
+        if (held != null && !motion.moves()) held += original(app, kept, held);
         String home;
         if (motion.moves()) home = motion.kind.name().toLowerCase(java.util.Locale.ROOT) + ":" + (held == null ? NONE : held) + ":" + motion.format();
         else if (held == null) home = ELSEWHERE + ":" + NONE + ":" + ManagedWallpaper.currentSystemWallpaperId(app);
@@ -60,20 +70,76 @@ final class SetupWallpaper {
         entries.put(Setup.WALLPAPER + "/" + HOME, home);
         boolean shares = sharesHome(app, slots), copied = slots.lock.sameAsHome && !shares;
         File lockPicture = shares ? null : copied ? WallpaperSlots.ownLockPicture(app) : slots.lock.photoFile;
-        String lock = lockPicture == null ? null : kept.keep(lockPicture);
+        String lock = lockPicture == null ? null : copied ? kept.keep(lockPicture) : framed(kept, lockPicture);
         if (copied && lockPicture != null) lockPicture.delete();
+        if (shares && held != null) learn(app, kept, held);
+        String of = copied && lock != null ? kept.noted(MADE_OF + lock) : null;
         entries.put(Setup.WALLPAPER + "/" + LOCK, shares ? SAME
             : (lock == null ? ELSEWHERE + ":" + NONE + ":" + ManagedWallpaper.currentLockWallpaperId(app) : PHOTO + ":" + lock)
-                + (copied || slots.lockUnderAppOnly ? ":" + SAME : ""));
+                + (copied || slots.lockUnderAppOnly ? ":" + SAME : "") + (of == null ? "" : ":" + of));
         return entries;
+    }
+
+    /** {@code picture} and the part of it that is shown; null where it cannot be kept. */
+    @Nullable
+    private static String framed(@NonNull KeptFiles kept, @NonNull File picture) {
+        String held = kept.keep(picture), part = held != null && FramedPicture.hasFraming(picture) ? kept.keep(WallCanvasRecord.fileFor(picture)) : null;
+        return part == null ? held : held + "+" + part;
+    }
+
+    /** What comes after {@code held} for the photo it was made of; "" where that is the same one, or the picture another app's. */
+    @NonNull
+    private static String original(@NonNull Context app, @NonNull KeptFiles kept, @NonNull String held) {
+        HomeWallpaper home = HomeWallpaper.of(app);
+        if (home.isForeign()) return "";
+        File whole = home.keptOriginal();
+        String original = whole == null ? null : framed(kept, whole);
+        if (original == null) original = NONE;
+        else kept.note(ORIGINAL + original, home.keptIdentity());
+        if (original.equals(held)) return "";
+        return (held.contains("+") ? "+" : "+" + NONE + "+") + original;
+    }
+
+    /** Android's own file of {@code picture}, which both screens show: the lock screen keeps it when Home alone is set. */
+    private static void learn(@NonNull Context app, @NonNull KeptFiles kept, @NonNull String picture) {
+        String shown = ManagedWallpaper.currentSystemWallpaperId(app) + ":" + picture;
+        if (shown.equals(learned)) return;
+        File file = WallpaperSlots.systemHomePicture(app);
+        String name = file == null ? null : KeptFiles.nameOf(file);
+        if (name == null) return;
+        kept.note(MADE_OF + name, picture);
+        learned = shown;
+    }
+
+    /** What {@link #learn} looked at last: the file is large, and a look is taken around every step of a chat. */
+    @Nullable private static volatile String learned;
+
+    /** Whether the lock screen has a picture of its own in {@code lock} and is to show Home's all the same. */
+    private static boolean isToShare(@NonNull String lock) {
+        return (lock + ":").contains(":" + SAME + ":");
     }
 
     /** Whether the lock screen shows after {@code changes} what it showed before: Home alone was set, and it kept the picture that was on both. */
     static boolean lockKeptItsPicture(@NonNull Map<String, Setup.Change> changes) {
         Setup.Change lock = changes.get(Setup.WALLPAPER + "/" + LOCK), home = changes.get(Setup.WALLPAPER + "/" + HOME);
-        if (lock == null || home == null || home.before == null || !SAME.equals(lock.before) || lock.after == null || !lock.after.endsWith(":" + SAME)) return false;
-        String shown = lock.after.split(":")[1], was = home.before.split(":", 3)[1];
-        return shown.equals(was) || shown.equals(NONE) || was.equals(NONE);
+        if (lock == null || home == null || home.before == null || !SAME.equals(lock.before) || lock.after == null || !isToShare(lock.after)) return false;
+        String[] shown = lock.after.split(":", 4);
+        String was = home.before.split(":", 3)[1];
+        return shown[1].equals(was) || shown[1].equals(NONE) || was.equals(NONE) || shown.length == 4 && shown[3].equals(was);
+    }
+
+    /**
+     * Whether the way back over {@code changes} leaves the lock screen as it is: it showed Home's picture, and that one is
+     * not what Home will show, as someone gave Home another since. {@code touched}: all that was changed, also what
+     * {@code changes} leaves out because it was changed again.
+     */
+    static boolean lockStays(@NonNull Setup now, @NonNull Map<String, Setup.Change> changes, @NonNull Collection<String> touched) {
+        Setup.Change lock = changes.get(Setup.WALLPAPER + "/" + LOCK), home = changes.get(Setup.WALLPAPER + "/" + HOME);
+        if (lock == null || !SAME.equals(lock.before)) return false;
+        String shows = now.entries.get(Setup.WALLPAPER + "/" + HOME);
+        if (home != null) return shows != null && !shows.equals(home.before) && !shows.equals(home.after);
+        // Where the lock screen alone was changed, it shows again whatever Home does.
+        return touched.contains(Setup.WALLPAPER + "/" + HOME);
     }
 
     private static boolean sharesHome(@NonNull Context app, @NonNull WallpaperSlots.State slots) {
@@ -96,7 +162,7 @@ final class SetupWallpaper {
         }
         // A lock screen that shows Home's picture, and did all along, is not written, and its picture changes all the same.
         boolean along = written ? SAME.equals(lock) : sharesHome(app, now);
-        if ((homeToo || home != null) && !home(app, kept, home, along)) failed.add(HOME);
+        if ((homeToo || home != null) && !home(app, kept, home, along, homeToo)) failed.add(HOME);
         boolean lockToo = along && home != null, done = true;
         if (lockToo && failed.contains(HOME)) {
             // It is to show Home's picture, and what Home has now is not that one.
@@ -106,14 +172,15 @@ final class SetupWallpaper {
             done = !written && now.home.photoFile == null;
         } else if (lockToo ? home.startsWith(LAYERED + ":") : written) {
             // One with Depth effects is set for Home alone.
-            done = lock(app, kept, lockToo ? SAME : lock, home == null ? now.appOnly : home.startsWith(OWN + ":"));
+            done = lock(app, kept, lockToo ? SAME : lock, failed.contains(HOME) || (home == null ? now.appOnly : home.startsWith(OWN + ":")));
         }
         if (!done) failed.add(LOCK);
         if (!homeToo) failed.remove(HOME);
         return failed;
     }
 
-    private static boolean home(@NonNull Context app, @NonNull KeptFiles kept, @Nullable String as, boolean lockToo) {
+    /** {@code anew}: Home had another since; else it is only set once more for the lock screen, and the photo it was made of stays. */
+    private static boolean home(@NonNull Context app, @NonNull KeptFiles kept, @Nullable String as, boolean lockToo, boolean anew) {
         String[] parts = as == null ? new String[0] : as.split(":", 3);
         if (parts.length < 2 || parts[0].equals(ELSEWHERE)) return false;
         boolean moves = parts[0].equals("shader") || parts[0].equals("video");
@@ -124,11 +191,12 @@ final class SetupWallpaper {
         try {
             boolean layered = parts[0].equals(LAYERED) && parts.length == 3 && LayeredPhotoWallpaper.applyNow(app, parts[2]) == null;
             if (!layered && picture != null) {
-                String error = own ? WallpaperSlots.applyAppOnlyNow(app, picture, HomeWallpaper.SetKind.CHOSEN_PHOTO)
+                String error = own ? WallpaperSlots.applyAppOnlyNow(app, picture, HomeWallpaper.SetKind.RETIRED_REAPPLY)
                     : WallpaperSlots.applyPhotoNow(app, picture, flags, true, lockToo ? TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME : null,
-                        HomeWallpaper.SetKind.CHOSEN_PHOTO);
+                        HomeWallpaper.SetKind.RETIRED_REAPPLY);
                 if (error != null) return false;
             }
+            if (anew) originalBack(app, kept, parts[1]);
             if (!moves) {
                 DeviceControlRoutes.photoLanded(app, WallpaperManager.FLAG_SYSTEM);
                 return true;
@@ -139,16 +207,25 @@ final class SetupWallpaper {
             DeviceControlRoutes.homeWallpaperLanded(app, WallpaperManager.FLAG_SYSTEM);
             return true;
         } finally {
-            if (picture != null) picture.delete();
+            if (picture != null) FramedPicture.delete(picture);
         }
     }
 
-    /** {@code appOnly}: Home's picture is the launcher's alone, and no lock screen's. */
-    private static boolean lock(@NonNull Context app, @NonNull KeptFiles kept, @Nullable String as, boolean appOnly) {
+    /** The photo that {@code held} was made of is there again for Depth effects: it names one, or is that itself. */
+    private static void originalBack(@NonNull Context app, @NonNull KeptFiles kept, @NonNull String held) {
+        String[] pieces = held.split("\\+", 3);
+        String name = pieces.length < 3 ? held : pieces[2];
+        File whole = picture(app, kept, name);
+        if (whole == null || !HomeWallpaper.of(app).adopt(whole, kept.noted(ORIGINAL + name))) HomeWallpaper.of(app).clear();
+        if (whole != null) FramedPicture.delete(whole);
+    }
+
+    /** {@code notHomes}: Home's picture is none for the lock screen: the launcher's alone, or not the one it is to be. */
+    private static boolean lock(@NonNull Context app, @NonNull KeptFiles kept, @Nullable String as, boolean notHomes) {
         if (as == null) return false;
         if (as.startsWith(ELSEWHERE)) {
             // The nearest to it is what it was to be; whether it was that nobody can say.
-            if (as.endsWith(":" + SAME) && !appOnly) lock(app, kept, SAME, false);
+            if (isToShare(as) && !notHomes) lock(app, kept, SAME, false);
             return false;
         }
         File picture = null;
@@ -158,24 +235,35 @@ final class SetupWallpaper {
                 return home != null && WallpaperSlots.applyPhotoNow(app, home, WallpaperManager.FLAG_LOCK, false,
                     TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME, HomeWallpaper.SetKind.RETIRED_REAPPLY) == null;
             }
-            String[] parts = as.split(":", 3);
+            String[] parts = as.split(":", 4);
             picture = picture(app, kept, parts[1]);
-            return picture != null && WallpaperSlots.applyPhotoNow(app, picture, WallpaperManager.FLAG_LOCK, false,
-                parts.length == 3 ? TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME : TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, HomeWallpaper.SetKind.CHOSEN_PHOTO) == null;
+            if (picture == null || WallpaperSlots.applyPhotoNow(app, picture, WallpaperManager.FLAG_LOCK, false,
+                isToShare(as) ? TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME : TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, HomeWallpaper.SetKind.CHOSEN_PHOTO) != null) return false;
+            if (parts.length == 4) {
+                // Packed anew, and still of the same picture.
+                File shown = WallpaperSlots.ownLockPicture(app);
+                String name = shown == null ? null : KeptFiles.nameOf(shown);
+                if (name != null) kept.note(MADE_OF + name, parts[3]);
+                if (shown != null) shown.delete();
+            }
+            return true;
         } finally {
-            if (picture != null) picture.delete();
+            if (picture != null) FramedPicture.delete(picture);
         }
     }
 
-    /** A copy with a picture's name: a kept file has none, and what sets it may move it. */
+    /** A copy of {@code held} with a picture's name, and its part beside it: a kept file has none, and what sets it may move it. */
     @Nullable
-    private static File picture(@NonNull Context app, @NonNull KeptFiles kept, @NonNull String hash) {
-        if (hash.equals(NONE)) return null;
+    private static File picture(@NonNull Context app, @NonNull KeptFiles kept, @NonNull String held) {
+        if (held.equals(NONE)) return null;
+        String[] pieces = held.split("\\+");
         File copy = new File(app.getCacheDir(), "put-back-" + java.util.UUID.randomUUID() + ".png");
         try {
-            kept.putBack(hash, copy);
+            kept.putBack(pieces[0], copy);
+            if (pieces.length > 1 && !pieces[1].equals(NONE)) kept.putBack(pieces[1], WallCanvasRecord.fileFor(copy));
             return copy;
         } catch (java.io.IOException | RuntimeException e) {
+            FramedPicture.delete(copy);
             return null;
         }
     }

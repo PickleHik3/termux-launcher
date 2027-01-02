@@ -250,16 +250,17 @@ public final class LauncherStates {
         synchronized (oneAtATime) {
             SavedStates.State state = saved.ofChat(chat);
             if (state == null) return new Back();
-            Map<String, Setup.Change> last = state.changes(answer);
+            Map<String, Setup.Change> last = new TreeMap<>(state.changes(answer));
+            Collection<String> touched = state.touched(answer);
             Back back;
             try {
-                back = back(last);
+                back = back(last, touched);
             } catch (Unread e) {
                 return Back.unread(e);
             }
             saved.undone(chat, answer, back.back);
             // A later answer changed them again: its Undo leads back to what this one left.
-            for (String entry : state.touched(answer)) if (!last.containsKey(entry)) back.kept.add(entry);
+            for (String entry : touched) if (!last.containsKey(entry)) back.kept.add(entry);
             return back;
         }
     }
@@ -274,12 +275,15 @@ public final class LauncherStates {
         synchronized (oneAtATime) {
             try {
                 Setup now = stores.read(true).setup;
-                Setup.Way way = state.whole != null ? now.backTo(state.whole) : now.back(state.changes());
+                Map<String, Setup.Change> changes = new TreeMap<>(state.changes());
+                boolean lockLeft = state.whole == null && leavesLock(now, changes, changes.keySet());
+                Setup.Way way = state.whole != null ? now.backTo(state.whole) : now.back(changes);
+                if (lockLeft) way.kept.add(Setup.WALLPAPER + "/" + SetupWallpaper.LOCK);
                 saved.hold(state);
                 if (before != null && !way.writes.isEmpty()) saved.save(before, now);
                 Back back = write(way);
                 if (state.whole != null) return back;
-                held(state.changes(), back);
+                held(changes, back);
                 if (back.failed.isEmpty()) {
                     saved.remove(state.id);
                 } else {
@@ -305,12 +309,22 @@ public final class LauncherStates {
     }
 
     @NonNull
-    private Back back(@NonNull Map<String, Setup.Change> changes) throws Unread {
+    private Back back(@NonNull Map<String, Setup.Change> changes, @NonNull Collection<String> touched) throws Unread {
         boolean pictures = false;
         for (String entry : changes.keySet()) pictures |= Setup.part(entry).equals(Setup.WALLPAPER);
-        Back back = write(stores.read(pictures).setup.back(changes));
+        Setup now = stores.read(pictures).setup;
+        leavesLock(now, changes, touched);
+        Back back = write(now.back(changes));
         held(changes, back);
         return back;
+    }
+
+    /** Takes the lock screen out of {@code changes} where it is to stay as it is; whether the user is to be told so. */
+    private static boolean leavesLock(@NonNull Setup now, @NonNull Map<String, Setup.Change> changes, @NonNull Collection<String> touched) {
+        if (!SetupWallpaper.lockStays(now, changes, touched)) return false;
+        boolean told = !SetupWallpaper.lockKeptItsPicture(changes);
+        changes.remove(Setup.WALLPAPER + "/" + SetupWallpaper.LOCK);
+        return told;
     }
 
     /** What read as before all along is back as well. */

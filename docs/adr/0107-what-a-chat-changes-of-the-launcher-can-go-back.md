@@ -14,6 +14,8 @@ agent remembers to do.
    (`SavedStates`), and each answer adds a step: entry, before, after. Nobody has to ask for it, and nothing has to be told which setting a command sets.
 2. **A state holds the setup and nothing else**: every setting but the Assistant's own, the rows of the Dock, the layouts, the wallpapers, and the user's files that say how the launcher looks
    or acts (`LauncherFiles`). No chat, model, account or permission. Widgets and icons of Home are not in it yet.
+   A wallpaper is kept with the part of it that the user chose and with the whole photo Depth effects is made from. Where the lock screen showed Home's picture and someone has given Home
+   another since, it stays as it is: it never had that one.
 3. **A look is whole, or nothing is changed.** The launcher may be too busy to say how it is set up, for instance while a new theme has it drawn anew. What it did not say would read as gone, and Undo
    would then take every setting away. So a look waits up to a minute, and where it still fails the change is not made and the agent is told to try again (`Unread`). A file that is there but
    is not copied, one of more than 64 MB or a folder of more than 200, is known to be there: it is never called put back, and only the Undo of the chat that put it
