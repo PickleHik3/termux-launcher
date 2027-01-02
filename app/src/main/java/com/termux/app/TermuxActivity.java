@@ -493,7 +493,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Runs a bare Super tap's search toggle after the key event is done (#435). */
     private final Handler mSuperTapHandler = new Handler(Looper.getMainLooper());
     /** Carries a Settings refresh onto the main thread for {@code SettingsRefreshHost}. */
-    private final Handler mSettingsRefreshHandler = new Handler(Looper.getMainLooper());
+    final Handler mSettingsRefreshHandler = new Handler(Looper.getMainLooper());
     /** Lets the motion invariants close a crossing's window after its settle; posted only while the Motion log is on. */
     private final Handler mMotionInvariantHandler = new Handler(Looper.getMainLooper());
     private final Runnable mMotionInvariantTick = MotionLog::tick;
@@ -539,7 +539,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Fork-native sessions list. */
     private final TerminalFrameMetricsMonitor mTerminalFrameMetricsMonitor =
         new TerminalFrameMetricsMonitor();
-    @Nullable private com.termux.app.wall.PaneWallController mPaneWallController;
+    @Nullable com.termux.app.wall.PaneWallController mPaneWallController;
     /** The Linux windows in the row under Wayland Display (spec #384); null in a build without them. */
     @Nullable com.termux.app.wayland.LinuxWindowsController mLinuxWindows;
     /** The saved state an activity recreation brings the wall's row position back from. */
@@ -779,7 +779,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     TermuxTerminalSessionActivityClient mTermuxTerminalSessionActivityClient;
 
     /** Activity-scoped embedded-keyboard controller and its currently attached renderer. */
-    @Nullable private TermuxInAppKeyboard mInAppKeyboard;
+    @Nullable TermuxInAppKeyboard mInAppKeyboard;
     /** Held here, not in a static: KeyboardLayoutSetting keeps it weakly. */
     @Nullable private Runnable mKeyboardLayoutReload;
 
@@ -930,36 +930,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Hosts that keyboard in its floating frame while the place asks for a floating one. */
     @Nullable private FloatingKeyboardController mFloatingKeyboard;
-    @Nullable private View mAttachedInAppKeyboardView;
+    @Nullable View mAttachedInAppKeyboardView;
     private boolean mInAppKeyboardShiftLocked;
     private float mInAppKeyboardHeightDragStartY;
     private float mInAppKeyboardHeightDragStartScale;
     private float mInAppKeyboardUnscaledDragHeight;
     /** The Settings applier's way onto this screen while it is resumed ({@link LauncherSettings}). */
     private final SettingsRefreshScreen mSettingsScreen =
-        new SettingsRefreshScreen(new SettingsRefreshHost());
-
-    private final class SettingsRefreshHost implements SettingsRefreshScreen.Host {
-        @Override public boolean isGone() {
-            return isFinishing() || isDestroyed() || mPreferences == null;
-        }
-
-        @Override public void post(@NonNull Runnable work) {
-            mSettingsRefreshHandler.post(work);
-        }
-
-        @Override public void restyle(boolean recreate) {
-            reloadActivityStyling(recreate);
-        }
-
-        @Override public void applyFontSizes() {
-            if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.applyGlobalFontSize();
-        }
-
-        @Override public void applyCursor() {
-            applyCursorToTerminals();
-        }
-    }
+        new SettingsRefreshScreen(new SettingsRefreshHost(this));
 
     /** The long-press popup on the dock, the status bar and the keyboard. */
     private final com.termux.app.surfaces.SurfaceLongPress mSurfaceLongPress =
@@ -1049,7 +1027,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The {@link TermuxActivity} broadcast receiver for various things like terminal style configuration changes.
      */
     private final BroadcastReceiver mTermuxActivityBroadcastReceiver = new TermuxActivityBroadcastReceiver();
-    private final BroadcastReceiver mPackageChangeReceiver = new PackageChangeReceiver();
+    private final BroadcastReceiver mPackageChangeReceiver = new PackageChangeReceiver(this);
     private boolean mPackageChangeReceiverRegistered = false;
     /**
      * Fired by PackageManagerService whenever the preferred (default) home activity changes, so the
@@ -2007,7 +1985,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new DepthEffectsHost(), mEditWallpaper);
         mEditMode.registerProvider(mDepthEffects);
         // The keyboard's keys: with the keyboard selected, a tap on a key opens its card.
-        mEditMode.registerProvider(new com.termux.app.controlbar.dock.editor.keys.KeyThings(new KeyThingsHost()));
+        mEditMode.registerProvider(new com.termux.app.controlbar.dock.editor.keys.KeyThings(new KeyThingsHost(this)));
         // The Wallpaper card (it replaces edit mode's own) hosts the picker; Done commits its video or shader.
         mWallpaperCard = new com.termux.app.chrome.wallpaper.WallpaperCard(this, new WallpaperCardHost(),
             mEditWallpaper, mEditMode::wallpaperLooks);
@@ -10223,7 +10201,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** Whether anything on this install lists apps, and so has a use for package broadcasts. */
-    private boolean consumesPackageChanges() {
+    boolean consumesPackageChanges() {
         return true;
     }
 
@@ -12791,7 +12769,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * each shell's cursor shape reset to them (a program may change it again), the blinker restarted
      * at the new rate.
      */
-    private void applyCursorToTerminals() {
+    void applyCursorToTerminals() {
         if (mProperties != null) reloadProperties();
         if (mTermuxService != null) {
             for (com.termux.shared.termux.shell.command.runner.terminal.TermuxSession session
@@ -13643,25 +13621,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (session == null) return false;
         confirmCloseShell(session, null, session::finishIfRunning);
         return true;
-    }
-
-    /** What edit mode's key card needs: the keyboard as it shows, and the stored key edits. */
-    private final class KeyThingsHost implements com.termux.app.controlbar.dock.editor.keys.KeyThings.Host {
-        @Nullable @Override public Keyboard2View keyboard() {
-            View view = mAttachedInAppKeyboardView;
-            return view instanceof Keyboard2View && view.isShown() ? (Keyboard2View) view : null;
-        }
-
-        @NonNull @Override public com.termux.app.terminal.inappkeyboard.KeyEdits storedEdits() {
-            return com.termux.app.terminal.inappkeyboard.KeyEdits.parse(
-                mPreferences == null ? null : mPreferences.getInAppKeyboardKeyEdits());
-        }
-
-        @Override public void storeEdits(@NonNull com.termux.app.terminal.inappkeyboard.KeyEdits edits) {
-            if (mPreferences == null) return;
-            mPreferences.setInAppKeyboardKeyEdits(edits.stored());
-            if (mInAppKeyboard != null) mInAppKeyboard.onKeyEditsChanged();
-        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -14593,29 +14552,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The AI page's foot riding the keyboard with the bar: the room it is laid out with and its cut. */
     private final com.termux.app.assistant.AssistantRideAdapter mAssistantRide =
-        new com.termux.app.assistant.AssistantRideAdapter(new AssistantRideBar(),
+        new com.termux.app.assistant.AssistantRideAdapter(new AssistantRideBar(this),
             new com.termux.app.assistant.AssistantRideSeat(
                 () -> mPaneWallController == null ? null : mPaneWallController.wall()));
-
-    /** What the AI page's ride reads of the bar and the window. */
-    private final class AssistantRideBar implements com.termux.app.assistant.AssistantRideAdapter.Bar {
-        @Override public boolean standsOnRowBar() {
-            return mControlBarLayout != null && mControlBar != null && !mControlBar.form().isRail()
-                && mResting.is(com.termux.app.page.PageKind.ASSISTANT);
-        }
-        @Override public boolean crossing() { return mPageSlide.running(); }
-        @Override public boolean ridingKeyboard() { return mControlBarLayout.carriesPage(); }
-        @Override public int rideFloorPx() { return mControlBarLayout.pageFloorAbovePx(); }
-        @Override public float drawnOutlineTopAbovePx() {
-            return mControlBarLayout.drawnOutlineTopAbovePx();
-        }
-        @Override public int restWallInsetPx() {
-            return pageRestWallInsetPx(com.termux.app.page.PageKind.ASSISTANT);
-        }
-        @Override public boolean canWriteRoom() {
-            return mPaneWallController != null && !mPageSlide.running();
-        }
-    }
 
     /** {@link #controlBarTopInsetPx}, made once: the pages' rooms read it on every rest. */
     private final com.termux.app.controlbar.ControlBarPlacement.BarTop mControlBarTopOfStack =
@@ -14632,7 +14571,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** {@code place}'s wall inset at its own rest, under the bar where it stands under one. */
-    private int pageRestWallInsetPx(@NonNull com.termux.app.page.PageKind place) {
+    int pageRestWallInsetPx(@NonNull com.termux.app.page.PageKind place) {
         // The room and the bar's form on it read the same keyboard: the rest's own.
         boolean keyboardUp = sideRestKeyboardUp(place) && !keyboardIsBorrowed();
         int room = mRestRoom.px(place, keyboardUp);
@@ -24802,7 +24741,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     // ---- The control bar (#424) ---------------------------------------------
 
     /** The control bar, with the tiling desktop; null until it is installed. */
-    @Nullable private com.termux.app.controlbar.ControlBar mControlBar;
+    @Nullable com.termux.app.controlbar.ControlBar mControlBar;
     @Nullable private com.termux.app.settings.ScreenRefresh mScreenRefresh;
     /** Home's pinned apps as the bar last listed them, by the index the bar reports. */
     @NonNull private final List<com.termux.app.launcher.model.LauncherAppEntry> mControlBarPinned =
@@ -25415,7 +25354,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.controlbar.KeyboardHandle.Navigation.NONE;
 
     /** Lays the control bar out for its form (#427); null with the bar. */
-    @Nullable private com.termux.app.controlbar.ControlBarLayout mControlBarLayout;
+    @Nullable com.termux.app.controlbar.ControlBarLayout mControlBarLayout;
 
     private void syncControlBarPlacement() {
         if (mControlBarLayout != null) mControlBarLayout.sync();
@@ -28398,7 +28337,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** Records a package a broadcast reported as touched, for the next debounced refresh. */
-    private void notePendingChangedPackage(@Nullable String packageName) {
+    void notePendingChangedPackage(@Nullable String packageName) {
         synchronized (mPendingChangedPackages) {
             if (packageName == null || packageName.isEmpty()) {
                 mPendingChangedPackagesUnknown = true;
@@ -28630,7 +28569,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         azEngine().updateAzOverflowAffordance();
     }
 
-    private void schedulePackageRefresh(boolean immediate, boolean forceCatalogRefresh) {
+    void schedulePackageRefresh(boolean immediate, boolean forceCatalogRefresh) {
         if (isDestroyed() || !consumesPackageChanges()) {
             mPackageRefreshForceCatalogReload = false;
             mAzGestureHandler.removeCallbacks(mPackageRefreshRunnable);
@@ -28786,26 +28725,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    class PackageChangeReceiver extends BroadcastReceiver {
-
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (intent == null || !consumesPackageChanges())
-                return;
-            String action = intent.getAction();
-            if (Intent.ACTION_PACKAGE_ADDED.equals(action) ||
-                Intent.ACTION_PACKAGE_REMOVED.equals(action) ||
-                Intent.ACTION_PACKAGE_CHANGED.equals(action) ||
-                Intent.ACTION_PACKAGE_REPLACED.equals(action)) {
-                notePendingChangedPackage(intent.getData() != null
-                    ? intent.getData().getSchemeSpecificPart() : null);
-                // A package change can also be a default-role change (a new browser, a new dialer).
-                com.termux.app.launcher.drawer.AppDrawerSystemRoleResolver.invalidate();
-                schedulePackageRefresh(false, true);
-            }
-        }
-    }
-
     class TermuxActivityBroadcastReceiver extends BroadcastReceiver {
 
         @Override
@@ -28855,7 +28774,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    private void reloadActivityStyling(boolean recreateActivity) {
+    void reloadActivityStyling(boolean recreateActivity) {
         if (mProperties != null) {
             reloadProperties();
             // Update NightMode.APP_NIGHT_MODE
