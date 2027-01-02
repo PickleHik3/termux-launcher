@@ -10,6 +10,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.FrequentShow;
 import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.WindowStateMark;
@@ -872,7 +875,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /** Where the Dock's button for {@code act} stands, in window px; false when it shows none. */
-    public boolean buttonInWindow(@NonNull com.termux.app.controlbar.dock.DockAct act, @NonNull android.graphics.Rect out) {
+    public boolean buttonInWindow(@NonNull DockAct act, @NonNull android.graphics.Rect out) {
         return mView.buttonInWindow(act, out);
     }
 
@@ -1612,7 +1615,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The layout carries the letters exactly where it shows its strip, whatever the A–Z
         // setting says; an empty one none.
         return mView.placement(typing) == DockPlacement.Case.CHANGED
-            && mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ, typing);
+            && mView.gridShows(DockBlock.AZ, typing);
     }
 
     /**
@@ -2255,10 +2258,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockAssistant now = mFeed.assistant.value();
         DockLayout layout = now == null || kind == DockLayoutKind.ASSISTANT || foldsRows(kind) ? null : drawnLayout(kind);
         if (layout == null) return false;
-        for (com.termux.app.controlbar.dock.DockRow row : layout.atRest().rows()) {
+        for (DockRow row : layout.atRest().rows()) {
             if (row.isTop() || !row.shows(typing)) continue;
             for (DockItem item : row.itemsOf(0)) {
-                if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) return mView.assistantSays(row, item, now);
+                if (item.isBlock() && item.block() == DockBlock.ASSISTANT) return mView.assistantSays(row, item, now);
             }
         }
         return false;
@@ -2317,7 +2320,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private boolean mFreed;
     @Nullable private java.util.function.Consumer<com.termux.app.page.PageDock.Free> mFreeTold;
     /** What the field was told it carries last. */
-    @Nullable private List<com.termux.app.controlbar.dock.DockButton> mFreeOwn;
+    @Nullable private List<DockButton> mFreeOwn;
     private boolean mFreeChats;
     private int mWaiting, mFreeWaiting;
 
@@ -2336,7 +2339,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void syncFree() {
         boolean stands = mFreeTold != null && standsFree(), here = stands && mDockKind == DockLayoutKind.ASSISTANT;
         DockLayout layout = stands ? drawnLayout(DockLayoutKind.ASSISTANT) : null;
-        List<com.termux.app.controlbar.dock.DockButton> own = stands ? FreeField.own(layout) : null;
+        List<DockButton> own = stands ? FreeField.own(layout) : null;
         boolean chats = stands && FreeField.leadsToChats(layout);
         if (mFreeTold != null && (own == null ? mFreeOwn != null : !own.equals(mFreeOwn) || chats != mFreeChats || mWaiting != mFreeWaiting)) {
             mFreeOwn = own;
@@ -2352,9 +2355,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @NonNull
-    private List<com.termux.app.page.PageDock.Own> ownButtons(@NonNull List<com.termux.app.controlbar.dock.DockButton> own) {
+    private List<com.termux.app.page.PageDock.Own> ownButtons(@NonNull List<DockButton> own) {
         List<com.termux.app.page.PageDock.Own> out = new java.util.ArrayList<>();
-        for (com.termux.app.controlbar.dock.DockButton button : own) out.add(new com.termux.app.page.PageDock.Own() {
+        for (DockButton button : own) out.add(new com.termux.app.page.PageDock.Own() {
             @Nullable @Override public Drawable icon() {
                 return button.label() != null ? null : takesInk() ? toolGlyph(mView.getContext(), button.tap()) : mView.appIcon(button.tap(), () -> {
                     // Told again, with its icon.
@@ -2442,9 +2445,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         for (DockLayoutKind kind : DockLayoutKind.values()) {
             DockLayout layout = drawnLayout(kind);
             if (layout == null) continue;
-            for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) {
+            for (DockRow row : layout.rows()) {
                 if (row.isTop()) continue;
-                for (DockItem item : row.itemsOf(0)) large |= item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.ASSISTANT && item.height() > 1;
+                for (DockItem item : row.itemsOf(0)) large |= item.isBlock() && item.block() == DockBlock.ASSISTANT && item.height() > 1;
             }
         }
         if (large == mLargeAssistant) return;
@@ -2467,13 +2470,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onAssistant(@NonNull ControlBarView from, @NonNull DockAssistant.Tap tap, @NonNull DockAssistant shown) {
         if (mAssistantDoor == null) return;
-        mAssistantDoor.tapped(tap, shown, out -> from.isShown() && from.itemInWindow(com.termux.app.controlbar.dock.DockBlock.ASSISTANT, out),
+        mAssistantDoor.tapped(tap, shown, out -> from.isShown() && from.itemInWindow(DockBlock.ASSISTANT, out),
             isRail(from));
     }
 
     /** Where the button, tool or item of {@code action} stands in the window; false when the Dock has none. */
     boolean actionInWindow(@NonNull String action, @NonNull android.graphics.Rect out) {
-        return ControlBarView.MODEL_ACTION.equals(action) && mView.itemInWindow(com.termux.app.controlbar.dock.DockBlock.MODEL, out)
+        return ControlBarView.MODEL_ACTION.equals(action) && mView.itemInWindow(DockBlock.MODEL, out)
             || mView.buttonInWindow(DockAct.action(action), out);
     }
 
@@ -2592,13 +2595,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void syncStatusItems() {
         DockLayout front = drawnLayout(mDockKind);
         DockLayout home = mDockKind == DockLayoutKind.HOME ? front : drawnLayout(DockLayoutKind.HOME);
-        java.util.Set<com.termux.app.controlbar.dock.DockBlock> dock =
-            java.util.EnumSet.noneOf(com.termux.app.controlbar.dock.DockBlock.class);
+        java.util.Set<DockBlock> dock =
+            java.util.EnumSet.noneOf(DockBlock.class);
         boolean homeStatus = false;
         boolean richHistory = false;
         boolean richHardware = false;
         if (front != null) {
-            for (com.termux.app.controlbar.dock.DockRow row : front.rows()) {
+            for (DockRow row : front.rows()) {
                 if (row.isTop()) continue;
                 for (List<DockItem> page : row.pages()) {
                     for (DockItem item : page) {
@@ -2611,7 +2614,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
         }
         if (home != null) {
-            for (com.termux.app.controlbar.dock.DockRow row : home.rows()) {
+            for (DockRow row : home.rows()) {
                 if (row.isTop()) continue;
                 for (DockItem item : row.itemsOf(0)) homeStatus |= item.isBlock() && item.block().isStatus();
             }
@@ -2620,7 +2623,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // its panes.
         DockLayout above = mDockKind.hasTop() ? front : home;
         List<DockItem> top = com.termux.app.controlbar.dock.StatusItems.top(above);
-        java.util.Set<com.termux.app.controlbar.dock.DockBlock> placed = java.util.EnumSet.copyOf(dock);
+        java.util.Set<DockBlock> placed = java.util.EnumSet.copyOf(dock);
         boolean topReadings = false;
         for (DockItem item : top) {
             if (!item.isBlock()) continue;
@@ -2634,22 +2637,22 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // A player gone while nothing plays is still read, so it comes back with what plays.
         DockLayout stored = dockLayout(mDockKind);
         if (stored != front && stored != null) {
-            for (com.termux.app.controlbar.dock.DockRow row : stored.rows()) {
-                if (!row.holds(com.termux.app.controlbar.dock.DockBlock.MEDIA)) continue;
-                placed.add(com.termux.app.controlbar.dock.DockBlock.MEDIA);
+            for (DockRow row : stored.rows()) {
+                if (!row.holds(DockBlock.MEDIA)) continue;
+                placed.add(DockBlock.MEDIA);
                 if (row.isTop()) topReadings = true;
-                else dock.add(com.termux.app.controlbar.dock.DockBlock.MEDIA);
+                else dock.add(DockBlock.MEDIA);
             }
         }
         boolean dockReadings = false;
-        for (com.termux.app.controlbar.dock.DockBlock block : dock) dockReadings |= block.isReading();
+        for (DockBlock block : dock) dockReadings |= block.isReading();
         // The editor's sheet offers each reading with its value. The weather and the graphics processor
         // are read only where they stand: one asks a server, the other needs Shizuku or root.
         if (mStageBoard) {
             dockReadings = true;
-            java.util.Collections.addAll(placed, com.termux.app.controlbar.dock.DockBlock.CPU,
-                com.termux.app.controlbar.dock.DockBlock.MEMORY, com.termux.app.controlbar.dock.DockBlock.BATTERY,
-                com.termux.app.controlbar.dock.DockBlock.MEDIA);
+            java.util.Collections.addAll(placed, DockBlock.CPU,
+                DockBlock.MEMORY, DockBlock.BATTERY,
+                DockBlock.MEDIA);
         }
         mDockReadings = dockReadings;
         mTopReadings = topReadings;
@@ -2681,7 +2684,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mWantsHistory = richHistory;
         if (mReadings != null) {
             mReadings.setOff(mReadingsOff);
-            mReadings.setGpu(placed.contains(com.termux.app.controlbar.dock.DockBlock.GPU));
+            mReadings.setGpu(placed.contains(DockBlock.GPU));
             mReadings.setRich(richHistory, richHardware);
             mReadings.setItems(dockReadings || topReadings);
         }
@@ -2894,7 +2897,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
 
         @Override
-        public void landFrom(@NonNull com.termux.app.controlbar.dock.DockItem item, float left, float top,
+        public void landFrom(@NonNull DockItem item, float left, float top,
                              float right, float bottom) {
             mView.landFrom(item, new android.graphics.RectF(left, top, right, bottom));
         }
@@ -2926,13 +2929,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         @Nullable
         @Override
-        public android.graphics.Picture picture(@NonNull com.termux.app.controlbar.dock.DockBlock block, int width) {
+        public android.graphics.Picture picture(@NonNull DockBlock block, int width) {
             return mView.blockPicture(block, width);
         }
 
         @Nullable
         @Override
-        public android.graphics.Picture pictureWide(@NonNull com.termux.app.controlbar.dock.DockBlock block,
+        public android.graphics.Picture pictureWide(@NonNull DockBlock block,
                                                     int widthPx) {
             return mView.blockPictureWide(block, widthPx);
         }
@@ -3713,7 +3716,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public com.termux.app.launcher.az.AzPinnedRow azPinnedRow(
             @NonNull java.util.function.Function<LauncherAppEntry, ControlBarView.PinnedApp> icons,
             @NonNull java.util.function.Consumer<LauncherAppEntry> tap) {
-        if (!mView.deckShown() || !mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ)) return null;
+        if (!mView.deckShown() || !mView.gridShows(DockBlock.AZ)) return null;
         mAzTiles = icons;
         mAzMatchTap = tap;
         return mAzPinnedRow;
@@ -3816,7 +3819,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The Frequent apps item's side of the launcher; without one the item stays empty. */
     public interface FrequentHost {
         /** The apps {@code show} takes, the most used first; {@code besidePins} leaves out the pinned ones. */
-        @NonNull List<LauncherAppEntry> apps(@NonNull com.termux.app.controlbar.dock.FrequentShow show, boolean besidePins);
+        @NonNull List<LauncherAppEntry> apps(@NonNull FrequentShow show, boolean besidePins);
 
         /** {@code entry} as the Dock draws it. */
         @NonNull ControlBarView.PinnedApp tile(@NonNull LauncherAppEntry entry);
@@ -3852,7 +3855,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public java.util.Set<String> appsInFront() {
         java.util.Set<String> ids = new java.util.HashSet<>();
         DockLayout front = dockLayout(mDockKind);
-        if (front != null && front.holds(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS))
+        if (front != null && front.holds(DockBlock.PINNED_APPS))
             ids.addAll(FrequentAppsSource.pinnedIds(mView.getContext()));
         mView.addFrequentShown(ids);
         if (mTopBar != null) mTopBar.addFrequentShown(ids);
@@ -3877,16 +3880,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             DockLayout layout = dockLayout(kind);
             if (layout == null) continue;
             boolean holds = false;
-            for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) {
+            for (DockRow row : layout.rows()) {
                 holds |= (row.isTop() == top || (!top && kind == mStageKind))
-                    && (row.holds(com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS) || row.frequentPage());
+                    && (row.holds(DockBlock.FREQUENT_APPS) || row.frequentPage());
             }
             // The editor's sheet shows the item with its apps before it is added.
             holds |= !top && mStageBoard && kind == mStageKind;
             if (!holds) continue;
-            com.termux.app.controlbar.dock.FrequentShow show =
-                com.termux.app.controlbar.dock.FrequentShow.of(layout.frequent(), kind);
-            boolean besidePins = layout.holds(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS);
+            FrequentShow show =
+                FrequentShow.of(layout.frequent(), kind);
+            boolean besidePins = layout.holds(DockBlock.PINNED_APPS);
             ranked.put(kind, mFrequentRanks.computeIfAbsent(show.id() + besidePins,
                 key -> mFrequentHost.apps(show, besidePins)));
         }
@@ -5522,7 +5525,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void syncNotes(@Nullable DockLayout front, @NonNull List<DockItem> top) {
         boolean wanted = false;
         if (front != null) {
-            for (com.termux.app.controlbar.dock.DockRow row : front.rows()) {
+            for (DockRow row : front.rows()) {
                 if (row.isTop()) continue;
                 for (List<DockItem> page : row.pages()) {
                     for (DockItem item : page) wanted |= listsNotes(item, row, item.height());
@@ -5548,8 +5551,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /** Whether {@code item}, {@code lines} tall, is a Notifications item that shows the apps or the notifications. */
-    private boolean listsNotes(@NonNull DockItem item, @Nullable com.termux.app.controlbar.dock.DockRow row, int lines) {
-        return item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS
+    private boolean listsNotes(@NonNull DockItem item, @Nullable DockRow row, int lines) {
+        return item.isBlock() && item.block() == DockBlock.NOTIFICATIONS
             && DockItemForm.listsNotes(itemDp(item, row), lines);
     }
 
@@ -5559,7 +5562,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * smaller; so a source this starts is one the drawn form may read, never one it lacks.
      * {@code row} is the Dock row holding it, null on the top bar.
      */
-    private float itemDp(@NonNull DockItem item, @Nullable com.termux.app.controlbar.dock.DockRow row) {
+    private float itemDp(@NonNull DockItem item, @Nullable DockRow row) {
         // Down the rail a row is a column: an item there is as wide as its column is thick, the
         // band height the view places columns by (a one-line column is as thick as its tallest item).
         DockLayout front = dockLayout(mDockKind);
@@ -6025,13 +6028,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
-    public boolean onHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
+    public boolean onHint(@NonNull ControlBarView from, @NonNull DockButton button,
                           @NonNull android.graphics.Rect cell) {
         return showHint(from, button, cell, null);
     }
 
     @Override
-    public boolean onHintAsked(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
+    public boolean onHintAsked(@NonNull ControlBarView from, @NonNull DockButton button,
                                @NonNull android.graphics.Rect cell, @NonNull Runnable gone) {
         if (!showHint(from, button, cell, gone)) return false;
         // As once a finger has lifted: a bar raised in full screen stays under the card.
@@ -6039,13 +6042,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return true;
     }
 
-    private boolean showHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
+    private boolean showHint(@NonNull ControlBarView from, @NonNull DockButton button,
                              @NonNull android.graphics.Rect cell, @Nullable Runnable gone) {
         if (mHintCard == null) mHintCard = new DockHintCard(mView);
         int[] at = new int[2];
         from.getLocationOnScreen(at);
         cell.offset(at[0], at[1]);
-        com.termux.app.controlbar.dock.DockAct up = button.up();
+        DockAct up = button.up();
         DockHintText words = DockHintText.of(from.getContext(), button, from.nameOf(button.tap()),
             up == null ? null : from.nameOf(up),
             DockPreview.of(button.tap(), modes(), mDesktop::splitOutcome, mDesktop::paneOutcome, joinsBeside()));
@@ -6116,7 +6119,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mMoveRows = null;
         if (move == null) return;
         com.termux.app.controlbar.dock.edit.DockEdit.Result result = canceled ? null : move.result();
-        com.termux.app.controlbar.dock.DockItem carried = item == null || kind != mDockKind ? null
+        DockItem carried = item == null || kind != mDockKind ? null
             : com.termux.app.controlbar.dock.edit.DockEdit.itemAt(move.before().of(kind), move.spot());
         if (carried != null) mView.landFrom(carried, mView.itemBox());
         boolean moves = result != null && result.isOk() && !result.layouts().equals(move.before());

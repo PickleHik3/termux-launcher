@@ -3,6 +3,8 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.PinnedLook;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -138,7 +140,7 @@ final class DockFeed {
     final Slot<ReadingDetails> readingDetails = slot(ControlBarView::setReadingDetails);
     final Slot<DockWeather> dockWeather = slot(ControlBarView::setDockWeather);
     /** The layout in front's Reflection and Background, for apps in its top row; the Dock's own go with its rows. */
-    final Slot<com.termux.app.controlbar.dock.PinnedLook> topPinnedLook = slot((view, look) -> {
+    final Slot<PinnedLook> topPinnedLook = slot((view, look) -> {
         if (view.topSpot() != null && look != null) view.setPinnedLook(look);
     });
     /** The top spot draws the top row as the Dock draws any row; the Dock's own rows are its form's. */
