@@ -29,6 +29,15 @@ SCRIPTS = {
         call("launcher", action="settings_search", query="dock style"),
         "All seven steps ran. The plan has three items now.",
     ],
+    # Pictures of places that are not in front: the user stays in the chat, and each step opens on its picture.
+    "looks": [
+        call("launcher_look", place="home"),
+        call("launcher_look", place="workspace"),
+        call("launcher_look"),
+        call("launcher_look", place="kitchen"),
+        call("bash", command="launcherctl screenshot home home.png; launcherctl screenshot workspace:99 no.png; ls -l *.png"),
+        "I looked at Home, your Workspace and this chat.",
+    ],
     # launcherctl from the page (ADR 0083): both panes in one new Workspace, the user staying in the chat.
     "panes": [
         call("bash", command="launcherctl workspace list; echo \"caller=$LAUNCHERCTL_CALLER\"; "
@@ -212,7 +221,9 @@ class Handler(BaseHTTPRequestHandler):
         with open(sys.argv[2], "a") as f:
             f.write(json.dumps(body) + "\n")
         messages = body.get("messages", [])
-        last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=-1)
+        # A tool's pictures come as a user message of their own, behind its result: no question.
+        last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"
+                         and not str(m.get("content", "")).startswith("[{'type': 'text', 'text': 'Attached image(s) from tool result")), default=-1)
         text = messages[last_user].get("content", "") if last_user >= 0 else ""
         if isinstance(text, list):
             text = " ".join(p.get("text", "") for p in text if isinstance(p, dict))

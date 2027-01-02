@@ -2,19 +2,22 @@ package com.termux.app.sight;
 
 import android.os.SystemClock;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.desktop.TilingDesktop;
 import com.termux.app.wall.PaneWallController;
 import com.termux.app.window.FramePipeline;
 import com.termux.app.window.UserMotion;
 import com.termux.terminal.TerminalSession;
+import com.termux.view.TerminalView;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -26,14 +29,23 @@ public final class LauncherSight implements PlaceSight.Launcher {
     @NonNull private final FramePipeline mFrames;
     @NonNull private final Supplier<String> mCovered;
 
+    /** Takes the launcher's keyboard out of the layout, and gives its way back; null while it is not up. */
+    @NonNull private final Supplier<Runnable> mKeyboard;
+    @NonNull private final BooleanSupplier mKeyboardMoves;
+    @NonNull private final Runnable mGlassAnew;
+
     /** {@code covered}: what stands over every place now, in words; null for nothing. */
     public LauncherSight(@NonNull Supplier<View> root, @NonNull TilingDesktop desktop, @NonNull PaneWallController wall,
-                         @NonNull FramePipeline frames, @NonNull Supplier<String> covered) {
+                         @NonNull FramePipeline frames, @NonNull Supplier<String> covered, @NonNull Supplier<Runnable> keyboard,
+                         @NonNull BooleanSupplier keyboardMoves, @NonNull Runnable glassAnew) {
         mRoot = root;
         mDesktop = desktop;
         mWall = wall;
         mFrames = frames;
         mCovered = covered;
+        mKeyboard = keyboard;
+        mKeyboardMoves = keyboardMoves;
+        mGlassAnew = glassAnew;
     }
 
     @Nullable @Override
@@ -43,7 +55,8 @@ public final class LauncherSight implements PlaceSight.Launcher {
 
     @Nullable @Override
     public String busy() {
-        boolean moves = mDesktop.pagesAreMoving() || mWall.isTurning() || UserMotion.shared().underWay(SystemClock.uptimeMillis());
+        boolean moves = mDesktop.pagesAreMoving() || mWall.isTurning() || UserMotion.shared().underWay(SystemClock.uptimeMillis())
+            || mKeyboardMoves.getAsBoolean();
         return moves ? "The user is moving something on the screen. Try again in a moment." : null;
     }
 
@@ -75,9 +88,21 @@ public final class LauncherSight implements PlaceSight.Launcher {
     }
 
     @NonNull @Override
-    public Runnable stand() {
+    public PlaceSight.Stand stand() {
         Runnable back = mDesktop.stand(mWall.stand());
-        return () -> mDesktop.unseen(back);
+        // Programs hear nothing of the sizes their panes have meanwhile.
+        Runnable sizes = mDesktop.holdSizes();
+        Runnable keyboard = mKeyboard.get();
+        return new PlaceSight.Stand() {
+            @Override public void back() {
+                mDesktop.unseen(back);
+                if (keyboard != null) keyboard.run();
+            }
+
+            @Override public void landed() {
+                sizes.run();
+            }
+        };
     }
 
     @Override
@@ -85,14 +110,27 @@ public final class LauncherSight implements PlaceSight.Launcher {
         mFrames.flush("sight");
     }
 
+    @Override
+    public void glassAnew() {
+        mGlassAnew.run();
+    }
+
     @NonNull @Override
-    public List<View> unread(@NonNull Predicate<TerminalSession> mayRead) {
-        List<View> out = new ArrayList<>();
-        for (TilingDesktop.InSight each : mDesktop.inSight()) {
-            if (each.pane.kind() == PaneKind.SHELL && each.shell != null && mayRead.test(each.shell)) continue;
-            View content = mDesktop.contentOf(each.pane.id());
-            if (content != null) out.add(content);
-        }
+    public Collection<View> unread(@NonNull Predicate<TerminalSession> mayRead) {
+        Set<View> out = new LinkedHashSet<>(mDesktop.contentsBut(mayRead));
+        // And those in no pane: a terminal in a widget on Home.
+        View root = mRoot.get();
+        if (root != null) addTerminals(root, mayRead, out);
         return out;
+    }
+
+    private static void addTerminals(View view, Predicate<TerminalSession> mayRead, Set<View> out) {
+        if (view instanceof TerminalView) {
+            TerminalSession session = ((TerminalView) view).getCurrentSession();
+            if (session == null || !mayRead.test(session)) out.add(view);
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) addTerminals(group.getChildAt(i), mayRead, out);
+        }
     }
 }

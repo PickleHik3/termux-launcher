@@ -23,6 +23,7 @@ import com.termux.app.chrome.MotionLog;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.terminal.TerminalClipboard;
+import com.termux.app.window.AtOnce;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 import com.termux.shared.view.KeyboardUtils;
@@ -695,7 +696,7 @@ public final class TermuxInAppKeyboard {
     @NonNull
     public KeyboardOwner.Do onOwnerEvent(@NonNull KeyboardOwner.Event event,
                                          @NonNull ShowReason showReason, @NonNull HideReason hideReason) {
-        if (mDestroyed) return KeyboardOwner.Do.NOTHING;
+        if (mDestroyed || AtOnce.on()) return KeyboardOwner.Do.NOTHING;
         if (!mEnabled) {
             // Disabled, the keyboard is down and stays down, but the owner follows the places:
             // a park whose place came back is forgotten, so switching it on there brings it up.
@@ -732,7 +733,7 @@ public final class TermuxInAppKeyboard {
 
     /** The wall came to rest on {@code place} ({@link KeyboardOwner#onWallSettled}). */
     public void onWallSettled(@NonNull Object place) {
-        if (!mDestroyed) mOwner.onWallSettled(place);
+        if (!mDestroyed && !AtOnce.on()) mOwner.onWallSettled(place);
     }
 
     /**
@@ -743,7 +744,7 @@ public final class TermuxInAppKeyboard {
      */
     public boolean onWallPageCommitted(@NonNull Object left, @NonNull Object arrived,
                                        boolean arrivingWantsKeyboard) {
-        if (mDestroyed) return false;
+        if (mDestroyed || AtOnce.on()) return false;
         KeyboardOwner.PageChange change = mOwner.onPageCommitted(left, arrived, arrivingWantsKeyboard);
         if (change == KeyboardOwner.PageChange.HANDOVER) rememberOwner();
         return change == KeyboardOwner.PageChange.ARRIVING;
@@ -835,7 +836,7 @@ public final class TermuxInAppKeyboard {
 
     /** {@link #show}, naming {@code raiser} to the owner (null: a parked keyboard's own return). */
     private void show(ShowReason reason, @Nullable KeyboardOwner.Raiser raiser) {
-        if (!mEnabled || mDestroyed)
+        if (!mEnabled || mDestroyed || AtOnce.on())
             return;
         Objects.requireNonNull(reason, "reason");
         // Switched off, nothing raises it — not a tap, not a focus signal, not a key that meant
@@ -975,7 +976,7 @@ public final class TermuxInAppKeyboard {
     }
 
     public void hide(HideReason reason) {
-        if (!mEnabled || mDestroyed)
+        if (!mEnabled || mDestroyed || AtOnce.on())
             return;
         Objects.requireNonNull(reason, "reason");
         // The height editor holds the keyboard up; only the feature switched off takes it down.
@@ -1018,6 +1019,26 @@ public final class TermuxInAppKeyboard {
         } finally {
             Trace.endSection();
         }
+    }
+
+    /**
+     * Takes the keyboard that is up out of the layout for a picture of another place ({@link AtOnce}), and gives its way
+     * back; null while it is not up. Nobody hears of it, and who raised it stays who did: a show or hide asked for
+     * meanwhile, by a place that seems to arrive or go, is not heard either.
+     */
+    @Nullable
+    public Runnable standAside() {
+        if (mDestroyed || !isVisible()) return null;
+        standsIn(false);
+        return () -> {
+            if (!mDestroyed) standsIn(true);
+        };
+    }
+
+    private void standsIn(boolean in) {
+        mVisible = in;
+        mHost.setKeyboardContainerVisible(in);
+        mHost.requestAccessoryGeometrySync();
     }
 
     /** Whether the user has switched the keyboard off, so nothing but turning it on raises it. */

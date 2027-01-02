@@ -197,7 +197,7 @@ final class TopSpot {
     private void postFar() {
         if (mFar == null || mFarPosted) return;
         mFarPosted = true;
-        mView.post(mApplyFar);
+        com.termux.app.window.AtOnce.post(mView, mApplyFar);
     }
 
     /**

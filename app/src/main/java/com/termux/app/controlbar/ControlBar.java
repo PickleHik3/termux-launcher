@@ -839,14 +839,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         });
         // The card wears the keyboard's glass as soon as it has a size.
         mKeyboardPeek.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyleSized);
+            if (r - l != or - ol || b - t != ob - ot) AtOnce.post(v, this::restyleSized);
         });
         // The pill is dressed as soon as it has a size, the first time the handle shows.
         mHandle.pill().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyleSized);
+            if (r - l != or - ol || b - t != ob - ot) AtOnce.post(v, this::restyleSized);
         });
         // The folded tabs' pills wear the bar's glass, cut for each once it has a size.
-        mView.setFoldPillsListener(() -> mHandler.post(this::restylePills));
+        mView.setFoldPillsListener(() -> AtOnce.post(mView, this::restylePills));
         // A touch on the raised bar keeps it up another idle time; the bar still takes it.
         mView.setOnTouchListener((v, event) -> {
             if (mFull.mode() == FullScreenBar.Mode.RAISED) scheduleIdle();
@@ -2264,7 +2264,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mPlaceLine == null || !mPlaceLine.isLent()) return;
         if (isSaidBelow(mDockKind, mTyping)) mPlaceLine.cut();
         // Once the line is as tall as what it says now: the card goes from one height to the next once.
-        mView.post(this::fieldSized);
+        AtOnce.post(mView, this::fieldSized);
     }
 
     private void syncLine() {

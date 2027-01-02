@@ -17888,6 +17888,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * which comes up for it, and never the phone's.
      */
     private void onPageFieldFocus(boolean focused) {
+        if (com.termux.app.window.AtOnce.on()) return;
         // With the launcher's keyboard turned off the phone's is the only one there is: the field
         // takes it as any text field does.
         boolean inApp = isInAppKeyboardEnabled();
@@ -19062,6 +19063,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** {@link #applyPlaceKeyboard}; {@code keepUp}: a keyboard up for the page's own raiser stays. */
     private void applyPlaceKeyboard(@NonNull com.termux.app.page.PageKind page, boolean keepUp) {
+        if (com.termux.app.window.AtOnce.on()) return;
         // The phone's keyboard belongs to the terminal's text; anywhere else it is put away, and a
         // place that wants one raises it again through its own focus.
         if (page != com.termux.app.page.PageKind.TERMINAL) {
@@ -24410,7 +24412,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
         mSight = new com.termux.app.sight.LauncherSight(() -> isDestroyed() ? null : getWindow().peekDecorView(), mTilingDesktop,
-            mPaneWallController, mFrames, this::coversPlaces);
+            mPaneWallController, mFrames, this::coversPlaces, () -> mInAppKeyboard == null ? null : mInAppKeyboard.standAside(), () -> mKeyboardMoving, mGlass::startLiveOver);
         com.termux.app.sight.PlaceSight.set(mSight);
         com.termux.app.chrome.MotionProbe.watch(mWallpaperParallax);
         mShellWatch = newShellWatch();
@@ -29001,7 +29003,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         String what = mEditMode.isOpen() || mPicker.isOpen() ? "edit mode" : mOverview != null && mOverview.isOpen() ? "Overview"
             : mWidgetPaneController != null && mWidgetPaneController.inPlaceEditOpen() ? "a widget's editor"
             : mSheets.isAppDrawerEngaged() ? "the app drawer" : mSheets.isCommandPaletteOpen() ? "Search" : null;
-        return what == null ? null : "The user has " + what + " open, which covers every place. Ask for the place \"front\" to see it, or wait until it is closed.";
+        if (what != null) return "The user has " + what + " open, which covers every place. Ask for the place \"front\" to see it, or wait until it is closed.";
+        // Only Android can take its own keyboard away, and no launcher under one is laid out as it is without it.
+        return mLastDispatchedImeBottomPx > 0 && (mInAppKeyboard == null || !mInAppKeyboard.isVisible())
+            ? "The user types on Android's keyboard, which takes a part of every place. Ask for the place \"front\" to see it, or wait until it is closed." : null;
     }
 
     /**

@@ -33,8 +33,8 @@ public final class AtOnce {
 
     /** As {@link android.view.View#post}, for what is placed by a layout just done: in such a stretch it is done once that is. */
     public static void post(@NonNull android.view.View view, @NonNull Runnable after) {
-        if (on()) LATER.add(after);
-        else view.post(after);
+        if (!on()) view.post(after);
+        else if (!LATER.contains(after)) LATER.add(after);
     }
 
     /** The layout is done: what waited for it is run. Whether there was any, and so perhaps another layout to do. */

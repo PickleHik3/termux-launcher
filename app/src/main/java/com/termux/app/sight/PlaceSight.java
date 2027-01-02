@@ -2,12 +2,15 @@ package com.termux.app.sight;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -20,7 +23,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.util.List;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -35,7 +40,7 @@ public final class PlaceSight {
     /** As tall as a model reads small text off. */
     private static final int MOST_PX = 1600;
     /** What a layout places may ask for another: the title line under the top bar takes three. */
-    private static final int MOST_PASSES = 4;
+    private static final int MOST_PASSES = 8;
     /** How long a launcher that moves, or is being touched, is waited for, and how often it is asked. */
     private static final long WAIT_MS = 4000L, AGAIN_MS = 120L;
     /** A picture nobody fetched goes after this. */
@@ -51,12 +56,22 @@ public final class PlaceSight {
         @Nullable String covered();
         /** Goes to {@code place}, at once; false where there is none. */
         boolean go(@NonNull SightPlace place);
-        /** Remembers where the user is; what it gives puts everything back as it was then. */
-        @NonNull Runnable stand();
+        /** Remembers where the user is, and takes away what stands over the places only while they type. */
+        @NonNull Stand stand();
         /** Runs what waits for the next frame, now. */
         void settle();
-        /** What the panes in sight hold that the one who asks may not read. */
-        @NonNull List<View> unread(@NonNull Predicate<TerminalSession> mayRead);
+        /** Something was hidden or shown where it stands: glass that shows it takes it anew at the next {@link #settle}. */
+        void glassAnew();
+        /** What draws a terminal's text, or an app's, that the one who asks may not read: in sight or not. */
+        @NonNull Collection<View> unread(@NonNull Predicate<TerminalSession> mayRead);
+    }
+
+    /** Where the user was when a look began. */
+    public interface Stand {
+        /** Puts everything back as it was. */
+        void back();
+        /** That is laid out again: lets go of what was held still meanwhile. */
+        void landed();
     }
 
     /** What came of a look: a picture in a file of the launcher's own, or why there is none. */
@@ -130,35 +145,96 @@ public final class PlaceSight {
     private static void visit(Context context, Launcher launcher, View root, SightPlace place, Predicate<TerminalSession> mayRead,
                               Consumer<Seen> done) {
         float scale = Math.min(1f, (float) MOST_PX / Math.max(root.getWidth(), root.getHeight()));
+        Unread unread = new Unread(launcher, mayRead);
         if (place.kind == SightPlace.Kind.FRONT) {
-            record(context, launcher, root, scale, mayRead, done);
+            try {
+                // Glass that shows what lies under it shows none of their text either.
+                if (unread.hide()) launcher.settle();
+                record(context, root, scale, unread, done);
+            } finally {
+                if (unread.show()) launcher.settle();
+            }
             return;
         }
-        Runnable back = launcher.stand();
+        View typedIn = root.findFocus();
+        int focusable = root instanceof ViewGroup ? ((ViewGroup) root).getDescendantFocusability() : 0;
+        if (root instanceof ViewGroup) ((ViewGroup) root).setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        Stand stand = launcher.stand();
         try {
             if (!launcher.go(place)) {
                 done.accept(Seen.none("There is no such place now."));
                 return;
             }
-            layOut(launcher, root);
+            layOut(launcher, root, unread);
             // A centred line of text is scrolled to where it is seen only here.
             root.getViewTreeObserver().dispatchOnPreDraw();
-            record(context, launcher, root, scale, mayRead, done);
+            if (unread.hide()) launcher.settle();
+            record(context, root, scale, unread, done);
         } finally {
-            back.run();
-            layOut(launcher, root);
+            unread.show();
+            stand.back();
+            layOut(launcher, root, null);
+            stand.landed();
+            if (root instanceof ViewGroup) ((ViewGroup) root).setDescendantFocusability(focusable);
+            if (typedIn != null && typedIn != root.findFocus()) typedIn.requestFocus();
         }
     }
 
-    private static void record(Context context, Launcher launcher, View root, float scale, Predicate<TerminalSession> mayRead,
-                               Consumer<Seen> done) {
-        List<View> unread = launcher.unread(mayRead);
-        float[] was = new float[unread.size()];
-        for (int i = 0; i < was.length; i++) was[i] = hide(unread.get(i));
-        try {
-            WindowPicture.take(root, scale, bitmap -> done.accept(keep(context, bitmap, !unread.isEmpty())));
-        } finally {
-            for (int i = 0; i < was.length; i++) show(unread.get(i), was[i]);
+    private static void record(Context context, View root, float scale, Unread unread, Consumer<Seen> done) {
+        boolean leftOut = unread.any();
+        WindowPicture.take(root, scale, bitmap -> done.accept(keep(context, bitmap, leftOut)));
+    }
+
+    /** What the one who asks may not read, out of sight for the length of a look. */
+    private static final class Unread {
+        private final Launcher launcher;
+        private final Predicate<TerminalSession> mayRead;
+        private final Map<View, Float> was = new LinkedHashMap<>();
+
+        Unread(Launcher launcher, Predicate<TerminalSession> mayRead) {
+            this.launcher = launcher;
+            this.mayRead = mayRead;
+        }
+
+        /** Hides what is not hidden yet: a layout may bring more. Whether there was any. */
+        boolean hide() {
+            boolean any = false;
+            for (View each : launcher.unread(mayRead)) {
+                if (was.containsKey(each)) continue;
+                was.put(each, PlaceSight.hide(each));
+                any = true;
+            }
+            if (any) launcher.glassAnew();
+            return any;
+        }
+
+        boolean any() {
+            for (View each : was.keySet()) if (stands(each)) return true;
+            return false;
+        }
+
+        /**
+         * Whether {@code view} is drawn in the window: a page that waits out of sight stands beside it, or is drawn as
+         * nothing. The window itself is not asked, as Android has it out of sight behind another app's.
+         */
+        private static boolean stands(View view) {
+            View root = view.getRootView();
+            int[] at = new int[2];
+            view.getLocationInWindow(at);
+            if (!new Rect(at[0], at[1], at[0] + view.getWidth(), at[1] + view.getHeight()).intersect(0, 0, root.getWidth(), root.getHeight())) return false;
+            if (view.getVisibility() != View.VISIBLE) return false;
+            for (ViewParent up = view.getParent(); up instanceof View && up != root; up = up.getParent()) {
+                if (((View) up).getVisibility() != View.VISIBLE || ((View) up).getAlpha() <= 0f) return false;
+            }
+            return true;
+        }
+
+        boolean show() {
+            boolean any = !was.isEmpty();
+            for (Map.Entry<View, Float> each : was.entrySet()) PlaceSight.show(each.getKey(), each.getValue());
+            was.clear();
+            if (any) launcher.glassAnew();
+            return any;
         }
     }
 
@@ -175,19 +251,20 @@ public final class PlaceSight {
         else view.setAlpha(alpha);
     }
 
-    /** What the screen's next frame would do: what waits for it, the sizes and places, and what reads those. */
-    private static void layOut(@NonNull Launcher launcher, @NonNull View root) {
-        boolean again = true;
-        for (int pass = 0; again && pass < MOST_PASSES; pass++) {
+    /** What the screen's next frames would do, until one has nothing to do: what waits for it, the sizes and places, and what reads those. */
+    private static void layOut(@NonNull Launcher launcher, @NonNull View root, @Nullable Unread unread) {
+        for (int pass = 0; pass < MOST_PASSES; pass++) {
+            if (unread != null) unread.hide();
             launcher.settle();
-            if (root.isLayoutRequested()) {
+            boolean asked = root.isLayoutRequested();
+            if (asked) {
                 root.measure(View.MeasureSpec.makeMeasureSpec(root.getWidth(), View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(root.getHeight(), View.MeasureSpec.EXACTLY));
                 root.layout(root.getLeft(), root.getTop(), root.getRight(), root.getBottom());
             }
-            again = AtOnce.afterLayout() || root.isLayoutRequested();
+            boolean later = AtOnce.afterLayout();
+            if (!asked && !later) return;
         }
-        launcher.settle();
     }
 
     @NonNull
