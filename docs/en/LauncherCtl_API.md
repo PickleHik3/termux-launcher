@@ -708,8 +708,8 @@ the answer has the same as `text`. `left_out` says that a terminal or a Linux ap
 
 `POST /v1/state` takes `{"name": "before the blue theme"}` and saves the launcher as it is. `POST /v1/state/restore` takes
 `{"state": "ID OR NAME"}` and answers `{"ok": true, "put_back": 3, "changed_since": [], "failed": []}`: how many entries went back, which
-stayed because they were changed again since, and which could not be written. Errors: 400 `invalid_name`, 404 `not_found`. What a state
-holds is under [launcherctl state](LauncherCtl.md#state).
+stayed because they were changed again since, and which could not be written. Errors: 400 `invalid_name`, 404 `not_found`, 503 `not_ready` while
+the launcher is too busy to say how it is set up. What a state holds is under [launcherctl state](LauncherCtl.md#state).
 
 ### Root system routes: lock, reboot, wifi, data, airplane, dnd
 <!-- asked: how do i reboot the phone through the api | i get root unavailable when trying to toggle wifi | root reboot -->

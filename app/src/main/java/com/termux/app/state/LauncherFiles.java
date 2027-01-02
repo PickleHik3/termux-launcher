@@ -38,6 +38,17 @@ public final class LauncherFiles {
         return known;
     }
 
+    /** Whether {@code file} under {@code home} is one of them: a new one changes the launcher as well. */
+    public static boolean isOne(@NonNull File home, @NonNull File file) {
+        String under = home.getPath() + "/", path = file.getPath();
+        return path.startsWith(under) && isOne(path.substring(under.length()));
+    }
+
+    /** Whether {@code file} is the settings file, which any setting can stand in. */
+    public static boolean isConf(@NonNull File home, @NonNull File file) {
+        return file.getPath().equals(home.getPath() + "/" + CONF);
+    }
+
     private static boolean isIn(@NonNull String folder, @NonNull String path) {
         return path.startsWith(folder + "/") && !path.contains("/../") && !path.endsWith("/..");
     }

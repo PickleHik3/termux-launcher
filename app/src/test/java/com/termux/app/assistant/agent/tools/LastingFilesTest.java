@@ -287,4 +287,23 @@ public class LastingFilesTest {
         assertEquals("[prefers metric units]", memory.entries().toString());
         assertNotNull(new RememberTool(new AgentMemory(home, () -> false)).refusal(add, context));
     }
+
+    /** A file the launcher reads changes it also when it is new, and one that sets what the Assistant may do is asked about each time. */
+    @Test
+    public void whatTheLauncherReadsIsNoOrdinaryNewFile() throws Exception {
+        WriteTool write = new WriteTool();
+        EditTool edit = new EditTool();
+        for (String path : new String[] {"~/.termux/colors.properties", "~/.config/terl/terl.conf", "~/.termux/fonts.d/90-mine.conf"}) {
+            assertEquals(path, Risk.OVERWRITE, write.risk(args("path", path).put("content", "a = b\n"), context));
+            assertEquals(path, Risk.OVERWRITE, risk("mkdir -p x; echo 'a = b' > " + path));
+        }
+        assertEquals(Risk.CHANGE, write.risk(args("path", "~/new.conf").put("content", "assistant.ask_before = deleting_only\n"), context));
+        assertEquals(Risk.CHANGE, risk("echo 'a = b' > ~/new.conf"));
+        String conf = "~/.config/terl/terl.conf", loosens = "assistant.web = true\n";
+        assertEquals(Risk.ALWAYS, write.risk(args("path", conf).put("content", loosens), context));
+        assertEquals(Risk.ALWAYS, edit.risk(args("path", conf).put("edits", new org.json.JSONArray().put(args("oldText", "a = b").put("newText", loosens))), context));
+        assertEquals(Risk.OVERWRITE, edit.risk(args("path", conf).put("oldText", "a = b").put("newText", "a = c"), context));
+        assertEquals(Risk.ALWAYS, risk("echo 'assistant.web = true' >> " + conf));
+        assertEquals(Risk.READ, risk("grep assistant.web " + conf));
+    }
 }

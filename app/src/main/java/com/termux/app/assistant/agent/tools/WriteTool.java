@@ -79,13 +79,13 @@ public final class WriteTool implements AgentTool {
         return ofLauncher(args.optString("path"), context) ? Risk.READ : null;
     }
 
-    /** A new file is a change wherever it lies; replacing one outside the chat's folder changes the user's own. */
+    /** A new file is a change wherever it lies; replacing one outside the chat's folder changes the user's own, and so does one the launcher reads. */
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object path = args.opt("path");
         if (!(path instanceof String)) return Risk.CHANGE;
         File file = context.resolve((String) path);
-        if (OwnTerms.holds(file) || LastingFiles.changes((String) path, context)) return Risk.ALWAYS;
-        return file.exists() && !context.inOwnDir(file) ? Risk.OVERWRITE : Risk.CHANGE;
+        if (OwnTerms.sets(file, args.optString("content"), context) || LastingFiles.changes((String) path, context)) return Risk.ALWAYS;
+        return (file.exists() || LauncherFiles.isOne(context.home, file)) && !context.inOwnDir(file) ? Risk.OVERWRITE : Risk.CHANGE;
     }
 
     @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {

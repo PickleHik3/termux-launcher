@@ -107,7 +107,7 @@ public final class EditTool implements AgentTool {
         Object path = args.opt("path");
         if (!(path instanceof String)) return Risk.CHANGE;
         File file = context.resolve((String) path);
-        return OwnTerms.holds(file) || LastingFiles.changes((String) path, context) ? Risk.ALWAYS : context.inOwnDir(file) ? Risk.CHANGE : Risk.OVERWRITE;
+        return OwnTerms.sets(file, String.valueOf(edits(args)), context) || LastingFiles.changes((String) path, context) ? Risk.ALWAYS : context.inOwnDir(file) ? Risk.CHANGE : Risk.OVERWRITE;
     }
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {

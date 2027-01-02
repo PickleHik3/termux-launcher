@@ -271,6 +271,8 @@ public class LauncherStatesTest {
         states.backTo(mine, "Before Mine");
         assertEquals(then, held);
         assertEquals("Before Mine", states.saved().list().get(0).name);
+        states.backTo(mine, "Again");
+        assertEquals("nothing changed, and so nothing was saved", "Before Mine", states.saved().list().get(0).name);
         states.backTo(states.saved().list().get(0), null);
         assertEquals(later, held);
         set("main/size", "6");

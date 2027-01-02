@@ -18,7 +18,8 @@ public class StateRoutesTest {
         assertTrue(StateRoutes.mayChange("POST", "/v1/actions/run", "{}"));
         assertTrue(StateRoutes.mayChange("POST", "/v1/wallpaper", "{}"));
         assertFalse(StateRoutes.mayChange("GET", "/v1/wallpaper", null));
-        assertFalse("it saves for itself", StateRoutes.mayChange("POST", StateRoutes.RESTORE, "{}"));
+        assertTrue(StateRoutes.mayChange("POST", StateRoutes.RESTORE, "{}"));
+        assertFalse(StateRoutes.mayChange("POST", StateRoutes.PATH, "{}"));
         assertFalse(StateRoutes.mayChange("POST", "/v1/notify", "{}"));
     }
 

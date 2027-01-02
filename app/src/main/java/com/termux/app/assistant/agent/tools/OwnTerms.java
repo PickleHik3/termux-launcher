@@ -2,6 +2,8 @@ package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.assistant.agent.ToolContext;
+import com.termux.app.state.LauncherFiles;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
 import java.io.File;
@@ -15,6 +17,8 @@ final class OwnTerms {
     private static final String SETTINGS = "assistant.";
     /** The folder Android keeps the app's settings in. */
     private static final String STORE = "shared_prefs";
+    /** The settings file, in which any of them can stand. */
+    private static final String CONF = "terl.conf";
 
     private OwnTerms() {
     }
@@ -22,7 +26,8 @@ final class OwnTerms {
     /** Whether {@code command} names them, however it is quoted. */
     static boolean named(@NonNull String command) {
         String text = command.replaceAll("[\"'\\\\]", "");
-        return text.contains(SettingDeclarations.ASSISTANT_ASK_BEFORE.id) || text.contains(STORE);
+        return text.contains(SettingDeclarations.ASSISTANT_ASK_BEFORE.id) || text.contains(STORE)
+            || text.contains(CONF) && text.contains(SETTINGS);
     }
 
     /** Whether {@code launcherctl config} with these words may change them: it names one, or hides what it sets. */
@@ -36,6 +41,11 @@ final class OwnTerms {
             return id.isEmpty() || id.contains("$") || id.startsWith(SETTINGS);
         }
         return false;
+    }
+
+    /** Whether saving {@code text} to {@code file} sets one of them. */
+    static boolean sets(@NonNull File file, @NonNull String text, @NonNull ToolContext context) {
+        return holds(file) || LauncherFiles.isConf(context.home, file) && text.contains(SETTINGS);
     }
 
     static boolean holds(@NonNull File file) {

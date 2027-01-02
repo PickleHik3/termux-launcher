@@ -219,6 +219,26 @@ public class AssistantCardStateTest {
         assertTrue(cards.all().isEmpty());
     }
 
+    /** A theme that changes draws the page anew, and the one that goes still holds the chat as it was. */
+    @Test
+    public void aPageWithAnOlderCopyOfTheChatBringsNoOlderCardBack() {
+        cards.attach(store);
+        long chat = store.createChat(1), answer = askBigger(chat);
+        cards.apply(answer, registry, applier);
+        java.util.List<AssistantMessage> older = store.messages(chat);
+        cards.undo(answer, registry, applier);
+        cards.adopt(older);
+        assertEquals(SettingsCard.State.UNDONE, cards.all().get(answer).state());
+        cards.remove(answer);
+        cards.adopt(older);
+        assertNull(cards.all().get(answer));
+        assertNull(cards.get(answer));
+        SettingsCard again = SettingsCard.fromJson(older.get(older.size() - 1).card);
+        cards.put(answer, again);
+        cards.adopt(older);
+        assertEquals(again, cards.all().get(answer));
+    }
+
     @Test
     public void anOutsideChangeDisablesUndoAndTheCardSaysSo() {
         long answer = askBigger(store.createChat(1));

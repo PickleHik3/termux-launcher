@@ -2,6 +2,7 @@ package com.termux.app.state;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -207,6 +208,21 @@ public class SetupStoresTest {
             assertTrue(e.getCause() instanceof java.util.concurrent.TimeoutException);
         }
         assertEquals(Collections.singleton("main/x"), silent.write(Collections.singletonMap("main/x", "1")));
+    }
+
+    /** The Dock's lines come from their file in no order of their own after a restart. */
+    @Test
+    public void theDockReadsTheSameInWhateverOrderItsLinesCome() throws Exception {
+        DockLayoutStore dock = DockLayoutStore.shared(app);
+        Map<String, String> lines = new java.util.LinkedHashMap<>(), turned = new java.util.LinkedHashMap<>();
+        lines.put("bar.home.row.1", "search");
+        lines.put("bar.home.row.2", "apps");
+        turned.put("bar.home.row.2", "apps");
+        turned.put("bar.home.row.1", "search");
+        assertNull(dock.putLines(lines));
+        Setup before = stores.read(false).setup;
+        assertNull(dock.putLines(turned));
+        assertEquals(Collections.emptyMap(), before.to(stores.read(false).setup));
     }
 
     /** One layout of the Dock that does not read any more is said, and the others go back. */

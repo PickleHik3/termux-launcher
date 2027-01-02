@@ -161,7 +161,8 @@ final class SetupStores implements LauncherStates.Stores {
                 Logger.logWarn(LOG_TAG, "The layout " + each.getKey() + " cannot be read: " + e.getMessage());
             }
         }
-        for (Map.Entry<String, String> each : DockLayoutStore.shared(app).storedLines().entrySet()) {
+        // Sorted: a restart gives them in another order.
+        for (Map.Entry<String, String> each : new TreeMap<>(DockLayoutStore.shared(app).storedLines()).entrySet()) {
             String entry = dockEntry(each.getKey());
             String line = each.getKey() + " = " + each.getValue() + "\n";
             entries.merge(entry, line, String::concat);

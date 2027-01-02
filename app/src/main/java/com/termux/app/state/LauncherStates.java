@@ -266,7 +266,7 @@ public final class LauncherStates {
 
     /**
      * Puts the launcher back to {@code state}: undoes all its chat changed, or writes the whole of it. What that changes
-     * is saved first as {@code before}, where it has a name, so that there is a way back from here as well.
+     * is saved first as {@code before}, where it has a name and anything changes, so that there is a way back from here as well.
      */
     @WorkerThread
     @NonNull
@@ -274,9 +274,11 @@ public final class LauncherStates {
         synchronized (oneAtATime) {
             try {
                 Setup now = stores.read(true).setup;
-                if (before != null) saved.save(before, now);
-                if (state.whole != null) return write(now.backTo(state.whole));
-                Back back = back(state.changes());
+                Setup.Way way = state.whole != null ? now.backTo(state.whole) : now.back(state.changes());
+                if (before != null && !way.writes.isEmpty()) saved.save(before, now);
+                Back back = write(way);
+                if (state.whole != null) return back;
+                held(state.changes(), back);
                 if (back.failed.isEmpty()) {
                     saved.remove(state.id);
                 } else {
@@ -305,10 +307,14 @@ public final class LauncherStates {
     private Back back(@NonNull Map<String, Setup.Change> changes) throws Unread {
         boolean pictures = false;
         for (String entry : changes.keySet()) pictures |= Setup.part(entry).equals(Setup.WALLPAPER);
-        Setup.Way way = stores.read(pictures).setup.back(changes);
-        Back back = write(way);
-        for (String entry : changes.keySet()) if (!back.failed.contains(entry) && !back.kept.contains(entry)) back.back.add(entry);
+        Back back = write(stores.read(pictures).setup.back(changes));
+        held(changes, back);
         return back;
+    }
+
+    /** What read as before all along is back as well. */
+    private static void held(@NonNull Map<String, Setup.Change> changes, @NonNull Back back) {
+        for (String entry : changes.keySet()) if (!back.failed.contains(entry) && !back.kept.contains(entry)) back.back.add(entry);
     }
 
     @NonNull

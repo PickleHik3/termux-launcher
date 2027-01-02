@@ -110,7 +110,8 @@ public final class TrmxConfWatcher {
             : target.getAbsolutePath().substring(dir.getAbsolutePath().length() + 1).split("/")[0];
         // A file being written is not ready until it is closed: only the file's own CLOSE_WRITE,
         // MOVED_TO or DELETE schedules a sync. While a missing folder is awaited, its appearing
-        // only moves the watch down (a folder moved in whole also syncs, its file being complete).
+        // moves the watch down and syncs as well: the file may have been written into it before the
+        // watch stood there. One still being written then syncs once more when it is closed.
         int mask = FileObserver.CLOSE_WRITE | FileObserver.MOVED_TO | FileObserver.DELETE
             | FileObserver.DELETE_SELF | FileObserver.MOVE_SELF
             | (inFolder ? 0 : FileObserver.CREATE);
@@ -120,16 +121,9 @@ public final class TrmxConfWatcher {
                 if (self) {
                     mWork.execute(TrmxConfWatcher.this::arm);
                 } else if (next.equals(path)) {
-                    if (inFolder) {
-                        mMain.removeCallbacks(mSync);
-                        mMain.postDelayed(mSync, QUIET_MS);
-                    } else if ((event & FileObserver.CREATE) != 0) {
-                        mWork.execute(TrmxConfWatcher.this::arm);
-                    } else {
-                        mWork.execute(TrmxConfWatcher.this::arm);
-                        mMain.removeCallbacks(mSync);
-                        mMain.postDelayed(mSync, QUIET_MS);
-                    }
+                    if (!inFolder) mWork.execute(TrmxConfWatcher.this::arm);
+                    mMain.removeCallbacks(mSync);
+                    mMain.postDelayed(mSync, QUIET_MS);
                 }
             }
         };

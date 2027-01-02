@@ -78,7 +78,7 @@ public final class StateRoutes {
                         @NonNull Callable<T> work) throws Exception {
         Answers by = answers;
         if (by == null || caller == null || caller.isEmpty() || !mayChange(method, path, body)) return work.call();
-        return by.changes(context, caller, path.equals("/v1/wallpaper") || path.startsWith("/v1/ai/layered/"), work);
+        return by.changes(context, caller, path.equals("/v1/wallpaper") || path.equals(RESTORE) || path.startsWith("/v1/ai/layered/"), work);
     }
 
     /** Whether a request may change the launcher; one that only reads goes straight on. */
@@ -90,6 +90,7 @@ public final class StateRoutes {
             case "/v1/layout":
                 return body == null || !READS.matcher(body).find();
             case "/v1/wallpaper":
+            case RESTORE:
             case "/v1/actions/run":
             case "/v1/ai/layered/apply":
             case "/v1/ai/layered/clear":

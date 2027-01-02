@@ -26,6 +26,8 @@ public final class AssistantCards {
     private static final AssistantCards SHARED = new AssistantCards();
 
     private final Map<Long, SettingsCard> cards = new ConcurrentHashMap<>();
+    /** Messages whose card was taken away: a page may still hold the message as it was before. */
+    private final java.util.Set<Long> gone = ConcurrentHashMap.newKeySet();
     @Nullable private volatile AssistantChatStore store;
 
     @NonNull
@@ -39,12 +41,14 @@ public final class AssistantCards {
     }
 
     void put(long messageId, @NonNull SettingsCard card) {
+        gone.remove(messageId);
         cards.put(messageId, card);
         persist(messageId, card);
     }
 
     /** Forgets a message's card, here and in the store (a retried answer starts again). */
     void remove(long messageId) {
+        gone.add(messageId);
         cards.remove(messageId);
         AssistantChatStore s = store;
         if (s != null) s.setCard(messageId, null);
@@ -77,11 +81,11 @@ public final class AssistantCards {
 
     /**
      * Brings the cards of a chat's stored messages into this process, so what happened to them
-     * shows after a reopen or a restart. A card already held here is the newer one and stays.
+     * shows after a reopen or a restart. A card already held here is the newer one and stays, and one that was taken away does not come back.
      */
     void adopt(@NonNull java.util.List<AssistantMessage> messages) {
         for (AssistantMessage m : messages) {
-            if (m.card == null || cards.containsKey(m.id)) continue;
+            if (m.card == null || cards.containsKey(m.id) || gone.contains(m.id)) continue;
             SettingsCard stored = SettingsCard.fromJson(m.card);
             if (stored != null) cards.putIfAbsent(m.id, stored);
         }

@@ -129,6 +129,36 @@ public class AssistantChangesTest {
         assertNull("what reads as before is no change", cards.get(71));
     }
 
+    /** An agent that goes back to a saved state did that like anything else: what it took back itself is on no card, and the rest can go back. */
+    @Test
+    public void goingBackIsAChangeOfItsChatToo() throws Exception {
+        com.termux.app.state.SavedStates.State mine = changes.save("Mine");
+        does(70, GAP, "9");
+        does(70, "dock/home", "z");
+        launcher.set(MODE, "dark");
+        changes.by(CHAT, 71, () -> changes.backTo(mine, "Before"));
+        assertEquals("4", launcher.held.get(GAP));
+        SettingsCard card = cards.get(71);
+        assertEquals(new java.util.TreeSet<>(Arrays.asList("windows.gap 9>4", "theme.mode dark>system", "dock/all")), new java.util.TreeSet<>(lines(card)));
+        waits(after -> changes.undo(CHAT, 71, after));
+        assertEquals("9", launcher.held.get(GAP));
+        assertEquals("z", launcher.held.get("dock/home"));
+        assertEquals("dark", launcher.held.get(MODE));
+        // Within one answer there is nothing left of it.
+        com.termux.app.state.SavedStates.State now = changes.save("Now");
+        does(72, GAP, "20");
+        changes.by(CHAT, 72, () -> changes.backTo(now, "Before"));
+        assertNull(cards.get(72));
+        assertEquals("9", launcher.held.get(GAP));
+        // Back to before this very chat: its cards are undone, and this step can be as well.
+        com.termux.app.state.SavedStates.State first = states.saved().ofChat(CHAT);
+        changes.by(CHAT, 73, () -> changes.backTo(first, "Before"));
+        assertEquals("4", launcher.held.get(GAP));
+        assertEquals(SettingsCard.State.UNDONE, cards.get(70).state());
+        waits(after -> changes.undo(CHAT, 73, after));
+        assertEquals("9", launcher.held.get(GAP));
+    }
+
     /** While the launcher is drawn anew the cards keep their Undo, and the user is told. */
     @Test
     public void whatCannotGoBackNowKeepsItsCard() throws Exception {
