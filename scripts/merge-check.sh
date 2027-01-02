@@ -108,7 +108,7 @@ check() { # <commit>: true when it builds and passes; else what was printed is i
 }
 
 failing() { # <commit>: what is wrong with it, a line each and sorted: failed classes, compile errors, documents
-    grep -vE '^(contract tests exit=|log kept: |hint: |.*: 0 problems$|$)' "$FAILED/$1" 2> /dev/null | sort -u
+    grep -vE '^(contract tests exit=|log kept: |hint: |moves: |.*: 0 problems$|$)' "$FAILED/$1" 2> /dev/null | sort -u
 }
 
 before=$(git rev-parse "$commit^1")

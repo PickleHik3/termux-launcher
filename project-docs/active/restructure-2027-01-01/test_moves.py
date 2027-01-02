@@ -148,6 +148,13 @@ class Moves(unittest.TestCase):
         self.assertIn("not marked as a move", out)
         self.assertEqual(0, self.check("HEAD")[0])
 
+    def test_a_branch_can_be_named_from_elsewhere(self):
+        self.move(DOCK.replace("return 1", "return 2"))
+        self.commit(MARKED)
+        self.git("checkout", "-q", "trunk")
+        self.assertEqual((0, "moves: 0 looked at, 0 not pure\n"), self.check())
+        self.assertEqual(1, self.check("trunk..work")[0])
+
 
 if __name__ == "__main__":
     unittest.main()

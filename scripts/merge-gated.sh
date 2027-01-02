@@ -193,6 +193,14 @@ passed() {
 }
 
 find_base
+# A commit marked `Move: pure` is looked at here each time: a passed run is remembered for the files, and the
+# mark is the commit's, which can come after that run.
+moves=project-docs/active/restructure-2027-01-01/moves.py
+if [ -f "$moves" ] && ! python3 -I "$moves" "$base..$sha" > "$OUT" 2>&1; then
+    echo "NOT merged: a commit of $branch is marked as a move and edits something:"
+    cat "$OUT"
+    exit 1
+fi
 checked=
 if ! passed; then
     stop_for_a_cut

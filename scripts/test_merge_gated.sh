@@ -124,6 +124,18 @@ case_passed_branch_goes_at_once() {
     out=$(mg c1); is "one without a run: exit" $? 0; has "is checked first" "$out" "c1 is checked before the push: no run of"
     is "once" "$(checks)" 1; is "and not again" "$(grep -c 'merge-check.sh' <<< "$out")" 0
 }
+case_a_marked_move_is_looked_at_though_its_files_passed() {  # the record is of files, the mark is a commit's
+    local M=project-docs/active/restructure-2027-01-01; mkdir -p $M; cp "$SCRIPTS/../$M/moves.py" $M; git add -A; git commit -qm moves; git push -q origin main
+    git checkout -q -b edit main; echo more >> shared; git commit -qam $'an edit\n\nMove: pure\n\nCo-Authored-By: t'; git checkout -q -b move main; mkdir d; git mv shared d/; git commit -qm $'a move\n\nMove: pure'; git checkout -q main
+    passed edit; passed move; before=$(at main)
+    out=$(mg edit); is "an edit under the mark: exit" $? 1; has "it is named" "$out" "shared: edited"; is "main" "$(at main)" "$before"
+    out=$(mg move); is "a move: exit" $? 0; is "nothing was built" "$(checks)" ""
+}
+case_a_rename_without_the_mark_holds_nothing_up() {  # main fails already, and the branch's only news is that line
+    echo > bad0; sed -i 's/^code=0;/[ ! -e moved ] || echo "moves: not marked as a move, but it renames sources: x"; &/' scripts/contract-tests.sh
+    git add -A; git commit -qm 'main fails'; git push -q origin main; git checkout -q -b r main; echo > moved; git add -A; git commit -qm r; git checkout -q main
+    out=$(mg r); is "exit" $? 0
+}
 case_passed_without_the_native_build() {
     git checkout -q -b n main; echo n > lib.rs; git add -A; git commit -qm n; git checkout -q main; passed n
     out=$(mg n); is "exit" $? 0; has "is checked first" "$out" "passed without --build"; is "built" "$(checks)" 1
@@ -181,6 +193,7 @@ case_two_passed_at_once() {
 }
 case_record_of_a_passed_run() {
     cp "$SCRIPTS/contract-tests.sh" scripts/real.sh; echo > scripts/check-translations.py; echo > scripts/check-docs.py
+    local M=project-docs/active/restructure-2027-01-01 f; mkdir -p $M; for f in boundaries structure moves; do echo > $M/$f.py; done
     mkdir -p app/src/test/java/x; echo '@Test src/main/' > app/src/test/java/x/XTest.java; git add -A; git commit -qm more
     local record=.git/contract-passed
     echo new > new; out=$(scripts/real.sh); is "exit" $? 0; git add -A; git commit -qm new; is "before the commit" "$(cat "$record/$(git rev-parse 'HEAD^{tree}')")" tests

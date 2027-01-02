@@ -28,7 +28,7 @@ This work has a clone and a folder of its own, apart from the developer's other 
 ~/tl-restructure/
   base/             the clone, on `restructure`. Nobody edits here; it only receives merges.
   wt-rs-<step>/     one worktree per step under way, removed after its merge
-  wt-merge-check/   made and emptied by scripts/merge-gated.sh; never work there
+  wt-merge-check/   made and emptied by scripts/merge-check.sh; never work there
 ```
 
 Every path in this file is inside `~/tl-restructure/`. Nothing is made elsewhere in the home folder,
@@ -78,8 +78,9 @@ elsewhere. If the clone is made again, set it again.
 8. **Hand over.** Review and merge follow the rules your harness already has for this repository
    (`scripts/merge-gated.sh --no-push`, run in `~/tl-restructure/base` so that it merges into
    `restructure`, with the review stamp it asks for; or "commit and stop" where the harness says so).
-   `--no-push` stays until `DECISIONS.md` says that `restructure` may be pushed. After the merge, back it
-   up: `git push origin restructure:restructure-backup`, a branch no workflow runs on. This protocol adds
+   `--no-push` stays until `DECISIONS.md` says that `restructure` may be pushed. When the merge
+   ends with a `scripts/merge-check.sh` line, run that in the background and repair what it says the merge
+   broke. Then back it up: `git push origin restructure:restructure-backup`, a branch no workflow runs on. This protocol adds
    one thing: the reviewer is not the agent that did the work. A reviewing agent that the worker
    starts for the purpose, as the `pre-merge-review` skill does, counts as another agent.
 
