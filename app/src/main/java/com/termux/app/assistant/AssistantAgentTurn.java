@@ -196,15 +196,16 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     @Nullable
     String refuses(@NonNull String line, @Nullable String cwd, @NonNull Risk had, @NonNull BooleanSupplier gone) {
         ToolContext here = context.get();
-        // Judged as the command it stands in was.
-        boolean inChatFolder = cwd != null && here.resolve(cwd).equals(here.resolve("."));
-        String sealed = BashTool.sealed(line, inChatFolder, here);
+        // Judged as the command it stands in was, in the folder that one has gone to.
+        boolean known = cwd != null;
+        String typed = known && !here.resolve(cwd).equals(here.resolve(".")) ? "cd " + com.termux.app.terminal.WorkspaceRestore.quoted(cwd) + " && " + line : line;
+        String sealed = BashTool.sealed(typed, known, here);
         if (sealed != null) return sealed;
-        Risk risk = BashRisk.of(line, inChatFolder, here);
+        Risk risk = BashRisk.of(typed, known, here);
         if (risk == Risk.NEVER) return LauncherctlCheck.NEVER;
         if (risk.compareTo(let()) <= 0 || risk.compareTo(had) <= 0 || !mode.get().asks(risk)) return null;
-        int kept = onlyLauncher(risk, BashRisk.besidesLauncher(line, inChatFolder, here)) ? LAUNCHER
-            : risk == Risk.ALWAYS || BashRisk.setsLauncher(line) || BashTool.savesLasting(line, inChatFolder, here) ? NEVER_KEPT
+        int kept = onlyLauncher(risk, BashRisk.besidesLauncher(typed, known, here)) ? LAUNCHER
+            : risk == Risk.ALWAYS || BashRisk.setsLauncher(line) || BashTool.savesLasting(typed, known, here) ? NEVER_KEPT
             : place("files") - (risk == Risk.DESTRUCTIVE ? LOSES : 0);
         return asks(line, AssistantJob.Kind.PROGRAM, risk, kept, -1, gone);
     }

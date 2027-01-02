@@ -321,6 +321,7 @@ final class CommandRisk {
                 return Risk.READ;
             case "config":
             case "settings":
+                if (verb.equals("apply")) return OwnTerms.applies(named.size() == 3 ? here.text(named.get(2)) : null) ? Risk.ALWAYS : Risk.OVERWRITE;
                 return OwnTerms.set(rest) ? Risk.ALWAYS : verb.equals("set") ? Risk.OVERWRITE : Risk.READ;
             case "look":
             case "layout":

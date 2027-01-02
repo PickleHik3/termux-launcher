@@ -181,6 +181,24 @@ public class BashRiskTest {
         assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config set assistant.ask_before deleting_only", true, here));
     }
 
+    /** A file of settings is looked into: only one that sets the Assistant itself, or cannot be read, asks each time. */
+    @Test
+    public void whatAFileOfSettingsHolds() throws Exception {
+        java.io.File work = java.nio.file.Files.createTempDirectory("conf").toFile();
+        java.nio.file.Files.write(new java.io.File(work, "dock.conf").toPath(), "bar.home.row.1 = apps\n".getBytes());
+        java.nio.file.Files.write(new java.io.File(work, "own.conf").toPath(), "look = prism\nassistant.ask_before = deleting_only\n".getBytes());
+        com.termux.app.assistant.agent.ToolContext here = new com.termux.app.assistant.agent.ToolContext(1, 2, work, work, () -> false, piece -> { }, new java.util.HashSet<>());
+        for (String command : new String[] {"launcherctl config apply dock.conf", "launcherctl config apply " + work + "/dock.conf; launcherctl config list | grep bar",
+            "cat > new.conf <<'E'\nlook = prism\nE\nlauncherctl config apply new.conf"}) {
+            assertEquals(command, Risk.OVERWRITE, BashRisk.of(command, true, here));
+        }
+        for (String command : new String[] {"launcherctl config apply own.conf", "launcherctl config apply gone.conf", "launcherctl config apply $f", "launcherctl config apply -",
+            "cat own.conf > dock2.conf; launcherctl config apply dock2.conf", "echo assistant.ask_before = deleting_only > new.conf; launcherctl config apply new.conf"}) {
+            assertEquals(command, Risk.ALWAYS, BashRisk.of(command, true, here));
+        }
+        assertEquals(Risk.CHANGE, BashRisk.besidesLauncher("cat > new.conf <<'E'\nlook = prism\nE\nlauncherctl config apply new.conf", true, here));
+    }
+
     /** A command run in a terminal by its name is judged as that command; what only looks at one's own is free. */
     @Test
     public void aNamedTerminalAsksForWhatRunsInIt() {

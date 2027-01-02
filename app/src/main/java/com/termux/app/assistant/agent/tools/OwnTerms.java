@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.state.LauncherFiles;
@@ -30,17 +31,20 @@ final class OwnTerms {
             || text.contains(CONF) && text.contains(SETTINGS);
     }
 
-    /** Whether {@code launcherctl config} with these words may change them: it names one, or hides what it sets. */
+    /** Whether {@code launcherctl config set} with these words may change them: it names one, or hides what it sets. */
     static boolean set(@NonNull String[] words) {
         for (int i = 0; i < words.length; i++) {
             String word = words[i].replaceAll("[\"']", "");
-            // From a file nobody has looked into.
-            if (word.equals("apply")) return true;
             if (!word.equals("set")) continue;
             String id = i + 1 < words.length ? words[i + 1].replaceAll("[\"'\\\\]", "") : "";
             return id.isEmpty() || id.contains("$") || id.startsWith(SETTINGS);
         }
         return false;
+    }
+
+    /** Whether {@code launcherctl config apply} of {@code text} may change them; null is a file that cannot be read before it runs. */
+    static boolean applies(@Nullable String text) {
+        return text == null || text.contains(SETTINGS);
     }
 
     /** Whether saving {@code text} to {@code file} sets one of them. */
