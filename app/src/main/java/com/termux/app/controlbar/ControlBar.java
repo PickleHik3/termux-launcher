@@ -2141,7 +2141,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** What stands over the rows of {@code kind}'s Dock: the page's field on its own page, else the line. */
     @Nullable
     private DockFieldHolder fieldOf(@NonNull DockLayoutKind kind) {
-        return kind == DockLayoutKind.ASSISTANT ? mField : mPlaceLine;
+        return kind == DockLayoutKind.ASSISTANT ? mField : mLineAway ? null : mPlaceLine;
+    }
+
+    /** The place in front is being pictured ({@code app/sight}): it is seen without the chat or line that is there only now. */
+    private boolean mLineAway;
+
+    /** Takes what stands over the rows of a place's Dock away and lays the card out without it; gives its way back, null with none. */
+    @Nullable
+    public Runnable standLineAside() {
+        if (mPlaceLine == null || !mPlaceLine.isLent() || mLineAway) return null;
+        lineStands(false);
+        return () -> lineStands(true);
+    }
+
+    private void lineStands(boolean stands) {
+        mLineAway = !stands;
+        syncButtonRows();
+        syncField();
     }
 
     @NonNull
@@ -2269,7 +2286,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private void syncLine() {
         // In the editor the board is the Dock as it is with nothing going on.
-        if (mPlaceLine != null) mPlaceLine.show(mStageKind == null && mDockKind != DockLayoutKind.ASSISTANT && takesField()
+        if (mPlaceLine != null) mPlaceLine.show(mStageKind == null && mDockKind != DockLayoutKind.ASSISTANT && takesField() && !mLineAway
             && !isSaidBelow(mDockKind, mTyping), mView.getVisibility(), asideAsked());
     }
 
@@ -2280,7 +2297,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public boolean assistantLineSays() {
-        return mPlaceLine != null && mPlaceLine.isLent() && !isSaidBelow(mDockKind, mTyping);
+        return mPlaceLine != null && mPlaceLine.isLent() && !mLineAway && !isSaidBelow(mDockKind, mTyping);
     }
 
     private boolean foldsRows(@NonNull DockLayoutKind kind) {
@@ -2289,7 +2306,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Whether {@code kind}'s Dock has no rows of its own under what stands in it, in front or not, while {@code typing}. */
     private boolean foldsRows(@NonNull DockLayoutKind kind, boolean typing) {
-        if (kind != DockLayoutKind.ASSISTANT) return mLineTakesRows && takesField();
+        if (kind != DockLayoutKind.ASSISTANT) return mLineTakesRows && !mLineAway && takesField();
         return mField != null && takesField() && (mFieldFolds && !typing || standsFree());
     }
 

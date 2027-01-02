@@ -143,6 +143,27 @@ public class TilingDesktopTest {
         assertSame(widget, host.panes.hostedFloatFor(HostedOwner.terminalWidget(firstBuiltinWidgetId)));
     }
 
+    /** What a picture leaves out of every pane, the ones out of sight too, but of a terminal that may be read. */
+    @Test public void everyPanesContentIsKnownButOfTheTerminalsThatMayBeRead() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        assertEquals(3, desktop.contentsBut(shell -> false).size());
+        assertEquals(0, desktop.contentsBut(shell -> true).size());
+        com.termux.terminal.TerminalSession one = host.panes.hostedFloatFor(HostedOwner.workspacePane(first)).shell();
+        assertNotNull(one);
+        List<View> others = desktop.contentsBut(shell -> shell == one);
+        assertEquals(2, others.size());
+        desktop.goTo(com.termux.app.tiling.Place.home(0));
+        idle();
+        assertEquals("from Home as well", 3, desktop.contentsBut(shell -> false).size());
+    }
+
     /**
      * The seam the widget bug came through: a render re-decided focus from the stack's own record.
      * The stack names pane 1 and its float is on screen, so every render found "pane 1 should

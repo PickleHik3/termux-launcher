@@ -14,8 +14,10 @@ import com.termux.app.window.UserMotion;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -29,21 +31,21 @@ public final class LauncherSight implements PlaceSight.Launcher {
     @NonNull private final FramePipeline mFrames;
     @NonNull private final Supplier<String> mCovered;
 
-    /** Takes the launcher's keyboard out of the layout, and gives its way back; null while it is not up. */
-    @NonNull private final Supplier<Runnable> mKeyboard;
+    /** Each takes something out of the layout that stands over the places only for now, and gives its way back; null while it is not there. */
+    @NonNull private final List<Supplier<Runnable>> mAsides;
     @NonNull private final BooleanSupplier mKeyboardMoves;
     @NonNull private final Runnable mGlassAnew;
 
     /** {@code covered}: what stands over every place now, in words; null for nothing. */
     public LauncherSight(@NonNull Supplier<View> root, @NonNull TilingDesktop desktop, @NonNull PaneWallController wall,
-                         @NonNull FramePipeline frames, @NonNull Supplier<String> covered, @NonNull Supplier<Runnable> keyboard,
+                         @NonNull FramePipeline frames, @NonNull Supplier<String> covered, @NonNull List<Supplier<Runnable>> asides,
                          @NonNull BooleanSupplier keyboardMoves, @NonNull Runnable glassAnew) {
         mRoot = root;
         mDesktop = desktop;
         mWall = wall;
         mFrames = frames;
         mCovered = covered;
-        mKeyboard = keyboard;
+        mAsides = asides;
         mKeyboardMoves = keyboardMoves;
         mGlassAnew = glassAnew;
     }
@@ -92,11 +94,15 @@ public final class LauncherSight implements PlaceSight.Launcher {
         Runnable back = mDesktop.stand(mWall.stand());
         // Programs hear nothing of the sizes their panes have meanwhile.
         Runnable sizes = mDesktop.holdSizes();
-        Runnable keyboard = mKeyboard.get();
+        List<Runnable> returns = new ArrayList<>();
+        for (Supplier<Runnable> aside : mAsides) {
+            Runnable returned = aside.get();
+            if (returned != null) returns.add(returned);
+        }
         return new PlaceSight.Stand() {
             @Override public void back() {
                 mDesktop.unseen(back);
-                if (keyboard != null) keyboard.run();
+                for (Runnable each : returns) each.run();
             }
 
             @Override public void landed() {
@@ -124,7 +130,7 @@ public final class LauncherSight implements PlaceSight.Launcher {
         return out;
     }
 
-    private static void addTerminals(View view, Predicate<TerminalSession> mayRead, Set<View> out) {
+    static void addTerminals(View view, Predicate<TerminalSession> mayRead, Set<View> out) {
         if (view instanceof TerminalView) {
             TerminalSession session = ((TerminalView) view).getCurrentSession();
             if (session == null || !mayRead.test(session)) out.add(view);
