@@ -24,20 +24,15 @@ public final class BackdropCarry extends ViewModel {
 
     @Nullable private Bitmap mFrame;
     private final Rect mRect = new Rect();
-    private boolean mFromSight;
 
-    /**
-     * Keeps {@code frame}, captured for {@code rect}, for the activity that comes next; {@code inSight}: the one
-     * torn down was on the screen till then, and its last picture stands there until the next draws.
-     */
-    public void hold(@Nullable Bitmap frame, @NonNull Rect rect, boolean inSight) {
+    /** Keeps {@code frame}, captured for {@code rect}, for the activity that comes next. */
+    public void hold(@Nullable Bitmap frame, @NonNull Rect rect) {
         if (frame == null || frame.isRecycled() || rect.isEmpty()) {
             drop();
             return;
         }
         mFrame = frame;
         mRect.set(rect);
-        mFromSight = inSight;
     }
 
     /**
@@ -68,11 +63,6 @@ public final class BackdropCarry extends ViewModel {
     /** True while a frame is waiting to be replaced. */
     public boolean holds() {
         return mFrame != null;
-    }
-
-    /** {@link #holds}, and the picture of the activity it is from still stands on the screen. */
-    public boolean fromSight() {
-        return holds() && mFromSight;
     }
 
     /**

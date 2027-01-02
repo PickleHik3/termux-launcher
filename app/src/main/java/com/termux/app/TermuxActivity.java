@@ -1950,9 +1950,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** An onCreate whose launch transaction is still running; its onResume follows in it. */
     private final SameMessageMark mCreatedThisMessage =
         new SameMessageMark(runnable -> mAccessoryRenderHandler.postAtFrontOfQueue(runnable));
-    /** A stop that a relaunch of the launcher in sight brings, and its destroy, are one message as well. */
-    private final SameMessageMark mStoppedThisMessage =
-        new SameMessageMark(runnable -> mAccessoryRenderHandler.postAtFrontOfQueue(runnable));
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -2023,8 +2020,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         sLiveActivity = new java.lang.ref.WeakReference<>(this);
         setContentView(R.layout.activity_termux);
         mFrames.attach(findViewById(R.id.activity_termux_root_view));
-        // Built anew while in sight: the picture before stands until the glass has its blur too.
-        if (backdropCarry().fromSight() && isTerminalPaneGlassActive()) {
+        // Built anew with the wallpaper handed on: the picture before stands until the glass has its blur too.
+        if (mFrames.inKeptWindow() && backdropCarry().holds() && isTerminalPaneGlassActive()) {
             mGlassReveal = mFrames.holdFirstFrame("relaunch-glass", GLASS_REVEAL_BACKSTOP_MS,
                 com.termux.app.window.Hold.NO_FRAME_LIMIT);
         }
@@ -4866,7 +4863,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!isChangingConfigurations() || backdrop == null || backdrop.heldFrame() == null) return;
         Rect rect = new Rect();
         backdrop.copyHeldFrameRect(rect);
-        backdropCarry().hold(backdrop.heldFrame(), rect, mStoppedThisMessage.isMarked());
+        backdropCarry().hold(backdrop.heldFrame(), rect);
     }
 
     /**
@@ -8911,7 +8908,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     protected void onStop() {
-        mStoppedThisMessage.mark();
         super.onStop();
         com.termux.app.setup.progress.SetupProgress.get(this).unwatch(mSetupChanged);
         if (mControlBar != null) mControlBar.setInFront(false);

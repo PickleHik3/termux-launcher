@@ -1,7 +1,6 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -44,7 +43,7 @@ public class BackdropCarryTest {
         old.showFrame(lastFrame, PORTRAIT, DIM);
         Rect rect = new Rect();
         old.copyHeldFrameRect(rect);
-        carry.hold(old.heldFrame(), rect, true);
+        carry.hold(old.heldFrame(), rect);
         relaunched = backdrop();
     }
 
@@ -63,17 +62,6 @@ public class BackdropCarryTest {
 
     private void pass(Bitmap fresh, Rect rect) {
         relaunched.showFrame(carry.frameFor(fresh, rect, false), rect, DIM);
-    }
-
-    @Test
-    public void onlyALauncherThatWasInSightLeavesItsPictureStanding() {
-        assertTrue(carry.fromSight());
-        carry.hold(lastFrame, PORTRAIT, false);
-        assertTrue(carry.holds());
-        assertFalse("come back from Settings: nothing of it stands there", carry.fromSight());
-        carry.hold(lastFrame, PORTRAIT, true);
-        carry.drop();
-        assertFalse(carry.fromSight());
     }
 
     @Test

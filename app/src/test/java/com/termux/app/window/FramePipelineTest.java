@@ -360,7 +360,20 @@ public class FramePipelineTest {
         frames.attach(root);
 
         assertTrue(frames.isBeforeFirstFrame());
+        assertTrue(frames.inKeptWindow());
         assertNotNull(frames.holdFirstFrame("relaunch-glass", 300L, Hold.NO_FRAME_LIMIT));
+    }
+
+    /** The phone's own dark mode takes the window away, as a cold start has none: nothing stands there to wait behind. */
+    @Test
+    public void onlyAWindowKeptFromBeforeShowsSomethingMeanwhile() {
+        assertFalse("no root yet", frames.inKeptWindow());
+        View root = newRoot();
+        frames.attach(root);
+        assertTrue(frames.isBeforeFirstFrame());
+        assertFalse("its window comes later", frames.inKeptWindow());
+        root.layout(0, 0, 10, 10);
+        assertFalse(frames.inKeptWindow());
     }
 
     @Test
