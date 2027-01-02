@@ -4,7 +4,7 @@ import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
 
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 /** Installs a bindings file's text as the live table, for tests outside this package. */
 public final class TerminalBindingConfigTesting {

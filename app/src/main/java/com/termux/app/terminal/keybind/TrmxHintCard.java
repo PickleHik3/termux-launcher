@@ -3,8 +3,8 @@ package com.termux.app.terminal.keybind;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
-import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 
 import java.util.ArrayList;

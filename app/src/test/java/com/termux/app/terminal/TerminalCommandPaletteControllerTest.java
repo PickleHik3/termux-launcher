@@ -12,7 +12,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import com.termux.R;
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;

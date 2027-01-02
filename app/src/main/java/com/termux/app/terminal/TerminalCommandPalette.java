@@ -9,8 +9,8 @@ import androidx.annotation.StringRes;
 import com.termux.R;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
-import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.json.JSONArray;
 import org.json.JSONException;

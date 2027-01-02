@@ -27,6 +27,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.BareGround;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.page.PaneKind;
 import com.termux.app.terminal.PaneRequest;
 import com.termux.app.terminal.TerminalPaneController;
@@ -45,7 +46,6 @@ import com.termux.app.tiling.TileGroup;
 import com.termux.app.tiling.TilingWorkspace;
 import com.termux.app.tiling.PaneSpec;
 import com.termux.app.tiling.Windows;
-import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 

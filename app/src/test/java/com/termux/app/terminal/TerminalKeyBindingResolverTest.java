@@ -2,7 +2,7 @@ package com.termux.app.terminal;
 
 import android.view.KeyEvent;
 
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import org.junit.Before;
 import org.junit.Test;

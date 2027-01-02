@@ -62,6 +62,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.app.launcher.model.X11Apps;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.notice.AppNoticeItem;
 import com.termux.app.notice.TerminalDress;
@@ -186,7 +187,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.termux.launcherctl.LauncherToolRegistry;
 import java.io.File;
 
 import juloo.keyboard2.Keyboard2View;

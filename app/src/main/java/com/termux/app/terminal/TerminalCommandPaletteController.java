@@ -27,13 +27,13 @@ import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
 
 import com.termux.app.haptics.Haptics;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.notice.AppNotice;
 import com.termux.R;
 import com.termux.app.Spring;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherUsageStatsStore;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
-import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.logger.Logger;
 
 import org.json.JSONException;

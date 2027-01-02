@@ -8,7 +8,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 
 import java.util.Locale;

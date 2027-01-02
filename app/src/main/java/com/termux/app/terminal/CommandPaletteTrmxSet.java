@@ -14,7 +14,7 @@ import com.termux.app.launcher.AppOpen;
 import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.data.LauncherRankingEngine;
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import org.json.JSONException;
 import org.json.JSONObject;

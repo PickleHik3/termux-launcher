@@ -11,7 +11,7 @@ import com.termux.R;
 import com.termux.app.controlbar.ControlBar;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;

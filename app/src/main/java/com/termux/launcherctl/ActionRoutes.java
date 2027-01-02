@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.terminal.TerminalActionDispatcher;
 
 import org.json.JSONArray;

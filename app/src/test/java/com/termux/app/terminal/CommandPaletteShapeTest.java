@@ -1,11 +1,10 @@
 package com.termux.app.terminal;
 
-import com.termux.launcherctl.LauncherToolRegistry;
-
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot;
 

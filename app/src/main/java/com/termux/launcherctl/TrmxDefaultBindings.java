@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.leader.Leader;
 import com.termux.app.leader.LeaderChord;
+import com.termux.app.models.LauncherToolRegistry;
 
 import java.util.ArrayList;
 import java.util.Collections;

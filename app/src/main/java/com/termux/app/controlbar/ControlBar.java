@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.WindowStateMark;
 import com.termux.app.tiling.Place;
@@ -28,7 +29,6 @@ import com.termux.app.controlbar.dock.editor.DockEditorStage;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.window.AtOnce;
-import com.termux.launcherctl.LauncherToolRegistry;
 
 import java.util.ArrayList;
 import java.util.Collections;

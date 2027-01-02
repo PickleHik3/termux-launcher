@@ -2,7 +2,7 @@ package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
 
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import org.junit.Test;
 

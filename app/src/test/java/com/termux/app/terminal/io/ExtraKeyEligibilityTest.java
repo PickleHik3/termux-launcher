@@ -4,9 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.page.PageKind;
 import com.termux.app.terminal.io.ExtraKeyEligibility.Band;
-import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 
 import org.junit.Test;

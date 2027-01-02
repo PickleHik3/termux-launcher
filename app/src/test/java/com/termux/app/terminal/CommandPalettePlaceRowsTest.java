@@ -9,7 +9,7 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;

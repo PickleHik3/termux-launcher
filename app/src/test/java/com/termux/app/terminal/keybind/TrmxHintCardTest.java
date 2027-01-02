@@ -18,9 +18,9 @@ import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.app.leader.Leader;
 import com.termux.app.leader.LeaderChord;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.terminal.TerminalBindingConfigTesting;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
-import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.junit.After;
 import org.junit.Before;

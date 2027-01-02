@@ -5,7 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.ControlBarTool;
 import com.termux.app.controlbar.ControlBarToolOrder;
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import java.util.ArrayList;
 import java.util.Arrays;

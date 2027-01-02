@@ -2,8 +2,8 @@ package com.termux.app.terminal.io;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.page.PageKind;
-import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 
 import java.util.Collections;

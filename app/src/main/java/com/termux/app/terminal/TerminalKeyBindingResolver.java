@@ -7,8 +7,8 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.leader.KeyTokens;
 import com.termux.app.leader.Leader;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.launcherctl.TrmxDefaultBindings;
-import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 import com.termux.shared.logger.Logger;
 

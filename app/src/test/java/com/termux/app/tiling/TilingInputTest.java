@@ -5,7 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.view.KeyEvent;
 
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import org.junit.Test;
 

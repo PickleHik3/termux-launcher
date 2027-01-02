@@ -15,8 +15,8 @@ import com.termux.app.assistant.cursor.BubbleSign;
 import com.termux.app.controlbar.ControlBar;
 import com.termux.app.controlbar.DockAssistant;
 import com.termux.app.controlbar.DockAssistantSign;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.page.PlaceLine;
-import com.termux.launcherctl.LauncherToolRegistry;
 
 import java.util.function.Predicate;
 

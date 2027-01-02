@@ -3,9 +3,9 @@ package com.termux.app.controlbar.dock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.terminal.io.ExtraKeyEligibility;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
-import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;

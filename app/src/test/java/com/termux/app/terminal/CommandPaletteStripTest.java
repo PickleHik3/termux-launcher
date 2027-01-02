@@ -1,8 +1,8 @@
 package com.termux.app.terminal;
 
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.app.launcher.LauncherEntries;
-import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.json.JSONException;
 import org.json.JSONObject;

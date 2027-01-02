@@ -5,6 +5,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 

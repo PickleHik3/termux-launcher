@@ -1,11 +1,10 @@
 package com.termux.app.terminal.io;
 
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 import com.termux.shared.termux.extrakeys.ExtraKeyIcons;
 import com.termux.shared.termux.font.NerdFontSpans;
