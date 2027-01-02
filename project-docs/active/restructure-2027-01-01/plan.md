@@ -152,6 +152,14 @@ assumes 2.1 and 2.2 are done; 2.3 and 2.4 take a further 181 off it.
 | 2.5 | The questions that 3 or more host interfaces ask under the same name (30 in #564's baseline) become a few shared interfaces: context, preferences, reduced motion, glass, ink | `core:platform`, `ui:look` | #564 part 10's second box |
 | 2.6 | `core:platform`, `core:model`, `core:notice` become Gradle modules (16 references to cut between them and the layers above) | | They compile alone. |
 
+**Found in 2.3a, for the rest of 2.3:** what each class names of the layers above, to be cut before it moves.
+
+- 2.3b: `UseAs` asks `PaneWallPolicy`, `StartInPolicy` and `WallRow` of `app/wall`, which is the desktop's.
+- 2.3c: `WindowStateMark` names `ShellPhaseTracker` and `PaneAttention` of the terminal's.
+- 2.3d: the dock's model names `ControlBarTool`, `ControlBarToolOrder`, `ReadingKind`, `AzFold` and `LauncherToolRegistry` (2.4).
+  In its own package it names `DockLimits`, `DockCells`, `DockTrim`, `StatusItems`, `FrequentShow`, `PinnedLook` and
+  `MediaLook`, which may have to come along.
+
 ## Phase 3: settings
 
 `app/settings` reaches up into 11 modules (73 references) because it knows every feature's store.
