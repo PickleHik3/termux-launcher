@@ -83,6 +83,7 @@ import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.app.dock.DockLayoutPolicy;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.StartInPolicy;
+import com.termux.app.page.UseAs;
 import com.termux.app.place.BottomInsets;
 import com.termux.app.place.KeyboardOverlayPolicy;
 import com.termux.app.place.PlaceLayout;
@@ -10262,8 +10263,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Use as, read fresh: Terminal only takes the Home page, its settings and its doors away. */
     @NonNull
-    private com.termux.app.wall.UseAs useAs() {
-        return com.termux.app.wall.UseAs.read(mPreferences == null ? null : mPreferences.getUseAs());
+    private UseAs useAs() {
+        return UseAs.read(mPreferences == null ? null : mPreferences.getUseAs());
     }
 
     /** Whether the wall's row has Home pages: built, and not taken off by Terminal only. */
@@ -12985,7 +12986,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override public void change() {
                 com.termux.app.settings.UseAsSetting.write(TermuxActivity.this,
-                    com.termux.app.wall.UseAs.HOME);
+                    UseAs.HOME);
             }
         };
 
@@ -20506,7 +20507,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!(wall instanceof com.termux.app.wall.PaneWallLayout) || paneHost == null) return;
         com.termux.app.wall.WallFacts wallFacts = new com.termux.app.wall.WallFacts() {
             @Override public boolean reducedMotion() { return isReducedMotionEnabled(); }
-            @NonNull @Override public com.termux.app.wall.UseAs useAs() {
+            @NonNull @Override public UseAs useAs() {
                 return TermuxActivity.this.useAs();
             }
             @Nullable @Override public com.termux.app.touch.ScreenDrag assistantDrag() {

@@ -15,9 +15,9 @@ import com.termux.app.fonts.FontCatalog;
 import com.termux.app.install.PackageEstimate;
 import com.termux.app.install.PackageEstimates;
 import com.termux.app.launcher.model.PinnedItem;
+import com.termux.app.page.UseAs;
 import com.termux.app.setup.progress.SetupProgress;
 import com.termux.app.setup.progress.SetupStatus;
-import com.termux.app.wall.UseAs;
 import com.termux.app.x11.GuiAppsSetupGuide;
 
 import java.util.ArrayList;

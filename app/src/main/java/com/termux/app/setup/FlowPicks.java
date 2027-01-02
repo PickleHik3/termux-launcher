@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.model.PinnedItem;
-import com.termux.app.wall.UseAs;
+import com.termux.app.page.UseAs;
 
 import java.util.List;
 

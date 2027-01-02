@@ -1,12 +1,9 @@
-package com.termux.app.wall;
+package com.termux.app.page;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
-
-import com.termux.app.page.PageKind;
-import com.termux.app.page.StartInPolicy;
 
 import org.junit.Test;
 

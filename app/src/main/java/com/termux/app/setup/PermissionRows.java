@@ -2,7 +2,7 @@ package com.termux.app.setup;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.wall.UseAs;
+import com.termux.app.page.UseAs;
 
 import java.util.ArrayList;
 import java.util.Collections;

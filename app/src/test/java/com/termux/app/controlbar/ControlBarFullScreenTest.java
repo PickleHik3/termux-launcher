@@ -22,6 +22,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.page.PaneKind;
+import com.termux.app.page.UseAs;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
@@ -543,7 +544,7 @@ public class ControlBarFullScreenTest {
         android.widget.FrameLayout host = new android.widget.FrameLayout(activity);
         activity.setContentView(host);
         bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(
-            com.termux.app.wall.UseAs.TERMINAL_HOME, StatusPlacement.TOP, false, true));
+            UseAs.TERMINAL_HOME, StatusPlacement.TOP, false, true));
         bar.onFrontChanged();
         float density = activity.getResources().getDisplayMetrics().density;
         host.addView(bar.view(), new android.widget.FrameLayout.LayoutParams(-1, Math.round(bar.layoutDp(true) * density)));

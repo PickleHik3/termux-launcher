@@ -426,7 +426,6 @@ pair app/controlbar app/editmode
 pair app/controlbar app/launcher
 pair app/controlbar app/terminal
 pair app/controlbar app/tiling
-pair app/controlbar app/wall
 pair app/dock app/launcher
 pair app/dock app/place
 pair app/editmode app/launcher

@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.List;
 import com.termux.app.launcher.widget.WidgetGridMetrics;
 import com.termux.app.page.PageKind;
+import com.termux.app.page.UseAs;
 
 /**
  * Which stretches the row has, and where a horizontal drag lands. Pure and tested; the layout is
@@ -47,7 +48,7 @@ public final class PaneWallPolicy {
 
     /**
      * The places of the old three-place wall, for the callers that still ask by usage mode (the
-     * extra keys' place switches). The wall itself is built from {@link #rowPages}, and the
+     * extra keys' place switches). The wall itself is built from {@link UseAs#rowPages}, and the
      * display is a window of the Terminal there, never a page.
      *
      * @param terminalOnly   the terminal-only usage mode: no home surfaces at all
@@ -82,12 +83,6 @@ public final class PaneWallPolicy {
 
     /** The Assistant page's pane stands this far in from the wall's top and bottom (sheet 01: bottom gap 8). */
     public static final float ASSISTANT_END_INSET_DP = 8f;
-
-    /** The stretch the home press lands on, and where a page taken away hands the wall: Home. */
-    @NonNull
-    public static PageKind homePage() {
-        return PageKind.HOME;
-    }
 
     /**
      * How far {@code page} stands in from the wall's edge on one side, in px, with the Margin

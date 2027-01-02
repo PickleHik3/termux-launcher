@@ -15,7 +15,7 @@ import com.termux.R;
 import com.termux.app.chrome.wallpaper.SetupWallpaper;
 import com.termux.app.chrome.wallpaper.TrmxWallpapers;
 import com.termux.app.look.TrmxLooks;
-import com.termux.app.wall.UseAs;
+import com.termux.app.page.UseAs;
 
 import org.junit.Before;
 import org.junit.Test;

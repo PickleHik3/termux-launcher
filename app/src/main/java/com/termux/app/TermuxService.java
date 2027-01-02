@@ -23,6 +23,7 @@ import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import com.termux.R;
 import com.termux.app.event.SystemEventReceiver;
+import com.termux.app.page.UseAs;
 import com.termux.app.terminal.SessionReports;
 import com.termux.app.terminal.ShellScreen;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
@@ -327,9 +328,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * app is out of sight: Android ends an app whose programs use the processor in the background,
      * all its shells with it, and spares one that shows a notification.
      */
-    static boolean showsNotification(@NonNull com.termux.app.wall.UseAs useAs, boolean wakeLock,
+    static boolean showsNotification(@NonNull UseAs useAs, boolean wakeLock,
                                      boolean worksOutOfSight) {
-        return useAs == com.termux.app.wall.UseAs.TERMINAL || wakeLock || worksOutOfSight;
+        return useAs == UseAs.TERMINAL || wakeLock || worksOutOfSight;
     }
 
     /** Starts the service for an activity that shows shells, which binds to it next. */
@@ -1170,7 +1171,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (taskCount > 0) {
             notificationText += ", " + res.getQuantityString(R.plurals.service_notification_tasks, taskCount, taskCount);
         }
-        if (com.termux.app.settings.UseAsSetting.read(this) != com.termux.app.wall.UseAs.TERMINAL && worksOutOfSight())
+        if (com.termux.app.settings.UseAsSetting.read(this) != UseAs.TERMINAL && worksOutOfSight())
             notificationText = res.getString(R.string.service_notification_working);
         final boolean wakeLockHeld = mWakeLock != null;
         if (wakeLockHeld)

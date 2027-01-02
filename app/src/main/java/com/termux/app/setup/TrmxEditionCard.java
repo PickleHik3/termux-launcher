@@ -27,8 +27,8 @@ import com.termux.R;
 import com.termux.app.AppEdition;
 import com.termux.app.chrome.ShapeTokens;
 import com.termux.app.notice.AppNotice;
+import com.termux.app.page.UseAs;
 import com.termux.app.settings.WhatsNewNotes;
-import com.termux.app.wall.UseAs;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**

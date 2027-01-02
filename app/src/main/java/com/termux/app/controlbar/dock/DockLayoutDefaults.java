@@ -2,11 +2,10 @@ package com.termux.app.controlbar.dock;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.wall.UseAs;
-
 import com.termux.app.controlbar.ControlBarTool;
 import com.termux.app.controlbar.ControlBarToolOrder;
 import com.termux.app.controlbar.StatusPlacement;
+import com.termux.app.page.UseAs;
 
 import java.util.ArrayList;
 import java.util.Collections;

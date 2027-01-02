@@ -100,8 +100,6 @@ core:settings TrmxLookSettingsAdapter -> ui:look TrmxLookStore
 core:settings TrmxLookSettingsAdapter -> ui:look TrmxLooks
 core:settings TrmxLookSettingsAdapter -> ui:look TrmxProperty
 core:settings TrmxLookSettingsAdapter -> ui:look TrmxSurface
-core:settings UseAsAdapter -> feature:desktop UseAs
-core:settings UseAsSetting -> feature:desktop UseAs
 core:settings UseAsSetting -> feature:desktop WallPagesStore
 feature:assistant AssistantAgentTurn -> feature:terminal WorkspaceRestore
 feature:assistant AssistantAskView -> feature:dock DockAssistant
@@ -426,7 +424,6 @@ feature:dock DockItemMove -> surface:editmode DockEditorStage
 feature:dock DockItemMoves -> surface:editmode DockEdit
 feature:dock DockItemMoves -> surface:editmode DockRefusals
 feature:dock DockKeys -> feature:terminal TermuxTerminalExtraKeys
-feature:dock DockLayoutDefaults -> feature:desktop UseAs
 feature:dock DockModes -> surface:launcherctl LauncherToolRegistry
 feature:dock DockNames -> feature:terminal ExtraKeyEligibility
 feature:dock DockNotes -> feature:widgets NotificationsWidgetData
@@ -437,7 +434,6 @@ feature:dock DockPreview -> feature:desktop PaneOutcome
 feature:dock DockPreview -> feature:desktop SplitOutcome
 feature:dock DockPreview -> feature:desktop TilingInput
 feature:dock DockScenePainter -> feature:desktop CursorShape
-feature:dock DockShippedLayouts -> feature:desktop UseAs
 feature:dock DockSwipePolicy -> feature:desktop ScreenDragPolicy
 feature:dock DockSwipePolicy -> feature:keyboard ExtraKeyPressPolicy
 feature:dock DockWeather -> feature:widgets WeatherWidgetModel
@@ -1277,7 +1273,6 @@ surface:help HelpTargets -> feature:widgets WidgetCellRect
 surface:help HelpTargets -> feature:widgets WidgetGridMetrics
 surface:help HelpTargets -> feature:widgets WidgetGridView
 surface:help HelpTargets -> shell AzScrubRowView
-surface:help HomeAppOffer -> feature:desktop UseAs
 surface:launcherctl ActionRoutes -> feature:terminal TerminalActionDispatcher
 surface:launcherctl ClaudeHooksInstaller -> feature:terminal AgentStatus
 surface:launcherctl DeviceControlRoutes -> feature:desktop LayoutStore
@@ -1364,7 +1359,6 @@ surface:settings-ui FinishSettingUpRow -> surface:setup MesaFirstSetup
 surface:settings-ui FinishSettingUpRow -> surface:setup MesaSetupRun
 surface:settings-ui FinishSettingUpRow -> surface:setup SetupProgress
 surface:settings-ui FinishSettingUpRow -> surface:setup SetupStatus
-surface:settings-ui GeneralPreferencesFragment -> feature:desktop UseAs
 surface:settings-ui GeneralPreferencesFragment -> feature:desktop WallPagesStore
 surface:settings-ui GeneralPreferencesFragment -> feature:linux X11ServerSupport
 surface:settings-ui GeneralPreferencesFragment -> shell HomeAppChooser
@@ -1444,7 +1438,6 @@ surface:settings-ui LinuxEnvironmentFragment -> feature:linux ShellEnvironmentFi
 surface:settings-ui NotificationHistoryFragment -> surface:launcherctl LauncherCtlNotificationStore
 surface:settings-ui ServicesPermissionsPreferencesFragment -> feature:home LauncherLockAccessibilityAccess
 surface:settings-ui ServicesPermissionsPreferencesFragment -> shell TermuxInstaller
-surface:settings-ui SettingsActivity -> feature:desktop UseAs
 surface:settings-ui SettingsEditorDoors -> feature:home AppearanceEditorEntry
 surface:settings-ui SettingsEditorDoors -> feature:home EditorCard
 surface:settings-ui SettingsEditorDoors -> feature:home EditorDoor
@@ -1466,7 +1459,6 @@ surface:settings-ui TerminalPreferencesFragment -> feature:terminal PaneRetroEff
 surface:settings-ui TerminalViewPreferencesDataStore -> shell TermuxActivity
 surface:settings-ui TermuxFontsPreferencesFragment -> feature:home EditorDoor
 surface:settings-ui TermuxFontsPreferencesFragment -> feature:terminal FontCompactPolicy
-surface:settings-ui TermuxStylePreferencesDataStore -> feature:desktop UseAs
 surface:settings-ui TermuxStylePreferencesDataStore -> feature:desktop WallPagesStore
 surface:settings-ui TermuxStylePreferencesDataStore -> feature:drawer DrawerSettings
 surface:settings-ui TermuxStylePreferencesDataStore -> feature:home HomeSettings
@@ -1522,7 +1514,6 @@ surface:settings-ui X11DisplayPreferencesFragment -> feature:linux LinuxAppsMiss
 surface:settings-ui X11DisplayPreferencesFragment -> feature:linux LinuxDisplayBackend
 surface:settings-ui X11DisplayPreferencesFragment -> feature:linux ProotDistro
 surface:settings-ui X11DisplayPreferencesFragment -> feature:linux WaylandSupport
-surface:setup AccessRows -> feature:desktop UseAs
 surface:setup AccessRows -> feature:home LauncherLockAccessibilityAccess
 surface:setup AppearanceResetCard -> feature:home AppearanceReset
 surface:setup DeviceTier -> feature:linux X11GpuProbe
@@ -1547,7 +1538,6 @@ surface:setup FirstHome -> feature:widgets ClockWidgetSettings
 surface:setup FirstHome -> feature:widgets WidgetCellRect
 surface:setup FirstLaunchJobs -> feature:linux GuiAppsSetupGuide
 surface:setup FirstTimeSetupFacts -> feature:linux GuiAppsSetupGuide
-surface:setup FlowDock -> feature:desktop UseAs
 surface:setup FlowDock -> feature:dock DockAct
 surface:setup FlowDock -> feature:dock DockActionFace
 surface:setup FlowDock -> feature:dock DockBlock
@@ -1560,13 +1550,10 @@ surface:setup FlowDock -> feature:dock DockRow
 surface:setup FlowDock -> feature:dock DockShippedLayouts
 surface:setup FlowDock -> feature:dock DockSwitchPolicy
 surface:setup FlowDock -> feature:dock StatusPlacement
-surface:setup FlowLanding -> feature:desktop UseAs
-surface:setup FlowPicks -> feature:desktop UseAs
 surface:setup FlowPins -> feature:home LauncherEntries
 surface:setup FlowWallpaper -> feature:wallpaper SetupWallpaper
 surface:setup FlowWallpaper -> feature:wallpaper TrmxWallpapers
 surface:setup FlowWallpaper -> surface:editmode ChipFit
-surface:setup GettingAroundRows -> feature:desktop UseAs
 surface:setup GettingAroundSection -> feature:desktop Leader
 surface:setup GettingAroundSection -> feature:dock ControlBarTool
 surface:setup GettingAroundSection -> feature:dock ControlBarToolOrder
@@ -1589,7 +1576,6 @@ surface:setup LookSection -> surface:editmode ChipFit
 surface:setup MesaFirstSetup -> feature:linux MesaWaylandOverlay
 surface:setup MesaSetupRun -> feature:linux MesaWaylandOverlay
 surface:setup PermissionActions -> shell HomeAppChooser
-surface:setup PermissionRows -> feature:desktop UseAs
 surface:setup PracticeCoach -> feature:desktop Place
 surface:setup PracticeCoach -> feature:desktop StackOverview
 surface:setup PracticeCoach -> feature:desktop TilingDesktop
@@ -1606,7 +1592,6 @@ surface:setup PracticeCoach -> feature:dock DockLayoutStore
 surface:setup PracticeCoach -> feature:dock DockSwipePolicy
 surface:setup PracticeCoach -> feature:dock JoystickSteps
 surface:setup PracticePrograms -> feature:desktop TilingDesktop
-surface:setup ReviewSection -> feature:desktop UseAs
 surface:setup ReviewSection -> feature:linux GuiAppsSetupGuide
 surface:setup SetupCardSystem -> feature:home LauncherLockAccessibilityAccess
 surface:setup SetupProgress -> surface:settings-ui InstallRunFragment
@@ -1614,14 +1599,12 @@ surface:setup SetupProgress -> surface:settings-ui SettingsActivity
 surface:setup SetupProgress -> surface:settings-ui TaiModelCentreFragment
 surface:setup SetupProgress -> surface:settings-ui TermuxFontsPreferencesFragment
 surface:setup SetupProgress -> surface:settings-ui X11DisplayPreferencesFragment
-surface:setup SetupState -> feature:desktop UseAs
 surface:setup SetupState -> feature:linux GuiAppsSetupGuide
 surface:setup SetupStatusCard -> surface:help TipCardView
 surface:setup SetupWizardController -> feature:linux GuiAppsSetupGuide
 surface:setup SetupWizardController -> feature:wallpaper SetupWallpaper
 surface:setup SetupWizardController -> shell HomeAppChooser
 surface:setup SetupWizardController -> surface:settings-ui SettingsDoor
-surface:setup TrmxEditionCard -> feature:desktop UseAs
 surface:setup TrmxUpgrade -> feature:desktop HomePlacePolicy
 surface:setup TrmxUpgrade -> feature:desktop LayoutReset
 surface:setup TrmxUpgrade -> feature:desktop TilingDesktopStore
@@ -1633,7 +1616,6 @@ surface:setup TrmxUpgrade -> feature:terminal TerminalWorkspaceStore
 surface:setup TrmxUpgradeFates -> feature:desktop LeaderChordSettingAdapter
 surface:setup TrmxUpgradeFates -> feature:home AppearanceReset
 surface:setup TrmxUpgradeFates -> feature:linux X11AppSettingsStore
-surface:setup UseAsSection -> feature:desktop UseAs
 ui:glass ChromeGlassHost -> feature:home EditSurfaceLook
 ui:glass ChromeGlassHost -> feature:wallpaper LiveSceneFrame
 ui:glass ChromePolicy -> feature:dock DockLayoutPolicy
@@ -1735,7 +1717,6 @@ ui:look StoredTrmxLookStore -> ui:glass AndroidReading
 ui:look TerminalSampleView -> feature:terminal TerminalFontConfig
 ui:look TerminalSampleView -> feature:terminal TerminalFontLoader
 ui:look ThemeTemplates -> feature:terminal MaterialTerminalColorScheme
-ui:look WallPagesMigration -> feature:desktop UseAs
 ui:look WallPagesMigration -> feature:desktop WallPages
 ui:look WallPagesMigration -> feature:desktop WallPagesStore
 ui:look Wearer -> ui:glass GlassSeat

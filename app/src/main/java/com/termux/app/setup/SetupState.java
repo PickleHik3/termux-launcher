@@ -8,9 +8,9 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.page.UseAs;
 import com.termux.app.settings.EffectsPreset;
 import com.termux.app.settings.UseAsSetting;
-import com.termux.app.wall.UseAs;
 import com.termux.app.x11.GuiAppsSetupGuide;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 

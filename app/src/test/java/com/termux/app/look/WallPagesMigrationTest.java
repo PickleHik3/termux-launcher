@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config;
 import android.app.Application;
 import com.termux.app.page.PageKind;
 import com.termux.app.page.StartInPolicy;
-import com.termux.app.wall.UseAs;
+import com.termux.app.page.UseAs;
 import com.termux.app.wall.WallPages;
 import com.termux.app.wall.WallPagesStore;
 

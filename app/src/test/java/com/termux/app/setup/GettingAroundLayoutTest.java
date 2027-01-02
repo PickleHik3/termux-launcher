@@ -11,8 +11,8 @@ import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockShippedLayouts;
 import com.termux.app.leader.Leader;
+import com.termux.app.page.UseAs;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
-import com.termux.app.wall.UseAs;
 
 import org.junit.Test;
 

@@ -2,7 +2,8 @@ package com.termux.app.setup;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.wall.UseAs;
+import com.termux.app.page.UseAs;
+
 
 /** Where the first launch's last button leads, by the layout and the terminal's state. Pure. */
 enum FlowLanding {

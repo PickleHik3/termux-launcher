@@ -10,9 +10,9 @@ import android.content.Context;
 import android.os.Build;
 
 import com.termux.app.AnimationSpeed;
+import com.termux.app.page.UseAs;
 import com.termux.app.settings.EffectsPreset;
 import com.termux.app.settings.UseAsSetting;
-import com.termux.app.wall.UseAs;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 

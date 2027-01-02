@@ -5,7 +5,8 @@ import android.content.Intent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.wall.UseAs;
+import com.termux.app.page.UseAs;
+
 
 /**
  * Whether Home offers to become the phone's home app ({@link Tip#HOME_APP}). Someone who left setup

@@ -14,6 +14,7 @@ import androidx.preference.PreferenceDataStore;
 import com.termux.app.TermuxActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.app.page.StartInPolicy;
+import com.termux.app.page.UseAs;
 import com.termux.app.settings.LauncherRestartPolicy;
 
 import com.termux.R;
@@ -42,7 +43,7 @@ public class GeneralPreferencesFragment extends MaterialPreferenceFragment {
         // Start in's choices follow Use as the moment it moves: no Home under Terminal only.
         Preference useAs = findPreference(KEY_USE_AS);
         if (useAs != null) useAs.setOnPreferenceChangeListener((row, value) -> {
-            offerStartIn(com.termux.app.wall.UseAs.read(value == null ? null : value.toString()));
+            offerStartIn(UseAs.read(value == null ? null : value.toString()));
             return true;
         });
         offerStartIn(com.termux.app.settings.UseAsSetting.read(context));
@@ -109,11 +110,11 @@ public class GeneralPreferencesFragment extends MaterialPreferenceFragment {
 
     /**
      * Start in's choices: Home only while Use as is Home screen ({@link
-     * com.termux.app.wall.UseAs#startInChoices}), Display only on a build that has a display. The
+     * UseAs#startInChoices}), Display only on a build that has a display. The
      * shown value is Start in as the launcher reads it, so Terminal only shows Terminal where
      * Home was stored; the stored value is left for a return to Home screen.
      */
-    private void offerStartIn(@NonNull com.termux.app.wall.UseAs useAs) {
+    private void offerStartIn(@NonNull UseAs useAs) {
         ListPreference startIn = findPreference(KEY_START_IN);
         Context context = getContext();
         if (startIn == null || context == null) return;

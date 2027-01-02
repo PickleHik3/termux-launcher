@@ -1,10 +1,7 @@
-package com.termux.app.wall;
+package com.termux.app.page;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-
-import com.termux.app.page.PageKind;
-import com.termux.app.page.StartInPolicy;
 
 import java.util.ArrayList;
 import java.util.Arrays;

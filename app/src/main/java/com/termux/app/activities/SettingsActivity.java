@@ -32,6 +32,7 @@ import com.termux.app.fragments.settings.SettingsUnsavedChanges;
 import com.termux.app.fragments.settings.trmx.TrmxSettings;
 import com.termux.app.fragments.settings.trmx.TrmxSettingsRoot;
 import com.termux.app.fragments.settings.trmx.TrmxSettingsSearchFragment;
+import com.termux.app.page.UseAs;
 import com.termux.app.theme.TermuxThemeManager;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
@@ -343,7 +344,7 @@ public class SettingsActivity extends AppCompatActivity implements
         SettingsTree.Screen screen = SettingsTree.find(className);
         if (screen == null || screen.section != SettingsTree.Section.HOME || !homeSectionHidden(this))
             return false;
-        Logger.logInfo(com.termux.app.wall.UseAs.LOG_TAG,
+        Logger.logInfo(UseAs.LOG_TAG,
             com.termux.app.settings.UseAsSetting.read(this).doorLine("settings-" + className));
         return true;
     }

@@ -3,6 +3,7 @@ package com.termux.app.wall;
 import static org.junit.Assert.assertEquals;
 
 import com.termux.app.page.PageKind;
+import com.termux.app.page.UseAs;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 
 import org.junit.Test;
