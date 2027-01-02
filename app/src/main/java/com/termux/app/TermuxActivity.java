@@ -16053,7 +16053,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.terminal.find.TerminalFindCoordinator getFindCoordinator() {
         if (mFindCoordinator == null)
             mFindCoordinator = new com.termux.app.terminal.find.TerminalFindCoordinator(
-                new TerminalFindHost(), ClipboardText.forContext(this));
+                new TerminalFindHost(this), ClipboardText.forContext(this));
         return mFindCoordinator;
     }
 
@@ -16105,106 +16105,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The Dock stood on the keys as their sheet and squared their top: they take their own glass
      * and corners as it steps aside, and give them back once it stands whole again.
      */
-    private void redressKeysBesideDock() {
+    void redressKeysBesideDock() {
         if (mControlBar != null && isInAppKeyboardShown())
             applyInAppKeyboardSurfaceState(buildChromeSpec());
-    }
-
-    /** Activity half of the find strip: where it hangs, what it is drawn in, and its keyboard. */
-    private final class TerminalFindHost
-            implements com.termux.app.terminal.find.TerminalFindCoordinator.Host {
-
-        @Nullable
-        @Override
-        public ViewGroup findBarHost() {
-            return findViewById(R.id.terminal_find_bar_host);
-        }
-
-        @Override
-        public void placeBar(@NonNull ViewGroup strip, int heightPx) {
-            com.termux.app.look.TrmxGlass.Worn worn =
-                trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
-            float radius = Math.min(heightPx / 2f, new ControlBarHost().cornerRadiusPx());
-            Drawable glass = trmxGlass(com.termux.app.look.Wearer.SHEET, radius, strip);
-            strip.setBackground(glass != null ? glass
-                : trmxTintSurface(worn, worn.elementFillPercent(), radius));
-            stepDockAside(true);
-            if (mControlBarLayout != null && mPreferences != null)
-                mControlBarLayout.setSearch(strip, heightPx, Math.round(dpToPx(
-                    com.termux.app.controlbar.ControlBarPlacement.marginDp(mPreferences))));
-        }
-
-        @Override
-        public void giveBackDock() {
-            stepDockAside(false);
-            if (mControlBarLayout != null) mControlBarLayout.setSearch(null, 0, 0);
-        }
-
-        @Override
-        public void releaseBar(@NonNull ViewGroup strip) {
-            strip.setBackground(null);
-            trmxGlassWear().letGo(strip);
-        }
-
-        /** As the palette has it ({@code PalettePlaceHost#paletteShown}). */
-        private void stepDockAside(boolean shown) {
-            if (mControlBar == null) return;
-            boolean aside = mControlBar.steppedAside();
-            mControlBar.setSearchShown(shown, aside ? TermuxActivity.this::redressKeysBesideDock : null);
-            if (!aside && mControlBar.steppedAside()) redressKeysBesideDock();
-        }
-
-        @NonNull
-        @Override
-        public int[] barColors() {
-            return new int[] {
-                getTermuxThemeColor(com.termux.shared.R.attr.termuxColorOnSurface,
-                    R.color.termux_on_surface),
-                getTermuxThemeColor(com.termux.shared.R.attr.termuxColorOnSurfaceVariant,
-                    R.color.termux_on_surface_variant),
-                getTermuxThemeColor(com.termux.shared.R.attr.termuxColorPrimary,
-                    R.color.termux_primary),
-            };
-        }
-
-        @Override
-        public boolean ensureTypingKeyboard() {
-            return ensureInAppTypingKeyboard();
-        }
-
-        @Override
-        public void installFindInterceptor(
-                @Nullable com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler
-                    .KeyValueInterceptor interceptor) {
-            if (mInAppKeyboard == null) return;
-            if (interceptor != null) {
-                mInAppKeyboard.setKeyValueInterceptor(interceptor);
-            } else {
-                restoreInAppKeyboardTypingClaim();
-            }
-        }
-
-        @Override
-        public void showFallbackSearch() {
-            TermuxTerminalViewClient client = getTermuxTerminalViewClient();
-            if (client != null) client.showScrollbackSearchFallback();
-        }
-
-        @Override
-        public void copyToClipboard(@NonNull String text) {
-            // A yank in find mode is a copy made inside the launcher: clipboard and history.
-            ClipboardHistory.copy(TermuxActivity.this, text);
-        }
-
-        @Override
-        public void onYanked(@NonNull String text) {
-            showToast(getString(R.string.terminal_find_yanked), true);
-        }
-
-        @Override
-        public boolean isReducedMotionEnabled() {
-            return TermuxActivity.this.isReducedMotionEnabled();
-        }
     }
 
     /** Hardware and external-keyboard strokes claimed by an open rename chip. */
@@ -24858,7 +24761,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Nullable
-    private Drawable trmxGlass(@NonNull com.termux.app.look.Wearer wearer, float radiusPx,
+    Drawable trmxGlass(@NonNull com.termux.app.look.Wearer wearer, float radiusPx,
                            @NonNull View anchor) {
         return mChromeGlass.glass(wearer, radiusPx, anchor);
     }
@@ -24880,7 +24783,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @NonNull
-    private com.termux.app.chrome.TrmxGlassWear trmxGlassWear() {
+    com.termux.app.chrome.TrmxGlassWear trmxGlassWear() {
         return mChromeGlass.wear();
     }
 
