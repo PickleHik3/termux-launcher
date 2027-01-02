@@ -1279,6 +1279,9 @@ com.termux.app.look.TrmxLookStore.OwnValue.id()
 com.termux.app.look.WallPagesMigration.migrateIfNeeded(SharedPreferences, int, WallPagesStore)
 com.termux.app.look.WallPagesMigration.seed(String, int, String, int)
 com.termux.app.memory.LowMemoryKills.newestCounted(List, String, String, List, long)
+com.termux.app.models.LauncherToolRegistry.ToolExecutor.label
+com.termux.app.models.LauncherToolRegistry.ToolMetadata.new(String, String, JSONObject, ToolRisk, boolean, ToolExecutor, String, int, int, List)
+com.termux.app.models.LauncherToolRegistry.ToolRisk.label
 com.termux.app.notice.AppNotice.pillClaimsWindowDown(Activity, float, float)
 com.termux.app.notice.AppNoticeItem.new(Kind, CharSequence, CharSequence, String, long)
 com.termux.app.notice.AppNoticeItem.new(Kind, CharSequence, CharSequence, String, long, Runnable, boolean)
@@ -1892,9 +1895,6 @@ com.termux.launcherctl.ClaudeHooksInstaller.installedCount(String, String)
 com.termux.launcherctl.ClaudeHooksInstaller.merge(String, String)
 com.termux.launcherctl.LauncherCtlNotificationStore.countAll()
 com.termux.launcherctl.LauncherCtlStorage.clearTestBaseDir()
-com.termux.launcherctl.LauncherToolRegistry.ToolExecutor.label
-com.termux.launcherctl.LauncherToolRegistry.ToolMetadata.new(String, String, JSONObject, ToolRisk, boolean, ToolExecutor, String, int, int, List)
-com.termux.launcherctl.LauncherToolRegistry.ToolRisk.label
 com.termux.launcherctl.MultipartFormData.Part.contentType
 com.termux.launcherctl.MultipartFormData.Part.name
 com.termux.launcherctl.TrmxDefaultBindings.tools()
