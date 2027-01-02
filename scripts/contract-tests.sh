@@ -5,7 +5,8 @@
 # alone misses them. scripts/check-translations.py runs with them, and after a changed text its list of
 # translations that stayed and places that still say the old words: read it, it fails nothing. The
 # restructure's module layering and its structure counts are held here too: a new reference out of bounds
-# fails (boundaries.py), and so does one more of what structure.py counts.
+# fails (boundaries.py), so does one more of what structure.py counts, and so does a commit marked
+# `Move: pure` that edits something (moves.py).
 #
 #   scripts/contract-tests.sh [--regenerate] [--build] [PATTERN...]
 #
@@ -119,8 +120,8 @@ if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest')) for n in bad)
 PY
 grep -a -m3 -E 'error:|What went wrong' "$LOG" || true
 python3 -I scripts/check-translations.py || [ "$code" != 0 ] || code=1
-for check in boundaries structure; do
-    python3 -I "project-docs/active/restructure-2027-01-01/$check.py" --check || [ "$code" != 0 ] || code=1
+for check in "boundaries.py --check" "structure.py --check" moves.py; do
+    python3 -I project-docs/active/restructure-2027-01-01/$check || [ "$code" != 0 ] || code=1
 done
 # A head that no longer merges is reviewed twice: before main is merged into it and after.
 if [ "$build" = 0 ] && main=$(git config claude.mainBranch); then
