@@ -12,7 +12,7 @@
 #   scripts/contract-tests.sh [--regenerate] [--build] [PATTERN...]
 #
 #   --regenerate  rewrite the settings corpus and reference first (after adding or changing a
-#                 declaration), and take out of unused-code.txt what is gone or in use, then check
+#                 declaration) and the list of tools, and take out of unused-code.txt what is gone or in use, then check
 #   --build       also build both editions' debug APKs, and run the tests of what only the Trmx one has
 #   PATTERN       extra :app test filters, e.g. 'com.termux.app.tiling.*'
 #
@@ -49,6 +49,7 @@ APP_CONTRACTS=(
     com.termux.app.upgrade.TrmxUpgradeFatesTest
     com.termux.app.terminal.io.ExtraKeyEligibilityTest
     com.termux.app.models.LauncherToolRegistryTest
+    com.termux.app.models.ToolListTest
     com.termux.app.x11.EnvironmentVariablesDocumentedTest
     com.termux.app.assistant.GuideIndexCoverageTest
     com.termux.app.fragments.settings.trmx.TrmxSettingWordsTest
@@ -84,11 +85,12 @@ shared_args=()
 for t in "${SHARED_CONTRACTS[@]}"; do shared_args+=(--tests "$t"); done
 
 if [ "$regenerate" = 1 ]; then
-    REGENERATE_SETTINGS_CORPUS=1 REGENERATE_SETTINGS_REFERENCE=1 REGENERATE_UNUSED_CODE=1 gw -q :app:testTermuxDebugUnitTest \
+    REGENERATE_SETTINGS_CORPUS=1 REGENERATE_SETTINGS_REFERENCE=1 REGENERATE_UNUSED_CODE=1 REGENERATE_TOOL_LIST=1 gw -q :app:testTermuxDebugUnitTest \
         --tests com.termux.app.UnusedCodeTest \
+        --tests com.termux.app.models.ToolListTest \
         --tests com.termux.app.settings.SettingsCorpusTest \
         --tests com.termux.app.settings.SettingsReferenceTest > /dev/null 2>&1
-    echo "regenerated the settings corpus and reference, and unused-code.txt (commit them)"
+    echo "regenerated the settings corpus and reference, tool-list.txt and unused-code.txt (commit them)"
 fi
 
 tasks=(:termux-shared:testTermuxDebugUnitTest "${shared_args[@]}" :app:testTermuxDebugUnitTest "${app_args[@]}")
