@@ -71,3 +71,7 @@ is still not pushed, and merges keep `--no-push`.
 **2027-01-02 · The out-of-bounds references are held as a list, not as a number** (step 0.1, the worker's
 choice, judged in its review). `boundaries.txt` has one line for each. A number cannot say which reference
 is new, lets one in when another goes, and merges wrongly when two branches lower it at once.
+
+**2027-01-02 · Row 5.1 of the plan names two hosts to reword before they move** (from the review of step
+0.2). Their move would raise `state` by one without anything new being remembered, because `structure.py`
+goes by how far a line is indented. Its rules stay as the ticket had them, so the line is changed instead.
