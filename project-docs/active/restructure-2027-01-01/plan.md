@@ -128,8 +128,9 @@ First, because every later move would otherwise be merged into `trmx-edition` as
 
 - A module that differs between the editions applies `gradle/editions.gradle`, which names the two and their ids. Its tests are
   then `testTermuxDebugUnitTest`; `touched-tests.sh` and `suite-summary.py` see that by themselves.
-- 1.3: `assets/repath/` (about 1 MB) is in the `com.termux` APK until then. The page `Termux_Guides.md` and its line in
-  `SPECIAL_PAGES` are the Trmx edition's too.
+- The page `Termux_Guides.md` and its line in `SPECIAL_PAGES` stay shared: `GuideIndexCoverageTest` wants every page in the index.
+- 1.7: the Trmx edition's welcome links to that page on the branch `trmx-edition` (`EditionMotd` in `src/trmx/`), which
+  is to go.
 - 1.3b: a shell in a separate terminal (`SeparateTerminalScreen`) gets no Made for Termux notice; `trmx-edition` had no such
   screen. The developer wants it there (`DECISIONS.md`, 2 January): share the activity client's delayed check.
 - 1.4: `RepathToolTest.theCompiledToolsAreForThisApp` compares with a literal, for the constant is `com.termux` here. Give it
