@@ -16141,6 +16141,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public boolean isOpen() {
                 return mEditMode.isOpen();
             }
+            // With no field of its own focused the page under it still has the keys.
+            @Override public boolean holdsTyping() {
+                return mEditMode.isOpen();
+            }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 // A photo, a video or a shader's picture is out at a pick or framing step: edit
                 // mode and its picker wait for the answer.
