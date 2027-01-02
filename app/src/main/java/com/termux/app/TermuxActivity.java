@@ -97,6 +97,7 @@ import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.folder.FolderRenameTitleView;
 import com.termux.app.launcher.LauncherLockAccessibilityAccess;
 import com.termux.app.launcher.LockAccessibilityService;
+import com.termux.app.wall.StartInPolicy;
 import com.termux.launcherctl.LauncherCtlApiServer;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.privileged.ShizukuBackend;
@@ -21828,7 +21829,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Start in as it stands, the one value the Home marker and the start-up read. */
     @NonNull
     private String effectiveStartIn() {
-        return com.termux.app.wall.StartInPolicy.effective(wallPages().startIn(),
+        return StartInPolicy.effective(wallPages().startIn(),
             displayStartsWithLauncher());
     }
 
