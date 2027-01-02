@@ -2,6 +2,8 @@ package com.termux.app.terminal;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.page.WindowStateMark;
+
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;

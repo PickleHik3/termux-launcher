@@ -23,7 +23,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.UseAs;
-import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.page.WindowStateMark;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;

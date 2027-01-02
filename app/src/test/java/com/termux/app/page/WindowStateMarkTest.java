@@ -1,7 +1,6 @@
-package com.termux.app.terminal;
+package com.termux.app.page;
 
 import static org.junit.Assert.assertEquals;
-
 
 import org.junit.Test;
 

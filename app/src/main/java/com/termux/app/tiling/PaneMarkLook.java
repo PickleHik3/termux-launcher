@@ -2,7 +2,8 @@ package com.termux.app.tiling;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.page.WindowStateMark;
+
 
 /**
  * How a pane's state mark (#488) looks and where its badge stands, pure: the board's

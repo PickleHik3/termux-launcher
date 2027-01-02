@@ -15,9 +15,8 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-
 import com.termux.app.page.PaneKind;
-import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.page.WindowStateMark;
 
 import org.junit.Before;
 import org.junit.Test;

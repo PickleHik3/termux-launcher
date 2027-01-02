@@ -29,8 +29,8 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.termux.app.page.PaneKind;
+import com.termux.app.page.WindowStateMark;
 import com.termux.app.terminal.PreDrawHook;
-import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.PaneMarkLook;
 import com.termux.R;
 import com.termux.app.ReducedMotion;

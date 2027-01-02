@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 
-import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.page.WindowStateMark;
 
 import org.junit.Test;
 
