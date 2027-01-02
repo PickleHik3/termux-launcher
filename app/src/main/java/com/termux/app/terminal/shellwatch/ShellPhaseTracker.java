@@ -1,5 +1,7 @@
 package com.termux.app.terminal.shellwatch;
 
+import androidx.annotation.Nullable;
+
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -25,7 +27,21 @@ import java.util.function.BooleanSupplier;
  */
 public final class ShellPhaseTracker {
 
-    public enum Phase { NONE, WORKING, ATTENTION, DONE }
+    public enum Phase {
+        NONE, WORKING, ATTENTION, DONE;
+
+        /** What this says of its pane being finished: done finishes it, working unfinishes it (null: no news). */
+        @Nullable
+        public Boolean finishes() {
+            return this == DONE ? Boolean.TRUE : this == WORKING ? Boolean.FALSE : null;
+        }
+
+        /** What this says of its pane asking: a question on screen asks, working again does not (null: no news). */
+        @Nullable
+        public Boolean asks() {
+            return this == ATTENTION ? Boolean.TRUE : this == WORKING ? Boolean.FALSE : null;
+        }
+    }
 
     /** Work shorter than this is a directory listing, not a task whose end is worth a badge. */
     public static final long MIN_WORK_MS = 1500L;

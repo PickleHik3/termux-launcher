@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.terminal.ProgramStatus;
 import com.termux.terminal.ProgramStatusStore;
@@ -52,6 +53,21 @@ public final class ProgramStatusAlerts {
             ProgramStatus current = store.get(entry.getKey());
             return current == null || current.state != entry.getValue();
         });
+    }
+
+    /**
+     * What a program's own status report ({@code OSC 7501}) says of its pane being finished: done
+     * finishes it, working or blocked means it is running again (null: no news). An error is not a
+     * finish; it asks for the user through {@link PaneAttention} where the signalling raises it.
+     */
+    @Nullable
+    public static Boolean finishes(@NonNull ProgramStatus.State state) {
+        switch (state) {
+            case DONE: return Boolean.TRUE;
+            case WORKING:
+            case BLOCKED: return Boolean.FALSE;
+            default: return null;
+        }
     }
 
     /** The session ended. */

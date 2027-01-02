@@ -29,8 +29,8 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.termux.app.page.PaneKind;
+import com.termux.app.page.WindowStateMark;
 import com.termux.app.terminal.PreDrawHook;
-import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.PaneMarkLook;
 import com.termux.R;
 import com.termux.app.ReducedMotion;
@@ -10033,10 +10033,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             int index = id - WORKSPACE_BASE;
             if (index >= mCapsule.cells.size()) return null;
             String name = context.getString(R.string.workspace_list_unnamed, mCapsule.shownOf(index));
-            com.termux.app.terminal.WindowStateMark state = mCapsule.stateOf(index);
-            if (state == com.termux.app.terminal.WindowStateMark.NONE) return name;
+            WindowStateMark state = mCapsule.stateOf(index);
+            if (state == WindowStateMark.NONE) return name;
             return context.getString(R.string.window_state_spoken, name, context.getString(
-                state == com.termux.app.terminal.WindowStateMark.FINISHED
+                state == WindowStateMark.FINISHED
                     ? R.string.window_state_finished : R.string.window_state_attention));
         }
         DockAssistant.Tap tap = assistantTapOf(id);
@@ -10072,9 +10072,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         String name = mark.name != null && !mark.name.isEmpty() ? mark.name : context.getString(kindLabel(mark.kind));
         String label = context.getString(mark.lit ? R.string.control_bar_window_focused : R.string.control_bar_window,
             name, id + 1, rows.marks.size());
-        if (mark.state == com.termux.app.terminal.WindowStateMark.NONE) return label;
+        if (mark.state == WindowStateMark.NONE) return label;
         return context.getString(R.string.window_state_spoken, label, context.getString(
-            mark.state == com.termux.app.terminal.WindowStateMark.FINISHED
+            mark.state == WindowStateMark.FINISHED
                 ? R.string.window_state_finished : R.string.window_state_attention));
     }
 

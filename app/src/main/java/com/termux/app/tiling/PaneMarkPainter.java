@@ -8,7 +8,8 @@ import android.graphics.RectF;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.page.WindowStateMark;
+
 
 /**
  * Draws a pane's state badge (#488) where {@link PaneMarkLook} places it: a capsule in the

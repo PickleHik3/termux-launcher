@@ -7,7 +7,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.page.UseAs;
 
-
 /**
  * Whether Home offers to become the phone's home app ({@link Tip#HOME_APP}). Someone who left setup
  * without choosing it finds out at the first press of Home, which opens the launcher they had: the

@@ -250,8 +250,6 @@ feature:desktop PaneButtons -> feature:home PopupGlass
 feature:desktop PaneButtons -> feature:home PopupGlassPolicy
 feature:desktop PaneLook -> feature:terminal PaneShape
 feature:desktop PaneLookSettings -> feature:linux X11AppSettingsStore
-feature:desktop PaneMarkLook -> feature:terminal WindowStateMark
-feature:desktop PaneMarkPainter -> feature:terminal WindowStateMark
 feature:desktop PanePictures -> feature:linux LinuxWindowTexture
 feature:desktop PaneProgram -> feature:terminal AgentResume
 feature:desktop PaneWallController -> feature:home HomePageInFront
@@ -282,7 +280,6 @@ feature:desktop TilingDesktop -> feature:terminal TerminalBodySwipe
 feature:desktop TilingDesktop -> feature:terminal TerminalFocus
 feature:desktop TilingDesktop -> feature:terminal TerminalNamePolicy
 feature:desktop TilingDesktop -> feature:terminal TerminalPaneController
-feature:desktop TilingDesktop -> feature:terminal WindowStateMark
 feature:desktop TilingDesktop -> feature:terminal WorkspaceRestore
 feature:desktop TilingDesktopView -> feature:dock TitleLine
 feature:desktop TilingDesktopView -> feature:linux LinuxLayerFrame
@@ -293,7 +290,6 @@ feature:desktop TilingDesktopView -> feature:terminal PaneGlassBackdropView
 feature:desktop TilingDesktopView -> feature:terminal PaneRetroEffect
 feature:desktop TilingDesktopView -> feature:terminal PreDrawHook
 feature:desktop TilingDesktopView -> feature:terminal RetroEffectBinder
-feature:desktop TilingDesktopView -> feature:terminal WindowStateMark
 feature:desktop TilingInput -> surface:launcherctl LauncherToolRegistry
 feature:desktop WallFacts -> feature:assistant AssistantPageHost
 feature:desktop WallLinux -> feature:terminal PaneSurfaceStyle
@@ -326,7 +322,6 @@ feature:dock ControlBar -> feature:home AzRail
 feature:dock ControlBar -> feature:home ItemTarget
 feature:dock ControlBar -> feature:home Payload
 feature:dock ControlBar -> feature:keyboard ExtraKeyModifiers
-feature:dock ControlBar -> feature:terminal WindowStateMark
 feature:dock ControlBar -> feature:widgets LiftOverlay
 feature:dock ControlBar -> feature:widgets WidgetEditChrome
 feature:dock ControlBar -> shell AzScrubRowView
@@ -334,13 +329,11 @@ feature:dock ControlBar -> surface:editmode DockEdit
 feature:dock ControlBar -> surface:editmode DockEditorStage
 feature:dock ControlBar -> surface:launcherctl LauncherToolRegistry
 feature:dock ControlBarFront -> feature:desktop Windows
-feature:dock ControlBarFront -> feature:terminal WindowStateMark
 feature:dock ControlBarLayout -> feature:desktop KeyboardFold
 feature:dock ControlBarLayout -> feature:desktop KeyboardScene
 feature:dock ControlBarLayout -> feature:desktop Windows
 feature:dock ControlBarPlacement -> feature:desktop PageRoom
 feature:dock ControlBarRows -> feature:desktop Windows
-feature:dock ControlBarRows -> feature:terminal WindowStateMark
 feature:dock ControlBarView -> feature:desktop KeyboardFold
 feature:dock ControlBarView -> feature:desktop PaneMarkLook
 feature:dock ControlBarView -> feature:desktop PaneMove
@@ -355,7 +348,6 @@ feature:dock ControlBarView -> feature:home ItemTargets
 feature:dock ControlBarView -> feature:home Payload
 feature:dock ControlBarView -> feature:keyboard ExtraKeyPressPolicy
 feature:dock ControlBarView -> feature:terminal PreDrawHook
-feature:dock ControlBarView -> feature:terminal WindowStateMark
 feature:dock ControlBarView -> feature:widgets BuiltinWidgetGlass
 feature:dock ControlBarView -> feature:widgets ClockFace
 feature:dock ControlBarView -> feature:widgets HomeIconLift
@@ -442,7 +434,6 @@ feature:dock FoldTabDrawer -> feature:desktop AttentionGlass
 feature:dock FoldTabDrawer -> feature:desktop AttentionGlassPainter
 feature:dock FoldTabDrawer -> feature:desktop PaneMarkLook
 feature:dock FoldTabDrawer -> feature:desktop PaneMarkPainter
-feature:dock FoldTabDrawer -> feature:terminal WindowStateMark
 feature:dock FoldTabRow -> feature:desktop KeyboardFold
 feature:dock FreeField -> surface:launcherctl LauncherToolRegistry
 feature:dock FrequentApps -> feature:home LauncherEntries
@@ -477,9 +468,7 @@ feature:dock ToolDrawer -> feature:home LauncherEntries
 feature:dock TrmxPrefixSearch -> feature:home TerminalAppSearchKeyDecision
 feature:dock WeatherPlaceRow -> feature:wallpaper CardRows
 feature:dock WindowPipDrawer -> feature:desktop PaneMarkLook
-feature:dock WindowPipDrawer -> feature:terminal WindowStateMark
 feature:dock WorkspaceCapsuleDrawer -> feature:desktop PaneMarkLook
-feature:dock WorkspaceCapsuleDrawer -> feature:terminal WindowStateMark
 feature:drawer AppDrawerAppCellView -> feature:home AppShelf
 feature:drawer AppDrawerAppCellView -> feature:home LaunchIconSource
 feature:drawer AppDrawerAppCellView -> feature:linux DistroGlyph

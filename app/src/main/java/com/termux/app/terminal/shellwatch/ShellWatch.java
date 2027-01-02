@@ -3,11 +3,11 @@ package com.termux.app.terminal.shellwatch;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.page.WindowStateMark;
 import com.termux.app.terminal.AgentScreenRules;
 import com.termux.app.terminal.AgentStatus;
 import com.termux.app.terminal.AgentStatusTracker;
 import com.termux.app.terminal.PaneAttention;
-import com.termux.app.terminal.WindowStateMark;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -312,9 +312,9 @@ public final class ShellWatch {
             // its own rules do not know.
             () -> !onAgentsOwnPicker(shell) && ShellAttentionCues.looksLikeQuestion(shell.screen()),
             pid == onScreen);
-        Boolean finished = WindowStateMark.finishedBy(phase);
+        Boolean finished = phase.finishes();
         if (finished != null) finish(pid, finished, onScreen);
-        Boolean asks = WindowStateMark.asksBy(phase);
+        Boolean asks = phase.asks();
         if (asks != null) raise(pid, PaneAttention.Cause.QUESTION, asks, onScreen);
     }
 

@@ -1,6 +1,8 @@
 package com.termux.app.terminal;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.terminal.ProgramStatus;
@@ -76,5 +78,14 @@ public class ProgramStatusAlertsTest {
         assertTrue(alerts.shouldAlert(s, record(3, "a"), 0));
         alerts.forget(s);
         assertTrue(alerts.shouldAlert(s, record(3, "a"), 100));
+    }
+
+    @Test
+    public void aProgramReportingDoneFinishesAndWorkingAgainUnfinishes() {
+        assertEquals(Boolean.TRUE, ProgramStatusAlerts.finishes(ProgramStatus.State.DONE));
+        assertEquals(Boolean.FALSE, ProgramStatusAlerts.finishes(ProgramStatus.State.WORKING));
+        assertEquals(Boolean.FALSE, ProgramStatusAlerts.finishes(ProgramStatus.State.BLOCKED));
+        assertNull("idle says nothing new", ProgramStatusAlerts.finishes(ProgramStatus.State.IDLE));
+        assertNull("an error is not a finish", ProgramStatusAlerts.finishes(ProgramStatus.State.ERROR));
     }
 }

@@ -787,7 +787,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         TerminalPaneController panes = mHost.paneController();
         if (panes != null) {
             for (com.termux.terminal.ProgramStatus record : raised) {
-                Boolean finished = WindowStateMark.finishedBy(record.state);
+                Boolean finished = ProgramStatusAlerts.finishes(record.state);
                 if (finished != null) panes.setPaneFinished(session, finished);
             }
         }

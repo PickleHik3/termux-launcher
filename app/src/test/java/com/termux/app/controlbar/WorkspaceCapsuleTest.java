@@ -5,7 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.page.PaneKind;
-import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.page.WindowStateMark;
 
 import org.junit.Test;
 

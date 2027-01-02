@@ -20,6 +20,7 @@ public class StartInPolicyTest {
         assertEquals(HOME, StartInPolicy.read("home"));
         assertEquals(TERMINAL, StartInPolicy.read("workspace"));
         assertEquals(DISPLAY, StartInPolicy.read("display"));
+        assertEquals(StartInPolicy.START_IN_ASSISTANT, StartInPolicy.read("assistant"));
         assertEquals(HOME, StartInPolicy.read(null));
         assertEquals(HOME, StartInPolicy.read("TERMINAL"));
     }

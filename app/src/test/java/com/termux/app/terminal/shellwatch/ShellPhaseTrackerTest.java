@@ -5,6 +5,7 @@ import org.junit.Test;
 import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 public class ShellPhaseTrackerTest {
 
@@ -36,7 +37,7 @@ public class ShellPhaseTrackerTest {
         observe(0, true, false, false, false);
         observe(W + 100, true, false, false, false);
         ShellPhaseTracker.Phase phase = observe(W + 200, false, true, false, false);
-        assertEquals(Boolean.TRUE, com.termux.app.terminal.WindowStateMark.finishedBy(phase));
+        assertEquals(Boolean.TRUE, phase.finishes());
     }
 
     @Test
@@ -81,5 +82,21 @@ public class ShellPhaseTrackerTest {
         assertEquals(ShellPhaseTracker.Phase.WORKING, tracker.phaseOf(7));
         tracker.retain(Collections.emptySet());
         assertEquals(ShellPhaseTracker.Phase.NONE, tracker.phaseOf(7));
+    }
+
+    @Test
+    public void theShellPhaseFinishesOnDoneAndUnfinishesWhileWorking() {
+        assertEquals(Boolean.TRUE, ShellPhaseTracker.Phase.DONE.finishes());
+        assertEquals(Boolean.FALSE, ShellPhaseTracker.Phase.WORKING.finishes());
+        assertNull(ShellPhaseTracker.Phase.NONE.finishes());
+        assertNull(ShellPhaseTracker.Phase.ATTENTION.finishes());
+    }
+
+    @Test
+    public void theShellPhaseAsksWhileAQuestionWaitsAndStopsWhenWorking() {
+        assertEquals(Boolean.TRUE, ShellPhaseTracker.Phase.ATTENTION.asks());
+        assertEquals(Boolean.FALSE, ShellPhaseTracker.Phase.WORKING.asks());
+        assertNull(ShellPhaseTracker.Phase.NONE.asks());
+        assertNull(ShellPhaseTracker.Phase.DONE.asks());
     }
 }

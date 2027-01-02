@@ -84,6 +84,7 @@ import com.termux.app.dock.DockLayoutPolicy;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.StartInPolicy;
 import com.termux.app.page.UseAs;
+import com.termux.app.page.WindowStateMark;
 import com.termux.app.place.BottomInsets;
 import com.termux.app.place.KeyboardOverlayPolicy;
 import com.termux.app.place.PlaceLayout;
@@ -23114,14 +23115,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Where Trmx's windows read their state marks: their panes, and the Linux windows host. */
     private final class TrmxMarks implements com.termux.app.tiling.desktop.TilingDesktop.MarkSource {
         @NonNull @Override
-        public com.termux.app.terminal.WindowStateMark shellMark(@NonNull TerminalSession shell) {
-            return mPaneController == null ? com.termux.app.terminal.WindowStateMark.NONE
+        public WindowStateMark shellMark(@NonNull TerminalSession shell) {
+            return mPaneController == null ? WindowStateMark.NONE
                 : mPaneController.paneMark(shell);
         }
 
-        @NonNull @Override public com.termux.app.terminal.WindowStateMark linuxMark(long linuxId) {
+        @NonNull @Override public WindowStateMark linuxMark(long linuxId) {
             return mLinuxWindows != null && mLinuxWindows.asksForUser(linuxId)
-                ? com.termux.app.terminal.WindowStateMark.ATTENTION : com.termux.app.terminal.WindowStateMark.NONE;
+                ? WindowStateMark.ATTENTION : WindowStateMark.NONE;
         }
 
         @Override public void marksMayHaveChanged() {
@@ -23162,7 +23163,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPaneController != null) {
             mPaneController.setShellMarks(new com.termux.app.terminal.TerminalPaneController.ShellMarks() {
                 @Nullable @Override
-                public com.termux.app.terminal.WindowStateMark markOf(int pid) {
+                public WindowStateMark markOf(int pid) {
                     return mShellWatch != null && mShellWatch.owns(pid) ? mShellWatch.mark(pid) : null;
                 }
 

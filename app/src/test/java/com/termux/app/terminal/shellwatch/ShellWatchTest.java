@@ -3,8 +3,8 @@ package com.termux.app.terminal.shellwatch;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.page.WindowStateMark;
 import com.termux.app.terminal.AgentStatus;
-import com.termux.app.terminal.WindowStateMark;
 
 import org.junit.Test;
 

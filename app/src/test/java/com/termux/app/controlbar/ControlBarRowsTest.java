@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.page.PaneKind;
+import com.termux.app.page.WindowStateMark;
 import com.termux.app.tiling.TilingStack;
 
 import org.junit.Test;
@@ -201,27 +202,27 @@ public class ControlBarRowsTest {
         com.termux.app.tiling.Windows.Shape t = new com.termux.app.tiling.Windows.Shape(new long[] {1},
             new float[] {0f, 0f, 1f, 1f}, 0.5f);
         ControlBarFront.Pane asking = new ControlBarFront.Pane(1, PaneKind.SHELL, null, false,
-            com.termux.app.terminal.WindowStateMark.ATTENTION);
+            WindowStateMark.ATTENTION);
         ControlBarFront.Pane done = new ControlBarFront.Pane(2, PaneKind.SHELL, null, true,
-            com.termux.app.terminal.WindowStateMark.FINISHED);
+            WindowStateMark.FINISHED);
         ControlBarRows tiled = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
             panes(asking, done), 1).withWindows(Collections.singletonList(t)));
-        assertEquals(com.termux.app.terminal.WindowStateMark.ATTENTION, tiled.marks.get(0).state);
+        assertEquals(WindowStateMark.ATTENTION, tiled.marks.get(0).state);
         assertEquals("a minimised pane has no mark of its own here", 1, tiled.marks.size());
         // A window wears the most urgent state among its panes.
         com.termux.app.tiling.Windows.Shape two = new com.termux.app.tiling.Windows.Shape(new long[] {1, 4},
             new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f);
         ControlBarRows both = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
             panes(new ControlBarFront.Pane(1, PaneKind.SHELL, null, false,
-                com.termux.app.terminal.WindowStateMark.FINISHED), new ControlBarFront.Pane(4, PaneKind.SHELL, null, false,
-                com.termux.app.terminal.WindowStateMark.ATTENTION)), 1).withWindows(Collections.singletonList(two)));
-        assertEquals(com.termux.app.terminal.WindowStateMark.ATTENTION, both.marks.get(0).state);
+                WindowStateMark.FINISHED), new ControlBarFront.Pane(4, PaneKind.SHELL, null, false,
+                WindowStateMark.ATTENTION)), 1).withWindows(Collections.singletonList(two)));
+        assertEquals(WindowStateMark.ATTENTION, both.marks.get(0).state);
         ControlBarRows plain = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
             panes(asking, win(3, PaneKind.SHELL)), 3));
-        assertEquals("the focused one or not", com.termux.app.terminal.WindowStateMark.ATTENTION,
+        assertEquals("the focused one or not", WindowStateMark.ATTENTION,
             plain.marks.get(0).state);
-        assertEquals(com.termux.app.terminal.WindowStateMark.NONE, plain.marks.get(1).state);
-        assertEquals(com.termux.app.terminal.WindowStateMark.NONE,
+        assertEquals(WindowStateMark.NONE, plain.marks.get(1).state);
+        assertEquals(WindowStateMark.NONE,
             ControlBarRows.of(ControlBarFront.home(2, 0)).marks.get(0).state);
     }
 
@@ -229,7 +230,7 @@ public class ControlBarRowsTest {
     public void aMarkChangingIsNewsToTheBar() {
         ControlBarFront a = ControlBarFront.workspace(1, PaneKind.SHELL, panes(win(1, PaneKind.SHELL)), 1);
         ControlBarFront b = ControlBarFront.workspace(1, PaneKind.SHELL, panes(new ControlBarFront.Pane(1,
-            PaneKind.SHELL, null, false, com.termux.app.terminal.WindowStateMark.FINISHED)), 1);
+            PaneKind.SHELL, null, false, WindowStateMark.FINISHED)), 1);
         assertFalse(ControlBarRows.of(a).equals(ControlBarRows.of(b)));
     }
 
