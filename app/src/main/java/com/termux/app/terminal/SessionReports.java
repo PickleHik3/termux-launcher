@@ -245,6 +245,12 @@ public final class SessionReports extends TermuxTerminalSessionClientBase {
         else if (emulator != null) signals().programStatus(session, raised, emulator.getProgramStatus());
     }
 
+    @Override
+    public void onCommandFinished(@NonNull TerminalSession session, int exitCode) {
+        ShellScreen screen = screenOf(session);
+        if (screen != null) screen.onCommandFinished(session, exitCode);
+    }
+
     // --- The clipboard: only through an activity, so never while none is open ---
 
     @Override

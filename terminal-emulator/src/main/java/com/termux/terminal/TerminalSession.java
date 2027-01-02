@@ -681,6 +681,11 @@ public class TerminalSession extends TerminalOutput {
     }
 
     @Override
+    public void onCommandFinished(int exitCode) {
+        mClient.onCommandFinished(this, exitCode);
+    }
+
+    @Override
     public void onProgramStatusChanged(@NonNull List<ProgramStatus> raised) {
         mClient.onProgramStatusChanged(this, raised);
     }

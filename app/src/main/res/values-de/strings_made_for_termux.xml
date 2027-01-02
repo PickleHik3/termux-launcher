@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The notice after a command that failed because it was written for the Termux app. -->
+    <string name="made_for_termux_title">Für Termux gemacht</string>
+    <string name="made_for_termux_run_again">Tippe für neuen Versuch als Termux</string>
+    <string name="made_for_termux_failed_title">Als Termux gescheitert</string>
+    <string name="made_for_termux_report">Tippe zum Kopieren und Melden</string>
+</resources>

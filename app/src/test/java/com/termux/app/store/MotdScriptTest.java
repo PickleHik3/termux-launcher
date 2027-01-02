@@ -208,6 +208,23 @@ public class MotdScriptTest {
             "Read the guide or report a problem."), lines(run(41)));
     }
 
+    /** The link is for the edition with its own name, and breaks like every other line there. */
+    @Test public void theTermuxGuidesLinkIsOnlyWhereAsTermuxIs() throws Exception {
+        assertFalse(run(43).contains("Following a Termux guide?"));
+        File asTermux = new File(bin, "as-termux");
+        Files.write(asTermux.toPath(), "#!/bin/sh\n".getBytes(StandardCharsets.UTF_8));
+        assertTrue(asTermux.setExecutable(true));
+        for (String language : LANGUAGES) {
+            install(language);
+            String guides = RuntimeEnvironment.getApplication().getString(com.termux.R.string.motd_termux_guides);
+            for (int columns : new int[] {18, 41, 200}) {
+                List<String> rows = lines(run(columns));
+                for (String row : rows) assertTrue(columns + ": [" + row + "]", width(row) <= columns);
+                assertTrue(language + " at " + columns, String.join(" ", rows).endsWith(guides));
+            }
+        }
+    }
+
     /** A narrowing and a widening back, step by step as a drag does, or past the print width. */
     @Test public void widerAgainTheWelcomeReadsAsPrinted() throws Exception {
         for (int printedAt : new int[] {40, 53, 80}) {

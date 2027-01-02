@@ -96,6 +96,18 @@ public class GuideIndexCoverageTest {
         assertEquals("the index is built from docs/en; rebuild with :app:bundleGuideIndex", pages, indexed);
     }
 
+    /** Every edition's index has this page, and a section is read without the ones around it. */
+    @Test
+    public void whatIsTrueInTheTrmxEditionOnlySaysSo() throws Exception {
+        int sections = 0;
+        for (GuideIndex.Section s : index().sections) {
+            if (!s.page.equals("Termux_Guides.md")) continue;
+            sections++;
+            assertTrue(s.label(), s.text.contains("Trmx edition"));
+        }
+        assertTrue("the page has its sections", sections > 3);
+    }
+
     @Test
     public void everySectionWithTextSaysHowItIsAsked() throws Exception {
         List<String> missing = new ArrayList<>();
