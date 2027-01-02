@@ -116,6 +116,15 @@ public class TrmxBackOrderSourceTest {
         assertTrue(TrmxBackPolicy.Surface.DOCK_EDITOR.ordinal() < TrmxBackPolicy.Surface.EDIT_MODE.ordinal());
     }
 
+    /** The page under edit mode still has the keys while no field of its own is focused: they stop here. */
+    @Test
+    public void editModeHoldsWhatIsTyped() throws IOException {
+        String text = activity();
+        int edit = text.indexOf("// terl-back: EDIT_MODE");
+        String step = text.substring(edit, text.indexOf("// terl-back: QUICK_REPLY", edit));
+        assertTrue(Pattern.compile("boolean holdsTyping\\(\\) \\{\\s*return mEditMode\\.isOpen\\(\\);").matcher(step).find());
+    }
+
     /**
      * Home edited in place (a held widget) is in the sheets' step only with Home in front, after
      * the bar's sheet and a dock folder, and a Workspace coming in front ends it: nothing hidden
