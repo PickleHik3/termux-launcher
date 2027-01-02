@@ -11,9 +11,9 @@ put() { # APK
 }
 mkdir -p $H/pics
 lease
-# The stock launcher is home while measuring: with com.termux as home Android restarts it right after a
-# force-stop, and no start is cold. Put back at the end, however the script ends.
-# AS_HOME=1 leaves com.termux home, as on a phone in use: for the frame times; its starts count for nothing.
+# The stock launcher is home while measuring, and com.termux again however the script ends. A run with
+# com.termux as home once read no cold start at all (baseline.md says more).
+# AS_HOME=1 leaves com.termux home, as on a phone in use: for the frame times; its starts are not counted.
 if [ -z "${AS_HOME:-}" ]; then
   trap '$A shell cmd package set-home-activity com.termux/.app.TermuxActivity' EXIT
   $A shell cmd package set-home-activity com.android.launcher3/.uioverrides.QuickstepLauncher
