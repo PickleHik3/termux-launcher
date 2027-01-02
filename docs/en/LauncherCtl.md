@@ -716,7 +716,8 @@ launcherctl layout set home h.json
 `PLACE` is `home`, `home:N`, `workspace`, `workspace:N` or `display`. A `FILE` is a layout as `layout get` prints it, or lines of
 the Dock as `config export` prints them. More than one are drawn together. Other lines may be in a file where they say what is
 set already, so a whole export with one Dock row changed works; a line that would change something else is refused with its name,
-since a picture cannot show it ahead of time. Terminals are empty in it, as in a [screenshot](#screenshot).
+since a picture cannot show it ahead of time. So is another grid for Home's widgets (`widget_columns`, `widget_rows`): they would
+be moved to fit it. Terminals are empty in it, as in a [screenshot](#screenshot).
 
 ```
 echo 'bar.home.row.1 = apps*60% search' > wide.conf

@@ -77,10 +77,12 @@ public class PlaceSightTest {
 
     private final class Two implements PlaceSight.Launcher {
         @Nullable String busy, covered, inFront;
+        java.util.function.BooleanSupplier comes = () -> false;
         int asksForLayout;
 
         @Override public View root() { return root; }
         @Override public String busy() { return busy; }
+        @Override public boolean comes() { return comes.getAsBoolean(); }
         @Override public String covered(@NonNull SightPlace place) { return place.kind == SightPlace.Kind.FRONT ? inFront : covered; }
 
         @Override
@@ -260,6 +262,20 @@ public class PlaceSightTest {
 
         PlaceSight.drop(launcher);
         assertFalse(look(FRONT, false).problem.isEmpty());
+    }
+
+    @Test
+    public void aLauncherBuiltAnewIsPicturedOnceItIsThere() throws Exception {
+        int[] asked = new int[1];
+        launcher.comes = () -> {
+            log.add("comes");
+            return ++asked[0] < 4;
+        };
+        assertNotNull(look(THERE, false).picture);
+        assertEquals(log.toString(), 3, log.indexOf("comes") + log.lastIndexOf("comes"));
+        assertTrue(log.toString(), log.indexOf("draw there") > log.lastIndexOf("comes"));
+        launcher.comes = () -> true;
+        assertNotNull("one that never ends is not waited for", look(THERE, false).picture);
     }
 
     /** One in a widget on Home stands in no pane. */

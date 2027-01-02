@@ -131,6 +131,11 @@ public final class LayoutStore {
         notifyChanged();
     }
 
+    /** Whether {@link #current} is one that is only tried on: what is made to fit it is not stored either. */
+    public boolean isTriedOn() {
+        return mTried != null;
+    }
+
     /** Changes one kind's document, writes it whole, and asks for one redress. */
     public synchronized void update(@NonNull LayoutKind asked, @NonNull UnaryOperator<KindLayout> change) {
         assertMainThread();

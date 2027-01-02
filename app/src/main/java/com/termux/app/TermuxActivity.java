@@ -4867,6 +4867,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mStandingFrames >= 2;
     }
 
+    private boolean mGoesForAnother;
+
+    @Override
+    public void recreate() {
+        mGoesForAnother = true;
+        super.recreate();
+    }
+
+    /** Whether the launcher on the screen is not yet what it will be: one built anew is on its way, or is still being dressed. */
+    private boolean isComing() {
+        return mGoesForAnother || mFrames.isBeforeFirstFrame() || mTermuxService == null || mManagedWallpaperSource.isReading()
+            || mChrome.blurCache().isMaking() || mChrome.isRenderSyncPending() || mChrome.isCommitPending();
+    }
+
     /** The wallpaper frame a configuration-change relaunch hands from one activity to the next. */
     @NonNull
     private com.termux.app.chrome.BackdropCarry backdropCarry() {
@@ -13827,6 +13841,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyWidgetGridPreference() {
         PlaceLayoutStore store = placeLayoutStore();
         if (mWidgetHostController == null || store == null) return;
+        // Another grid moves the widgets for good, and a layout that is only drawn moves nothing.
+        if (com.termux.app.place.layout.LayoutStore.shared(this).isTriedOn()) return;
         // A Home whose keyboard was always on (1.x) gets back the rows that keyboard took.
         boolean rowsReturned = mWidgetHostController.repository().hasGridRowSnapshot();
         if (rowsReturned) mWidgetHostController.repository().restoreGridRows();
@@ -24480,7 +24496,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
         mSight = new com.termux.app.sight.LauncherSight(() -> isDestroyed() ? null : getWindow().peekDecorView(), mTilingDesktop,
             mPaneWallController, mFrames, this::coversPlace, java.util.Arrays.asList(
-                () -> mInAppKeyboard == null ? null : mInAppKeyboard.standAside(), () -> mControlBar == null ? null : mControlBar.standLineAside()), () -> mKeyboardMoving || mOverview != null && !mOverview.isOpen() && mOverview.isOnScreen(), mGlass::startLiveOver);
+                () -> mInAppKeyboard == null ? null : mInAppKeyboard.standAside(), () -> mControlBar == null ? null : mControlBar.standLineAside()), () -> mKeyboardMoving || mOverview != null && !mOverview.isOpen() && mOverview.isOnScreen(), this::isComing, mGlass::startLiveOver);
         com.termux.app.sight.PlaceSight.set(mSight);
         com.termux.app.chrome.MotionProbe.watch(mWallpaperParallax);
         mShellWatch = newShellWatch();

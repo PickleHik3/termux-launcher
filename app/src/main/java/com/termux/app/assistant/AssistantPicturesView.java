@@ -15,10 +15,15 @@ import com.termux.R;
 
 import java.io.File;
 import java.util.List;
+import java.util.Objects;
 
-/** Pictures side by side, each at its full size however many there are, with its words under it: more than fit are scrolled to. */
+/**
+ * Pictures side by side, each at its full size however many there are, with its words under it: more than fit are scrolled to,
+ * and only those near what is in view are held.
+ */
 final class AssistantPicturesView extends HorizontalScrollView {
-    private static final float LEAST_DP = 120f, GONE_DP = 200f, FADE_DP = 28f;
+    static final float LEAST_DP = 120f;
+    private static final float GONE_DP = 200f, FADE_DP = 28f;
     /** So much of the next one shows beside one that is as wide as the row. */
     private static final float PEEK_DP = 32f;
     private static final int WORDS_LINES = 4;
@@ -83,6 +88,22 @@ final class AssistantPicturesView extends HorizontalScrollView {
             ((Named) row.getChildAt(i)).show(pictures.get(i), ink, p, actions);
         }
         if (row.getChildCount() > pictures.size()) row.removeViews(pictures.size(), row.getChildCount() - pictures.size());
+        if (isLaidOut()) holdNear();
+    }
+
+    /** Has the pictures a scroll may bring next read, and those far from it let go of. */
+    private void holdNear() {
+        int wide = getWidth();
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View cell = row.getChildAt(i);
+            if (cell instanceof Named) ((Named) cell).hold(cell.getRight() >= getScrollX() - wide && cell.getLeft() <= getScrollX() + 2 * wide);
+        }
+    }
+
+    @Override
+    protected void onScrollChanged(int l, int t, int oldl, int oldt) {
+        super.onScrollChanged(l, t, oldl, oldt);
+        holdNear();
     }
 
     @Override
@@ -103,23 +124,28 @@ final class AssistantPicturesView extends HorizontalScrollView {
         // From the right the first one is at the far end of that, and stays in view as others come.
         if (!first && now != range && getLayoutDirection() == LAYOUT_DIRECTION_RTL) scrollTo(getScrollX() + now - range, 0);
         range = now;
+        // Which asks for a layout itself.
+        post(this::holdNear);
     }
 
-    /** A picture, and under it what belongs to it, which is no wider; or beside it, so wide. */
+    /** A picture, and under it what belongs to it, in the middle of a cell that words may need wider; or beside it, so wide. */
     static class Cell extends LinearLayout {
         /** Null for one that has words alone. */
         @Nullable final AssistantPictureView picture;
         private final int least, beside;
 
-        /** {@code besideDp}: 0 for what stands under the picture. */
-        Cell(@NonNull Context context, @Nullable AssistantPictureView picture, float besideDp) {
+        /** {@code besideDp}: 0 for what stands under the picture. {@code leastDp}: no narrower, however narrow the picture. */
+        Cell(@NonNull Context context, @Nullable AssistantPictureView picture, float besideDp, float leastDp) {
             super(context);
             setOrientation(besideDp > 0f ? HORIZONTAL : VERTICAL);
             setBaselineAligned(false);
             this.picture = picture;
             beside = AssistantUi.dp(context, besideDp);
-            least = AssistantUi.dp(context, LEAST_DP);
-            if (picture != null) addView(picture, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            least = AssistantUi.dp(context, leastDp);
+            if (picture == null) return;
+            LayoutParams at = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (besideDp <= 0f) at.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            addView(picture, at);
         }
 
         private void setMost(int px) {
@@ -143,10 +169,12 @@ final class AssistantPicturesView extends HorizontalScrollView {
         private final TextView words;
         @Nullable private String said;
         @Nullable private File file;
+        @Nullable private AssistantMarkdownViews.CodeActions reads;
+        /** When the file held was written; 0 for none held. */
         private long written;
 
         Named(@NonNull Context context) {
-            super(context, new AssistantPictureView(context, AssistantPictureView.HIGH_DP), 0f);
+            super(context, new AssistantPictureView(context, AssistantPictureView.HIGH_DP), 0f, LEAST_DP);
             words = AssistantUi.text(context);
             words.setMaxLines(WORDS_LINES);
             words.setEllipsize(TextUtils.TruncateAt.END);
@@ -156,11 +184,15 @@ final class AssistantPicturesView extends HorizontalScrollView {
         }
 
         void show(@NonNull AssistantMarkdown.Picture of, int ink, @NonNull AssistantUi.Palette p, @NonNull AssistantMarkdownViews.CodeActions actions) {
-            if (!of.file.equals(said) || file == null || !file.isFile()) {
-                said = of.file;
-                file = actions.picture(said);
-                written = 0L;
+            // Asked each time: the same name leads to another file in another chat.
+            File named = actions.picture(of.file);
+            if (!of.file.equals(said) || !Objects.equals(named, file)) {
+                hold(false);
+                picture.forgetShape();
             }
+            said = of.file;
+            file = named;
+            reads = actions;
             AssistantUi.setVisible(picture, file != null);
             AssistantUi.bodySmall(words, ink);
             String name = new File(of.file).getName();
@@ -173,10 +205,15 @@ final class AssistantPicturesView extends HorizontalScrollView {
             picture.setContentDescription(of.words.isEmpty() ? name : of.words);
             words.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             picture.setOnClickListener(v -> actions.open(shown));
-            // Its next words come many times a second.
-            if (written == shown.lastModified()) return;
-            written = shown.lastModified();
-            actions.show(picture, shown.getPath(), picture.highPx());
+        }
+
+        /** Reads the picture, unless it is held as the file is now, or lets go of it. */
+        void hold(boolean near) {
+            long now = near && file != null ? file.lastModified() : 0L;
+            if (now == written) return;
+            written = now;
+            if (now == 0L) AssistantPictures.letGo(picture);
+            else if (reads != null) reads.show(picture, file.getPath(), picture.highPx());
         }
     }
 }

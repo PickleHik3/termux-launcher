@@ -34,13 +34,13 @@ public final class LauncherSight implements PlaceSight.Launcher {
 
     /** Each takes something out of the layout that stands over the places only for now, and gives its way back; null while it is not there. */
     @NonNull private final List<Supplier<Runnable>> mAsides;
-    @NonNull private final BooleanSupplier mLeaves;
+    @NonNull private final BooleanSupplier mLeaves, mComes;
     @NonNull private final Runnable mGlassAnew;
 
-    /** {@code covered}: what keeps a place from being seen now, in words; null for nothing. {@code leaves}: whether something is on its way in or out without the user's finger. */
+    /** {@code covered}: what keeps a place from being seen now, in words; null for nothing. {@code leaves}: whether something is on its way in or out without the user's finger. {@code comes}: {@link #comes}. */
     public LauncherSight(@NonNull Supplier<View> root, @NonNull TilingDesktop desktop, @NonNull PaneWallController wall,
                          @NonNull FramePipeline frames, @NonNull Function<SightPlace, String> covered, @NonNull List<Supplier<Runnable>> asides,
-                         @NonNull BooleanSupplier leaves, @NonNull Runnable glassAnew) {
+                         @NonNull BooleanSupplier leaves, @NonNull BooleanSupplier comes, @NonNull Runnable glassAnew) {
         mRoot = root;
         mDesktop = desktop;
         mWall = wall;
@@ -48,12 +48,18 @@ public final class LauncherSight implements PlaceSight.Launcher {
         mCovered = covered;
         mAsides = asides;
         mLeaves = leaves;
+        mComes = comes;
         mGlassAnew = glassAnew;
     }
 
     @Nullable @Override
     public View root() {
         return mRoot.get();
+    }
+
+    @Override
+    public boolean comes() {
+        return mComes.getAsBoolean();
     }
 
     @Nullable @Override
