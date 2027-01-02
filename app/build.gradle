@@ -356,6 +356,38 @@ androidComponents {
     }
 }
 
+// A launcher shortcut names the app it opens in full: Android reads neither a placeholder nor a resource there. The one
+// list, src/main/res/xml/shortcuts.xml, names com.termux, and the other edition's is made from it.
+abstract class EditionShortcuts extends DefaultTask {
+    @org.gradle.api.tasks.InputFile
+    @org.gradle.api.tasks.PathSensitive(org.gradle.api.tasks.PathSensitivity.NONE)
+    abstract RegularFileProperty getTermux()
+
+    @org.gradle.api.tasks.Input
+    abstract Property<String> getApp()
+
+    @org.gradle.api.tasks.OutputDirectory
+    abstract DirectoryProperty getRes()
+
+    @TaskAction
+    void write() {
+        def out = res.get().file("xml/shortcuts.xml").asFile
+        out.parentFile.mkdirs()
+        out.text = termux.get().asFile.text
+            .replace('targetPackage="com.termux"', "targetPackage=\"${app.get()}\"")
+            .replace('"com.termux.app.failsafe_session"', "\"${app.get()}.app.failsafe_session\"")
+    }
+}
+androidComponents {
+    onVariants(selector().withFlavor("edition", "trmx")) { variant ->
+        def task = tasks.register("write${variant.name.capitalize()}Shortcuts", EditionShortcuts) {
+            termux = file("src/main/res/xml/shortcuts.xml")
+            app = variant.applicationId
+        }
+        variant.sources.res.addGeneratedSourceDirectory(task) { it.res }
+    }
+}
+
 // An installed APK runs uncompiled until the phone next optimises its apps, overnight on the
 // charger, and a launcher that is updated often never gets that far: the first use of everything
 // stalled for 60 to 140 ms after each update (pong, 2026-12-24). Android 14 and later compile at

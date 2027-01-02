@@ -3,8 +3,8 @@
 
     <!--
         For shortcut.xml:
-        If applicationId in build.gradle is changed from "com.termux", then targetPackage will
-        need to be manually patched since ${applicationId} variable or resource string does not work.
+        targetPackage takes neither the ${applicationId} variable nor a resource string. This file
+        names com.termux, and build.gradle (EditionShortcuts) writes the Trmx edition's from it.
         If package name in AndroidManifest is changed from "com.termux", then targetClass will
         need to be manually patched since dot (.) prefix does not work to automatically prefix the
         package name.
