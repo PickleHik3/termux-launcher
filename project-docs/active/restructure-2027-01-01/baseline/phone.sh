@@ -10,11 +10,14 @@ put() { # APK
   [ "$(on_phone)" = "$sum" ] || { echo "INSTALL FAILED: $1"; exit 1; }
 }
 mkdir -p $H/pics
+lease
 # The stock launcher is home while measuring: with com.termux as home Android restarts it right after a
 # force-stop, and no start is cold. Put back at the end, however the script ends.
-lease
-trap '$A shell cmd package set-home-activity com.termux/.app.TermuxActivity' EXIT
-$A shell cmd package set-home-activity com.android.launcher3/.uioverrides.QuickstepLauncher
+# AS_HOME=1 leaves com.termux home, as on a phone in use: for the frame times; its starts count for nothing.
+if [ -z "${AS_HOME:-}" ]; then
+  trap '$A shell cmd package set-home-activity com.termux/.app.TermuxActivity' EXIT
+  $A shell cmd package set-home-activity com.android.launcher3/.uioverrides.QuickstepLauncher
+fi
 home() { $A shell 'cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN | tail -1' | tr -d '\r'; }
 for r in "new 1" "old 1" "old 2" "new 2" "new 3" "old 3"; do
   set -- $r; echo "== $1 $2 $(date +%T)"
