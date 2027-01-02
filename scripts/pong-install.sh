@@ -29,11 +29,11 @@ GRADLE_FLAGS="${GRADLE_FLAGS:--Pwayland=true -Pghostty=true}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_TYPE="${BUILD_TYPE:-staging}"
 case "$BUILD_TYPE" in
-  staging) TASK=:app:assembleStaging ;;
-  debug) TASK=:app:assembleDebug ;;
+  staging) TASK=:app:assembleTermuxStaging ;;
+  debug) TASK=:app:assembleTermuxDebug ;;
   *) echo "pong-install: BUILD_TYPE is staging or debug, not $BUILD_TYPE" >&2; exit 1 ;;
 esac
-APK="$REPO/app/build/outputs/apk/$BUILD_TYPE/termux-app_apt-android-7-${BUILD_TYPE}_arm64-v8a.apk"
+APK="$REPO/app/build/outputs/apk/termux/$BUILD_TYPE/termux-app_apt-android-7-${BUILD_TYPE}_arm64-v8a.apk"
 LOG="$(mktemp -t pong-install.XXXXXX.log)"
 
 die() { echo "pong-install: $*" >&2; exit 1; }

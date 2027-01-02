@@ -9,9 +9,11 @@ a large change, ask first: it may already be decided in [the ADRs](docs/adr/READ
 You need JDK 21 (what CI uses) and an Android SDK. Run everything from the repository root.
 
 ```sh
-./gradlew :app:assembleDebug -Pwayland=false     # quick, for working on
-./gradlew :app:assembleStaging -Pwayland=false   # shrunk as a release is, for a phone
+./gradlew :app:assembleTermuxDebug -Pwayland=false     # quick, for working on
+./gradlew :app:assembleTermuxStaging -Pwayland=false   # shrunk as a release is, for a phone
 ```
+
+These build the Termux edition; with `Trmx` in place of `Termux` they build the Trmx one.
 
 `-Pwayland=false` leaves out the Wayland host. Without it the build also needs Rust with the Android
 targets, `cargo-ndk`, `meson`, `ninja` and `bison`; [the unit test workflow](.github/workflows/unit_tests.yml)
@@ -20,7 +22,7 @@ shows the setup. `-Pghostty=true` adds the Fast terminal engine and needs Zig 0.
 ## Test
 
 ```sh
-./gradlew :app:testDebugUnitTest -Pwayland=false --tests 'com.termux.app.place.*'   # what you touched
+./gradlew :app:testTermuxDebugUnitTest -Pwayland=false --tests 'com.termux.app.place.*'   # what you touched
 scripts/touched-tests.sh v2-redesign                                                 # prints those filters
 ORG_GRADLE_PROJECT_wayland=false scripts/contract-tests.sh                           # before handing over
 scripts/check-docs.py                                                                # docs only, a few seconds

@@ -1,0 +1,26 @@
+// The two editions built from this one tree, and the id each is installed under. Applied, after the
+// Android plugin, by every module whose code or resources differ between them.
+//
+// The stock bootstrap is rewritten for an id by tl-repath (RepathTool): an id of another length than
+// these does not work, and a new one needs repath/build.sh run with NEW=<id>.
+ext.editions = [termux: 'com.termux', trmx: 'io.trmx.tl']
+
+android {
+    flavorDimensions = ['edition']
+    productFlavors {
+        editions.keySet().each { name ->
+            create(name) {
+                dimension 'edition'
+                isDefault = name == 'termux'
+            }
+        }
+    }
+}
+
+// `./gradlew testDebugUnitTest` runs the task of that name wherever there is one and passes the other
+// modules by without a word. So the names a module had before it knew two editions stay, for `termux`.
+// --tests needs the real name.
+[testDebugUnitTest: 'testTermuxDebugUnitTest', assembleDebugUnitTest: 'assembleTermuxDebugUnitTest',
+ lintDebug: 'lintTermuxDebug', updateLintBaselineDebug: 'updateLintBaselineTermuxDebug'].each { old, own ->
+    tasks.register(old) { dependsOn own }
+}

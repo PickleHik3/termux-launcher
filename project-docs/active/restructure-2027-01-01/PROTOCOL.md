@@ -103,7 +103,7 @@ and no more; a picture or an emulator pass that the table does not ask for is no
 | Kind of step | Checked by |
 |---|---|
 | Docs, scripts, checks (phase 0, 7.5) | The script's own test, `scripts/contract-tests.sh` |
-| Moves: files to another package or module, nothing else (most of 2, 4, 6) | The move check (0.3), `assembleDebug`, `scripts/contract-tests.sh`, the touched tests. No device. |
+| Moves: files to another package or module, nothing else (most of 2, 4, 6) | The move check (0.3), `scripts/contract-tests.sh --build`, the touched tests. No device. |
 | Edits that cut a reference: an interface in place of a class, a registry, a host out of the activity (2.4, 2.5, 3, 5, parts of 4 and 6) | The same, and `SLOT=<emulator> scripts/app-driver.sh compare` against the base build: no picture differs. It takes the pictures itself (Home, a terminal, the drawer, the first page of Settings and every page of edit mode, in light, dark, large text and turned), a quarter of an hour for each build; look only at the pairs it names. |
 | A phase's end, and 1.8 and 7.6 | The full suite on `restructure`, and the comparison on the test phone that the plan names, by someone who did none of the work |
 

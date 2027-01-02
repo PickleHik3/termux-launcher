@@ -40,7 +40,7 @@ public class SettingsReferenceTest {
         String actual = page.isFile()
             ? new String(Files.readAllBytes(page.toPath()), StandardCharsets.UTF_8) : "";
         assertEquals("docs/en/" + SettingsReference.PAGE + " is out of date. Regenerate it with: "
-            + REGENERATE + "=1 ./gradlew :app:testDebugUnitTest"
+            + REGENERATE + "=1 ./gradlew :app:testTermuxDebugUnitTest"
             + " --tests 'com.termux.app.settings.SettingsReferenceTest' and commit the page.",
             expected, actual);
     }

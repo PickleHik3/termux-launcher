@@ -30,10 +30,12 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
       done: `baseline.md`, of 9db9d417e8 · boundaries 1743 · full-suite 22,719 tests, 0 failed, 75 skipped · tour twice on `hp-office`, 151 of 151 the same · on `htc` against dac047d874: cold start 2426 against 2341 ms with the stock launcher as home (slower in 3 of 3 rounds); on the mean late frames fewer in three movements and more in three, with either app as home; with `com.termux` home the starting commit's rounds swing (drawer 44, 154, 47) · no app code changed
 - [x] 1.1 `trmx-edition` merged into `restructure` · needs 0.1
       done: c157e8be45 · `trmx-edition` at 58e841318a; against the same merge with `trmx-edition` winning every line: ids, ABI rules, version, workflows, `.gitignore`, and the welcome and launcherctl help that `v2-redesign` rewrote · its hooks followed to their callers, one was cut off and is joined again (2c688aa7fe) · boundaries 1743, structure 132, 384, 654, 915, 82, none up · touched-tests: app 3447 (1 skipped), terminal-emulator 794, terminal-view 77, 0 failed · `contract-tests.sh --build` pass, `com.termux` for three ABIs and universal · the Trmx edition not seen on a device: it is not built before 1.2, and 1.8 tests both
-- [ ] 1.2 Flavors `termux` and `trmx` · needs 1.1
+- [x] 1.2 Flavors `termux` and `trmx` · needs 1.1
+      done: ab30b0c9ab · `assembleTermuxDebug` (three ABIs and universal) and `assembleTrmxDebug` (x86_64, arm64) build · the Termux APK against 60aa2dcef6's: the same 2424 entries, different only in dex and in the build ids of small native libraries, which differ between two folders of one commit too · the two editions differ in manifest, resource table, dex and X11 loader, which names its own edition's id · `contract-tests.sh --build` pass, 76 s warm with both · `lintDebug`, `assembleTermuxRelease`, `assembleTrmxStaging` pass; the R8 guard fails both when a package that R8 strips is listed as native · x11-server 38 tests, touched-tests pass · not on a device; the Trmx APK cannot run before 1.4
 - [ ] 1.3 Trmx-only files in `app/src/trmx/` · needs 1.2
 - [ ] 1.4 Package name from a per-flavor constant; literals audited · needs 1.2
-- [ ] 1.5 The emulator's four differing files on trunk · needs 1.1
+- [x] 1.5 The emulator's four differing files on trunk · needs 1.1
+      done: by 1.1's merge, 60aa2dcef6 · all 19 lines `trmx-edition` added to `terminal-emulator` are in, hooks that do nothing by default, and none names an edition · `terminal-emulator/build.gradle` has no flavor · 794 tests of the module passed in 1.1
 - [ ] 1.6 Nix and VAJ deleted; `AppEdition` reads `BuildConfig` · needs 1.2
 - [ ] 1.7 CI and release scripts build both from one commit · needs 1.3, 1.4, 1.5, 1.6
 - [ ] 1.8 Both APKs compared with the branch-built ones; upgrade checked on the test phone · needs 1.7

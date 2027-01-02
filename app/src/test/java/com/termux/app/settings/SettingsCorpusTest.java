@@ -16,7 +16,7 @@ import java.nio.file.Files;
 /**
  * The text the Assistant embeds ({@code assets/assistant/settings-corpus.tsv}) is generated from the
  * settings registry and shipped in the APK, so a setting that changes fails this until the file is
- * regenerated: {@code REGENERATE_SETTINGS_CORPUS=1 ./gradlew :app:testDebugUnitTest --tests
+ * regenerated: {@code REGENERATE_SETTINGS_CORPUS=1 ./gradlew :app:testTermuxDebugUnitTest --tests
  * 'com.termux.app.settings.SettingsCorpusTest'}.
  */
 public class SettingsCorpusTest {
@@ -53,7 +53,7 @@ public class SettingsCorpusTest {
         }
         String actual = file.isFile() ? new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8) : "";
         assertEquals("assets/" + ASSET + " is out of date. Regenerate it with: " + REGENERATE
-            + "=1 ./gradlew :app:testDebugUnitTest --tests 'com.termux.app.settings.SettingsCorpusTest'"
+            + "=1 ./gradlew :app:testTermuxDebugUnitTest --tests 'com.termux.app.settings.SettingsCorpusTest'"
             + " and commit the file.", expected, actual);
     }
 

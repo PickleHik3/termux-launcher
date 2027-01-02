@@ -104,7 +104,7 @@ final class SettingsReference {
         page.append("# Settings reference\n\n")
             .append("<!-- Generated from the launcher's settings; do not edit by hand. To update it, run\n")
             .append("REGENERATE_SETTINGS_REFERENCE=1 ./gradlew")
-            .append(" :app:testDebugUnitTest --tests 'com.termux.app.settings.SettingsReferenceTest' -->\n\n")
+            .append(" :app:testTermuxDebugUnitTest --tests 'com.termux.app.settings.SettingsReferenceTest' -->\n\n")
             .append("Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change, ")
             .append("with the values it accepts and what a fresh install uses. A value outside the ")
             .append("range is refused and nothing changes.\n");

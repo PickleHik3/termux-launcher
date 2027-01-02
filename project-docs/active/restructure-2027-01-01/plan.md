@@ -123,16 +123,22 @@ First, because every later move would otherwise be merged into `trmx-edition` as
 | 1.7 | CI builds both flavors from one commit. The full suite runs on `termux`; `trmx` runs only tests tagged for it. `cut-prerelease.sh`, `sign-apk.sh` and `merge-gated.sh` lose their per-edition branch steps. | One tag produces both editions' APKs. |
 | 1.8 | Compare each flavor's APK with the last branch-built one: manifest, resource names, dex class list, native libs. Install each over its last pre-release on a device and check data survives. | Differences are listed and explained; the upgrade keeps sessions, settings and layout. |
 
-**Found in 1.1, for the steps after it:**
+**Found in 1.1 and 1.2, for the steps after them:**
 
-- 1.2: `app/build.gradle` on `trmx-edition` has what the flavor needs: no `abiFilters`, splits for x86_64 and arm64-v8a, no
-  universal APK, and the remark that a new id needs `repath/build.sh` run with `NEW=<id>`.
+- A module that differs between the editions applies `gradle/editions.gradle`, which names the two and their ids. Its tests are
+  then `testTermuxDebugUnitTest`; `touched-tests.sh` and `suite-summary.py` see that by themselves.
 - 1.3: `assets/repath/` (about 1 MB) is in the `com.termux` APK until then. The page `Termux_Guides.md` and its line in
   `SPECIAL_PAGES` are the Trmx edition's too.
 - 1.3: a shell in a separate terminal (`SeparateTerminalScreen`) gets no Made for Termux notice; `trmx-edition` had no such
   screen. Share the activity client's delayed check, and ask the developer whether it is wanted there.
 - 1.4: `RepathToolTest.theCompiledToolsAreForThisApp` compares with a literal, for the constant is `com.termux` here. Give it
   the flavor's id again, or an id changed without `repath/build.sh` passes.
+- 1.7: the workflows, `cut-prerelease.sh` and its test still name `app/build/outputs/apk/<type>/`, which is
+  `apk/<edition>/<type>/` now. The APKs' file names do not say the edition, and the glossary's "Edition" still has a branch for each.
+- 1.7: the lint reports of `app`, `x11-server` and `loader` are `lint-results-termuxDebug.txt` now; `unit_tests.yml`,
+  `cut-prerelease.sh` and its test look for `lint-results-debug.txt`, and would call a lint error "lint did not run".
+- 1.7: `gradle-slot` and `apk-store`, which are not in this repository, know only the old task and folder;
+  `scripts/keep-apk.sh` stands in and goes when they know both.
 - 1.4: `trmx-edition`'s launcherctl help has the example `launcherctl launch io.trmx.tl.api`, left out here.
 
 ## Phase 2: sink the hubs

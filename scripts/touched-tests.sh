@@ -4,7 +4,7 @@
 # in one package still runs the tests in another that drive it.
 #
 #   scripts/touched-tests.sh <base-ref>            # prints: --tests a.B --tests c.D ...
-#   gradle-slot :app:testDebugUnitTest $(scripts/touched-tests.sh <base-ref>)
+#   gradle-slot :app:testTermuxDebugUnitTest $(scripts/touched-tests.sh <base-ref>)
 #
 # The filters are :app's. Another module's tests come first, behind its own task. A filter of your own for
 # :app goes after these, not before: Gradle takes a task's filters from where it is named last. When only
@@ -66,7 +66,8 @@ done
 [[ " ${classes[*]}" == *" app "* ]] || echo "touched-tests: no :app tests, its task is left out" >&2
 # A package with more than PACK picked classes is named whole, unless it is shallow (a filter
 # such as com.termux.app.* would also match every package under it).
-printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" '
+printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" -v two="$(grep -l 'editions\.gradle' -- */build.gradle | sed 's|/.*||' | tr '\n' ' ')" '
+    function task(m) { return ":" m ((" " two) ~ (" " m " ") ? ":testTermuxDebugUnitTest" : ":testDebugUnitTest") }
     { module[NR] = $1; c[NR] = $2; p = $2; sub(/\.[^.]*$/, "", p); pk[NR] = p; n[$1, p]++ }
     END {
         for (i = 1; i <= NR; i++) {
@@ -76,8 +77,8 @@ printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" '
             filters[m] = filters[m] " --tests " c[i]
         }
         for (i = 1; i <= modules; i++)
-            if (order[i] != "app") out = out " :" order[i] ":testDebugUnitTest" filters[order[i]]
-        if (!("app" in filters)) out = out " -x :app:testDebugUnitTest"
-        else out = out (out ? " :app:testDebugUnitTest" : "") filters["app"]
+            if (order[i] != "app") out = out " " task(order[i]) filters[order[i]]
+        if (!("app" in filters)) out = out " -x " task("app")
+        else out = out (out ? " " task("app") : "") filters["app"]
         print substr(out, 2)
     }'
