@@ -1171,13 +1171,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean mBackdropSelfDrawn;
     /** The wallpaper scene prototype (debug.tl.scene); inert while that property is unset. */
-    @Nullable private com.termux.app.chrome.scene.SceneController mScene;
+    @Nullable com.termux.app.chrome.scene.SceneController mScene;
     /**
      * The wallpaper's live x-offset, shared by every glass surface; see
      * {@link com.termux.app.chrome.WallpaperParallax}. Written by {@link #mWallpaperPan} per frame of
      * a place's slide, read by each surface in its own draw.
      */
-    @NonNull private final com.termux.app.chrome.WallpaperParallax mWallpaperParallax =
+    @NonNull final com.termux.app.chrome.WallpaperParallax mWallpaperParallax =
         new com.termux.app.chrome.WallpaperParallax();
     /**
      * The wallpaper's frame and pan, held as one value: how far it can pan, the reach left of and
@@ -1186,22 +1186,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * (the blur cache asks on every obtain), so the per-frame sync reads it without working
      * anything out. See {@link com.termux.app.chrome.WallpaperFrame}.
      */
-    @NonNull private com.termux.app.chrome.WallpaperFrame mWallpaperFrame =
+    @NonNull com.termux.app.chrome.WallpaperFrame mWallpaperFrame =
         com.termux.app.chrome.WallpaperFrame.of(0, 0, 0, 0, false, null, null, 0, 0);
     /** The stack's live position, its top and its last Workspace with panes, as Trmx told them. */
-    private float mStackPosition;
+    float mStackPosition;
     /** The step {@link #mStackPosition} is read on. */
-    @NonNull private com.termux.app.tiling.StackStep mStackStep =
+    @NonNull com.termux.app.tiling.StackStep mStackStep =
         com.termux.app.tiling.StackStep.ofHome(com.termux.app.tiling.StackAxis.BELOW);
-    private int mStackFirstLevel;
-    private int mStackLastLevel;
+    int mStackFirstLevel;
+    int mStackLastLevel;
     /** Where Trmx's Workspaces stand against Home ({@code workspaces.place}), read when Trmx starts and when it changes. */
-    @NonNull private com.termux.app.tiling.StackAxis mStackAxis = com.termux.app.tiling.StackAxis.BELOW;
+    @NonNull com.termux.app.tiling.StackAxis mStackAxis = com.termux.app.tiling.StackAxis.BELOW;
     /** The managed picture's home view record, read with the source facts; null when none. */
     @Nullable private com.termux.app.chrome.WallCanvasRecord mWallCanvasRecord;
     /** The one writer of {@link #mWallpaperParallax}: keeps the picture on the part the place in front shows. */
     @NonNull private final com.termux.app.chrome.WallpaperPan mWallpaperPan =
-        new com.termux.app.chrome.WallpaperPan(mWallpaperParallax, new WallpaperPanHost());
+        new com.termux.app.chrome.WallpaperPan(mWallpaperParallax, new WallpaperPanHost(this));
     /** Scratch for the managed picture's pixel size; never allocated per ask. */
     @NonNull private final int[] mManagedWallpaperSize = new int[2];
     /**
@@ -4528,99 +4528,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mWallpaperFrame.captureRect();
     }
 
-    private int homePagesInRow() {
+    int homePagesInRow() {
         com.termux.app.wall.PaneWallController wall = mPaneWallController;
         return wall == null || mStackFirstLevel > 0 ? 0 : wall.rowCount() - wall.homeRowStop(0);
     }
 
-    /** Where the user is on the map of places, and what shows the wallpaper. */
-    private final class WallpaperPanHost implements com.termux.app.chrome.WallpaperPan.Host {
-        /** Home's row where it stands now: a page from 0, -1 the Assistant's. */
-        private float homeColumn() {
-            com.termux.app.wall.PaneWallController wall = mPaneWallController;
-            return wall == null ? 0f : wall.rowPosition() - wall.homeRowStop(0);
-        }
-
-        @Override public float column() {
-            return mTilingDesktop == null ? homeColumn() : com.termux.app.wall.WallMap.column(homeColumn(),
-                homePages(), stackLevel(0), stackLevel(1), stackShare(), mStackAxis.sideways(), mTilingDesktop);
-        }
-
-        @Override public float row() {
-            return com.termux.app.wall.WallMap.row(homeColumn(),
-                mTilingDesktop == null ? 0 : mTilingDesktop.assistantStandsBy(), stackLevel(0), stackLevel(1),
-                stackShare(), mStackAxis.sideways(), mStackFirstLevel);
-        }
-
-        /** The level of the place the stack leaves (0), or of the one it is on the way to (1). */
-        private int stackLevel(int next) {
-            return mStackStep.levelAt((int) Math.max(0f, mStackPosition) + next, mStackAxis);
-        }
-
-        private float stackShare() {
-            float position = Math.max(0f, mStackPosition);
-            return position - (int) position;
-        }
-
-        /** Home's pages in its row, without the Assistant's; none where there is no Home. */
-        @Override public int homePages() {
-            return homePagesInRow();
-        }
-
-        @NonNull @Override public com.termux.app.chrome.WallpaperFrame frame() {
-            return mWallpaperFrame;
-        }
-
-        @Override public int widthPx() {
-            return getResources().getDisplayMetrics().widthPixels;
-        }
-
-        @Override public int heightPx() {
-            return getResources().getDisplayMetrics().heightPixels;
-        }
-
-        @Override public boolean reducedMotion() {
-            return isReducedMotionEnabled();
-        }
-
-        @Override public float springTime() {
-            return com.termux.app.AnimationSpeed.springTime(TermuxActivity.this);
-        }
-
-        @Override public void placed(float column, float row) {
-            placeLayeredPhoto(mWallpaperParallax.offsetPx());
-            if (mScene == null) return;
-            mScene.setBehindShare(behindShare());
-            // How far along its row the place stands; beside Home, Workspace 1 ends the row.
-            int stops = homePages() + (mPaneWallController == null ? 0 : mPaneWallController.homeRowStop(0))
-                + (mStackAxis.sideways() && mStackLastLevel > 0 ? 1 : 0);
-            mScene.setPageOffset(com.termux.app.wall.WallParallax.pageFraction(
-                column + (mPaneWallController == null ? 0 : mPaneWallController.homeRowStop(0)), stops));
-            boolean drifts = sceneDriftAllowed();
-            // A scene goes down by its own reach, not the managed still's: an app-only shader or a framed
-            // video has no still to read it from.
-            mScene.setRow(drifts, row);
-            com.termux.app.terminal.StarSkyFeed.setRow(drifts, row, heightPx());
-            // Across it follows its still's pan; with none it has the standard reach to itself.
-            boolean still = mWallpaperFrame.sparePx() > 0 || mWallpaperFrame.panLeftPx() > 0;
-            setScenePanPx(still ? mWallpaperParallax.offsetPx()
-                : com.termux.app.chrome.scene.SceneController.panAcrossPx(drifts, widthPx(), column));
-        }
-
-        @Override public void restsAt(float acrossPx, float downPx) {
-            if (mChrome == null || !mChrome.ink().standOn(Math.round(acrossPx), Math.round(downPx))) return;
-            // A crossing between Home and the Assistant has brought the arriving page's ink along; its settle, just
-            // after this frame, looks again. Asked here, the bar would take the ink of the page it left for a frame.
-            if (!mPageSlide.running()) inkOnPicture();
-        }
-
-        @Override public void redraw(boolean pagesReaimed) {
-            redrawWallpaperReaders(pagesReaimed);
-        }
-    }
-
     /** What stands on the screen has another part of the picture under it: its ink is chosen on that. */
-    private void inkOnPicture() {
+    void inkOnPicture() {
         if (mControlBar != null) mControlBar.reink();
         syncStatusIcons();
         rejudgeKeyboardGlassFaces();
@@ -4676,7 +4590,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** Whether a scene may drift at all, down or sideways: Wallpaper Drift on, motion not reduced, portrait. */
-    private boolean sceneDriftAllowed() {
+    boolean sceneDriftAllowed() {
         return mPreferences != null && mPreferences.isWallpaperParallaxEnabled()
             && !isReducedMotionEnabled()
             && getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
@@ -4689,7 +4603,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * @param pagesReaimed true from the wall's own offset tick, which re-aims the pages' own
      *                     widgets itself
      */
-    private void redrawWallpaperReaders(boolean pagesReaimed) {
+    void redrawWallpaperReaders(boolean pagesReaimed) {
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.invalidate();
         // Trmx's glass on the stored frame samples it at the parallax offset, so it follows a
         // Home page change as the dock does, and the stack's pan on the Workspaces; a transform
@@ -4714,7 +4628,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** How much of the widget behind the wallpaper's subject shows: all on the stack's first level (Home), none below. */
-    private float behindShare() {
+    float behindShare() {
         return 1f - com.termux.app.chrome.WorkspaceGround.share(mStackPosition - mStackFirstLevel);
     }
 
@@ -4723,7 +4637,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * held to the frame's reach past the screen; nothing while no Layered photo's pictures are
      * held. Per frame of a slide: allocates nothing.
      */
-    private void placeLayeredPhoto(float offsetPx) {
+    void placeLayeredPhoto(float offsetPx) {
         if (mLayeredPhoto == null || !mLayeredPhoto.drawsLayers()) return;
         mLayeredPhoto.setBehindShare(behindShare());
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
@@ -4739,7 +4653,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The scene's sideways pan, and the same {@code tlViewOffset.x} for the Starfield pane look,
      * whose far and mid stars sit where the wallpaper draws them.
      */
-    private void setScenePanPx(float panPx) {
+    void setScenePanPx(float panPx) {
         mScene.setWallPanPx(panPx);
         com.termux.app.terminal.StarSkyFeed.setWallPanPx(panPx,
             getResources().getDisplayMetrics().widthPixels);
