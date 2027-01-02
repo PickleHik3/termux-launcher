@@ -28,8 +28,9 @@ agent remembers to do.
    and restores them. Going back saves what was there first, and is a change like any other where a chat does it. A state saved by name is the whole setup and goes back whole. What could not be
    written stays in its state, to be tried again.
 7. **One yes covers the launcher for the chat**, for whichever tool or command asks first. It covers a command only where the rest of it, judged by itself, would not ask
-   (`besidesLauncher`). Deleting files, the clipboard and the Assistant's own settings ask as before. A file the launcher reads changes it also when the file is new, so writing one asks like a
-   setting does; `terl.conf` asks each time it would set something of the Assistant's own.
+   (`besidesLauncher`). Deleting files and the clipboard ask as before. A file the launcher reads changes it also when the file is new, so writing one asks like a setting does.
+8. **Only the Assistant's own settings (`assistant.`) are closed to an agent.** Every other one it may change, and what would change one of those asks each time, in `terl.conf` too. A file for
+   `launcherctl config apply` is looked into, and is covered where it leaves them as they are. One that the command is still to write is looked into when it is applied (`BashRisk.ahead`).
 
 ## Who did it
 

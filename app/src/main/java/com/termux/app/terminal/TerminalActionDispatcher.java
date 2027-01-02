@@ -517,7 +517,7 @@ public final class TerminalActionDispatcher {
                 case TOOL_ASSISTANT_SHARE_TERMINAL:
                 case TOOL_ASSISTANT_MODEL:
                     return host.assistant(toolName) ? ok()
-                        : error(400, "bad_request", "The Assistant is not on this install's wall");
+                        : error(400, "bad_request", "There is no Assistant's page without a Home: Use as is Terminal only (home.use_as)");
                 case TOOL_MOUSE_TOGGLE: {
                     Boolean on = host.toggleMouseMode();
                     return on == null

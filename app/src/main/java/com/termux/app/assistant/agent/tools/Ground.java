@@ -68,6 +68,11 @@ final class Ground {
             return false;
         }
 
+        /** Whether this line of a settings file says what is set already. */
+        default boolean settled(@NonNull String line) {
+            return false;
+        }
+
         /** Whether the launcher reads it: a new one changes how it looks. */
         default boolean launchers(@NonNull String path) {
             return false;
@@ -550,6 +555,10 @@ final class Ground {
     static Look look(@NonNull ToolContext context) {
         LastingFiles lasting = new LastingFiles(context.home, context.workDir);
         return new Look() {
+            @Override public boolean settled(@NonNull String line) {
+                return context.settled.test(line);
+            }
+
             @Override public boolean lasting(@NonNull String path) {
                 return !path.isEmpty() && lasting.is(context.resolve(path));
             }
