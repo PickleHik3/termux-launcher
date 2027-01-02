@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Drag;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Hold;
@@ -25,7 +26,7 @@ import java.util.Arrays;
 public class DockEditorBoardGesturesTest {
 
     /** One cell of the ten 40 px cells these geometries draw, in units. */
-    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    private static final int C = DockLayout.UNITS / 10;
 
     private final DockEditorGestures ltr = new DockEditorGestures(24f, 16f, 44f, false);
     private final DockEditorGestures rtl = new DockEditorGestures(24f, 16f, 44f, true);

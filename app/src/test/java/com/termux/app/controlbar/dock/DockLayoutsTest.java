@@ -16,7 +16,7 @@ import org.junit.Test;
 public class DockLayoutsTest {
 
     /** One cell of the shipped ten-cell grid, in units. */
-    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    private static final int C = DockLayout.UNITS / 10;
 
     private final DockLayout mHome = layout(always(key("h", 0)));
     private final DockLayout mTerminal = layout(always(key("t", 0)));

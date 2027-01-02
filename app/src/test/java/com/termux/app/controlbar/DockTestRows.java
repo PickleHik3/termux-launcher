@@ -2,7 +2,9 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.DockTestHomes;
 
 /**
@@ -21,10 +23,10 @@ final class DockTestRows {
                 ControlBarPlacement.Place.HOME);
         }
         // A Workspace's status row (the chip, the window marks, the readings) over its tools row.
-        java.util.List<com.termux.app.controlbar.dock.DockRow> grid = new java.util.ArrayList<>();
+        java.util.List<DockRow> grid = new java.util.ArrayList<>();
         grid.add(DockTestHomes.home(true, false, false).rows().get(0));
         grid.addAll(DockLayoutDefaults.terminal().rows());
-        return DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(grid),
+        return DockButtonRows.of(DockLayout.of(grid),
             ControlBarPlacement.Place.WORKSPACE);
     }
 

@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.AnimationSpeed;
 import com.termux.app.ReducedMotion;
+import com.termux.app.controlbar.dock.DockAct;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -72,14 +73,14 @@ final class DockCues {
 
     /** The glyph {@code act}'s button wears when it turns a mode on and off; null for any other. */
     @Nullable
-    Drawable glyph(@NonNull com.termux.app.controlbar.dock.DockAct act) {
+    Drawable glyph(@NonNull DockAct act) {
         DockModes.Mode mode = DockModes.Mode.of(act);
         return mode == null ? null : mGlyphs.get(mode);
     }
 
     /** Whether {@code act} turns a mode on and off, and it is on; null when it is no such button, or has none here. */
     @Nullable
-    Boolean on(@NonNull com.termux.app.controlbar.dock.DockAct act) {
+    Boolean on(@NonNull DockAct act) {
         DockModes.Mode mode = DockModes.Mode.of(act);
         return mode == null ? null : mModes.on(mode);
     }

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Drag;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Kind;
@@ -21,7 +22,7 @@ import java.util.Arrays;
 public class DockEditorGesturesTest {
 
     /** One cell of the ten 40 px cells these geometries draw, in units. */
-    static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    static final int C = DockLayout.UNITS / 10;
 
     /** Ten 40 px cells from x 20; row 0 at y 110-160 holds Esc at 0 and a two-cell item at 3; row 2 at 165-215 is empty. */
     static Geometry geometry() {
@@ -145,7 +146,7 @@ public class DockEditorGesturesTest {
 
     /** Where unit {@code unit} stands across the geometry's rows, px. */
     private static float px(int unit) {
-        return 20 + unit * 400f / com.termux.app.controlbar.dock.DockLayout.UNITS;
+        return 20 + unit * 400f / DockLayout.UNITS;
     }
 
     @Test
@@ -158,7 +159,7 @@ public class DockEditorGesturesTest {
         assertEquals(2, drop.row);
         assertEquals(g.row(2).unitAt(px(8 * C + C / 2)) - (4 * C - 3 * C), drop.first, SNAP);
         // Past the right end: kept inside the line.
-        assertEquals(com.termux.app.controlbar.dock.DockLayout.UNITS - wide.width,
+        assertEquals(DockLayout.UNITS - wide.width,
             DockEditorGestures.drop(g, wide, 3 * C, 430, 190).first);
         // Below every row: the nearest row.
         assertEquals(2, DockEditorGestures.drop(g, wide, 3 * C, 100, 400).row);
@@ -183,7 +184,7 @@ public class DockEditorGesturesTest {
         // Further off it takes the nearest of the cells shown: the sixth starts at 1260.
         assertEquals(6 * CELL, DockEditorGestures.settle(g, row, 0, 1, wideEnd + SNAP + 1, width, null));
         // The line's ends and the edges of items in other rows click too.
-        int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
+        int units = DockLayout.UNITS;
         assertEquals(units - width, DockEditorGestures.settle(g, row, 0, 1, units - width - SNAP + 1, width, null));
         assertEquals(0, DockEditorGestures.settle(g, row, 0, 1, 40, width, null));
         Row empty = g.row(2);
@@ -232,8 +233,8 @@ public class DockEditorGesturesTest {
     @Test
     public void aBarHandleFollowsTheFingerAndNeverGoesUnderTheLeastNorPastANeighbourOrTheLineEnd() {
         Geometry g = geometry();
-        int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
-        int least = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
+        int units = DockLayout.UNITS;
+        int least = DockLayout.LEAST_WIDTH;
         Item wide = g.item(DockEdit.Spot.of(0, 0, 3 * C));
         Item esc = g.item(DockEdit.Spot.of(0, 0, 0));
         // Dragged far past its far end the right edge stops at the least width.

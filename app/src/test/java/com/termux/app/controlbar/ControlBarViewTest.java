@@ -15,6 +15,9 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.WindowStateMark;
 
@@ -202,7 +205,7 @@ public class ControlBarViewTest {
     @Test public void aWorkspaceToHomeGrowsFromTheOneRow() {
         activity.setContentView(view);
         view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, order, 2)));
-        view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(
             com.termux.app.controlbar.dock.DockLayoutDefaults.terminal().rows()),
             ControlBarPlacement.Place.WORKSPACE));
         view.setForm(ControlBarForm.ONE_ROW);
@@ -433,7 +436,7 @@ public class ControlBarViewTest {
     private void terminalOnlyDockTyping() {
         view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, order, 1)));
         view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(true,
-            StatusPlacement.TOP, false, false).of(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL),
+            StatusPlacement.TOP, false, false).of(DockLayoutKind.TERMINAL),
             ControlBarPlacement.Place.WORKSPACE));
         view.setTyping(true);
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
@@ -879,11 +882,11 @@ public class ControlBarViewTest {
      * stands on is still the morph's, so its top stays the outline's, not the cells' top above it.
      */
     @Test public void paletteTopMatchesOutlineWithEmptyTypingDock() {
-        com.termux.app.controlbar.dock.DockLayout shipped =
+        DockLayout shipped =
             com.termux.app.controlbar.dock.DockLayoutDefaults.terminal();
         view.setForm(ControlBarForm.ONE_ROW);
         view.setButtonRows(DockButtonRows.of(shipped.withRows(
-            java.util.Collections.<com.termux.app.controlbar.dock.DockRow>emptyList())));
+            java.util.Collections.<DockRow>emptyList())));
         view.setPaletteHeightPx(200f);
         view.setTyping(true);
         int bounds = view.morphBoundsPx();

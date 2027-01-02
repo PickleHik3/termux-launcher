@@ -13,7 +13,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-
+import com.termux.app.controlbar.dock.PinnedLook;
 import com.termux.app.page.PaneKind;
 
 import org.junit.Before;
@@ -76,7 +76,7 @@ public class ControlBarFoldViewTest {
     @Test public void switchingTheReflectionOffGrowsTheLargestIconsAndTheirTouch() {
         view.setAppIconLook(AppDeckLayout.MOST_ICON_SCALE, AppDeckLayout.GAP_AUTO);
         float before = view.deckGeometry().shownScale();
-        view.setPinnedLook(com.termux.app.controlbar.dock.PinnedLook.of(false, true));
+        view.setPinnedLook(PinnedLook.of(false, true));
         AppDeckLayout.Geometry g = view.deckGeometry();
         assertTrue(before + " to " + g.shownScale(), g.shownScale() > before);
         List<android.graphics.RectF> cells = new ArrayList<>();

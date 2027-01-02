@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.MediaLook;
 
 /**
@@ -106,7 +107,7 @@ final class DockItemForm {
      * they agree on the form at every width.
      */
     static float widthDp(int units, float lineDp) {
-        return units * lineDp / com.termux.app.controlbar.dock.DockLayout.UNITS;
+        return units * lineDp / DockLayout.UNITS;
     }
 
     /** Whether a {@code block} at this size draws the last minute's bars or a second fact, which need the sampler running. */

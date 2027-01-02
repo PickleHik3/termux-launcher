@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.media.session.PlaybackState;
 
+import com.termux.app.controlbar.ReadingKind;
+
 import org.junit.Test;
 
 public class MediaSessionPickTest {
@@ -89,14 +91,14 @@ public class MediaSessionPickTest {
         assertEquals(0, followed);
         boolean media = MediaSessionPick.showsRow(BUFFERING);
         assertTrue(MediaSessionPick.playsOn(BUFFERING));
-        assertEquals(com.termux.app.controlbar.ReadingKind.MEDIA,
-            com.termux.app.controlbar.StatusPopoverPage.settledTab(com.termux.app.controlbar.ReadingKind.MEDIA, media));
+        assertEquals(ReadingKind.MEDIA,
+            com.termux.app.controlbar.StatusPopoverPage.settledTab(ReadingKind.MEDIA, media));
 
         int stopped = MediaSessionPick.choose(new int[] {STOPPED}, 0);
         boolean after = stopped != MediaSessionPick.NONE && MediaSessionPick.showsRow(STOPPED);
         assertFalse(after);
-        assertEquals(com.termux.app.controlbar.ReadingKind.CPU,
-            com.termux.app.controlbar.StatusPopoverPage.settledTab(com.termux.app.controlbar.ReadingKind.MEDIA, after));
+        assertEquals(ReadingKind.CPU,
+            com.termux.app.controlbar.StatusPopoverPage.settledTab(ReadingKind.MEDIA, after));
         assertFalse(MediaSessionPick.playsOn(PAUSED));
     }
 }

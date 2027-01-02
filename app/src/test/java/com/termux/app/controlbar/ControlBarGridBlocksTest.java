@@ -18,11 +18,13 @@ import androidx.annotation.NonNull;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.MediaLook;
 import com.termux.app.page.PaneKind;
 
 import org.junit.Before;
@@ -111,7 +113,7 @@ public class ControlBarGridBlocksTest {
     }
 
     /** A group one line tall, {@code cells} cells wide from cell {@code first}. */
-    private static com.termux.app.controlbar.dock.DockGroup group(int line, int first, int cells) {
+    private static DockGroup group(int line, int first, int cells) {
         return com.termux.app.controlbar.dock.TestGroups.group(line, first * C, cells * C);
     }
 
@@ -920,7 +922,7 @@ public class ControlBarGridBlocksTest {
             glyphs.updateExtras(0, new com.termux.app.statusbar.TopPaneMediaState("pkg", "A song", "An artist", "Player",
                 null, 0L, 0L, true));
             view.setReadingGlyphs(glyphs);
-            showPlayer(com.termux.app.controlbar.dock.MediaLook.ADDED);
+            showPlayer(MediaLook.ADDED);
             RectF title = view.mStatusItems.get(0).rect;
             tap(title.centerX(), title.centerY());
             assertEquals(Collections.singletonList("reading MEDIA"), heard);
@@ -951,7 +953,7 @@ public class ControlBarGridBlocksTest {
                 com.termux.app.statusbar.TopPaneFeed.setMedia(song);
                 glyphs.updateExtras(0, song);
                 view.setReadingGlyphs(glyphs);
-                showPlayer(com.termux.app.controlbar.dock.MediaLook.ADDED.withHides(hides));
+                showPlayer(MediaLook.ADDED.withHides(hides));
                 view.draw(canvas);
                 assertTrue("a cover while it plays", view.mReadingDrawer.holdsCover());
                 com.termux.app.statusbar.TopPaneFeed.setMedia(null);
@@ -967,7 +969,7 @@ public class ControlBarGridBlocksTest {
         }
     }
 
-    private void showPlayer(@NonNull com.termux.app.controlbar.dock.MediaLook look) {
+    private void showPlayer(@NonNull MediaLook look) {
         List<DockRow> rows = new ArrayList<>();
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.MEDIA, 0, 5).withMedia(look)));
         rows.add(shippedAppsRow());

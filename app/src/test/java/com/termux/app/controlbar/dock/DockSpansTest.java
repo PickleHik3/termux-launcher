@@ -17,7 +17,7 @@ import java.util.Map;
 public class DockSpansTest {
 
     /** One cell of the shipped ten-cell grid, in units. */
-    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    private static final int C = DockLayout.UNITS / 10;
 
     private static Map<String, String> lines(String... pairs) {
         Map<String, String> map = new LinkedHashMap<>();

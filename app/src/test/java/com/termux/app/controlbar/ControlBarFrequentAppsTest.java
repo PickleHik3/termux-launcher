@@ -25,6 +25,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.FrequentShow;
@@ -146,7 +147,7 @@ public class ControlBarFrequentAppsTest {
         home.add(ref("q").stableId());
         assertEquals(home, new TreeSet<>(bar.appsInFront()));
 
-        ReflectionHelpers.setField(bar, "mDockKind", com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL);
+        ReflectionHelpers.setField(bar, "mDockKind", DockLayoutKind.TERMINAL);
         assertFalse(bar.appsInFront().contains(ref("p").stableId()));
     }
 
@@ -158,7 +159,7 @@ public class ControlBarFrequentAppsTest {
         bar.setDockLayouts(DockLayouts.linked(tall, tall));
         com.termux.app.controlbar.dock.editor.DockEditorStage stage = bar.editorStage();
         stage.setBoard(true);
-        stage.show(com.termux.app.controlbar.dock.DockLayoutKind.HOME, false, 0);
+        stage.show(DockLayoutKind.HOME, false, 0);
         lay();
         Object feed = ReflectionHelpers.getField(view.mFrequent, "mFeed");
         float density = ReflectionHelpers.<Float>getField(feed, "mDensity");

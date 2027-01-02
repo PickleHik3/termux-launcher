@@ -2,6 +2,8 @@ package com.termux.app.controlbar.dock.editor;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.dock.DockLayoutKind;
+
 /** Tests outside this package reaching the Dock editor's model the way a tap on the board does. */
 public final class ArrangeTestHooks {
     private ArrangeTestHooks() { }
@@ -20,7 +22,7 @@ public final class ArrangeTestHooks {
     }
 
     /** Puts {@code kind}'s layout on the board, as the head's Home | Terminal switch does. */
-    public static void chooseKind(@NonNull DockThings things, @NonNull com.termux.app.controlbar.dock.DockLayoutKind kind) {
+    public static void chooseKind(@NonNull DockThings things, @NonNull DockLayoutKind kind) {
         DockEditorController controller = things.controller();
         if (controller != null) controller.chooseKind(kind);
     }

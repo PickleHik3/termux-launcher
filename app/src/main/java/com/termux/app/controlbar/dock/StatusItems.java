@@ -3,6 +3,8 @@ package com.termux.app.controlbar.dock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.ReadingKind;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -26,7 +28,7 @@ public final class StatusItems {
 
     /** The item that shows {@code kind}, as the bar's reading slot names its readings. */
     @NonNull
-    public static DockBlock blockOf(@NonNull com.termux.app.controlbar.ReadingKind kind) {
+    public static DockBlock blockOf(@NonNull ReadingKind kind) {
         switch (kind) {
             case CPU: return DockBlock.CPU;
             case RAM: return DockBlock.MEMORY;

@@ -6,12 +6,14 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.MediaLook;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Box;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry;
@@ -98,8 +100,8 @@ public class DockItemMoveTest {
     /** b stands to the right of a player that is away and widened over its room: b is what the finger lifts. */
     @Test
     public void aButtonWidenedOverAPlayerThatIsAwayIsLiftedFromItsOwnPlace() {
-        DockItem player = DockItem.block(com.termux.app.controlbar.dock.DockBlock.MEDIA, 0, 2 * C)
-            .withMedia(com.termux.app.controlbar.dock.MediaLook.ADDED.withHides(true));
+        DockItem player = DockItem.block(DockBlock.MEDIA, 0, 2 * C)
+            .withMedia(MediaLook.ADDED.withHides(true));
         DockLayout terminal = DockLayout.of(Collections.singletonList(row(DockRow.Show.ALWAYS, player, key("b", 2), key("c", 3))));
         DockLayouts stored = DockLayouts.linked(DockLayout.of(Collections.<DockRow>emptyList()), terminal);
         DockLayout drawn = com.termux.app.controlbar.dock.PlayerAway.without(terminal);
