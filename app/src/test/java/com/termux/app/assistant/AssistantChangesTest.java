@@ -1,0 +1,169 @@
+package com.termux.app.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.content.Context;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import com.termux.app.state.FakeLauncher;
+import com.termux.app.state.LauncherStates;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/** What a chat changes of the launcher stands on the card of its answer, and goes back from there. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class AssistantChangesTest {
+    private static final long CHAT = 7;
+    private static final String GAP = FakeLauncher.entry("windows.gap"), MODE = FakeLauncher.entry("theme.mode");
+
+    @Rule public final TemporaryFolder folder = new TemporaryFolder();
+    private final Context app = ApplicationProvider.getApplicationContext();
+    private final AssistantCards cards = new AssistantCards();
+    private final List<String> told = new ArrayList<>();
+    private FakeLauncher launcher;
+    private LauncherStates states;
+    private AssistantChanges changes;
+
+    @Before
+    public void setUp() {
+        launcher = new FakeLauncher(folder.getRoot());
+        launcher.set(GAP, "4");
+        launcher.set(MODE, "system");
+        launcher.set("dock/home", "a b");
+        launcher.set("dock/terminal", "c");
+        launcher.set("file/.termux/colors.properties", "blue");
+        states = launcher.states();
+        changes = new AssistantChanges(states, cards);
+        states.hear(changes);
+        changes.setOnCard((chat, answer) -> told.add(chat + ":" + answer));
+    }
+
+    private void does(long answer, String entry, String value) throws Exception {
+        changes.by(CHAT, answer, () -> {
+            launcher.set(entry, value);
+            return null;
+        });
+    }
+
+    private static List<String> lines(SettingsCard card) {
+        List<String> lines = new ArrayList<>();
+        for (SettingsCard.Item each : card.items) lines.add(each.id + (each.isPart() ? "" : " " + each.oldValue + ">" + each.newValue));
+        return lines;
+    }
+
+    /** What is done off the main thread, and told on it. */
+    private LauncherStates.Back waits(java.util.function.Consumer<AssistantChanges.After> starts) throws Exception {
+        LauncherStates.Back[] came = new LauncherStates.Back[1];
+        starts.accept(back -> came[0] = back);
+        CountDownLatch done = new CountDownLatch(1);
+        AssistantChanges.work(done::countDown);
+        assertTrue(done.await(10, TimeUnit.SECONDS));
+        ShadowLooper.idleMainLooper();
+        return came[0];
+    }
+
+    @Test
+    public void whateverChangesItStandsOnTheCard() throws Exception {
+        does(70, GAP, "9");
+        does(70, GAP, "12");
+        does(70, "dock/terminal", "c d");
+        does(70, "dock/home", null);
+        does(70, "layout/home/portrait", "{}");
+        does(70, "file/.termux/colors.properties", "red");
+        SettingsCard card = cards.get(70);
+        assertTrue(card.recorded);
+        assertEquals(SettingsCard.State.APPLIED, card.state());
+        assertEquals("one line for a setting changed twice, and one for the Dock",
+            Arrays.asList("windows.gap 4>12", "dock/all", "file/.termux/colors.properties", "layout/home"), lines(card));
+        assertEquals("7:70", told.get(told.size() - 1));
+        assertEquals("Applied: " + card.items.get(0).line() + "; The Dock's buttons; ~/.termux/colors.properties; The layout home", card.note());
+        for (SettingsCard.Item each : card.items) assertFalse(each.id, AssistantChanges.nameOf(app, each.id, each.title).isEmpty());
+
+        SettingsCard read = SettingsCard.fromJson(card.toJson());
+        assertTrue(read.recorded);
+        assertEquals(lines(card), lines(read));
+    }
+
+    @Test
+    public void anAnswerThatTakesItBackItselfHasNoCard() throws Exception {
+        does(70, GAP, "9");
+        does(70, GAP, "4");
+        assertNull(cards.get(70));
+        assertNull("and nothing is left to undo", states.saved().ofChat(CHAT));
+        does(71, GAP, "4");
+        assertNull("what reads as before is no change", cards.get(71));
+    }
+
+    @Test
+    public void undoPutsOneAnswerBack_andNamesWhatStays() throws Exception {
+        does(70, GAP, "9");
+        does(70, MODE, "dark");
+        does(71, "dock/home", "z");
+        launcher.set(GAP, "20");
+        LauncherStates.Back back = waits(after -> changes.undo(CHAT, 70, after));
+        assertNull("what stayed is on the card", AssistantChanges.failed(app, back));
+        assertEquals("the user's own", "20", launcher.held.get(GAP));
+        assertEquals("system", launcher.held.get(MODE));
+        assertEquals("z", launcher.held.get("dock/home"));
+        SettingsCard card = cards.get(70);
+        assertEquals(SettingsCard.State.UNDONE, card.state());
+        assertEquals(Arrays.asList("windows.gap"), card.left);
+        assertEquals(Arrays.asList("windows.gap"), SettingsCard.fromJson(card.toJson()).left);
+        assertNull("the model hears of nothing that is gone", card.note());
+        assertEquals(SettingsCard.State.APPLIED, cards.get(71).state());
+
+        assertNull("a second tap does nothing", waits(after -> changes.undo(CHAT, 70, after)));
+    }
+
+    @Test
+    public void everythingAChatChangedGoesBackAtOnce() throws Exception {
+        java.util.Map<String, String> was = new java.util.TreeMap<>(launcher.held);
+        does(70, GAP, "9");
+        does(71, MODE, "dark");
+        does(72, "dock/home", "z");
+        waits(after -> changes.undo(CHAT, 71, after));
+        waits(after -> changes.backAll(CHAT, 72, "Before going back", after));
+        assertEquals(was, launcher.held);
+        for (long answer = 70; answer <= 72; answer++) assertEquals(SettingsCard.State.UNDONE, cards.get(answer).state());
+        assertEquals("what was there is a state too", "Before going back", changes.saved().get(0).name);
+        assertNull(states.saved().ofChat(CHAT));
+    }
+
+    @Test
+    public void whatCannotBeWrittenIsSaid() throws Exception {
+        does(70, GAP, "9");
+        launcher.stuck.add(GAP);
+        LauncherStates.Back back = waits(after -> changes.undo(CHAT, 70, after));
+        assertTrue(AssistantChanges.failed(app, back).contains(AssistantChanges.nameOf(app, "windows.gap", "")));
+        assertEquals("it can be tried again", SettingsCard.State.APPLIED, cards.get(70).state());
+    }
+
+    @Test
+    public void aStateThatIsGoneIsSaid() throws Exception {
+        does(70, GAP, "9");
+        for (int i = 0; i < 11; i++) states.save("state " + i);
+        LauncherStates.Back back = waits(after -> changes.undo(CHAT, 70, after));
+        assertEquals(app.getString(com.termux.R.string.launcher_state_gone), AssistantChanges.failed(app, back));
+        assertEquals("9", launcher.held.get(GAP));
+        assertEquals(SettingsCard.State.CHANGED_SINCE, cards.get(70).state());
+    }
+}

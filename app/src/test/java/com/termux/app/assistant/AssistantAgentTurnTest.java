@@ -188,6 +188,56 @@ public class AssistantAgentTurnTest {
         assertEquals(null, AssistantAgentTurn.live(41));
     }
 
+    /** One yes lets a chat change the launcher, with whichever tool or command; what else a command does is asked about as ever. */
+    @Test
+    public void oneYesCoversTheLauncherForTheChat() throws Exception {
+        File dir = new File(System.getProperty("java.io.tmpdir"));
+        ToolContext context = new ToolContext(48, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
+        AssistantApprovals approvals = new AssistantApprovals();
+        AssistantApprovals.Answer[] word = {AssistantApprovals.Answer.RUN};
+        List<AssistantJob.Step> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        com.termux.app.assistant.agent.ApprovalMode[] mode = {com.termux.app.assistant.agent.ApprovalMode.AUTO};
+        AssistantAgentTurn turn = new AssistantAgentTurn(approvals, 48, 2, () -> false, job -> {
+            if (job.last() == null || job.last().state != AssistantJob.State.ASKING) return;
+            asked.add(job.last());
+            approvals.answer(2, job.steps.size(), word[0]);
+        }, () -> 0, () -> { }, () -> context).answersFor(() -> mode[0]);
+        com.termux.app.assistant.agent.tools.BashTool bash = new com.termux.app.assistant.agent.tools.BashTool((command, folder) -> null, null);
+
+        word[0] = AssistantApprovals.Answer.REFUSE;
+        assertFalse(calls(turn, bash, "launcherctl look set opacity 60", context));
+        word[0] = AssistantApprovals.Answer.RUN;
+        assertTrue("a no is for that once", calls(turn, bash, "launcherctl look set opacity 60", context));
+        assertEquals(AssistantJob.Yes.CHAT, asked.get(1).yes);
+        assertEquals(2, asked.size());
+        word[0] = AssistantApprovals.Answer.REFUSE;
+        assertTrue(calls(turn, bash, "launcherctl config set theme.mode dark", context));
+        assertTrue(calls(turn, bash, "launcherctl state restore before", context));
+        turn.onCall("script", bash, new JSONObject().put("command", "sh looks.sh"), Risk.CHANGE);
+        assertEquals("nor within a script", null, turn.refuses("launcherctl layout set home h.json", null, Risk.READ, () -> false));
+        turn.onResult("script", ToolResult.ok("done"));
+        assertEquals(2, asked.size());
+
+        for (String more : new String[] {"launcherctl look reset; rm -rf /sdcard/music", "launcherctl config set assistant.ask_before deleting_only", "launcherctl look reset; launcherctl clipboard paste"}) {
+            assertFalse(more, calls(turn, bash, more, context));
+        }
+        assertEquals(5, asked.size());
+        // Before every change: what it does besides is one.
+        mode[0] = com.termux.app.assistant.agent.ApprovalMode.ASK;
+        assertTrue(calls(turn, bash, "launcherctl look reset", context));
+        assertFalse(calls(turn, bash, "launcherctl look reset; mkdir new", context));
+        turn.end();
+    }
+
+    private static boolean calls(AssistantAgentTurn turn, com.termux.app.assistant.agent.AgentTool tool, String command, ToolContext context) throws Exception {
+        JSONObject args = new JSONObject().put("command", command);
+        Risk risk = tool.risk(args, context);
+        turn.onCall(command, tool, args, risk);
+        boolean may = turn.allows(tool, args, risk);
+        turn.onResult(command, ToolResult.ok("done"));
+        return may;
+    }
+
     /** An agent's {@code launcherctl browser} is the Assistant's own tool: its questions, and its words in place of "click e3". */
     @Test
     public void aStepOnAWebPageIsJudgedAskedAboutAndToldAsTheAssistantsOwn() throws Exception {

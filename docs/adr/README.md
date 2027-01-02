@@ -95,3 +95,4 @@ What was decided before is in git history. How to add a record is in [CONTRIBUTI
 | [0104](0104-the-x11-server-is-termux-x11-inside-the-app.md) | The X11 server is Termux:X11, inside the app |
 | [0105](0105-the-first-time-the-assistant-asks-who-answers.md) | The first time it is opened, the Assistant asks who answers |
 | [0106](0106-an-agent-sees-the-launcher-as-the-launcher-draws-it.md) | An agent sees the launcher as the launcher draws it |
+| [0107](0107-what-a-chat-changes-of-the-launcher-can-go-back.md) | What a chat changes of the launcher can go back |

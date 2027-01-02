@@ -697,6 +697,20 @@ the answer has the same as `text`. `left_out` says that a terminal or a Linux ap
 `caller`'s own pane and those opened with its `launcherctl`. Errors: 400 `bad_request` for a name that is no place, 409
 `no_picture` with the reason in `message`, 504 `no_picture` when it was not made in 12 seconds.
 
+### Saved states of the launcher
+<!-- asked: save and restore the launcher through the api | v1/state -->
+
+`GET /v1/state` answers lines of `id TAB time TAB name`, newest first; with `?format=json` it answers
+
+```json
+{"ok": true, "states": [{"id": "1f0c2a9b", "name": "Before the chat “Darker”", "saved": "2027-01-02 04:10", "chat": 7, "changes": ["main/theme_mode"]}]}
+```
+
+`POST /v1/state` takes `{"name": "before the blue theme"}` and saves the launcher as it is. `POST /v1/state/restore` takes
+`{"state": "ID OR NAME"}` and answers `{"ok": true, "put_back": 3, "changed_since": [], "failed": []}`: how many entries went back, which
+stayed because they were changed again since, and which could not be written. Errors: 400 `invalid_name`, 404 `not_found`. What a state
+holds is under [launcherctl state](LauncherCtl.md#state).
+
 ### Root system routes: lock, reboot, wifi, data, airplane, dnd
 <!-- asked: how do i reboot the phone through the api | i get root unavailable when trying to toggle wifi | root reboot -->
 
@@ -1073,6 +1087,8 @@ Limits are per-route, not global, so heavy generation traffic does not starve un
 | `GET /v1/battery`, `GET /v1/volume` | 120 each |
 | `POST /v1/volume`, `POST /v1/toast` | 60 each |
 | `POST /v1/screenshot` | 30 |
+| `GET /v1/state` | 60 |
+| `POST /v1/state`, `POST /v1/state/restore` | 30 each |
 | `POST /v1/wallpaper` | 6 |
 | `GET /v1/wallpaper` | 30 |
 | `POST /v1/root/lock`, `/wifi`, `/data`, `/airplane`, `/dnd` | 30 each |

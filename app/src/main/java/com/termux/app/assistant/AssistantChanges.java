@@ -39,10 +39,6 @@ import java.util.concurrent.Executors;
  */
 public final class AssistantChanges implements LauncherStates.Heard {
     private static final String LOG_TAG = "AssistantChanges";
-    /** The header launcherctl says in who runs it. */
-    public static final String CALLER = "x-launcherctl-caller";
-    /** What only reads, as launcherctl writes it. */
-    private static final java.util.regex.Pattern READS = java.util.regex.Pattern.compile("^\\s*\\{\\s*\"op\"\\s*:\\s*\"(get|list|find|export)\"");
     /** In the ids of a card's lines that are no settings. */
     private static final String DOCK = "dock/all", LAYOUT = "layout/", FILE = "file/", OTHER = "main/other", PROPERTIES = "file/.termux/termux.properties";
 
@@ -98,34 +94,14 @@ public final class AssistantChanges implements LauncherStates.Heard {
         return states.by(chat, answer, false, work);
     }
 
-    /** Whether a request to launcherctl's routes may change the launcher; one that only reads goes straight on. */
-    public static boolean mayChange(@NonNull String method, @NonNull String path, @Nullable String body) {
-        if (!method.equals("POST")) return false;
-        switch (path) {
-            case "/v1/config":
-            case "/v1/look":
-            case "/v1/layout":
-                return body == null || !READS.matcher(body).find();
-            case "/v1/wallpaper":
-            case "/v1/actions/run":
-            case "/v1/ai/layered/apply":
-            case "/v1/ai/layered/clear":
-            case "/v1/ai/layered/remove":
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    /** Does {@code work}, a request to {@code path}, for the chat {@code caller} works for; for no chat's it only does it. */
+    /** Does {@code work}, a command, for the chat {@code caller} works for; for no chat's it only does it. {@code pictures}: it may set a wallpaper. */
     @WorkerThread
-    public static <T> T byCommand(@NonNull Context context, @Nullable String caller, @NonNull String path, @NonNull Callable<T> work) throws Exception {
+    static <T> T byCommand(@NonNull Context context, @Nullable String caller, boolean pictures, @NonNull Callable<T> work) throws Exception {
         AssistantShells.Behind behind = caller == null || caller.isEmpty() ? null : AssistantShells.shared().behind(caller);
         long chat = behind == null || behind.usersOwn ? 0L : LauncherctlCheck.chat(behind, caller);
         if (chat <= 0L) return work.call();
         AssistantChanges changes = of(context);
         Long answer = changes.newest.get(chat);
-        boolean pictures = path.equals("/v1/wallpaper") || path.startsWith("/v1/ai/layered/");
         return changes.states.by(chat, answer == null ? 0L : answer, pictures, work);
     }
 
@@ -212,7 +188,7 @@ public final class AssistantChanges implements LauncherStates.Heard {
         Collection<String> parts = new LinkedHashSet<>();
         for (String entry : touched) {
             String id = idOf(entry);
-            if (id != null && isPart(id)) parts.add(id);
+            if (id != null && SettingsCard.isPart(id)) parts.add(id);
         }
         if (items.isEmpty() && parts.isEmpty() && !touched.isEmpty()) parts.add(OTHER);
         for (String id : parts) {
@@ -221,11 +197,6 @@ public final class AssistantChanges implements LauncherStates.Heard {
             items.add(part);
         }
         return items;
-    }
-
-    /** Whether the line {@code id} stands for a part of the launcher and no setting. */
-    static boolean isPart(@NonNull String id) {
-        return id.indexOf('/') >= 0;
     }
 
     /** The line of the card that {@code entry} of a state is listed as; null where no name is known for it. */
@@ -270,7 +241,7 @@ public final class AssistantChanges implements LauncherStates.Heard {
     /** The name of a card's line for the user. */
     @NonNull
     static String nameOf(@NonNull Context context, @NonNull String id, @NonNull String title) {
-        if (!isPart(id)) return TrmxSettings.nameOf(context, id, title);
+        if (!SettingsCard.isPart(id)) return TrmxSettings.nameOf(context, id, title);
         if (id.startsWith(FILE)) return "~/" + id.substring(FILE.length());
         @StringRes int name;
         switch (id) {

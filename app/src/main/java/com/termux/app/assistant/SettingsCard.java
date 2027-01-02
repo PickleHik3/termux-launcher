@@ -83,7 +83,7 @@ public final class SettingsCard {
 
         /** It is no setting with a value to show: the Dock, a page's layout, the wallpaper, a file. */
         boolean isPart() {
-            return AssistantChanges.isPart(id);
+            return SettingsCard.isPart(id);
         }
 
         /** "Text size: 100 → 120". */
@@ -109,6 +109,11 @@ public final class SettingsCard {
             this.title = title;
             this.query = query;
         }
+    }
+
+    /** Whether the line {@code id} stands for a part of the launcher and no setting: "dock/all", where a setting's has dots. */
+    static boolean isPart(@NonNull String id) {
+        return id.indexOf('/') >= 0;
     }
 
     @NonNull public final Kind kind;

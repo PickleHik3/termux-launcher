@@ -21,6 +21,8 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -42,7 +44,13 @@ public final class TrmxConfWatcher {
 
     private static TrmxConfWatcher sInstance;
 
+    /** Looks at the launcher before and after the file's settings are applied: where a chat wrote it, that is the chat's doing (ADR 0107). */
+    public interface Around {
+        void apply(@NonNull File file, @NonNull Runnable work);
+    }
+
     @NonNull private final Context mContext;
+    @NonNull private final Around mAround;
     @NonNull private final Handler mMain = new Handler(Looper.getMainLooper());
     @NonNull private final File mFile;
     /** One background thread does every read, parse and apply; it exits when idle. */
@@ -55,8 +63,9 @@ public final class TrmxConfWatcher {
     @NonNull private final java.util.List<FileObserver> mObservers = new java.util.ArrayList<>();
     @NonNull private final Runnable mSync = () -> mWork.execute(this::sync);
 
-    private TrmxConfWatcher(@NonNull Context app) {
+    private TrmxConfWatcher(@NonNull Context app, @NonNull Around around) {
         mContext = app;
+        mAround = around;
         mFile = file();
     }
 
@@ -67,11 +76,11 @@ public final class TrmxConfWatcher {
     }
 
     /** Starts watching, once per process, and checks the file for the next-start case. */
-    public static synchronized void start(@NonNull Context context) {
+    public static synchronized void start(@NonNull Context context, @NonNull Around around) {
         if (sInstance != null) return;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext()
             : context;
-        sInstance = new TrmxConfWatcher(app);
+        sInstance = new TrmxConfWatcher(app, around);
         sInstance.mWork.execute(sInstance::sync);
     }
 
@@ -161,7 +170,7 @@ public final class TrmxConfWatcher {
             }
             // One task on main saves the whole batch and rolls it back inside the same task, so
             // an edit made on a Settings screen cannot interleave with it.
-            mMain.post(() -> {
+            FutureTask<Void> commit = new FutureTask<>(() -> {
                 try {
                     TrmxConf.Outcome outcome = prepared.commit(record, registry,
                         LauncherSettings.applier());
@@ -169,6 +178,16 @@ public final class TrmxConfWatcher {
                         notice(String.join("\n", outcome.errors));
                     }
                 } catch (RuntimeException e) {
+                    notice(mContext.getString(R.string.trmx_conf_not_applied));
+                }
+            }, null);
+            mAround.apply(mFile, () -> {
+                mMain.post(commit);
+                try {
+                    commit.get();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
                     notice(mContext.getString(R.string.trmx_conf_not_applied));
                 }
             });

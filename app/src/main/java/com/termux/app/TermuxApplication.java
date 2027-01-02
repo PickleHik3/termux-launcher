@@ -259,13 +259,14 @@ public class TermuxApplication extends Application {
         // repeat. The start runs on the server's executor, not here.
         com.termux.app.assistant.NamedTerminals.shared().giveAgents(context);
         com.termux.launcherctl.TerminalRoutes.answeredBy(com.termux.app.assistant.NamedTerminals::shared);
+        com.termux.launcherctl.StateRoutes.answeredBy(new com.termux.app.assistant.LauncherctlStates());
         if (LauncherCtlStartPolicy.startsAtApplicationStart(currentProcessName(context),
             context.getPackageName())) {
             LauncherCtlApiServer.getInstance().ensureStartedAsync(context);
             if (isTermuxFilesDirectoryAccessible) com.termux.app.assistant.LauncherSkill.start(context);
         }
         // terl.conf: one watch, and a check for a file changed while the app was not running.
-        com.termux.app.settings.TrmxConfWatcher.start(context);
+        com.termux.app.settings.TrmxConfWatcher.start(context, (file, work) -> com.termux.app.state.LauncherStates.of(context).byConf(file, work));
         // Init TermuxShellEnvironment constants and caches after everything has been setup including termux-am-socket server
         TermuxShellEnvironment.init(this);
         if (isTermuxFilesDirectoryAccessible) {

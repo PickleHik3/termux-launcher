@@ -3,6 +3,7 @@ package com.termux.app.state;
 import androidx.annotation.NonNull;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -46,6 +47,12 @@ public final class LauncherFiles {
         String under = home.getPath() + "/", path = file.getPath();
         if (!path.startsWith(under)) return false;
         String name = path.substring(under.length());
-        return LOOK.contains(name) || isIn(FONTS, name);
+        if (!LOOK.contains(name) && !isIn(FONTS, name)) return false;
+        try {
+            // A link may lead to any file of the user's.
+            return file.getCanonicalPath().equals(new File(home.getCanonicalFile(), name).getPath());
+        } catch (IOException e) {
+            return false;
+        }
     }
 }

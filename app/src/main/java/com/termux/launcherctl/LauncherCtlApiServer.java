@@ -501,10 +501,8 @@ public class LauncherCtlApiServer {
             }
 
             // What a chat has launcherctl change is known for its doing, and can go back (ADR 0107).
-            HttpResponse response = com.termux.app.assistant.AssistantChanges.mayChange(request.method, request.path, request.body)
-                ? com.termux.app.assistant.AssistantChanges.byCommand(context, request.headers.get(com.termux.app.assistant.AssistantChanges.CALLER),
-                    request.path, () -> routeRequest(context, request))
-                : routeRequest(context, request);
+            HttpResponse response = StateRoutes.around(context, request.method, request.path, request.body, request.headers.get(StateRoutes.CALLER),
+                () -> routeRequest(context, request));
             writeResponse(output, response, origin);
 
         } catch (Exception e) {
@@ -1972,6 +1970,9 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/torch", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/battery", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/look", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("GET:" + StateRoutes.PATH, new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:" + StateRoutes.PATH, new SimpleRateLimiter(30, 60_000));
+        rateLimiters.put("POST:" + StateRoutes.RESTORE, new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:/v1/config", new SimpleRateLimiter(60, 60_000));
         // An agent walking the launcher's screens runs a few of these a second at most.
         rateLimiters.put("GET:/v1/actions", new SimpleRateLimiter(60, 60_000));

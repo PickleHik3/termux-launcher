@@ -37,16 +37,18 @@ public class LauncherStatesTest {
     private static final String CONF = "file/.config/terl/terl.conf";
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
-    /** The launcher. */
-    private final Map<String, String> held = new TreeMap<>();
-    /** Cannot be written. */
-    private final Collection<String> stuck = new TreeSet<>();
-    /** What a value written reads as, where that is another. */
-    private final Map<String, String> repacked = new TreeMap<>();
+    private FakeLauncher launcher;
+    private Map<String, String> held;
+    private Collection<String> stuck;
+    private Map<String, String> repacked;
     private LauncherStates states;
 
     @Before
     public void setUp() {
+        launcher = new FakeLauncher(new File(folder.getRoot(), "states"));
+        held = launcher.held;
+        stuck = launcher.stuck;
+        repacked = launcher.repacked;
         held.put("main/size", "1");
         held.put("dock/home", "row");
         states = opened();
@@ -54,39 +56,11 @@ public class LauncherStatesTest {
 
     /** As the launcher has it after a restart. */
     private LauncherStates opened() {
-        File at = new File(folder.getRoot(), "states");
-        KeptFiles kept = new KeptFiles(new File(at, "files"));
-        return new LauncherStates(new LauncherStates.Stores() {
-            @NonNull @Override public LauncherStates.Look read(boolean pictures) {
-                Map<String, String> seen = new TreeMap<>(held);
-                if (!pictures) seen.keySet().removeIf(each -> each.startsWith("wallpaper/"));
-                return new LauncherStates.Look(new Setup(seen), Collections.emptyMap());
-            }
-
-            @NonNull @Override public Setup readFiles() {
-                Map<String, String> seen = new TreeMap<>(held);
-                seen.keySet().removeIf(each -> !each.startsWith("file/"));
-                return new Setup(seen);
-            }
-
-            @Nullable @Override public String keep(@NonNull File file) {
-                return kept.keep(file);
-            }
-
-            @NonNull @Override public Collection<String> write(@NonNull Map<String, String> writes) {
-                Collection<String> failed = new TreeSet<>();
-                for (Map.Entry<String, String> each : writes.entrySet()) {
-                    if (stuck.contains(each.getKey())) failed.add(each.getKey());
-                    else set(each.getKey(), each.getValue() == null ? null : repacked.getOrDefault(each.getValue(), each.getValue()));
-                }
-                return failed;
-            }
-        }, new SavedStates(at, kept));
+        return launcher.states();
     }
 
     private void set(String entry, @Nullable String value) {
-        if (value == null) held.remove(entry);
-        else held.put(entry, value);
+        launcher.set(entry, value);
     }
 
     private void changes(long chat, long answer, String entry, @Nullable String value) {
