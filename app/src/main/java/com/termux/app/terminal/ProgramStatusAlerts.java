@@ -14,7 +14,7 @@ import java.util.Map;
  * Decides whether a program-status record that was just raised is worth an in-app notice: only
  * blocked, done and error; not again for the same session, id and state until that id's state has
  * changed; and at most one per session in {@link #WINDOW_MS}, the rest dropped rather than queued.
- * Time is passed in so the rules are testable.
+ * Time is passed in so the rules are testable. {@link #finishes} says what a record means for the window's mark.
  */
 public final class ProgramStatusAlerts {
 

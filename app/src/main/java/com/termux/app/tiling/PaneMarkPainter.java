@@ -10,7 +10,6 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.page.WindowStateMark;
 
-
 /**
  * Draws a pane's state badge (#488) where {@link PaneMarkLook} places it: a capsule in the
  * mark's colour with its glyph, a bell (needs attention) or a tick (finished), stroked as the
