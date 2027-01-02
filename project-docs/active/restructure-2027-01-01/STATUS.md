@@ -89,6 +89,7 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 ## Phase 5: the activity becomes wiring
 
 - [ ] 5.1 Nested classes to `shell/`, one box each below · needs 0.2, 0.3
+      so far: a2b919b0f9 to 0f37e0f74b · 21 of 56, in eight branches of 167 to 238 changed lines · the compiled code of `com.termux.app` is the same before and after, 268 classes and 4,823 members compared; a second reader of the class files, by the reviewer, agrees · `contract-tests.sh --build` passes on each · boundaries 1586 and structure 2176 as before · `app-driver.sh compare 81050d658e` on the office emulator: 151 of 151 pictures are the same
   - [x] 5.1 `SettingsRefreshHost`
   - [x] 5.1 `WallpaperPhotoTrip`
   - [ ] 5.1 `WallpaperPanHost`
