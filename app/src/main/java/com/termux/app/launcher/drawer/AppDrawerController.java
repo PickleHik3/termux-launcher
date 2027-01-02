@@ -1677,10 +1677,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mHostLayout = mHost.findView(R.id.app_drawer_host);
         mGlass = mHost.findView(R.id.app_drawer_glass);
         if (mHostLayout == null || mGlass == null) return false;
-        // The handoff fades a ViewGroup, which by default means an offscreen layer allocated on
-        // every frame of the ramp. The children it holds are two translucent surfaces at alpha
-        // below 0.1 for a tenth of the transition; the layer buys a blend nobody can see.
-        mHostLayout.forceHasOverlappingRendering(false);
+        // The handoff fades the host as one picture, an offscreen layer for a few frames: its dim, its two
+        // glasses and its tint faded one by one covered the Dock in the dark ones at once.
         mGlass.setClipToOutline(true);
         mGlass.setOutlineProvider(new ViewOutlineProvider() {
             @Override

@@ -92,6 +92,11 @@ public class AppDrawerEdgeToEdgeTest {
         assertEquals(open, content);
     }
 
+    /** Motion pass of 01-02: its glasses and tint faded one by one turned the Dock dark in one frame of the pull. */
+    @Test public void theCardFadesInAsOnePicture() {
+        assertTrue(mRoot.findViewById(R.id.app_drawer_host).getHasOverlappingRendering());
+    }
+
     /** An unbled host (insets never arrived) starts the card Margin from its own top. */
     @Test public void anUnbledHostStartsTheCardMarginFromItsTop() {
         ReflectionHelpers.setField(mController, "mRoundedStyle", false);
