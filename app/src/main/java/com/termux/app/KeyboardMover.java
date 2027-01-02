@@ -2,8 +2,6 @@ package com.termux.app;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer;
-
 final class KeyboardMover implements com.termux.app.place.PageSlide.Keyboard,
         com.termux.app.place.KeyboardTravel.Views {
     @NonNull private final TermuxActivity mActivity;
@@ -28,7 +26,7 @@ final class KeyboardMover implements com.termux.app.place.PageSlide.Keyboard,
         if (mActivity.mInAppKeyboard == null) return;
         mActivity.mQuietKeyboardChange = true;
         // Held below the screen by the travel: its reveal is not gated on its backdrop
-        // (KeyboardGeometryChoreographer#onVisibilityRequested).
+        // (com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer#onVisibilityRequested).
         mActivity.mKeyboardOpensBelowScreen = true;
         try {
             // The place keeps the system IME until the travel lands: the flag change that takes

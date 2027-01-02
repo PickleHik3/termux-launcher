@@ -149,6 +149,17 @@ public final class SourceRules {
         return counts;
     }
 
+    /** The activity's text with that of the classes that left it and hold it (step 5.1): a rule about its calls reads both. */
+    static String activityWithItsHosts(Map<String, String> sources) {
+        StringBuilder text = new StringBuilder(sources.get("app/TermuxActivity.java"));
+        for (Map.Entry<String, String> source : sources.entrySet()) {
+            if (source.getKey().matches("app/\\w+\\.java") && source.getValue().contains(" TermuxActivity mActivity;")) {
+                text.append('\n').append(source.getValue());
+            }
+        }
+        return text.toString();
+    }
+
     /** How often {@code pattern} stands in each file's code. */
     static Map<String, Integer> counts(Map<String, String> sources, Pattern pattern) {
         return countMatches(sources, pattern, false);

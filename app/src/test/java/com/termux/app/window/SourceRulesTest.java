@@ -86,6 +86,17 @@ public class SourceRulesTest {
     }
 
     @Test
+    public void aHostThatLeftTheActivityIsReadWithIt() {
+        String both = SourceRules.activityWithItsHosts(sources(
+            "app/TermuxActivity.java", "class TermuxActivity {}",
+            "app/BarHost.java", "private final TermuxActivity mActivity; void f() { mActivity.redressBar(); }",
+            "app/Other.java", "void g() { redressOther(); }",
+            "app/dock/Plank.java", "private final TermuxActivity mActivity; void h() { mActivity.redressPlank(); }"));
+        assertTrue(both, both.contains("class TermuxActivity {}") && both.contains("redressBar()"));
+        assertTrue(both, !both.contains("redressOther") && !both.contains("redressPlank"));
+    }
+
+    @Test
     public void nodesResolveFromPathsAndImports() {
         assertEquals("chrome", SourceRules.nodeOfPath("app/chrome/scene/X.java"));
         assertEquals("app", SourceRules.nodeOfPath("app/X.java"));
