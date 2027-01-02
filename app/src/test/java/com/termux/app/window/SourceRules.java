@@ -108,10 +108,14 @@ public final class SourceRules {
         return out.toString();
     }
 
-    /** The package node a path belongs to: the dir under {@code app}, {@code app} for its root. */
+    /**
+     * The package node a path belongs to: the dir under {@code app}, {@code app} for its root. A feature's {@code model}
+     * package is a node of its own, since every part may name it (core:model of the restructure's plan).
+     */
     static String nodeOfPath(String path) {
         String[] seg = path.split("/");
         if (seg.length < 2) return "";
+        if (seg[0].equals("app") && seg.length > 3 && seg[seg.length - 2].equals("model")) return seg[1] + "/model";
         if (seg[0].equals("app")) return seg.length > 2 ? seg[1] : "app";
         return seg[0];
     }
