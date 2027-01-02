@@ -25,7 +25,9 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockGrid;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -73,11 +75,11 @@ public class ControlBarTopSpotTest {
         }
         @Override public void onReading(@Nullable ReadingKind glyph) { heard.add("reading " + glyph); }
         @Override public void onNotifications(@Nullable String key) { heard.add("notifications " + key); }
-        @Override public void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
+        @Override public void onDockAct(@NonNull DockAct act, boolean hold) {
             heard.add("act " + act);
         }
         @Override public void onDockAct(@NonNull ControlBarView from,
-                                        @NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
+                                        @NonNull DockAct act, boolean hold) {
             heard.add("touched " + (from.topSpot() != null));
             onDockAct(act, hold);
         }
@@ -507,10 +509,10 @@ public class ControlBarTopSpotTest {
         FrameLayout layer = new FrameLayout(activity);
         ControlBarView bar = ControlBarView.topSpot(activity, mListener);
         List<DockItem> items = new ArrayList<>(Arrays.asList(
-            DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
-                com.termux.app.controlbar.dock.DockAct.key("esc")), 0, 2 * C),
-            DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
-                com.termux.app.controlbar.dock.DockAct.key("tab")), 2 * C, 2 * C)));
+            DockItem.button(DockButton.of(
+                DockAct.key("esc")), 0, 2 * C),
+            DockItem.button(DockButton.of(
+                DockAct.key("tab")), 2 * C, 2 * C)));
         items.addAll(rest);
         float rowDp = StatusPlacement.topBarDp(Collections.singletonList(DockRow.of(DockRow.Show.TOP, false, items)));
         layer.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -727,7 +729,7 @@ public class ControlBarTopSpotTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ControlBarView bar = laidOut(activity);
         showTop(bar, Arrays.asList(
-            DockItem.button(com.termux.app.controlbar.dock.DockButton.of(com.termux.app.controlbar.dock.DockAct.key("esc")), 0, C),
+            DockItem.button(DockButton.of(DockAct.key("esc")), 0, C),
             DockItem.block(DockBlock.CPU, DockLayout.UNITS - C, C)));
         bar.setKeyTarget(true);
         int units = DockLayout.UNITS;

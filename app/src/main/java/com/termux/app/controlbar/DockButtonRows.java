@@ -14,6 +14,7 @@ import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.DockTrim;
 import com.termux.app.controlbar.dock.StatusItems;
 import com.termux.app.page.PaneKind;
 
@@ -426,23 +427,23 @@ public final class DockButtonRows {
      * A group's air at its start: none at the line's start, where the card's own padding keeps it
      * off the side ({@link #ITEM_AIR_DP} keeps neighbours apart, not items from the card).
      */
-    private static float airFrom(@NonNull com.termux.app.controlbar.dock.DockGroup group, float airPx) {
+    private static float airFrom(@NonNull DockGroup group, float airPx) {
         return group.first() <= 0 ? 0f : airPx;
     }
 
-    /** As {@link #airFrom(com.termux.app.controlbar.dock.DockGroup, float)}; none either where a part of {@code grid} starts. */
-    private static float airFrom(@NonNull com.termux.app.controlbar.dock.DockGroup group, @NonNull DockGrid grid,
+    /** As {@link #airFrom(DockGroup, float)}; none either where a part of {@code grid} starts. */
+    private static float airFrom(@NonNull DockGroup group, @NonNull DockGrid grid,
                                  float airPx) {
         return group.first() == grid.splitCell() ? 0f : airFrom(group, airPx);
     }
 
     /** A group's air at its end: none at the line's end. */
-    private static float airTo(@NonNull com.termux.app.controlbar.dock.DockGroup group, float airPx) {
+    private static float airTo(@NonNull DockGroup group, float airPx) {
         return group.first() + group.width() >= DockLayout.UNITS ? 0f : airPx;
     }
 
-    /** As {@link #airTo(com.termux.app.controlbar.dock.DockGroup, float)}; none either where a part of {@code grid} ends. */
-    private static float airTo(@NonNull com.termux.app.controlbar.dock.DockGroup group, @NonNull DockGrid grid,
+    /** As {@link #airTo(DockGroup, float)}; none either where a part of {@code grid} ends. */
+    private static float airTo(@NonNull DockGroup group, @NonNull DockGrid grid,
                                float airPx) {
         return group.first() + group.width() == grid.splitCell() ? 0f : airTo(group, airPx);
     }
@@ -495,7 +496,7 @@ public final class DockButtonRows {
      * group: the title goes behind the ends of a pill, so it wears one of its own. Null for any other.
      */
     @Nullable
-    private static DockGroup playerAlone(@NonNull DockItem item, @NonNull com.termux.app.controlbar.dock.DockTrim trim) {
+    private static DockGroup playerAlone(@NonNull DockItem item, @NonNull DockTrim trim) {
         if (item.block() != DockBlock.MEDIA || item.height() > 1 || !item.media().title()) return null;
         for (DockGroup group : trim.groups()) {
             if (group.line() <= item.line() && group.bottom() > item.line() && group.first() <= item.first()

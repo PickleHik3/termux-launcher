@@ -13,6 +13,12 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.launcher.az.AzBarHostGeometry;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
@@ -92,13 +98,13 @@ public class ControlBarAzRowTest {
         bar.setAzRow(row);
         com.termux.app.controlbar.dock.DockLayouts shipped =
             com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(true, false, true);
-        com.termux.app.controlbar.dock.DockLayoutKind home = com.termux.app.controlbar.dock.DockLayoutKind.HOME;
-        List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>(shipped.of(home).rows());
-        rows.add(rows.size() - 1, com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS,
-            true, Collections.singletonList(com.termux.app.controlbar.dock.DockItem.button(
-                com.termux.app.controlbar.dock.DockButton.of(com.termux.app.controlbar.dock.DockAct.key("esc")), 0,
-                com.termux.app.controlbar.dock.DockLayout.UNITS))));
-        bar.setDockLayouts(shipped.with(home, com.termux.app.controlbar.dock.DockLayout.of(rows)));
+        DockLayoutKind home = DockLayoutKind.HOME;
+        List<DockRow> rows = new java.util.ArrayList<>(shipped.of(home).rows());
+        rows.add(rows.size() - 1, DockRow.of(DockRow.Show.ALWAYS,
+            true, Collections.singletonList(DockItem.button(
+                DockButton.of(DockAct.key("esc")), 0,
+                DockLayout.UNITS))));
+        bar.setDockLayouts(shipped.with(home, DockLayout.of(rows)));
         row.setLayoutParams(new android.view.ViewGroup.LayoutParams(0, 0));
         lay();
         ControlBarView view = (ControlBarView) bar.view();
@@ -159,9 +165,9 @@ public class ControlBarAzRowTest {
         bar.setAzOwnerListener(() -> owners[0]++);
         com.termux.app.controlbar.dock.DockLayouts shipped =
             com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(true, false, true);
-        bar.setDockLayouts(shipped.with(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL,
+        bar.setDockLayouts(shipped.with(DockLayoutKind.TERMINAL,
             com.termux.app.controlbar.dock.AzEdgeMigration.place(
-                shipped.of(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL), "bottom")));
+                shipped.of(DockLayoutKind.TERMINAL), "bottom")));
         lay();
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         int before = owners[0];

@@ -13,6 +13,8 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.termux.app.controlbar.dock.DockLayoutKind;
+
 /**
  * Lays the control bar out in the pages host for its form (#427): a row along the bottom at its
  * rest's answer ({@link ControlBarPlacement#settledBottomPx}), or a rail down one side
@@ -339,7 +341,7 @@ public final class ControlBarLayout {
         float offset = mStackTranslationPx;
         if (mRowsUpPx == mRowsDownPx || offset <= 0f || !mLauncher.launcherKeyboardShown()
             || mLauncher.phoneKeyboardShown() || mLauncher.stack().held() || mLauncher.stack().keyboardFloating()
-            || mSearch != null || mBar.homeInFront() && mBar.dockKind() != com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT
+            || mSearch != null || mBar.homeInFront() && mBar.dockKind() != DockLayoutKind.ASSISTANT
             || mBar.paletteOpen() || !mBar.form().ridesKeyboard()
             || Float.isNaN(mDrawnBottomAbovePx)) return Float.NaN;
         int gap = marginPx();
@@ -359,7 +361,7 @@ public final class ControlBarLayout {
     /** {@link #rowsRidePx} while Android's keyboard comes or goes: by how far that has carried the Dock up. */
     private float phoneRowsPx() {
         if (mRowsUpPx == mRowsDownPx || mLauncher.launcherKeyboardShown() || mLauncher.stack().held()
-            || mSearch != null || mBar.homeInFront() && mBar.dockKind() != com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT
+            || mSearch != null || mBar.homeInFront() && mBar.dockKind() != DockLayoutKind.ASSISTANT
             || mBar.paletteOpen() || !mBar.form().ridesKeyboard()
             || Float.isNaN(mDrawnBottomAbovePx)) return Float.NaN;
         float up = (mDrawnBottomAbovePx + mImeTakePx - settledBottomPx(marginPx())) / mImeFullPx;
@@ -1112,12 +1114,12 @@ public final class ControlBarLayout {
         // The rail is as wide as its columns: the same number apply() sized it by. The pages are
         // Home's, so it is Home's rail they stand beside, with a Workspace in front too.
         boolean beside = besideHomePages();
-        com.termux.app.controlbar.dock.DockLayoutKind front = mBar.dockKind();
-        int inset = !beside ? 0 : railInsetPx(front == com.termux.app.controlbar.dock.DockLayoutKind.HOME ? thicknessPx(form)
-            : px(mBar.restDp(com.termux.app.controlbar.dock.DockLayoutKind.HOME, true, mBar.typing())));
+        DockLayoutKind front = mBar.dockKind();
+        int inset = !beside ? 0 : railInsetPx(front == DockLayoutKind.HOME ? thicknessPx(form)
+            : px(mBar.restDp(DockLayoutKind.HOME, true, mBar.typing())));
         // The Assistant's page stands beside its own.
-        int assistant = !beside ? 0 : railInsetPx(front == com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT ? thicknessPx(form)
-            : px(mBar.restDp(com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT, true, mBar.typing())));
+        int assistant = !beside ? 0 : railInsetPx(front == DockLayoutKind.ASSISTANT ? thicknessPx(form)
+            : px(mBar.restDp(DockLayoutKind.ASSISTANT, true, mBar.typing())));
         boolean left = beside && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         // Full screen is a Workspace's: Home's pages keep what the bar keeps.
         mLauncher.pagesBesideBar(left ? inset : 0, left ? 0 : inset, left ? assistant : 0, left ? 0 : assistant);
@@ -1497,11 +1499,11 @@ public final class ControlBarLayout {
      * Dock, out of sight, and back again on the return.
      */
     public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp) {
-        return pageTopInsetPx(reservedStackPx, keyboardUp, com.termux.app.controlbar.dock.DockLayoutKind.HOME);
+        return pageTopInsetPx(reservedStackPx, keyboardUp, DockLayoutKind.HOME);
     }
 
     /** As above for the page whose Dock is {@code dock}'s: Home's, or the Assistant's. */
-    public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp, @NonNull com.termux.app.controlbar.dock.DockLayoutKind dock) {
+    public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp, @NonNull DockLayoutKind dock) {
         if (mBar.dockKind() != dock || mBar.isOver(dock)) {
             boolean typing = typingFor(keyboardUp);
             return ControlBarPlacement.topInsetPx(mLauncher.keptBottomPx(), drawnOf(reservedStackPx), marginPx(),

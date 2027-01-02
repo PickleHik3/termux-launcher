@@ -10,10 +10,14 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
+import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.edit.DockEditSession;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
@@ -613,7 +617,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                 out.add(itemThing(item.spot));
             }
             if (!mArranging || row.index >= controller.layout().rows().size()) continue;
-            for (com.termux.app.controlbar.dock.DockGroup group
+            for (DockGroup group
                 : controller.layout().rows().get(row.index).trim(row.page).groups()) {
                 out.add(groupThing(DockEdit.Spot.of(row.index, row.page, group.first(), group.line())));
             }
@@ -625,7 +629,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     private DockEdit.Spot groupFirst(@NonNull DockEditorController controller, int row, int line, int cell) {
         DockEditorStage.Row shown = geometry().row(row);
         if (shown == null) return null;
-        com.termux.app.controlbar.dock.DockGroup group = controller.groupAt(DockEdit.Spot.of(row, shown.page, cell, line));
+        DockGroup group = controller.groupAt(DockEdit.Spot.of(row, shown.page, cell, line));
         return group == null ? null : DockEdit.Spot.of(row, shown.page, group.first(), group.line());
     }
 
@@ -635,7 +639,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         String label = context == null ? "Group" : context.getString(R.string.dock_editor_group);
         return new Thing(groupId(first), KIND_GROUP, ThingIds.DOCK, label, () -> {
             DockEditorController controller = mController;
-            com.termux.app.controlbar.dock.DockGroup group = controller == null ? null : controller.groupAt(first);
+            DockGroup group = controller == null ? null : controller.groupAt(first);
             DockEditorStage.Box box = group == null ? null : DockEditorGestures.cellsBox(geometry(), first.row,
                 group.line(), group.first(), group.lines(), group.width());
             return box == null ? null : box(box);
@@ -772,7 +776,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mGroupGrabCells = under == null ? 0 : under.cell - first.first;
         mGroupToRow = -1;
         mGroupFits = false;
-        com.termux.app.controlbar.dock.DockGroup group = controller.groupAt(first);
+        DockGroup group = controller.groupAt(first);
         DockEditorStage.Box plate = DockEditorGestures.cellsBox(geometry, first.row, group.line(), group.first(),
             group.lines(), group.width());
         if (plate != null) overlay.beginGroupGhost(first, plate, group.width(), group.lines(), lx, ly);
@@ -784,7 +788,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         DockEditorOverlay overlay = mOverlay;
         DockEdit.Spot first = mGroupCarried;
-        com.termux.app.controlbar.dock.DockGroup group = controller == null || first == null ? null : controller.groupAt(first);
+        DockGroup group = controller == null || first == null ? null : controller.groupAt(first);
         if (overlay == null || group == null) return;
         Geometry geometry = geometry();
         if (overlay.hoverBin(lx, ly)) {
@@ -823,7 +827,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             overlay.moveGroupGhost(lx, ly, true);
             return;
         }
-        int toFirst = Math.max(0, Math.min(under.cell - mGroupGrabCells, com.termux.app.controlbar.dock.DockLayout.UNITS - group.width()));
+        int toFirst = Math.max(0, Math.min(under.cell - mGroupGrabCells, DockLayout.UNITS - group.width()));
         if (row.index == mGroupToRow && mGroupLine[0] == mGroupToLine && toFirst == mGroupToFirst) {
             overlay.moveGroupGhost(lx, ly, !mGroupFits);
             return;
@@ -857,7 +861,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             controller.endPreview();
             return;
         }
-        com.termux.app.controlbar.dock.DockGroup group = controller.groupAt(first);
+        DockGroup group = controller.groupAt(first);
         DockEditorStage.Row stood = geometry().row(first.row);
         List<Runnable> slides = new ArrayList<>();
         if (by != null && group != null && stood != null) {
@@ -923,7 +927,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     /** Whether row {@code row} of the layout edited turns with the Dock's pages (not on every page). */
     private static boolean turns(@NonNull DockEditorController controller, int row) {
-        List<com.termux.app.controlbar.dock.DockRow> rows = controller.layouts().of(controller.kind()).rows();
+        List<DockRow> rows = controller.layouts().of(controller.kind()).rows();
         return row >= 0 && row < rows.size() && com.termux.app.controlbar.DockPages.turns(rows.get(row));
     }
 
@@ -1368,7 +1372,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             glyph = androidx.core.content.ContextCompat.getDrawable(context, item.block().glyphRes());
         } else if (item.button().label() != null && !item.button().label().isEmpty()) {
             return null;
-        } else if (item.button().tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.APP) {
+        } else if (item.button().tap().kind() == DockAct.Kind.APP) {
             return appIcon(context, item.button().tap());
         } else {
             glyph = com.termux.app.controlbar.ControlBar.toolGlyph(context, item.button().tap());
@@ -1382,7 +1386,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** The icon the launcher's store holds now for an App button's app (its own copy to size), or null. */
     @Nullable
     private static android.graphics.drawable.Drawable appIcon(@NonNull Context context,
-                                                              @NonNull com.termux.app.controlbar.dock.DockAct act) {
+                                                              @NonNull DockAct act) {
         com.termux.app.launcher.data.LauncherAppDataProvider provider =
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(context);
         com.termux.app.launcher.model.LauncherAppEntry entry = DockEditorCards.appOf(context, act);
@@ -1426,7 +1430,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         for (DockEditorStage.Row row : geometry().rows) {
             for (Item item : row.items) {
                 DockItem held = controller.itemAt(item.spot);
-                if (held != null && held.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
+                if (held != null && held.block() == DockBlock.PINNED_APPS) {
                     return itemId(item.spot);
                 }
             }
@@ -1903,10 +1907,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     /** Whether {@code item} is a button whose card picks where it goes: a number, a keyboard layout or type. */
-    static boolean asksValue(@Nullable com.termux.app.controlbar.dock.DockItem item) {
+    static boolean asksValue(@Nullable DockItem item) {
         if (item == null || item.isBlock()) return false;
-        com.termux.app.controlbar.dock.DockAct tap = item.button().tap();
-        if (tap.kind() != com.termux.app.controlbar.dock.DockAct.Kind.ACTION) return false;
+        DockAct tap = item.button().tap();
+        if (tap.kind() != DockAct.Kind.ACTION) return false;
         com.termux.app.controlbar.dock.DockCatalogue.Button listed =
             com.termux.app.controlbar.dock.DockCatalogue.ofAction(tap.value());
         return listed != null && (listed.value == com.termux.app.controlbar.dock.DockCatalogue.Value.NUMBER

@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockCatalogue;
+import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockTestHomes;
@@ -71,14 +72,14 @@ public class DockPickerCatalogueTest {
         }
         assertTrue(DockPickerCatalogue.suggested(DockLayout.empty(), DockLayoutKind.HOME).contains("block:clock"));
         DockLayout clock = DockLayout.of(java.util.Collections.singletonList(
-            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true,
-                java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockItem.block(
-                    com.termux.app.controlbar.dock.DockBlock.CLOCK, 0, 420)))));
+            DockRow.of(DockRow.Show.ALWAYS, true,
+                java.util.Collections.singletonList(DockItem.block(
+                    DockBlock.CLOCK, 0, 420)))));
         assertFalse(DockPickerCatalogue.suggested(clock, DockLayoutKind.HOME).contains("block:clock"));
         DockLayout paged = DockLayout.of(java.util.Collections.singletonList(
-            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true,
-                java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockItem.block(
-                    com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 0, DockLayout.UNITS).withFrequentPage(true)))));
+            DockRow.of(DockRow.Show.ALWAYS, true,
+                java.util.Collections.singletonList(DockItem.block(
+                    DockBlock.PINNED_APPS, 0, DockLayout.UNITS).withFrequentPage(true)))));
         assertFalse("there as the apps' page",
             DockPickerCatalogue.suggested(paged, DockLayoutKind.HOME).contains("block:frequent"));
     }
