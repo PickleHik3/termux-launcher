@@ -116,7 +116,6 @@ feature:assistant AssistantDictation -> feature:voice VoiceTextSanitizer
 feature:assistant AssistantDock -> feature:dock ControlBar
 feature:assistant AssistantDock -> feature:dock DockAssistant
 feature:assistant AssistantDock -> feature:dock DockAssistantSign
-feature:assistant AssistantDock -> surface:launcherctl LauncherToolRegistry
 feature:assistant AssistantDockFacts -> feature:dock DockAssistant
 feature:assistant AssistantDockLine -> feature:dock DockAssistant
 feature:assistant AssistantEmptyPage -> feature:dock DockAssistant
@@ -147,7 +146,6 @@ feature:assistant AssistantOffersController -> feature:drawer AppDrawerLayoutCon
 feature:assistant AssistantOffersController -> feature:drawer AppDrawerViewType
 feature:assistant AssistantOffersPolicy -> feature:drawer AppDrawerCategoryNudgePolicy
 feature:assistant AssistantPageController -> surface:launcherctl LauncherCtlNotificationListener
-feature:assistant AssistantPageController -> surface:launcherctl LauncherToolRegistry
 feature:assistant AssistantPageController -> surface:settings-ui CategorySortNow
 feature:assistant AssistantPageController -> surface:settings-ui SettingsActivity
 feature:assistant AssistantPageController -> surface:settings-ui TaiPreferencesFragment
@@ -290,7 +288,6 @@ feature:desktop TilingDesktopView -> feature:terminal PaneGlassBackdropView
 feature:desktop TilingDesktopView -> feature:terminal PaneRetroEffect
 feature:desktop TilingDesktopView -> feature:terminal PreDrawHook
 feature:desktop TilingDesktopView -> feature:terminal RetroEffectBinder
-feature:desktop TilingInput -> surface:launcherctl LauncherToolRegistry
 feature:desktop WallFacts -> feature:assistant AssistantPageHost
 feature:desktop WallLinux -> feature:terminal PaneSurfaceStyle
 feature:desktop WidgetPaneFrame -> feature:home EditSurfaceLook
@@ -327,7 +324,6 @@ feature:dock ControlBar -> feature:widgets WidgetEditChrome
 feature:dock ControlBar -> shell AzScrubRowView
 feature:dock ControlBar -> surface:editmode DockEdit
 feature:dock ControlBar -> surface:editmode DockEditorStage
-feature:dock ControlBar -> surface:launcherctl LauncherToolRegistry
 feature:dock ControlBarFront -> feature:desktop Windows
 feature:dock ControlBarLayout -> feature:desktop KeyboardFold
 feature:dock ControlBarLayout -> feature:desktop KeyboardScene
@@ -353,7 +349,6 @@ feature:dock ControlBarView -> feature:widgets ClockFace
 feature:dock ControlBarView -> feature:widgets HomeIconLift
 feature:dock ControlBarView -> surface:editmode DockEdit
 feature:dock ControlBarView -> surface:editmode DockEditorStage
-feature:dock ControlBarView -> surface:launcherctl LauncherToolRegistry
 feature:dock DeckCarry -> feature:home Container
 feature:dock DeckCarry -> feature:home DockFolderDeck
 feature:dock DeckCarry -> feature:home FolderTransfer
@@ -387,15 +382,11 @@ feature:dock DeckHost -> feature:home FolderTransfer
 feature:dock DeckHost -> feature:home ItemUndo
 feature:dock DeckHost -> feature:widgets HomeAppDrop
 feature:dock DeckHost -> feature:widgets WidgetPaneController
-feature:dock DockAct -> surface:launcherctl LauncherToolRegistry
 feature:dock DockActionFace -> feature:keyboard LauncherKeyboardLayouts
 feature:dock DockActionFace -> feature:terminal ExtraKeyActionLabels
-feature:dock DockActionFace -> surface:launcherctl LauncherToolRegistry
 feature:dock DockBlock -> feature:drawer AzFold
 feature:dock DockButtonDrawer -> feature:home LauncherEntries
-feature:dock DockButtonLook -> surface:launcherctl LauncherToolRegistry
 feature:dock DockButtonPress -> feature:keyboard ExtraKeyPressPolicy
-feature:dock DockCatalogue -> surface:launcherctl LauncherToolRegistry
 feature:dock DockClockArt -> feature:widgets BuiltinWidgetSpan
 feature:dock DockClockArt -> feature:widgets BuiltinWidgetStyle
 feature:dock DockClockArt -> feature:widgets ClockFace
@@ -403,12 +394,10 @@ feature:dock DockClockArt -> feature:widgets ClockFaceDrawer
 feature:dock DockClockArt -> feature:widgets ClockWidgetSettings
 feature:dock DockExtraKeysImport -> feature:terminal ExtraKeyEligibility
 feature:dock DockExtraKeysImport -> feature:terminal TermuxTerminalExtraKeys
-feature:dock DockExtraKeysImport -> surface:launcherctl LauncherToolRegistry
 feature:dock DockHintCard -> feature:home ConfirmCard
 feature:dock DockHintCard -> feature:home LayerPopupWindow
 feature:dock DockHintCard -> feature:home PopupGlass
 feature:dock DockHintCard -> feature:home PopupGlassPolicy
-feature:dock DockHintText -> surface:launcherctl LauncherToolRegistry
 feature:dock DockHold -> feature:keyboard ExtraKeyPressPolicy
 feature:dock DockItemMove -> surface:editmode DockEdit
 feature:dock DockItemMove -> surface:editmode DockEditorGestures
@@ -416,7 +405,6 @@ feature:dock DockItemMove -> surface:editmode DockEditorStage
 feature:dock DockItemMoves -> surface:editmode DockEdit
 feature:dock DockItemMoves -> surface:editmode DockRefusals
 feature:dock DockKeys -> feature:terminal TermuxTerminalExtraKeys
-feature:dock DockModes -> surface:launcherctl LauncherToolRegistry
 feature:dock DockNames -> feature:terminal ExtraKeyEligibility
 feature:dock DockNotes -> feature:widgets NotificationsWidgetData
 feature:dock DockNotesFeed -> feature:widgets NotificationsWidgetData
@@ -435,7 +423,6 @@ feature:dock FoldTabDrawer -> feature:desktop AttentionGlassPainter
 feature:dock FoldTabDrawer -> feature:desktop PaneMarkLook
 feature:dock FoldTabDrawer -> feature:desktop PaneMarkPainter
 feature:dock FoldTabRow -> feature:desktop KeyboardFold
-feature:dock FreeField -> surface:launcherctl LauncherToolRegistry
 feature:dock FrequentApps -> feature:home LauncherEntries
 feature:dock FrequentAppsSource -> feature:widgets HomeItemUndo
 feature:dock GlyphInk -> feature:home LauncherEntries
@@ -668,17 +655,10 @@ feature:terminal ActionBindings -> feature:desktop LeaderChord
 feature:terminal ArrangementRecovery -> feature:desktop WallRow
 feature:terminal CommandPaletteBarKeyboard -> feature:linux DisplayKeyboardRoute
 feature:terminal CommandPaletteBarRoom -> feature:drawer SheetSideGap
-feature:terminal CommandPaletteExtras -> surface:launcherctl LauncherToolRegistry
-feature:terminal CommandPaletteFilter -> surface:launcherctl LauncherToolRegistry
-feature:terminal CommandPalettePlaceRows -> surface:launcherctl LauncherToolRegistry
-feature:terminal CommandPaletteShape -> surface:launcherctl LauncherToolRegistry
 feature:terminal CommandPaletteStrip -> feature:home LauncherEntries
-feature:terminal CommandPaletteStrip -> surface:launcherctl LauncherToolRegistry
-feature:terminal CommandPaletteSynonyms -> surface:launcherctl LauncherToolRegistry
 feature:terminal CommandPaletteTrmxHost -> feature:home AppOpen
 feature:terminal CommandPaletteTrmxSet -> feature:home AppOpen
 feature:terminal CommandPaletteTrmxSet -> feature:home LauncherEntries
-feature:terminal CommandPaletteTrmxSet -> surface:launcherctl LauncherToolRegistry
 feature:terminal CommandPaletteView -> feature:desktop BorderDrag
 feature:terminal CommandPaletteView -> feature:dock FittedWords
 feature:terminal CommandPaletteView -> feature:dock WeatherIconDrawable
@@ -688,8 +668,6 @@ feature:terminal CommandPaletteView -> feature:keyboard InAppKeyboardPaletteFact
 feature:terminal CommandPaletteView -> feature:widgets GlanceReading
 feature:terminal CommandPaletteView -> feature:widgets HomeSwipePolicy
 feature:terminal CommandPaletteView -> feature:widgets WidgetIcons
-feature:terminal ExtraKeyActionLabels -> surface:launcherctl LauncherToolRegistry
-feature:terminal ExtraKeyEligibility -> surface:launcherctl LauncherToolRegistry
 feature:terminal HomeFloatGlass -> feature:desktop PaneLook
 feature:terminal HomeFloatLayer -> feature:widgets WidgetPaneView
 feature:terminal InlineRenameController -> feature:keyboard FieldEditor
@@ -700,7 +678,6 @@ feature:terminal LeaderSetting -> feature:desktop LeaderChordSettingAdapter
 feature:terminal OpenTerminalsWidget -> shell TermuxService
 feature:terminal PaneGlass -> feature:desktop PaneControlsView
 feature:terminal PaneGlassBackdropView -> feature:wallpaper LiveSceneFrame
-feature:terminal PaneTools -> surface:launcherctl LauncherToolRegistry
 feature:terminal SeparateTerminalActivity -> shell TermuxService
 feature:terminal SeparateTerminalKeys -> feature:keyboard ExtraKeyModifiers
 feature:terminal SeparateTerminalKeys -> feature:keyboard ExtraKeyPressPolicy
@@ -715,15 +692,11 @@ feature:terminal ShellTag -> shell TermuxService
 feature:terminal StarSkyFeed -> feature:wallpaper SceneController
 feature:terminal TerminalActionDispatcher -> feature:desktop PlaceLayout
 feature:terminal TerminalActionDispatcher -> feature:home LauncherAppLauncher
-feature:terminal TerminalActionDispatcher -> surface:launcherctl LauncherToolRegistry
 feature:terminal TerminalActionDispatcher -> surface:settings-ui SettingsActivity
 feature:terminal TerminalActionDispatcher -> surface:settings-ui TermuxFontsPreferencesFragment
-feature:terminal TerminalBindingConfig -> surface:launcherctl LauncherToolRegistry
-feature:terminal TerminalBindingConfigWriter -> surface:launcherctl LauncherToolRegistry
 feature:terminal TerminalBindingConfigWriter -> surface:launcherctl TrmxDefaultBindings
 feature:terminal TerminalCommandPalette -> feature:desktop PlaceLayout
 feature:terminal TerminalCommandPalette -> feature:keyboard LauncherKeyboardLayouts
-feature:terminal TerminalCommandPalette -> surface:launcherctl LauncherToolRegistry
 feature:terminal TerminalCommandPaletteController -> feature:dock ControlBarPlacement
 feature:terminal TerminalCommandPaletteController -> feature:drawer DrawerSettings
 feature:terminal TerminalCommandPaletteController -> feature:home LauncherEntries
@@ -733,7 +706,6 @@ feature:terminal TerminalCommandPaletteController -> feature:keyboard InAppKeybo
 feature:terminal TerminalCommandPaletteController -> feature:keyboard TerminalKeyEventHandler
 feature:terminal TerminalCommandPaletteController -> feature:keyboard TermuxInAppKeyboard
 feature:terminal TerminalCommandPaletteController -> feature:widgets GlanceReading
-feature:terminal TerminalCommandPaletteController -> surface:launcherctl LauncherToolRegistry
 feature:terminal TerminalFindController -> feature:keyboard FieldEditor
 feature:terminal TerminalFindController -> feature:keyboard FieldIntake
 feature:terminal TerminalFindController -> feature:keyboard TerminalKeyEventHandler
@@ -747,7 +719,6 @@ feature:terminal TerminalHost -> shell TermuxService
 feature:terminal TerminalKeyBindingResolver -> feature:desktop AppWindowStrokes
 feature:terminal TerminalKeyBindingResolver -> feature:desktop KeyTokens
 feature:terminal TerminalKeyBindingResolver -> feature:desktop Leader
-feature:terminal TerminalKeyBindingResolver -> surface:launcherctl LauncherToolRegistry
 feature:terminal TerminalKeyBindingResolver -> surface:launcherctl TrmxDefaultBindings
 feature:terminal TerminalKeyInspector -> shell TermuxActivity
 feature:terminal TerminalPaneController -> feature:keyboard KeyboardOwner
@@ -772,11 +743,8 @@ feature:terminal TermuxTerminalViewClient -> feature:keyboard FieldKeys
 feature:terminal TermuxTerminalViewClient -> feature:keyboard KeyEdits
 feature:terminal TermuxTerminalViewClient -> feature:keyboard TermuxInAppKeyboard
 feature:terminal TermuxTerminalViewClient -> shell TypedSearchListener
-feature:terminal TermuxTerminalViewClient -> surface:launcherctl LauncherToolRegistry
-feature:terminal TrmxHintCard -> surface:launcherctl LauncherToolRegistry
 feature:terminal TrmxHintCardPresenter -> feature:desktop Leader
 feature:terminal TrmxHintCardPresenter -> feature:desktop SuperKeys
-feature:terminal TrmxHintCardPresenter -> surface:launcherctl LauncherToolRegistry
 feature:terminal WorkspaceRestore -> feature:desktop PaneProgram
 feature:voice VoiceCardEdit -> feature:keyboard TerminalKeyEventHandler
 feature:voice VoiceCardEdit -> feature:terminal ClipboardText
@@ -1289,7 +1257,6 @@ surface:launcherctl LauncherCtlApiServer -> feature:wallpaper TaiLayeredPhoto
 surface:launcherctl LauncherCtlNotificationListener -> feature:dock MediaSessionPick
 surface:launcherctl LauncherCtlNotificationListener -> feature:dock TopPaneFeed
 surface:launcherctl LauncherCtlNotificationListener -> feature:dock TopPaneMediaState
-surface:launcherctl LauncherToolRegistry -> feature:terminal TerminalActionDispatcher
 surface:launcherctl LinuxAppsRoutes -> feature:home LauncherAppLauncher
 surface:launcherctl LinuxAppsRoutes -> feature:linux LinuxAppCatalog
 surface:launcherctl PaneRoutes -> feature:terminal TerminalActionDispatcher
@@ -1458,7 +1425,6 @@ surface:settings-ui TrmxKeyBindingsFragment -> feature:terminal ActionBindings
 surface:settings-ui TrmxKeyBindingsFragment -> feature:terminal CommandPaletteCaptureModel
 surface:settings-ui TrmxKeyBindingsFragment -> feature:terminal TerminalBindingConfigWriter
 surface:settings-ui TrmxKeyBindingsFragment -> feature:terminal TerminalKeyBindingResolver
-surface:settings-ui TrmxKeyBindingsFragment -> surface:launcherctl LauncherToolRegistry
 surface:settings-ui TrmxRowMenu -> surface:editmode EditModeControls
 surface:settings-ui TrmxSettingRows -> shell HomeAppChooser
 surface:settings-ui TrmxSettings -> feature:linux WaylandSupport
