@@ -48,7 +48,7 @@ final class SheetsControllerHost
     // -------------------------------------------------------------- the sheets' own Hosts (still the activity's)
     @Override public @NonNull com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost() { return mActivity.new CommandPaletteActivityHost(); }
     @Override public @NonNull com.termux.app.terminal.CommandPaletteTrmxHost newPaletteTrmxHost() { return mActivity.new PalettePlaceHost(); }
-    @Override public @NonNull com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost() { return mActivity.new TerminalSheetHost(); }
+    @Override public @NonNull com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost() { return new TerminalSheetHost(mActivity); }
     @Override public @NonNull com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost() { return mActivity.new AppDrawerHost(); }
     // -------------------------------------------------------------- the stack and the typing slot
     @Override public void flushPendingAccessoryGeometry() { mActivity.flushPendingAccessoryGeometry(); }

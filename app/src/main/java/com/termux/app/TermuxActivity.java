@@ -3677,7 +3677,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * hanging off them has to match: the windows' Corners ({@link #windowsCornersDp}), whether
      * the pane is a Floating card or the Docked rounded insert.
      */
-    private float terminalEdgeCornerRadiusPx() {
+    float terminalEdgeCornerRadiusPx() {
         return dpToPx(windowsCornersDp());
     }
 
@@ -5786,7 +5786,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The terminal sheet plane's blur radius: the sheets' glass of the worn Look (while the
      * wallpaper can be sampled), else the top glass's.
      */
-    private int terminalSheetBlurDp() {
+    int terminalSheetBlurDp() {
         if (mPreferences != null && wallpaperSampleable()) {
             return Math.max(0, trmxLooks().wear(com.termux.app.look.Wearer.SHEET).blurDp);
         }
@@ -5953,7 +5953,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * a surface that has to meet that edge — the keybind hints, a foot panel on the sheet plane —
      * lands on the same line the border does.
      */
-    private boolean terminalFrameOnScreen(@NonNull Rect out) {
+    boolean terminalFrameOnScreen(@NonNull Rect out) {
         View host = findViewById(R.id.terminal_surface_host);
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0
             || host.getVisibility() != View.VISIBLE) {
@@ -15096,91 +15096,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     public com.termux.app.terminal.TerminalSheetController getTerminalSheetController() { return mSheets.getTerminalSheetController(); }
 
-    /** The activity's half of the sheet plane's seam. */
-    final class TerminalSheetHost implements com.termux.app.terminal.TerminalSheetController.Host {
-        @NonNull @Override public com.termux.app.chrome.GlassMotion glassMotion() {
-            return com.termux.app.chrome.GlassMotion.of(mPreferences);
-        }
-
-        @Override public boolean glassTouchLightAllowed() {
-            return isGlassTouchLightAllowed();
-        }
-
-        @NonNull @Override public Context context() {
-            return TermuxActivity.this;
-        }
-
-        @Nullable @Override public <T extends View> T findView(int viewId) {
-            return findViewById(viewId);
-        }
-
-        @Override public void yieldCompetingPlanes() {
-            // Guarded on the open check rather than reached through the lazy accessor, so a session
-            // that never pulls the drawer down does not build one just because it opened a prompt.
-            if (isAppDrawerOpen()) mSheets.appDrawerControllerIfBuilt().closeImmediate();
-        }
-
-        @Override public void ensureInAppTypingKeyboard() {
-            TermuxActivity.this.ensureInAppTypingKeyboard();
-        }
-
-        @Override public void setSheetInterceptorActive(boolean active) {
-            mSheets.setTerminalSheetInterceptorActive(active);
-            // Released, the last sheet closed: the keyboard its typing raised goes with it
-            // (whoever raised it lowers it; a keyboard you had or claimed meanwhile stays).
-            if (!active && mInAppKeyboard != null)
-                mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.ENTRY_CLOSED,
-                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TEXT_ENTRY,
-                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
-            // After the plane's visibility, which the emptied sheet changes right after this call.
-            View root = mTermuxActivityRootView;
-            if (root != null) root.post(mTrackpadSheetSync);
-        }
-
-        @Override public boolean isPointOnInAppKeyboard(float rawX, float rawY) {
-            return TermuxActivity.this.isPointOnInAppKeyboard(rawX, rawY);
-        }
-
-        @Override public boolean inAppKeyboardBoundsOnScreen(@NonNull Rect out) {
-            return mInAppKeyboard != null && mInAppKeyboard.getKeyboardRectOnScreen(out);
-        }
-
-        @Override public boolean applyWallpaperFrost(@NonNull ImageView frost) {
-            return mSheets.applyTerminalSheetWallpaperFrost(frost);
-        }
-
-        @Override public int glassBlurDp() {
-            return terminalSheetBlurDp();
-        }
-
-        @NonNull @Override public Drawable sheetSurface() {
-            return mSheets.buildTerminalSheetSurface();
-        }
-
-        @Override public boolean terminalFrameOnScreen(@NonNull Rect out) {
-            return TermuxActivity.this.terminalFrameOnScreen(out);
-        }
-
-        @Override public float terminalCornerRadiusPx() {
-            return terminalEdgeCornerRadiusPx();
-        }
-
-        @Nullable @Override public TerminalDress.Source terminalDressSource() {
-            return TermuxActivity.this.terminalDressSource();
-        }
-
-        @Override public boolean isReducedMotionEnabled() {
-            return TermuxActivity.this.isReducedMotionEnabled();
-        }
-    }
-
     /**
      * Whether a finger on glass may light it ({@link com.termux.app.chrome.GlassTouchLight}): a
      * Fancier Glass motion, so only while the look is on, and stopped by lazy mode and battery
      * saver as every other one is. Reduced motion and the system's animator setting are
      * the light's own to ask.
      */
-    private boolean isGlassTouchLightAllowed() {
+    boolean isGlassTouchLightAllowed() {
         if (mFancierGlassLook == null || isLazyModeEnabled()) return false;
         android.os.PowerManager power = getSystemService(android.os.PowerManager.class);
         return power == null || !power.isPowerSaveMode();
@@ -17453,7 +17375,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** {@link #syncTrackpadSheet}, posted where a layer hides its views after telling us. */
-    private final Runnable mTrackpadSheetSync = this::syncTrackpadSheet;
+    final Runnable mTrackpadSheetSync = this::syncTrackpadSheet;
 
     /**
      * Workspace Trackpad's cursor hides while any layer is up (a sheet, the palette, the drawer,
