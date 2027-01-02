@@ -395,6 +395,29 @@ public class TermuxActivityKeyboardOwnershipTest {
         assertNull(mKeyboard.owner().owner());
     }
 
+    /** Back during the rise went past the keyboard to the page under it, and the keyboard came up all the same. */
+    @Test
+    public void backDuringARiseTurnsItRound() {
+        rising(0.6f);
+        assertTrue("the press is the keyboard's", ReflectionHelpers.<Boolean>callInstanceMethod(mActivity, "closeKeyboardForBack"));
+        assertTrue("still on its way down", mKeyboard.isVisible());
+        assertFalse(mKeyboard.isHeadingUp());
+        assertFalse("one press, one thing: the next is not the keyboard's",
+            ReflectionHelpers.<Boolean>callInstanceMethod(mActivity, "closeKeyboardForBack"));
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400));
+        assertFalse(mKeyboard.isVisible());
+        assertNull(mKeyboard.owner().owner());
+    }
+
+    /** A finger that pulls the keyboard up keeps it: Back is not spent on a hide the finger refuses. */
+    @Test
+    public void backLeavesAKeyboardUnderTheFinger() {
+        rising(0.6f);
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoveByHand", true);
+        assertFalse(ReflectionHelpers.<Boolean>callInstanceMethod(mActivity, "closeKeyboardForBack"));
+        assertTrue(mKeyboard.isHeadingUp());
+    }
+
     /** Home comes in front of a rise half way: it slides down, is away for Home, and the Workspace has it again. */
     @Test
     public void aRiseTurnedRoundByHomeIsAwayForHomeOnceItIsDown() {
