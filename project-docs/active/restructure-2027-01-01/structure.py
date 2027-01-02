@@ -89,6 +89,8 @@ def count(src):
     code = {k: NOISE.sub(lambda m: '\n' * m.group().count('\n') if m.group()[0] == '/' else '""', v) for k, v in src.items()}
     ta = next(p for p in src if inside(p) == 'app/TermuxActivity'); activity = code[ta]; f, m = fields(activity), methods(activity); hand = sorted({x for x in m if HAND.match(x)})
     calls = collections.Counter(re.findall(r'(?<![\w.])(\w+)\(', activity))
+    for k, t in code.items():  # a host that left the activity (step 5.1) still makes its calls
+        if re.fullmatch(r'app/\w+', inside(k)) and k != ta: calls.update(re.findall(r'\bmActivity\.(\w+)\(', t))
     held = [f'update {h}' for h in hand] + [f'call {h}' for h in hand for _ in range(calls[h] - 1)]
     asks, uses, total, hosts = set(), collections.defaultdict(set), 0, 0
     area = lambda p: '/'.join(os.path.dirname(inside(p)).split('/')[:2])
