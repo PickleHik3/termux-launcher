@@ -19,6 +19,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.x11.X11Apps;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -170,7 +171,7 @@ public final class LauncherAppLauncher {
      * a launcher entry opens as {@link #launchEntry} does.
      */
     public static boolean launchEntryNewWindow(@NonNull Context context, @NonNull LauncherAppEntry entry) {
-        if (com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef)) {
+        if (X11Apps.isLinuxApp(entry.appRef)) {
             TerminalAppRunner terminal = terminalAppRunner;
             if (terminal != null && terminal.handles(entry)) return terminal.run(entry);
             LinuxAppRunner runner = linuxAppRunner;
@@ -201,7 +202,7 @@ public final class LauncherAppLauncher {
             String id = LauncherEntries.idOf(entry.appRef);
             return runner != null && id != null && runner.open(id);
         }
-        if (com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef)) {
+        if (X11Apps.isLinuxApp(entry.appRef)) {
             // Not an Android component: a Terminal=true entry gets a window; every other Linux
             // app still goes to the display's runner, or nothing does.
             TerminalAppRunner terminal = terminalAppRunner;

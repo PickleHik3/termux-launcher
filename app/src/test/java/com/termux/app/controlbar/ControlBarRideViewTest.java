@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.place.KeyboardScene;
+import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
@@ -508,9 +509,9 @@ public class ControlBarRideViewTest {
             com.termux.app.controlbar.dock.DockLayout.of(Collections.singletonList(row))));
         host.addView(bar.foldRowView(), layout.foldRowParams());
         foldTabs = Arrays.asList(
-            new ControlBarFront.FoldTab(1, 1, com.termux.app.tiling.PaneKind.SHELL, "~",
+            new ControlBarFront.FoldTab(1, 1, PaneKind.SHELL, "~",
                 com.termux.app.terminal.WindowStateMark.NONE, true),
-            new ControlBarFront.FoldTab(2, 2, com.termux.app.tiling.PaneKind.SHELL, "~",
+            new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~",
                 com.termux.app.terminal.WindowStateMark.NONE));
         goTo(false);
         idle();

@@ -17,6 +17,7 @@ import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
+import com.termux.app.tiling.PaneKind;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.view.TerminalView;
@@ -553,7 +554,7 @@ public class TermuxActivityKeyboardOwnershipTest {
                 @Override public void killShell(com.termux.terminal.TerminalSession shell) { }
                 @Override public void confirmClose(com.termux.terminal.TerminalSession shell, android.graphics.Rect over, Runnable close) { }
                 @Override public boolean reducedMotion() { return true; }
-                @Override public com.termux.app.tiling.desktop.TilingPaneContent content(com.termux.app.tiling.PaneKind kind) { return null; }
+                @Override public com.termux.app.tiling.desktop.TilingPaneContent content(PaneKind kind) { return null; }
             }, new com.termux.app.tiling.TilingDesktopStore(new java.io.File(mActivity.getCacheDir(), "tiling-" + System.nanoTime() + ".json")),
             true, com.termux.app.tiling.HomePlacePolicy.StartIn.HOME);
         desktop.restoreAssistantBy(1);

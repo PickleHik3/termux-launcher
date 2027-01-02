@@ -27,6 +27,7 @@ import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Slot;
+import com.termux.app.x11.X11Apps;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -391,7 +392,7 @@ public final class DockEditorCards {
                 LinearLayout row = (LinearLayout) holder.itemView;
                 ((ImageView) row.getChildAt(0)).setImageDrawable(apps.iconOf(app));
                 ((TextView) row.getChildAt(1)).setText(app.label);
-                String tag = com.termux.app.x11.X11Apps.isLinuxApp(app.entry.appRef) ? linuxTag
+                String tag = X11Apps.isLinuxApp(app.entry.appRef) ? linuxTag
                     : ownPackage.equals(app.packageName)
                     || com.termux.app.launcher.LauncherEntries.PACKAGE.equals(app.packageName) ? launcherTag : "";
                 ((TextView) row.getChildAt(2)).setText(tag);
@@ -529,7 +530,7 @@ public final class DockEditorCards {
     /** Whether {@code act} opens one of the launcher's own entries or a Linux app, which no Android package stands behind. */
     private static boolean madeUp(@NonNull DockAct act) {
         return com.termux.app.launcher.LauncherEntries.PACKAGE.equals(act.packageName())
-            || com.termux.app.x11.X11Apps.PACKAGE.equals(act.packageName());
+            || X11Apps.PACKAGE.equals(act.packageName());
     }
 
     /** The table's name for an entry. */

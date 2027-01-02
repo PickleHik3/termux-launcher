@@ -115,6 +115,7 @@ import com.termux.app.launcher.popup.MenuRowFactory;
 import com.termux.app.launcher.popup.MenuRowWidths;
 import com.termux.app.launcher.popup.MenuSpec;
 import com.termux.app.notice.AppNotice;
+import com.termux.app.x11.X11Apps;
 import com.termux.launcherctl.LauncherCtlNotificationListener;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.theme.ThemeUtils;
@@ -1040,7 +1041,7 @@ public final class AppShelf {
      */
     private boolean staysPinnedUnlisted(@NonNull AppRef ref) {
         return com.termux.app.launcher.LauncherEntries.isEntry(ref)
-            || (com.termux.app.x11.X11Apps.isLinuxApp(ref)
+            || (X11Apps.isLinuxApp(ref)
                 && !LauncherAppDataProvider.getInstance(getContext()).hasLinuxApps());
     }
 
@@ -1237,7 +1238,7 @@ public final class AppShelf {
             return;
         }
         Context context = getContext();
-        if (com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef)
+        if (X11Apps.isLinuxApp(entry.appRef)
                 || com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef)) {
             // A Linux app, or the launcher's own Terminal or Display entry: the launcher's runner
             // takes it, with the same bookkeeping a launch gets.
@@ -1470,7 +1471,7 @@ public final class AppShelf {
         // answer a Display pin the catalogue does not list with the Terminal entry. So do the Linux
         // apps: a removed one would come back as another.
         if (com.termux.app.launcher.LauncherEntries.isEntry(ref)
-            || com.termux.app.x11.X11Apps.isLinuxApp(ref)) return null;
+            || X11Apps.isLinuxApp(ref)) return null;
         LauncherAppEntry resolved = appDataProvider.findDefaultByPackage(ref.packageName);
         if (resolved != null) {
             resolvedRefCache.put(cacheKey, resolved);
@@ -2551,7 +2552,7 @@ public final class AppShelf {
         dismissAppContextPopup();
         LauncherAppEntry entry = context.entry;
         // A Linux app and the launcher's own entries have no Android package behind them.
-        boolean linuxApp = com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef)
+        boolean linuxApp = X11Apps.isLinuxApp(entry.appRef)
             || com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef);
         List<ShortcutInfo> shortcuts = linuxApp ? java.util.Collections.<ShortcutInfo>emptyList()
             : queryEntryShortcuts(entry);
@@ -3616,7 +3617,7 @@ public final class AppShelf {
             drawerApps(), configRepository.loadSnapshot().drawerFolders(), entry.appRef);
         List<LauncherAppEntry> android = new ArrayList<>(second.size());
         for (LauncherAppEntry e : second) {
-            if (!com.termux.app.x11.X11Apps.isLinuxApp(e.appRef)) android.add(e);
+            if (!X11Apps.isLinuxApp(e.appRef)) android.add(e);
         }
         return android;
     }

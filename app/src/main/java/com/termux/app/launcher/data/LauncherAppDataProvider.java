@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
+import com.termux.app.x11.X11Apps;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -95,7 +96,7 @@ public final class LauncherAppDataProvider {
 
                 @NonNull @Override
                 public LauncherIconStore.Artwork loadArtwork(@NonNull AppRef ref) {
-                    if (com.termux.app.x11.X11Apps.isLinuxApp(ref))
+                    if (X11Apps.isLinuxApp(ref))
                         return LauncherIconStore.Artwork.kept(linuxAppIcon(ref));
                     if (com.termux.app.launcher.LauncherEntries.isEntry(ref))
                         return LauncherIconStore.Artwork.kept(launcherEntryIcon(ref));
@@ -269,7 +270,7 @@ public final class LauncherAppDataProvider {
      */
     @NonNull
     private Drawable linuxAppIcon(@NonNull AppRef ref) {
-        String id = com.termux.app.x11.X11Apps.desktopId(ref);
+        String id = X11Apps.desktopId(ref);
         com.termux.app.x11.LinuxAppCatalog.LinuxApp app = linuxAppsById.get(id);
         if (app == null) {
             app = com.termux.app.x11.LinuxAppCatalog.lookUp(com.termux.app.x11.LinuxAppCatalog.roots(), id);
@@ -409,7 +410,7 @@ public final class LauncherAppDataProvider {
      * The Linux apps in the prefix and in every installed distro container, when the user wants
      * them listed (Show Linux apps in drawer); nothing else decides it. They are catalogue entries
      * like any other — ranked, pinnable, searchable — under the reserved package
-     * {@link com.termux.app.x11.X11Apps#PACKAGE}; a tap runs them on the display, opening a
+     * {@link X11Apps#PACKAGE}; a tap runs them on the display, opening a
      * display window if none is up.
      */
     private void addLinuxApps(@NonNull Snapshot snapshot) {
@@ -422,7 +423,7 @@ public final class LauncherAppDataProvider {
         for (com.termux.app.x11.LinuxAppCatalog.LinuxApp app
                 : com.termux.app.x11.LinuxAppCatalog.scan(roots)) {
             byId.put(app.id, app);
-            AppRef ref = com.termux.app.x11.X11Apps.ref(app.id);
+            AppRef ref = X11Apps.ref(app.id);
             if (snapshot.byId.containsKey(ref.stableId())) continue;
             java.io.File icon = com.termux.app.x11.LinuxAppIcons.find(app);
             iconStore.prime(ref, linuxAppIcon(app.id, icon));
@@ -461,7 +462,7 @@ public final class LauncherAppDataProvider {
     public Drawable artworkFrom(@NonNull LauncherAppEntry entry, @NonNull String pack) {
         AppRef ref = entry.appRef;
         // What no icon pack dresses is the same everywhere.
-        if (entry.icon != null || com.termux.app.x11.X11Apps.isLinuxApp(ref)
+        if (entry.icon != null || X11Apps.isLinuxApp(ref)
             || com.termux.app.launcher.LauncherEntries.isEntry(ref)) return iconStore.artwork(entry);
         return iconStore.dressed(iconResolver.resolveFrom(pack, ref).drawable);
     }

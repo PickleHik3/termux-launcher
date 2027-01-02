@@ -11,6 +11,8 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.tiling.PaneKind;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -84,7 +86,7 @@ public class ControlBarSearchMatchesTest {
     }
 
     private ControlBarRows workspace(long focused, ControlBarFront.Pane... panes) {
-        return ControlBarRows.of(ControlBarFront.workspace(1, com.termux.app.tiling.PaneKind.SHELL,
+        return ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
             java.util.Arrays.asList(panes), focused));
     }
 
@@ -102,7 +104,7 @@ public class ControlBarSearchMatchesTest {
 
     /** A Workspace Dock with a deck: the matches take the deck's place, the tools beside it stay. */
     @Test public void aWorkspaceTerminalFrontShowsMatchesInItsDeckAndGetsThePinsBack() {
-        ControlBarRows rows = workspace(1, new ControlBarFront.Pane(1, com.termux.app.tiling.PaneKind.SHELL));
+        ControlBarRows rows = workspace(1, new ControlBarFront.Pane(1, PaneKind.SHELL));
         DockTestRows.setRows(view, rows);
         laidOut();
         assertTrue(view.canShowSearchResults());

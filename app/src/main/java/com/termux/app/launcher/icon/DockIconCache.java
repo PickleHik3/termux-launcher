@@ -20,6 +20,7 @@ import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.x11.DistroGlyph;
+import com.termux.app.x11.X11Apps;
 
 /**
  * The rendered-icon subsystem behind the dock and the app drawer: it harmonizes raw launcher
@@ -229,16 +230,16 @@ public final class DockIconCache {
     @NonNull
     public static Badge badgeFor(@NonNull LauncherAppEntry entry) {
         if (entry.appRef.clonedProfile) return Badge.CLONE;
-        if (!com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef)) return Badge.NONE;
+        if (!X11Apps.isLinuxApp(entry.appRef)) return Badge.NONE;
         return glyphFor(entry) != null ? Badge.DISTRO : Badge.NONE;
     }
 
     /** The logo of the distro an entry's Linux app is installed in; null for any other entry. */
     @Nullable
     public static DistroGlyph glyphFor(@NonNull LauncherAppEntry entry) {
-        if (!com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef)) return null;
-        return DistroGlyph.forContainer(com.termux.app.x11.X11Apps.containerOf(
-            com.termux.app.x11.X11Apps.desktopId(entry.appRef)));
+        if (!X11Apps.isLinuxApp(entry.appRef)) return null;
+        return DistroGlyph.forContainer(X11Apps.containerOf(
+            X11Apps.desktopId(entry.appRef)));
     }
 
     private boolean isRtl() {

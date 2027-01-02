@@ -15417,7 +15417,7 @@ public class TilingDesktopTest {
         TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
 
         // The pane's own name is a program title; the bar draws its folder, and so the Float says it.
-        floating.relabel("zsh", new TilingTabStrip.Tab(2, com.termux.app.tiling.PaneKind.SHELL, "Documents",
+        floating.relabel("zsh", new TilingTabStrip.Tab(2, PaneKind.SHELL, "Documents",
             "/home/Documents", null));
 
         assertEquals("Documents", floating.mBar.barName());

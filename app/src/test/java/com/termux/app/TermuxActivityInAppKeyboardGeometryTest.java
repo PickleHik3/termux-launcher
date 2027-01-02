@@ -27,6 +27,7 @@ import com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwnerPrefs;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
+import com.termux.app.tiling.PaneKind;
 import com.termux.app.wall.PaneWallController;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
@@ -890,7 +891,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         preferences.setUseAs(TermuxPreferenceConstants.TERMUX_APP.USE_AS_TERMINAL_HOME);
         com.termux.app.tiling.TilingStack stack = ReflectionHelpers.getField(desktop, "mStack");
         while (desktop.hasTerminal())
-            desktop.closeShellPaneNow(stack.firstOfKind(com.termux.app.tiling.PaneKind.SHELL).id());
+            desktop.closeShellPaneNow(stack.firstOfKind(PaneKind.SHELL).id());
         ReflectionHelpers.callInstanceMethod(mActivity, "applyUseAs");
         assertEquals("Home is there to come to", 0, started[0]);
 

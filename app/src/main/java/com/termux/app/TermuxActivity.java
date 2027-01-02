@@ -95,6 +95,8 @@ import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.folder.FolderRenameTitleView;
 import com.termux.app.launcher.LauncherLockAccessibilityAccess;
 import com.termux.app.launcher.LockAccessibilityService;
+import com.termux.app.tiling.PaneKind;
+import com.termux.app.x11.X11Apps;
 import com.termux.launcherctl.LauncherCtlApiServer;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.privileged.ShizukuBackend;
@@ -20839,7 +20841,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean isDisplayWindowInFront() {
         return mTilingDesktop != null
-            && mTilingDesktop.frontKind() == com.termux.app.tiling.PaneKind.DISPLAY;
+            && mTilingDesktop.frontKind() == PaneKind.DISPLAY;
     }
 
     /**
@@ -21273,11 +21275,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.page.PageKind placeInFront() {
         if (mTilingDesktop == null || homeInFrontNow()) return currentWallPage();
-        com.termux.app.tiling.PaneKind pane = mTilingDesktop.frontKind();
+        PaneKind pane = mTilingDesktop.frontKind();
         // A Linux window takes the display's help place (HelpTopics).
-        if (pane == com.termux.app.tiling.PaneKind.DISPLAY || pane == com.termux.app.tiling.PaneKind.LINUX_APP)
+        if (pane == PaneKind.DISPLAY || pane == PaneKind.LINUX_APP)
             return com.termux.app.page.PageKind.DISPLAY;
-        if (pane == com.termux.app.tiling.PaneKind.ASSISTANT) return com.termux.app.page.PageKind.ASSISTANT;
+        if (pane == PaneKind.ASSISTANT) return com.termux.app.page.PageKind.ASSISTANT;
         return com.termux.app.page.PageKind.TERMINAL;
     }
 
@@ -21332,9 +21334,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean isAppWindowInFront() {
         if (mTilingDesktop == null) return false;
-        com.termux.app.tiling.PaneKind front = mTilingDesktop.frontKind();
-        return front == com.termux.app.tiling.PaneKind.LINUX_APP
-            || front == com.termux.app.tiling.PaneKind.DISPLAY;
+        PaneKind front = mTilingDesktop.frontKind();
+        return front == PaneKind.LINUX_APP
+            || front == PaneKind.DISPLAY;
     }
 
     /**
@@ -22267,7 +22269,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.x11.LinuxAppCatalog.LinuxApp resolveLinuxApp(
             @NonNull com.termux.app.launcher.model.AppRef ref) {
         return com.termux.app.x11.LinuxAppCatalog.lookUp(com.termux.app.x11.LinuxAppCatalog.roots(),
-            com.termux.app.x11.X11Apps.desktopId(ref));
+            X11Apps.desktopId(ref));
     }
 
     /**
@@ -24768,7 +24770,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Nullable
     private com.termux.app.tiling.desktop.TilingPaneContent tilingContent(
-            @NonNull com.termux.app.tiling.PaneKind kind) {
+            @NonNull PaneKind kind) {
         switch (kind) {
             case LINUX_APP:
                 if (mTilingLinuxContent == null) {
@@ -26104,10 +26106,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public com.termux.app.terminal.CommandPaletteDoor.Front front() {
-            com.termux.app.tiling.PaneKind kind = mTilingDesktop == null ? null : mTilingDesktop.frontKind();
-            if (kind == com.termux.app.tiling.PaneKind.SHELL)
+            PaneKind kind = mTilingDesktop == null ? null : mTilingDesktop.frontKind();
+            if (kind == PaneKind.SHELL)
                 return com.termux.app.terminal.CommandPaletteDoor.Front.TERMINAL;
-            if (kind == com.termux.app.tiling.PaneKind.DISPLAY)
+            if (kind == PaneKind.DISPLAY)
                 return com.termux.app.terminal.CommandPaletteDoor.Front.DISPLAY;
             return com.termux.app.terminal.CommandPaletteDoor.Front.OTHER;
         }
@@ -26305,7 +26307,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                       int workspace) {
         String name = pane.name();
         if (name != null && !name.isEmpty()) return name;
-        String title = pane.kind() == com.termux.app.tiling.PaneKind.SHELL && mTilingDesktop != null
+        String title = pane.kind() == PaneKind.SHELL && mTilingDesktop != null
             ? mTilingDesktop.shellTitle(pane.id()) : null;
         if (title == null || title.isEmpty()) {
             switch (pane.kind()) {
@@ -26325,7 +26327,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private java.util.function.LongPredicate linuxWindowMatcher(
             @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
-        String id = com.termux.app.x11.X11Apps.desktopId(entry.appRef);
+        String id = X11Apps.desktopId(entry.appRef);
         com.termux.app.wayland.WaylandAppRunner runner = com.termux.app.wayland.WaylandAppRunner.shared(this);
         return hostId -> id.equals(runner.keyFor(hostId));
     }
@@ -27099,7 +27101,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override @Nullable public com.termux.app.tiling.desktop.TilingPaneContent content(
-                @NonNull com.termux.app.tiling.PaneKind kind) {
+                @NonNull PaneKind kind) {
             return tilingContent(kind);
         }
 
@@ -27188,7 +27190,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             mRelauncher.relaunch(requests, app -> com.termux.app.launcher.LauncherAppLauncher.launchEntryNewWindow(
                     TermuxActivity.this, new com.termux.app.launcher.model.LauncherAppEntry(
-                        com.termux.app.x11.X11Apps.ref(app.id), app.name, null)),
+                        X11Apps.ref(app.id), app.name, null)),
                 new com.termux.app.x11.LinuxAppRelauncher.Answer() {
                     @Override public void launched(long token, @NonNull String key) { answer.launched(token, key); }
                     @Override public void notFound(long token) { answer.notFound(token); }

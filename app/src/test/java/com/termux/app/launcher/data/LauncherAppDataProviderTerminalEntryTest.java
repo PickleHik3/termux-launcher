@@ -13,6 +13,7 @@ import android.os.Build;
 import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.x11.X11Apps;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -100,7 +101,7 @@ public class LauncherAppDataProviderTerminalEntryTest {
     /** A Linux app that brings no icon was a bare white glyph, lost on a light drawer. */
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void aLinuxAppWithoutAnIconStandsOnAColouredPlate() {
-        AppRef ref = com.termux.app.x11.X11Apps.ref("brings-no-icon");
+        AppRef ref = X11Apps.ref("brings-no-icon");
         android.graphics.drawable.Drawable icon = LauncherAppDataProvider.artworkFor(context,
             new LauncherAppEntry(ref, "No icon", null));
 

@@ -10,6 +10,7 @@ import android.os.Build;
 
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.x11.X11Apps;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -346,9 +347,9 @@ public class DockIconCacheTest {
     @Test
     public void aDistroAppEarnsItsDistrosBadgeAndAPrefixAppDoesNot() {
         LauncherAppEntry debian = new LauncherAppEntry(
-            com.termux.app.x11.X11Apps.ref("distro:debian:session:xfce"), "Xfce Session", null);
+            X11Apps.ref("distro:debian:session:xfce"), "Xfce Session", null);
         LauncherAppEntry prefix = new LauncherAppEntry(
-            com.termux.app.x11.X11Apps.ref("xfce4-about.desktop"), "About", null);
+            X11Apps.ref("xfce4-about.desktop"), "About", null);
         assertEquals(DockIconCache.Badge.DISTRO, DockIconCache.badgeFor(debian));
         assertEquals(com.termux.app.x11.DistroGlyph.DEBIAN, DockIconCache.glyphFor(debian));
         assertEquals(DockIconCache.Badge.NONE, DockIconCache.badgeFor(prefix));

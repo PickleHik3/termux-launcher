@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.tiling.PaneKind;
+
 import org.junit.Test;
 
 /** A tap on a mark goes to its pane; sliding along the marks changes pane (#424). */
@@ -63,11 +65,11 @@ public class MarkSlideTest {
     @Test
     public void aSwipeStepsOnePaneFromTheLitOnePassingOverMinimisedOnes() {
         java.util.List<ControlBarRows.Mark> marks = ControlBarRows.of(ControlBarFront.workspace(1,
-            com.termux.app.tiling.PaneKind.SHELL, java.util.Arrays.asList(
-                new ControlBarFront.Pane(1, com.termux.app.tiling.PaneKind.SHELL),
-                new ControlBarFront.Pane(2, com.termux.app.tiling.PaneKind.SHELL),
-                new ControlBarFront.Pane(3, com.termux.app.tiling.PaneKind.SHELL, null, true),
-                new ControlBarFront.Pane(4, com.termux.app.tiling.PaneKind.SHELL)), 2)).marks;
+            PaneKind.SHELL, java.util.Arrays.asList(
+                new ControlBarFront.Pane(1, PaneKind.SHELL),
+                new ControlBarFront.Pane(2, PaneKind.SHELL),
+                new ControlBarFront.Pane(3, PaneKind.SHELL, null, true),
+                new ControlBarFront.Pane(4, PaneKind.SHELL)), 2)).marks;
         assertEquals(3, MarkSlide.step(marks, 1));
         assertEquals(0, MarkSlide.step(marks, -1));
         assertEquals("the row's end", MarkStrip.NONE, MarkSlide.step(marks.subList(0, 2), 1));

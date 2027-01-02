@@ -1254,7 +1254,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         java.util.Map<Long, Drawable> was = mPips.paneIcons();
         java.util.Map<Long, Drawable> icons = new java.util.HashMap<>();
         for (ControlBarRows.Mark mark : rows.marks) {
-            if (mark.kind == null || mark.kind == com.termux.app.tiling.PaneKind.SHELL) continue;
+            if (mark.kind == null || mark.kind == PaneKind.SHELL) continue;
             android.graphics.Bitmap bitmap = source.icon(mark.target);
             if (bitmap == null) continue;
             Drawable kept = was.get(mark.target);
