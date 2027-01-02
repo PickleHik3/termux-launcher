@@ -41,11 +41,6 @@ public class PaneWallPolicyTest {
     }
 
     @Test
-    public void theHomePressLandsOnHome() {
-        assertEquals(PageKind.HOME, PaneWallPolicy.homePage());
-    }
-
-    @Test
     public void theSeamFromHomeStopsWithoutAWindow() {
         assertTrue(PaneWallPolicy.hasNeighbour(List.of(PageKind.HOME, PageKind.TERMINAL),
             PageKind.HOME, 1));

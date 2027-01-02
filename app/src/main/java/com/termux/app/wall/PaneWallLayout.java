@@ -446,8 +446,7 @@ public final class PaneWallLayout extends ViewGroup
     public void setCells(@NonNull List<Cell> cells) {
         List<Cell> resolved = new ArrayList<>(cells);
         if (resolved.isEmpty()) {
-            PageKind home = PaneWallPolicy.homePage();
-            resolved.add(new Cell(kindPageId(home), home, null));
+            resolved.add(new Cell(kindPageId(PageKind.HOME), PageKind.HOME, null));
         }
         if (resolved.equals(mCells)) return;
         List<Cell> before = mCells;
