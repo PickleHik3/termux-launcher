@@ -55,6 +55,11 @@ final class PageShown {
         mRoom = room;
     }
 
+    /** Worked out before the screen had a size, as at a start: nothing moves from where that puts it. */
+    boolean unsized() {
+        return mRoom.width <= 0f;
+    }
+
     /**
      * Whether a render moves as one motion from {@code before}: a window turned bare or split
      * ({@link #turned}), or the panes of the window in front, all in sight before and now, gained

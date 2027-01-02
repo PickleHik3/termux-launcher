@@ -13538,6 +13538,55 @@ public class TilingDesktopTest {
             }));
     }
 
+    /** A restart (the theme changed) shows the window you were in where it stood: it came in from the side again. */
+    @Test public void aRestartShowsTheWindowItLeftWhereItStood() {
+        TilingDesktop before = start();
+        before.setPaneLook(foldingLook());
+        before.run(TilingInput.Command.DOWN);
+        before.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        long focused = before.stack().focusedPaneId();
+        float stood = shownAt(frame(before, focused));
+        before.onDestroy();
+        root.removeView(before.view());
+
+        host.motion = true;
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16));
+        try {
+            paneHost = new SilentPaneHost();
+            host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity), LayoutInflater.from(activity));
+            TilingDesktop after = new TilingDesktop(activity, host, store, true, Runnable::run);
+            started.add(after);
+            after.setPaneLook(foldingLook());
+            // The terminals still run: they are there before the screen has a size.
+            after.onServiceConnected();
+            after.onShellsReady();
+            root.addView(after.view(), new FrameLayout.LayoutParams(1000, 2000));
+            boolean seen = false;
+            for (int frame = 0; frame < 20; frame++) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (after.view().getWidth() == 0 || frame(after, focused).getWidth() == 0) continue;
+                seen = true;
+                assertEquals("frame " + frame, stood, shownAt(frame(after, focused)), 1f);
+            }
+            assertTrue(seen);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+    }
+
+    /** Where {@code view} shows across the window, whatever its parents are moved by. */
+    private static float shownAt(@NonNull View view) {
+        float x = 0f;
+        for (View at = view; at != null; at = at.getParent() instanceof View ? (View) at.getParent() : null) {
+            x += at.getX() - at.getScrollX();
+        }
+        return x + view.getScrollX();
+    }
+
     @NonNull private TilingDesktop start() {
         paneHost = new SilentPaneHost();
         host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),

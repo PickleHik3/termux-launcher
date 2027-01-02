@@ -5622,6 +5622,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 fullScreen != null && fullScreen.isFloat(), viewport);
             PageShown before = drawn.page;
             drawn.page = now;
+            boolean unsized = before != null && before.unsized();
             if (number == current && Float.isNaN(slid) && !mView.isResizingGap() && !mGapLetGo
                 && before != null && (!workspace.isDisplayPlace() || now.turnsFull(before))
                 && now.movesFrom(before, bareFrontPage() == current)) {
@@ -5654,7 +5655,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     TilingLivePolicy.showsNewTerminal(number, oneNumber, one != null && one.isEmpty() && noPane),
                     workspace.isDisplayPlace() && noPane),
                 live, number == current && !mView.isResizingGap()
-                    && fullScreen == null && !leftFullScreen && Float.isNaN(slid));
+                    && fullScreen == null && !leftFullScreen && !unsized && Float.isNaN(slid));
             // A swipe holds the strip under the finger: what shows follows its offset, not the rest's. Asked once the
             // page is laid out: a pane that closed under the finger, or another mode, ended it.
             float heldScroll = page.heldSwipeScroll();
