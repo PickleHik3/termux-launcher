@@ -13827,6 +13827,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyWidgetGridPreference() {
         PlaceLayoutStore store = placeLayoutStore();
         if (mWidgetHostController == null || store == null) return;
+        // Another grid moves the widgets for good, and a layout that is only drawn moves nothing.
+        if (com.termux.app.place.layout.LayoutStore.shared(this).isTriedOn()) return;
         // A Home whose keyboard was always on (1.x) gets back the rows that keyboard took.
         boolean rowsReturned = mWidgetHostController.repository().hasGridRowSnapshot();
         if (rowsReturned) mWidgetHostController.repository().restoreGridRows();
@@ -14757,6 +14759,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Posts {@link #mLayoutsRelayout} unless one is already waiting. */
     private void scheduleLayoutsRelayout() {
+        // For a picture the next message is too late.
+        if (com.termux.app.window.AtOnce.on()) {
+            com.termux.app.window.AtOnce.post(mTermuxActivityRootView, mLayoutsRelayout);
+            return;
+        }
         if (mLayoutsRelayoutPosted.compareAndSet(false, true))
             mLayoutsRelayoutHandler.post(mLayoutsRelayout);
     }
@@ -25998,11 +26005,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.launcher.model.LauncherAppEntry dockAppEntry(@NonNull String packageName,
                                                                        @Nullable String activity) {
-        com.termux.app.launcher.data.LauncherAppDataProvider provider =
-            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this);
-        com.termux.app.launcher.model.LauncherAppEntry entry = activity == null ? null
-            : provider.findByRef(new com.termux.app.launcher.model.AppRef(packageName, activity));
-        return entry != null ? entry : provider.findDefaultByPackage(packageName);
+        return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this).find(packageName, activity);
     }
 
     /** A Dock App button's tap (ADR 0051): the app opens as a pinned icon's tap opens it. */

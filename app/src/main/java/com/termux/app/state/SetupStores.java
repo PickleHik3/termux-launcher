@@ -15,6 +15,7 @@ import com.termux.app.settings.LayoutCommand;
 import com.termux.app.settings.LayoutSettingsAdapter;
 import com.termux.app.settings.TermuxPropertiesFile;
 import com.termux.app.settings.TrmxConfWatcher;
+import com.termux.app.settings.UseAsSetting;
 import com.termux.app.settings.backup.SettingsBackupFormat;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
@@ -301,6 +302,8 @@ final class SetupStores implements LauncherStates.Stores {
             }
         }
         editor.apply();
+        // With no Home its pages are set aside in a store of their own.
+        if (values.containsKey(TERMUX_APP.KEY_USE_AS)) UseAsSetting.takePages(app);
     }
 
     private void writeLayouts(@NonNull Map<String, String> fields, @NonNull Collection<String> failed) {

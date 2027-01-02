@@ -65,6 +65,8 @@ public final class LayoutStore {
     @NonNull private final CopyOnWriteArrayList<Listener> mListeners = new CopyOnWriteArrayList<>();
     /** What the file holds. */
     @NonNull private volatile Layouts mCurrent;
+    /** What the launcher is drawn with for the length of a picture ({@link #tryOn}); null at any other time. */
+    @Nullable private volatile Layouts mTried;
 
     public LayoutStore(@NonNull Storage storage, boolean mainThreadOnly) {
         mStorage = storage;
@@ -116,7 +118,22 @@ public final class LayoutStore {
     /** Every layout as it stands; take it per pass, never across a redress. */
     @NonNull
     public Layouts current() {
-        return mCurrent;
+        Layouts tried = mTried;
+        return tried != null && Looper.myLooper() == Looper.getMainLooper() ? tried : mCurrent;
+    }
+
+    /**
+     * Has the launcher drawn with {@code layouts} until it is called with null, in the same step of the main thread: nothing is
+     * stored, and other threads and every write go by what the file holds.
+     */
+    public void tryOn(@Nullable Layouts layouts) {
+        mTried = layouts;
+        notifyChanged();
+    }
+
+    /** Whether {@link #current} is one that is only tried on: what is made to fit it is not stored either. */
+    public boolean isTriedOn() {
+        return mTried != null;
     }
 
     /** Changes one kind's document, writes it whole, and asks for one redress. */
@@ -178,7 +195,7 @@ public final class LayoutStore {
     }
 
     private void notifyChanged() {
-        Layouts now = mCurrent;
+        Layouts now = current();
         for (Listener listener : mListeners) listener.onLayoutsChanged(now);
     }
 

@@ -21,17 +21,28 @@ import java.util.List;
 
 /**
  * The Assistant's small markdown reader (sheet 01.6): paragraphs, headings, bulleted, numbered and
- * ticked lists, quotes, tables, rules, fenced code blocks, and inline bold, italic, struck out, code and
- * links. Images are plain text. It reads text that is still arriving: an unclosed fence is a code block
+ * ticked lists, quotes, tables, rules, fenced code blocks, pictures of files, and inline bold, italic, struck
+ * out, code and links. Nothing is read from the web: a picture that lies there is a link. It reads text that is still arriving: an unclosed fence is a code block
  * holding what has come so far, a table's first row is a table before the line under it is there, and an
  * unclosed marker stays as the characters typed, so a half-written answer never throws and never flickers
  * into the wrong shape.
  */
 public final class AssistantMarkdown {
 
-    public enum Kind { PARAGRAPH, HEADING, LIST_ITEM, CODE, QUOTE, TABLE, RULE }
+    public enum Kind { PARAGRAPH, HEADING, LIST_ITEM, CODE, QUOTE, TABLE, RULE, PICTURES }
 
-    /** One block of an answer. {@code text} is the raw inline text, the code for CODE, and the lines as written for TABLE. */
+    /** A picture's file as the answer names it, and the words that go with it. */
+    public static final class Picture {
+        @NonNull public final String words;
+        @NonNull public final String file;
+
+        Picture(@NonNull String words, @NonNull String file) {
+            this.words = words;
+            this.file = file;
+        }
+    }
+
+    /** One block of an answer. {@code text} is the raw inline text, the code for CODE, and the lines as written for TABLE and PICTURES. */
     public static final class Block {
         @NonNull public final Kind kind;
         @NonNull public final String text;
@@ -80,6 +91,14 @@ public final class AssistantMarkdown {
                 rows.add(cells);
             }
             return rows;
+        }
+
+        /** What stands side by side in PICTURES, in its order. */
+        @NonNull
+        public List<Picture> pictures() {
+            List<Picture> all = new ArrayList<>();
+            for (String line : text.split("\n")) readPictures(line, all);
+            return all;
         }
 
         @Override
@@ -219,6 +238,13 @@ public final class AssistantMarkdown {
                 blocks.add(new Block(Kind.TABLE, table.toString(), "", 0, ""));
                 continue;
             }
+            int shows = picturesAlone(trimmed, i == lines.length - 1);
+            if (shows >= 0) {
+                flush(blocks, paragraph);
+                if (shows > 0) addPictures(blocks, trimmed.substring(0, shows).trim());
+                i++;
+                continue;
+            }
             int indent = 0;
             while (indent < line.length() && line.charAt(indent) == ' ') indent++;
             String rest = line.substring(indent);
@@ -249,6 +275,52 @@ public final class AssistantMarkdown {
         }
         flush(blocks, paragraph);
         return blocks;
+    }
+
+    /** How much of {@code line} is pictures, -1 where it has anything else; what the {@code last} line ends in may be a part of one. */
+    private static int picturesAlone(@NonNull String line, boolean last) {
+        if (!line.startsWith("![")) return -1;
+        int read = readPictures(line, null);
+        return read == line.length() || last && maybePicture(line.substring(read)) ? read : -1;
+    }
+
+    /** All that follow each other, with or without room between them, stand in one row. */
+    private static void addPictures(@NonNull List<Block> blocks, @NonNull String line) {
+        Block over = blocks.isEmpty() ? null : blocks.get(blocks.size() - 1);
+        boolean more = over != null && over.kind == Kind.PICTURES;
+        if (more) blocks.remove(blocks.size() - 1);
+        blocks.add(new Block(Kind.PICTURES, more ? over.text + "\n" + line : line, "", 0, ""));
+    }
+
+    /** How much of {@code line}, from its start on, is pictures of files and nothing else; {@code into} gets them. */
+    private static int readPictures(@NonNull String line, @Nullable List<Picture> into) {
+        int read = 0;
+        while (line.startsWith("![", read)) {
+            int mid = line.indexOf("](", read + 2);
+            boolean fenced = mid > 0 && line.startsWith("<", mid + 2);
+            int end = mid < 0 ? -1 : line.indexOf(fenced ? ">)" : ")", mid + 2);
+            if (end < 0) break;
+            String file = line.substring(fenced ? mid + 3 : mid + 2, end).trim();
+            // What stands after the file's name is a title.
+            int title = fenced ? -1 : file.indexOf(" \"");
+            if (title > 0) file = file.substring(0, title).trim();
+            if (isWeb(file) || !AssistantAttachments.isPicture(file)) break;
+            if (into != null) into.add(new Picture(line.substring(read + 2, mid).trim(), file));
+            read = end + (fenced ? 2 : 1);
+            while (read < line.length() && line.charAt(read) == ' ') read++;
+        }
+        return read;
+    }
+
+    /** Whether {@code said}, the last that has come, can still become a picture: nothing of it is shown until then. */
+    private static boolean maybePicture(@NonNull String said) {
+        if (!said.startsWith("![")) return false;
+        int close = said.indexOf(']', 2);
+        return close < 0 || close == said.length() - 1 || said.startsWith("](", close) && said.indexOf(')', close) < 0 && !isWeb(said.substring(close + 2));
+    }
+
+    private static boolean isWeb(@NonNull String where) {
+        return where.startsWith("http://") || where.startsWith("https://");
     }
 
     private static boolean isFence(@NonNull String line) {
@@ -403,17 +475,19 @@ public final class AssistantMarkdown {
                     i = close + 1;
                     continue;
                 }
-            } else if (c == '[') {
-                int mid = s.indexOf("](", i + 1);
+            } else if (c == '[' || c == '!' && i + 1 < to && s.charAt(i + 1) == '[') {
+                // Among words a picture is a link to it.
+                int open = c == '[' ? i : i + 1;
+                int mid = s.indexOf("](", open + 1);
                 int end = mid < 0 ? -1 : s.indexOf(')', mid + 2);
-                if (mid > i + 1 && end > mid + 2 && end < to) {
+                if (mid > open + 1 && end > mid + 2 && end < to) {
                     String url = s.substring(mid + 2, end).trim();
-                    boolean web = url.startsWith("http://") || url.startsWith("https://");
+                    boolean web = isWeb(url);
                     java.io.File file = web || style.paths == null ? null : style.paths.file(url);
                     if (web || file != null) {
                         int start = out.length();
                         // One link: a path among its words leads nowhere else.
-                        render(out, s, i + 1, mid, style.paths == null ? style : new Style(style.codeBackground, style.codeInk, style.link, style.mono));
+                        render(out, s, open + 1, mid, style.paths == null ? style : new Style(style.codeBackground, style.codeInk, style.link, style.mono));
                         link(out, start, web ? new URLSpan(url) : new FileSpan(file, style.paths), style);
                         i = end + 1;
                         continue;
@@ -467,9 +541,14 @@ public final class AssistantMarkdown {
                 for (List<String> row : block.rows()) for (String cell : row) cells.append(cell).append(' ');
                 text = cells.toString().trim();
             }
+            if (block.kind == Kind.PICTURES) {
+                StringBuilder words = new StringBuilder();
+                for (Picture each : block.pictures()) words.append(each.words).append(' ');
+                text = words.toString().trim();
+            }
             if (block.kind == Kind.CODE) text = text.isEmpty() ? "" : text;
             else {
-                text = text.replaceAll("\\[([^\\]]*)\\]\\([^)]*\\)", "$1")
+                text = text.replaceAll("!?\\[([^\\]]*)\\]\\([^)]*\\)", "$1")
                     .replace("**", "").replace("__", "").replace("`", "")
                     .replaceAll("(^|\\s)[*_]([^*_\\s][^*_]*)[*_](?=\\s|$|[.,;:!?])", "$1$2");
             }

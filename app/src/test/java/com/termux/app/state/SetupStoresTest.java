@@ -12,8 +12,10 @@ import android.content.SharedPreferences;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.app.controlbar.dock.DockLayoutStore;
+import com.termux.app.look.WallPagesMigration;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
+import com.termux.app.wall.WallPagesStore;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
@@ -118,6 +120,47 @@ public class SetupStoresTest {
         Map<String, String> now = read();
         now.entrySet().removeIf(each -> each.getValue().equals(was.get(each.getKey())));
         assertEquals("reads otherwise than before", Collections.emptyMap(), now);
+    }
+
+    /** A setting that does more than hold its word, as Use as does with the Home pages, takes that back as well. */
+    @Test
+    public void whatASettingDoesInAnotherStoreGoesBackWithIt() throws Exception {
+        WallPagesMigration.migrateIfNeeded(prefs(), () -> 2, WallPagesStore.open(app));
+        assertFalse("there are Home pages to set aside", WallPagesStore.open(app).current().homePages().isEmpty());
+        // The pages remember which of them was home from the first time on.
+        for (String useAs : new String[] {"terminal", "home"}) registry().set("home.use_as", useAs);
+        List<String> elsewhere = new ArrayList<>(), notBack = new ArrayList<>();
+        for (SettingsRegistry.Entry entry : registry().list()) {
+            String id = entry.declaration.id;
+            if (id.startsWith("assistant.")) continue;
+            List<String> values = entry.declaration.choices.isEmpty() ? Arrays.asList("true", "false") : entry.declaration.choices;
+            for (String from : values) for (String to : values) {
+                registry().set(id, from);
+                Setup before = stores.read(false).setup;
+                Map<String, String> was = elsewhere(), read = read();
+                registry().set(id, to);
+                if (!was.equals(elsewhere())) elsewhere.add(id);
+                Setup after = stores.read(false).setup;
+                stores.write(after.back(before.to(after)).writes);
+                if (!was.equals(elsewhere()) || !read.equals(read())) notBack.add(id + " " + from + " " + to);
+            }
+        }
+        assertTrue("this test sees such a setting: " + elsewhere, elsewhere.contains("home.use_as"));
+        assertEquals(Collections.emptyList(), notBack);
+    }
+
+    /** What the launcher's stores hold that no state is read from. */
+    private Map<String, String> elsewhere() {
+        Map<String, String> held = new TreeMap<>();
+        String[] files = new File(app.getDataDir(), "shared_prefs").list();
+        for (String file : files == null ? new String[0] : files) {
+            String name = file.replaceFirst("\\.xml(\\.bak)?$", "");
+            if (!name.equals(TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION)) {
+                held.put(name, new TreeMap<>(app.getSharedPreferences(name, Context.MODE_PRIVATE).getAll()).toString());
+            }
+        }
+        held.put(WallPagesStore.PREFS, new TreeMap<>(app.getSharedPreferences(WallPagesStore.PREFS, Context.MODE_PRIVATE).getAll()).toString());
+        return held;
     }
 
     private boolean write(SettingDeclaration each) {

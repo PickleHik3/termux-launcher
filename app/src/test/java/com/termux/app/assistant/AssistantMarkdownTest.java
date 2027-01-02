@@ -212,4 +212,59 @@ public class AssistantMarkdownTest {
         assertEquals(java.util.Arrays.asList("~/there.md", "~/there/a"), opened);
         assertEquals("a page is no file", java.util.Arrays.asList("~/there.md", "~/not.md", "~/there/a", "~/not"), looked);
     }
+
+    private static String pictures(AssistantMarkdown.Block block) {
+        StringBuilder out = new StringBuilder();
+        for (AssistantMarkdown.Picture each : block.pictures()) out.append(each.words).append('=').append(each.file).append(';');
+        return out.toString();
+    }
+
+    @Test
+    public void picturesThatFollowEachOtherStandInOneRow() {
+        List<AssistantMarkdown.Block> blocks = AssistantMarkdown.parse("Two ways:\n![Calm](a.png)\n![Bold [2]](shots/b.jpg) ![](c.webp)\n\n"
+            + "![Long name](<my home (2).png>)\n![Titled](d.png \"A title\")\nWhich one?");
+        assertEquals(3, blocks.size());
+        assertEquals("Two ways:", blocks.get(0).text);
+        assertEquals(AssistantMarkdown.Kind.PICTURES, blocks.get(1).kind);
+        assertEquals("Calm=a.png;Bold [2]=shots/b.jpg;=c.webp;Long name=my home (2).png;Titled=d.png;", pictures(blocks.get(1)));
+        assertEquals("Which one?", blocks.get(2).text);
+        assertEquals("words between them part them", 3, AssistantMarkdown.parse("![a](a.png)\n\nor\n\n![b](b.png)").size());
+    }
+
+    /** Nothing is read from the web, and what is no picture is no picture. */
+    @Test
+    public void onlyAPictureInAFileIsShown() {
+        for (String line : new String[] {"![Cat](https://example.com/cat.png)", "![Notes](notes.txt)", "![Calm](a.png) is the first", "Look: ![Calm](a.png)",
+            "![Calm] is how it starts", "![Calm](a.png) ![Cat](https://example.com/cat.png)"}) {
+            List<AssistantMarkdown.Block> blocks = AssistantMarkdown.parse(line);
+            assertEquals(line, 1, blocks.size());
+            assertEquals(line, AssistantMarkdown.Kind.PARAGRAPH, blocks.get(0).kind);
+            assertEquals(line, blocks.get(0).text);
+        }
+        Spannable cat = AssistantMarkdown.inline("A ![Cat](https://example.com/cat.png) here", STYLE);
+        assertEquals("a link to it", "A Cat here", cat.toString());
+        assertEquals("https://example.com/cat.png", cat.getSpans(0, cat.length(), URLSpan.class)[0].getURL());
+        assertEquals("wow! [x] ![y](z", AssistantMarkdown.inline("wow! [x] ![y](z", STYLE).toString());
+    }
+
+    /** As it comes, letter by letter: no half of it is ever words. */
+    @Test
+    public void aPictureOnItsWayIsNotShownAsWords() {
+        String first = "![Calm](a.png)", both = first + "\n![Bold](b.png)";
+        for (int i = 2; i < both.length(); i++) {
+            List<AssistantMarkdown.Block> blocks = AssistantMarkdown.parse("Two:\n" + both.substring(0, i));
+            boolean shows = i >= first.length();
+            // The mark alone may be anything.
+            if (i == first.length() + 2) continue;
+            assertEquals(both.substring(0, i), shows ? 2 : 1, blocks.size());
+            if (shows) assertEquals("Calm=a.png;", pictures(blocks.get(1)));
+        }
+        assertEquals("Calm=a.png;Bold=b.png;", pictures(AssistantMarkdown.parse(both).get(0)));
+    }
+
+    @Test
+    public void aPreviewHasTheWordsOfThePictures() {
+        assertEquals("Two ways: Calm Bold Which?", AssistantMarkdown.plain("Two ways:\n\n![Calm](a.png)\n![Bold](b.png)\n\nWhich?"));
+        assertEquals("See Calm here", AssistantMarkdown.plain("See ![Calm](a.png) here"));
+    }
 }

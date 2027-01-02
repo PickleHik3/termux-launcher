@@ -145,8 +145,8 @@ public class BashRiskTest {
         is(Risk.DESTRUCTIVE, "launcherctl window open --title x -- rm -rf ~/x");
         is(Risk.CHANGE, "launcherctl toast hi", "launcherctl action run overview.toggle", "launcherctl pane open --cwd ~ -- htop", "launcherctl volume music 5");
         // A picture is a file it makes, and may be one of the user's that it makes over.
-        is(Risk.CHANGE, "launcherctl screenshot a.png", "launcherctl screenshot home:2 a.png");
-        is(Risk.OVERWRITE, "launcherctl screenshot ~/photo.png", "launcherctl screenshot workspace:1 /sdcard/a.png");
+        is(Risk.CHANGE, "launcherctl screenshot a.png", "launcherctl screenshot home:2 a.png", "launcherctl layout picture home a.conf b.json a.png");
+        is(Risk.OVERWRITE, "launcherctl screenshot ~/photo.png", "launcherctl screenshot workspace:1 /sdcard/a.png", "launcherctl layout picture home a.conf ~/photo.png");
         is(Risk.READ, "launcherctl look get", "launcherctl --help", "launcherctl pane list", "launcherctl battery", "launcherctl action list", "launcherctl volume",
             "launcherctl apps you tube", "launcherctl workspace list", "launcherctl help pane", "launcherctl pane open --help", "launcherctl pane write -h");
         is(Risk.CHANGE, "launcherctl workspace go 2", "launcherctl workspace rename 2 notes", "launcherctl launch whatsapp",
