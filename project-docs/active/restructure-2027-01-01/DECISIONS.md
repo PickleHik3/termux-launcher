@@ -114,7 +114,8 @@ terminals offered to run it again. It is new behaviour, so it is a step of its o
 2.6. Moved now, its files would only stand in another folder of `app` and move a second time.
 
 **2027-01-02 · Where the classes of 2.3 go** (the worker's choice). Into packages that are `core:model`'s already:
-`PaneKind` to `app/page`, beside `PageKind`, and `X11Apps` to `app/launcher/model`, beside the `AppRef` it makes.
+`PaneKind` to `app/page`, beside `PageKind`, and `X11Apps` to `app/launcher/model`, beside the `AppRef` it makes. The dock's
+model gets a package of its own, `app/controlbar/dock/model`, as the launcher's has.
 
 **2027-01-02 · How step 2.4 is divided** (the worker's choice). The registry goes to `app/models` whole, which is
 `core:model`'s already, and then learns to take tools from a feature. Taking all registrations out now would be 660 lines in seven
