@@ -53,7 +53,7 @@ final class AssistantHelpTurn {
         "Agent_Skills.md", "Agent_Status.md",
         "LauncherCtl.md", "LauncherCtl_API.md", "Linux_Environment.md", "Moving_To_Trmx.md", "Nix_Fork_Differences.md",
         "Nix_Getting_Started.md", "Nix_Package_Management.md", "On_Device_AI_Backends.md",
-        "Programs_Inside_The_Terminal.md", "Settings_Reference.md", "Terminal_Kitty_Protocols.md",
+        "Programs_Inside_The_Terminal.md", "Settings_Reference.md", "Terminal_Kitty_Protocols.md", "Termux_Guides.md",
         "index.md"));
     static final double SPECIAL_WEIGHT = 0.5;
     /** The most of one section an on-device request carries, and the least worth sending. */
