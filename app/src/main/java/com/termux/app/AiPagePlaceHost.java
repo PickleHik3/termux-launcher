@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 
 import com.termux.R;
 
-/** The wall, the setting and the asks behind {@link #aiPagePlace()}. */
+/** The wall, the setting and the asks behind {@link TermuxActivity#aiPagePlace()}. */
 final class AiPagePlaceHost implements com.termux.app.wall.AiPagePlace.Host {
     @NonNull private final TermuxActivity mActivity;
 

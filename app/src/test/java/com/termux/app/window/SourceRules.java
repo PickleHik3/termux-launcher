@@ -149,6 +149,27 @@ public final class SourceRules {
         return counts;
     }
 
+    /**
+     * The sources with each class that left the activity and holds it (step 5.1) read as part of the activity still: what a
+     * rule counts in the activity does not fall because a host moved.
+     */
+    static Map<String, String> hostsInTheActivity(Map<String, String> sources) {
+        Map<String, String> read = new LinkedHashMap<>(sources);
+        StringBuilder activity = new StringBuilder(sources.get("app/TermuxActivity.java"));
+        for (Map.Entry<String, String> source : sources.entrySet()) {
+            if (source.getKey().matches("app/(?!TermuxActivity\\.)\\w+\\.java")
+                && source.getValue().matches("(?s).*[ <]TermuxActivity>? mActivity;.*")) {
+                activity.append('\n').append(read.remove(source.getKey()));
+            }
+        }
+        read.put("app/TermuxActivity.java", activity.toString());
+        return read;
+    }
+
+    static String activityWithItsHosts(Map<String, String> sources) {
+        return hostsInTheActivity(sources).get("app/TermuxActivity.java");
+    }
+
     /** How often {@code pattern} stands in each file's code. */
     static Map<String, Integer> counts(Map<String, String> sources, Pattern pattern) {
         return countMatches(sources, pattern, false);

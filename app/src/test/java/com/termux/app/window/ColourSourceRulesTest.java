@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -97,7 +98,7 @@ public class ColourSourceRulesTest {
         "app/tiling/desktop/TilingTabStrip.java:2",
         "app/tiling/desktop/TitleBarJoin.java:1");
 
-    /** Calls by hand in TermuxActivity that pass a change of colour on. Something new listens: ScreenRefresh, the Look store. */
+    /** Calls by hand in TermuxActivity and its hosts that pass a change of colour on. Something new listens: ScreenRefresh, the Look store. */
     private static final int PASSED_ON_BY_HAND = 50;
 
     private static Map<String, String> sSources;
@@ -141,12 +142,14 @@ public class ColourSourceRulesTest {
                 + "|syncNavigationIcons|syncAzScrubLettersAndTint|rejudgeKeyboardGlassFaces|reink|onLookChanged"
                 + "|inkOnPicture|inkHomeOnWallpaper|inkHomeWhereItStands)\\s*\\("
                 + "|::(?!redressKeysBesideDock)(redress|restyle)\\w*",
-            Arrays.asList("app/TermuxActivity.java:" + PASSED_ON_BY_HAND), "app/TermuxActivity.java");
+            Arrays.asList("app/TermuxActivity.java:" + PASSED_ON_BY_HAND),
+            Collections.singletonMap("app/TermuxActivity.java", SourceRules.activityWithItsHosts(sSources)));
     }
 
-    private static void holds(String rule, String pattern, List<String> allowed, String... only) {
-        Map<String, Integer> found = SourceRules.counts(sSources, Pattern.compile(pattern));
-        if (only.length > 0) found.keySet().retainAll(Arrays.asList(only));
+    private static void holds(String rule, String pattern, List<String> allowed) { holds(rule, pattern, allowed, sSources); }
+
+    private static void holds(String rule, String pattern, List<String> allowed, Map<String, String> sources) {
+        Map<String, Integer> found = SourceRules.counts(sources, Pattern.compile(pattern));
         List<String> problems = SourceRules.compare(rule, found, allowed);
         assertTrue(String.join("\n", problems), problems.isEmpty());
     }

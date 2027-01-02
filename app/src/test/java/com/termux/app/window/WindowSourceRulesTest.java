@@ -330,7 +330,7 @@ public class WindowSourceRulesTest {
     @Test
     public void nothingIsAddedToTheDecorOrBesideTheRoot() throws IOException {
         assertNone(SourceRules.compare("decor or content add",
-            SourceRules.decorOrContentAdds(sources()), DECOR_OR_CONTENT_ADDS));
+            SourceRules.decorOrContentAdds(SourceRules.hostsInTheActivity(sources())), DECOR_OR_CONTENT_ADDS));
     }
 
     @Test
@@ -451,7 +451,7 @@ public class WindowSourceRulesTest {
      */
     @Test
     public void theActivityDoesNotTellTheDockByHandThatTheFrontChanged() throws IOException {
-        String activity = sources().get("app/TermuxActivity.java");
+        String activity = SourceRules.activityWithItsHosts(sources());
         int told = activity.split("mControlBar\\.onFrontChanged\\(\\)", -1).length - 1;
         assertTrue("told by hand " + told + " times", told <= 2);
     }
