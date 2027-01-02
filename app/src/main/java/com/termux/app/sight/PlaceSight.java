@@ -52,6 +52,8 @@ public final class PlaceSight {
         @Nullable View root();
         /** What keeps it from standing elsewhere now and ends by itself, in words for who asks; null for nothing. */
         @Nullable String busy();
+        /** Whether it is being built or dressed anew, as after a change of the theme, and is not yet as it will be. */
+        boolean comes();
         /** What keeps {@code place} from being seen until somebody closes it, in words for who asks; null for nothing. */
         @Nullable String covered(@NonNull SightPlace place);
         /** Goes to {@code place}, at once; false where there is none. */
@@ -132,6 +134,10 @@ public final class PlaceSight {
 
     private static void look(Context context, SightPlace place, Trial trial, Predicate<TerminalSession> mayRead, Consumer<Seen> done, long until) {
         Launcher launcher = sLauncher;
+        if (launcher != null && launcher.comes() && SystemClock.uptimeMillis() < until) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> look(context, place, trial, mayRead, done, until), AGAIN_MS);
+            return;
+        }
         View root = launcher == null ? null : launcher.root();
         if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0 || !root.isAttachedToWindow()) {
             done.accept(Seen.none("The launcher is not open."));
