@@ -24819,7 +24819,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop == null) return null;
         if (mTrmxHintCard == null) {
             com.termux.app.terminal.keybind.TrmxHintCardView card =
-                new com.termux.app.terminal.keybind.TrmxHintCardView(this, new TrmxHintCardHost());
+                new com.termux.app.terminal.keybind.TrmxHintCardView(this, new TrmxHintCardHost(this));
             mTrmxHintCard = new com.termux.app.terminal.keybind.TrmxHintCardPresenter(card,
                 new com.termux.app.terminal.keybind.TrmxHintCardPresenter.Scheduler() {
                     @Override public void postDelayed(@NonNull Runnable runnable, long delayMs) {
@@ -24835,89 +24835,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     TermuxActivity.this, tool, label));
         }
         return mTrmxHintCard;
-    }
-
-    /** The hint strip's place, glass and chords: the sheets layer, resting on the bar and the keyboard. */
-    private final class TrmxHintCardHost
-            implements com.termux.app.terminal.keybind.TrmxHintCardView.Host {
-        @Nullable @Override public ViewGroup sheetsHost() {
-            return com.termux.app.window.WindowLayers.host(TermuxActivity.this,
-                com.termux.app.window.WindowLayer.SHEETS);
-        }
-
-        @Override public int floorPx(@NonNull ViewGroup host) {
-            int[] at = new int[2];
-            host.getLocationInWindow(at);
-            int floor = host.getHeight() - host.getPaddingBottom();
-            // Above the bar where it lies across the screen (it rides on the keyboard), else above
-            // the keyboard: the card never covers what the second finger presses.
-            View bar = mControlBar == null ? null : mControlBar.view();
-            if (bar != null && bar.isShown() && !mControlBar.form().isRail()) {
-                int[] b = new int[2];
-                bar.getLocationInWindow(b);
-                floor = Math.min(floor, b[1] - at[1]);
-            }
-            View keys = findViewById(R.id.inapp_keyboard_view_host);
-            if (keys != null && keys.isShown() && keys.getHeight() > 0) {
-                int[] k = new int[2];
-                keys.getLocationInWindow(k);
-                floor = Math.min(floor, k[1] - at[1]);
-            }
-            return floor;
-        }
-
-        @NonNull @Override public int[] sideClearPx(@NonNull ViewGroup host) {
-            // The rail stands down a side: the card stands beside it (review of pong round 4).
-            View bar = mControlBar == null ? null : mControlBar.view();
-            if (bar == null || !bar.isShown() || !mControlBar.form().isRail()) return new int[] {0, 0};
-            int[] at = new int[2];
-            int[] b = new int[2];
-            host.getLocationInWindow(at);
-            bar.getLocationInWindow(b);
-            int left = b[0] - at[0];
-            return com.termux.app.terminal.keybind.TrmxHintCardFit.sideClearPx(host.getWidth(), left,
-                left + bar.getWidth());
-        }
-
-        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-            // The hints stand over a terminal: a raised sheet on the stored frame.
-            return trmxFramedSheetGlass(radiusPx, anchor);
-        }
-
-        @Override public float cornerRadiusPx() {
-            return new ControlBarHost().cornerRadiusPx();
-        }
-
-        @Override public int ink() {
-            // The theme's ink, until the card stands somewhere: then the one that reads there.
-            return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this);
-        }
-
-        @Override public int inkAt(@NonNull View card) {
-            return raisedInk(card);
-        }
-
-        @Override public int accent() {
-            return resolveAzGestureAccentColor();
-        }
-
-        @Nullable @Override public Boolean splitGoesBeside(boolean otherWay) {
-            return mTilingDesktop == null ? null : mTilingDesktop.splitGoesBeside(otherWay);
-        }
-
-        @Override public boolean isReducedMotionEnabled() {
-            return TermuxActivity.this.isReducedMotionEnabled();
-        }
-
-        @Override public void fire(@NonNull String chord) {
-            // As the key would: the Trmx key's chord, so the table (and its rebinds) decides.
-            boolean shift = chord.startsWith("shift+");
-            Integer keyCode = com.termux.app.leader.KeyTokens.keyCodeForToken(
-                shift ? chord.substring("shift+".length()) : chord);
-            if (keyCode == null || mTermuxTerminalViewClient == null) return;
-            mTermuxTerminalViewClient.consumeTrmxKeyChord(new KeyEvent(0, 0, KeyEvent.ACTION_DOWN,
-                keyCode, 0, shift ? KeyEvent.META_SHIFT_ON : 0));
-        }
     }
 
     /**
