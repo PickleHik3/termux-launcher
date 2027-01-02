@@ -3232,13 +3232,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 com.termux.app.controlbar.dock.editor.DockEditorStage.Box bounds = stageBox(span.from,
                     linesGrid.from(item.line()), span.to, linesGrid.to(item.line(), item.height()), dx, dy);
                 // What the Dock draws for it at rest: the ring the editor puts on it is exactly that.
-                float radius = drawnShape(item, span.from, span.to, mStageShape);
+                boolean elsewhere = drawnElsewhere(i, item);
+                float radius = elsewhere ? -1f : drawnShape(item, span.from, span.to, mStageShape);
                 com.termux.app.controlbar.dock.editor.DockEditorStage.Box drawn = radius < 0f ? bounds
                     : stageBox(mStageShape.left, mStageShape.top, mStageShape.right, mStageShape.bottom, dx, dy);
                 items.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Item(
                     com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first(), item.line()),
                     bounds, item.width(), item.height(), drawn, radius,
-                    com.termux.app.controlbar.dock.edit.DockEdit.leastWidth(item)));
+                    com.termux.app.controlbar.dock.edit.DockEdit.leastWidth(item), elsewhere));
             }
             rows.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Row(index,
                 stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, items,
@@ -3263,6 +3264,26 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private boolean cardStandsApart() {
         return !Float.isNaN(mApartDockTop)
             && (!mApartTopHolds || android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU);
+    }
+
+    /**
+     * Where each block's drawing stands, by {@link #copyKey}. The board stands the rows of both keyboard
+     * states at once, so a block may be there twice (Apps always, and again while typing), and but for the
+     * status items each kind has one drawing: the copy placed last has it.
+     */
+    private final java.util.Map<com.termux.app.controlbar.dock.DockBlock, Long> mDrawnCopies =
+        new java.util.EnumMap<>(com.termux.app.controlbar.dock.DockBlock.class);
+
+    /** One item of the grid's row {@code row}, by its place. */
+    private static long copyKey(int row, @NonNull com.termux.app.controlbar.dock.DockItem item) {
+        return ((long) row << 40) | ((long) item.line() << 20) | item.first();
+    }
+
+    /** Whether {@code item} of the grid's row {@code row} draws nothing because another copy of it has the drawing. */
+    private boolean drawnElsewhere(int row, @NonNull com.termux.app.controlbar.dock.DockItem item) {
+        if (!item.isBlock() || StatusItemCells.holds(item.block())) return false;
+        Long drawn = mDrawnCopies.get(item.block());
+        return drawn != null && drawn != copyKey(row, item);
     }
 
     /** Scratch for an item's drawn shape while the editor's geometry is built. */
@@ -3395,7 +3416,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 com.termux.app.controlbar.dock.editor.DockEditorStage.Item p = x.items.get(k);
                 com.termux.app.controlbar.dock.editor.DockEditorStage.Item q = y.items.get(k);
                 if (!p.spot.equals(q.spot) || !p.bounds.equals(q.bounds) || p.width != q.width
-                    || !p.drawn.equals(q.drawn) || p.drawnRadius != q.drawnRadius) return false;
+                    || !p.drawn.equals(q.drawn) || p.drawnRadius != q.drawnRadius
+                    || p.elsewhere != q.elsewhere) return false;
             }
         }
         return true;
@@ -3621,6 +3643,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     || item.lineEnd() > row.lines()) {
                     continue;
                 }
+                mDrawnCopies.put(item.block(), copyKey(i, item));
                 com.termux.app.controlbar.dock.DockGrid.Span room = cellsGrid.span(item);
                 // A block stands in its own lines of the band, its air in from each side of that room
                 // (DockButtonRows.ITEM_AIR_DP), so it never touches a neighbour; at the card's sides
@@ -6413,6 +6436,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mStageRowRects.clear();
         mStageNewRows.clear();
         mStageNewRowsBefore.clear();
+        mDrawnCopies.clear();
         mAzStage.setEmpty();
         mAzItem.setEmpty();
         ControlBarRows rows = placedRows();
