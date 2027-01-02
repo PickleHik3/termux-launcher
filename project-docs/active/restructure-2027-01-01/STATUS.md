@@ -53,9 +53,11 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 - [x] 2.3b `UseAs` to `core:model`, free of the desktop's three classes first · needs 2.3a
       done: 1a93c282b5 and 6cb3624bda, in two branches · `UseAs` and the `StartInPolicy` it asks are in `app/page` and name nothing of the app's but each other and `PageKind` · both moves pure by `moves.py` · the stored words of Start in are as they were, which `StartInPolicyTest` and `UseAsTest` hold · boundaries 1751 to 1727, structure 2171 to 2170 (`app/controlbar` and `app/wall` no longer use each other both ways) · `contract-tests.sh --build` passes · touched tests 1,065 and 1,301 in the Termux edition, 33 in the Trmx edition, 94 in `termux-shared`, 0 failed · not on a device
 - [ ] 2.3c `WindowStateMark` to `core:model`, free of `ShellPhaseTracker` first · needs 2.3a
-- [ ] 2.3d The dock's model to `core:model`, free of its neighbours first · needs 2.3a, 2.4
+- [ ] 2.3d The dock's model to `core:model`, free of its neighbours first · needs 2.3a, 2.4a
 - [ ] 2.3 `PaneKind`, `UseAs`, `WindowStateMark`, `X11Apps`, the dock's model to `core:model` · needs 2.3a, 2.3b, 2.3c, 2.3d
-- [ ] 2.4 `LauncherToolRegistry` as a registry in `core` · needs 0.1, 0.3
+- [ ] 2.4a `LauncherToolRegistry` whole to `core:model` · needs 0.1, 0.3
+- [ ] 2.4b The registry takes tools from a feature, in the place they have today; the Assistant's are the first · needs 2.4a
+- [ ] 2.4 `LauncherToolRegistry` as a registry in `core` · needs 2.4a, 2.4b
 - [ ] 2.5 Shared host questions as a few interfaces · needs 0.2, 2.1
 - [ ] 2.6 `core:platform`, `core:model`, `core:notice` as Gradle modules, 2.2 with it · needs 1.8, 2.1, 2.3, 2.4
 

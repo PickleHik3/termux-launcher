@@ -160,6 +160,16 @@ assumes 2.1 and 2.2 are done; 2.3 and 2.4 take a further 181 off it.
   `MediaLook`, which may have to come along. `boundaries.py` shows neither `DockLayouts`, which a comment of `DockLayoutKind` links to,
   nor the app's own `R`, which `DockBlock` names in 16 lines and a module of its own would not have.
 
+**Found before 2.4:** the registry names nothing of the app's but the app's own `R`, in 199 places, and links to
+`TerminalActionDispatcher` in comments.
+
+- 2.4a: the move alone clears its 33 references.
+- 2.4b: the order of registration is the order of the command palette, of the list of keys in Settings and of what
+  `launcherctl` prints, so a test holds the whole order before anything is taken out. 23 test classes ask the registry, and nearly
+  all run without `TermuxApplication`, so a feature that is not there must not leave them an empty list unseen.
+- 2.6: the tools that are still in the registry then need their texts (`tool_*` in six languages) in `core:model`'s own resources. Every other
+  feature brings its tools along when it becomes a module, in phases 4 and 5.
+
 ## Phase 3: settings
 
 `app/settings` reaches up into 11 modules (73 references) because it knows every feature's store.
