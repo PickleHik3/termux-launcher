@@ -72,7 +72,7 @@ final class SetupStores implements LauncherStates.Stores {
     /** What of the main store belongs to the Assistant, to what programs may do, or to the wallpaper, which has a part of its own. */
     private static final List<String> NOT_MAIN = Arrays.asList("assistant_", "launcherctl_", "pane_agent_api", "terminal_osc52_", "terminal_clipboard_",
         "wallpaper_motion", "wallpaper_layered_photo", "wallpaper_lock_choice", "wallpaper_app_only", "wallpaper_read_", "live_wallpaper_", "managed_wallpaper_", "x11_", "linux_display_backend_kept", "setup_wizard", "crash_report", "plugin_error",
-        "log_level", "motion_log", TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ITEMS_V2, TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ITEMS_SCHEMA_VERSION);
+        "log_level", "motion_log", TERMUX_APP.KEY_TRMX_BAR_STATUS_LAST, TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ITEMS_V2, TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ITEMS_SCHEMA_VERSION);
     /** Steps an update takes once: putting one back would have it taken again. */
     private static final List<String> ONCE = Arrays.asList("migrat", "_dropped", "dock_sets", "_cues_shown", "_tips_done", "_nudged");
 
@@ -213,8 +213,7 @@ final class SetupStores implements LauncherStates.Stores {
         if (!SettingsBackupFormat.Store.MAIN.includes(key)) return false;
         for (String prefix : NOT_MAIN) if (key.startsWith(prefix)) return false;
         for (String part : ONCE) if (key.contains(part)) return false;
-        SettingDeclaration setting = SettingDeclarations.forPreferenceKey(key);
-        return setting == null || setting.mayOffer;
+        return true;
     }
 
     @NonNull
