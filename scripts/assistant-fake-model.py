@@ -38,6 +38,24 @@ SCRIPTS = {
         call("bash", command="launcherctl screenshot home home.png; launcherctl screenshot workspace:99 no.png; ls -l *.png"),
         "I looked at Home, your Workspace and this chat.",
     ],
+    # Layouts shown in the answer, and over the answers of a question; the second is asked with the first's pictures.
+    "pictures": [
+        call("bash", command="echo 'bar.home.row.1 = search' > calm.conf; "
+             "printf 'bar.home.row.1 = apps*60%% notifications assistant:status\\nbar.home.row.2 = search\\n' > rows.conf; "
+             "for each in calm rows; do launcherctl layout picture home $each.conf $each.png; done; launcherctl screenshot home now.png; ls *.png"),
+        "Three ways Home could look:\n\n![As it is now](now.png)\n![Calm: search and nothing else](calm.png)\n"
+        "![Everything in reach, on two rows](rows.png)\n\nNothing is changed yet.",
+    ],
+    "choose": [
+        call("bash", command="echo 'bar.home.row.1 = search' > calm.conf; "
+             "printf 'bar.home.row.1 = apps*60%% notifications assistant:status\\nbar.home.row.2 = search\\n' > rows.conf; "
+             "for each in calm rows; do launcherctl layout picture home $each.conf $each.png; done; launcherctl screenshot home now.png; ls *.png"),
+        call("ask_user", question="Which of them is closest?", options=[
+            {"label": "Calm", "description": "Search and nothing else", "picture": "calm.png"},
+            {"label": "Two rows", "description": "Everything in reach", "picture": "rows.png"},
+            {"label": "As it is", "picture": "now.png"}, {"label": "None of these"}]),
+        "That one it is.",
+    ],
     # What changes the launcher (ADR 0107): one yes for the chat, a card under each answer, Undo and Put everything back.
     "one": [
         call("launcher", action="settings_set", id="home.label_size", value="large"),

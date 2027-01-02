@@ -50,6 +50,32 @@ final class AssistantPicturesView extends HorizontalScrollView {
         row.addView(cell, at);
     }
 
+    /**
+     * All its pictures so high that the tallest is {@code px}, or as they are made for {@link Integer#MAX_VALUE}; whether one
+     * changed. For what measures it: it is laid out again with that.
+     */
+    boolean setHigh(int px) {
+        boolean changed = false;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            Cell cell = (Cell) row.getChildAt(i);
+            if (cell.picture == null || !cell.picture.setHigh(px)) continue;
+            cell.forceLayout();
+            changed = true;
+        }
+        if (changed) row.forceLayout();
+        return changed;
+    }
+
+    /** How high the tallest picture is, as it was measured last. */
+    int highest() {
+        int highest = 0;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View picture = ((Cell) row.getChildAt(i)).picture;
+            if (picture != null) highest = Math.max(highest, picture.getMeasuredHeight());
+        }
+        return highest;
+    }
+
     /** Shows what an answer names; a view that stands is kept, as they come one by one. */
     void show(@NonNull List<AssistantMarkdown.Picture> pictures, int ink, @NonNull AssistantUi.Palette p, @NonNull AssistantMarkdownViews.CodeActions actions) {
         for (int i = 0; i < pictures.size(); i++) {
@@ -79,22 +105,25 @@ final class AssistantPicturesView extends HorizontalScrollView {
         range = now;
     }
 
-    /** A picture, and under it what belongs to it, which is no wider. */
+    /** A picture, and under it what belongs to it, which is no wider; or beside it, so wide. */
     static class Cell extends LinearLayout {
         /** Null for one that has words alone. */
         @Nullable final AssistantPictureView picture;
-        private final int least;
+        private final int least, beside;
 
-        Cell(@NonNull Context context, @Nullable AssistantPictureView picture) {
+        /** {@code besideDp}: 0 for what stands under the picture. */
+        Cell(@NonNull Context context, @Nullable AssistantPictureView picture, float besideDp) {
             super(context);
-            setOrientation(VERTICAL);
+            setOrientation(besideDp > 0f ? HORIZONTAL : VERTICAL);
+            setBaselineAligned(false);
             this.picture = picture;
+            beside = AssistantUi.dp(context, besideDp);
             least = AssistantUi.dp(context, LEAST_DP);
             if (picture != null) addView(picture, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
         private void setMost(int px) {
-            if (picture != null) picture.setMost(Math.max(1, px - getPaddingLeft() - getPaddingRight()));
+            if (picture != null) picture.setMost(Math.max(1, px - getPaddingLeft() - getPaddingRight() - beside));
         }
 
         @Override
@@ -103,7 +132,7 @@ final class AssistantPicturesView extends HorizontalScrollView {
             if (picture != null && picture.getVisibility() != GONE) {
                 int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
                 picture.measure(free, free);
-                wide = Math.max(least, picture.getMeasuredWidth() + getPaddingLeft() + getPaddingRight());
+                wide = Math.max(least, picture.getMeasuredWidth() + beside + getPaddingLeft() + getPaddingRight());
             }
             super.onMeasure(MeasureSpec.makeMeasureSpec(wide, MeasureSpec.EXACTLY), heightSpec);
         }
@@ -117,7 +146,7 @@ final class AssistantPicturesView extends HorizontalScrollView {
         private long written;
 
         Named(@NonNull Context context) {
-            super(context, new AssistantPictureView(context, AssistantPictureView.HIGH_DP));
+            super(context, new AssistantPictureView(context, AssistantPictureView.HIGH_DP), 0f);
             words = AssistantUi.text(context);
             words.setMaxLines(WORDS_LINES);
             words.setEllipsize(TextUtils.TruncateAt.END);

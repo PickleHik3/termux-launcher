@@ -688,11 +688,12 @@ one of them. A property or an element that has moved to `config` is refused, nam
 use.
 
 ## layout
-<!-- asked: how do I replace the home layout | layout set rejected my file with a bad field | get home layout -->
+<!-- asked: how do I replace the home layout | layout set rejected my file with a bad field | get home layout | see a dock layout before I use it | picture of a proposed layout -->
 
 ```
 launcherctl layout get <kind>
 launcherctl layout set <kind> FILE
+launcherctl layout picture PLACE FILE... OUT.png
 ```
 
 Prints or replaces one layout document (ADR 0020). `<kind>` is `home`, `terminal` or
@@ -709,6 +710,18 @@ shows at once.
 launcherctl layout get home > h.json
 # edit one value in h.json
 launcherctl layout set home h.json
+```
+
+`picture` shows how a place would look with a layout, and puts nothing on: your screen and your settings stay as they are.
+`PLACE` is `home`, `home:N`, `workspace`, `workspace:N` or `display`. A `FILE` is a layout as `layout get` prints it, or lines of
+the Dock as `config export` prints them. More than one are drawn together. Other lines may be in a file where they say what is
+set already, so a whole export with one Dock row changed works; a line that would change something else is refused with its name,
+since a picture cannot show it ahead of time. Terminals are empty in it, as in a [screenshot](#screenshot).
+
+```
+echo 'bar.home.row.1 = apps*60% search' > wide.conf
+launcherctl layout picture home wide.conf wide.png
+launcherctl config apply wide.conf        # puts it on
 ```
 
 ## wallpaper

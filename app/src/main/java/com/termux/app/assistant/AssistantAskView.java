@@ -75,8 +75,10 @@ final class AssistantAskView extends LinearLayout {
     private static final float ANSWER_SP = 14f;
     /** The answers of a choice stand apart from the ends as the buttons do, and this far from each other. */
     private static final int CHOICE_DP = 48, CHOICE_GAP_DP = 3, CHOICE_RADIUS_DP = 12, CHOICE_SIDE_DP = 14, STOP_DP = 40;
-    /** An answer with a picture: how high that is, upright and on a low screen, and what is round it. */
-    private static final float SHOWN_HIGH_DP = 280f, SHOWN_LOW_DP = 92f, SHOWN_GAP_DP = 8f, SHOWN_ROUND_DP = 6f;
+    /** An answer with a picture: how high that is, how low it goes so that its words are in view, and what is round it. */
+    private static final float SHOWN_HIGH_DP = 280f, SHOWN_LEAST_DP = 88f, SHOWN_GAP_DP = 8f, SHOWN_ROUND_DP = 6f;
+    /** What an answer says, beside its picture on a low screen: under it the picture would have half the height. */
+    private static final float SHOWN_BESIDE_DP = 148f;
     /** So far over the end of the answers it stands over the field's round button, which ends an answer at any other time. */
     private static final float OVER_END_DP = SIDE_DP - (48 - STOP_DP) / 2f;
     /** The next question comes in the last one's place: taps meant for that one do nothing yet. */
@@ -347,12 +349,12 @@ final class AssistantAskView extends LinearLayout {
         return said.length == 3 ? said[2] : null;
     }
 
-    /** {@code words} under their picture. */
+    /** {@code words} under their picture, or beside it where the screen is low. */
     @NonNull
     private AssistantPicturesView.Cell shown(@Nullable String file, @NonNull View words) {
         Context c = getContext();
-        AssistantPictureView picture = file == null ? null : new AssistantPictureView(c, isLow() ? SHOWN_LOW_DP : SHOWN_HIGH_DP);
-        AssistantPicturesView.Cell cell = new AssistantPicturesView.Cell(c, picture);
+        AssistantPictureView picture = file == null ? null : new AssistantPictureView(c, SHOWN_HIGH_DP);
+        AssistantPicturesView.Cell cell = new AssistantPicturesView.Cell(c, picture, picture != null && isLow() ? SHOWN_BESIDE_DP : 0f);
         int round = AssistantUi.dp(c, SHOWN_ROUND_DP);
         cell.setPadding(round, round, round, round);
         cell.addView(words, wide());
@@ -494,7 +496,8 @@ final class AssistantAskView extends LinearLayout {
     @Override
     protected void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        fitScreen();
+        if (showsPictures()) fill(question);
+        else fitScreen();
     }
 
     void setPalette(@NonNull AssistantUi.Palette p) {
@@ -511,14 +514,28 @@ final class AssistantAskView extends LinearLayout {
         if (question != null) fill(question);
     }
 
-    /** Measured {@code overPx} too tall for its room: the command gives that up, down to its least. */
+    /** Whether its answers have pictures, which are worth the room there is. */
+    boolean showsPictures() {
+        return shown != null && asksToChoose();
+    }
+
+    /** Measured {@code overPx} too tall for its room: pictures give that up first, then the command, each down to its least. */
     boolean giveUp(int overPx) {
+        if (showsPictures()) {
+            int high = shown.highest(), least = AssistantUi.dp(this, SHOWN_LEAST_DP);
+            if (high > least && shown.setHigh(Math.max(least, high - overPx))) {
+                block.relay(shown);
+                return true;
+            }
+        }
         return block.setMost(Math.max(block.leastPx, block.getMeasuredHeight() - overPx));
     }
 
     /** All of the command again, before a measure. */
     boolean takeAll() {
-        return block.setMost(Integer.MAX_VALUE);
+        boolean higher = shown != null && shown.setHigh(Integer.MAX_VALUE);
+        if (higher) block.relay(shown);
+        return higher | block.setMost(Integer.MAX_VALUE);
     }
 
     /** {@code step}'s command, or its panes' under each other with their numbers, each line's rest under its command. */
@@ -562,9 +579,14 @@ final class AssistantAskView extends LinearLayout {
         boolean setMost(int px) {
             if (mostPx == px) return false;
             mostPx = px;
-            for (View at = this; at != AssistantAskView.this; at = (View) at.getParent()) at.forceLayout();
-            AssistantAskView.this.forceLayout();
+            relay(this);
             return true;
+        }
+
+        /** What {@code from} stands in is measured afresh with it. */
+        void relay(@NonNull View from) {
+            for (View at = from; at != AssistantAskView.this; at = (View) at.getParent()) at.forceLayout();
+            AssistantAskView.this.forceLayout();
         }
 
         @Override

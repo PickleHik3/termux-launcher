@@ -128,6 +128,8 @@ public class AssistantPicturesTest {
         AssistantJob job = AssistantJob.NONE.with("Which of them is closest?\n" + String.join("\n", choices), AssistantJob.State.ASKING, null, 0, false,
             AssistantJob.Kind.CHOICE, Risk.READ, -1, false).lastAsks(AssistantJob.Yes.ONCE, null);
         chat.composer().setGenerating(true);
+        // As on its page, where the field has no button of the Dock under it.
+        chat.composer().setAlone(true);
         chat.composer().setQuestion(new AssistantAskView.Question(2, 1, job.last(), "Gemma"));
         settle();
         // It reads on a thread of its own.
@@ -175,7 +177,7 @@ public class AssistantPicturesTest {
         for (AssistantPictureView each : shown) {
             assertEquals("its full height", AssistantUi.dp(each, AssistantPictureView.HIGH_DP), each.getHeight());
             assertEquals("as the file is", 1080f / 2340, each.getWidth() / (float) each.getHeight(), 0.01f);
-            assertNotNull(each.getDrawable());
+            assertTrue("it was read", each.getDrawable().getIntrinsicWidth() > 0);
         }
         assertTrue("the rest is scrolled to", all(chat, AssistantPicturesView.class).get(0).canScrollHorizontally(1));
         assertEquals("Everything on two rows", String.valueOf(shown.get(1).getContentDescription()));
@@ -246,6 +248,35 @@ public class AssistantPicturesTest {
         assertFalse("no file's name is read there", says(chat.composer(), ".png"));
         chat.composer().setQuestion(null);
         assertNull(all(chat.composer(), AssistantPicturesView.class).stream().findFirst().orElse(null));
+    }
+
+    /** Where there is little room the pictures are lower, and not what an answer says out of view. */
+    @Test
+    public void whatAnAnswerSaysIsInViewUnderItsPicture() {
+        int atRest = askedFor(String.format(PORTRAIT, "night"), 1f, false);
+        assertEquals("at their full size", Math.round(280 * 3f), atRest, 1);
+        int typing = askedFor(String.format(PORTRAIT, "night"), 1f, true);
+        assertTrue(typing + " while they write", typing < atRest);
+        askedFor("w360dp-h640dp-night-xxhdpi", 1f, false);
+        askedFor("w360dp-h640dp-night-xxhdpi", 1.3f, false);
+        int low = askedFor("w891dp-h411dp-land-night-xxhdpi", 1f, false);
+        assertTrue(low + " with the words beside it", low >= 120 * 3);
+    }
+
+    /** How high the pictures of a question's answers are. */
+    private int askedFor(String mode, float fontScale, boolean typing) {
+        open(mode, fontScale);
+        ask(shown("Calm", "One row, no labels", "calm.png"), shown("Two rows", "", "rows.png"));
+        if (typing) {
+            all(chat.composer(), android.widget.EditText.class).get(0).requestFocus();
+            settle();
+        }
+        TextView says = all(chat.composer(), TextView.class).stream().filter(each -> each.getText().toString().equals("Calm")).findFirst().orElse(null);
+        assertNotNull(says);
+        android.graphics.Rect seen = new android.graphics.Rect();
+        assertTrue(mode, says.getGlobalVisibleRect(seen));
+        assertEquals(mode + " at " + fontScale + (typing ? ", typing" : ""), says.getHeight(), seen.height());
+        return pictures(chat.composer()).get(0).getHeight();
     }
 
     private void shoot(String name) {

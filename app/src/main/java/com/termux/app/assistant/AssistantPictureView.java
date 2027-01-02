@@ -15,12 +15,12 @@ final class AssistantPictureView extends androidx.appcompat.widget.AppCompatImag
     static final float HIGH_DP = 320f;
     static final float CORNER_DP = 12f;
 
-    private final int high;
-    private int most = Integer.MAX_VALUE;
+    private final int full;
+    private int high, most = Integer.MAX_VALUE;
 
     AssistantPictureView(@NonNull Context context, float highDp) {
         super(context);
-        high = AssistantUi.dp(context, highDp);
+        high = full = AssistantUi.dp(context, highDp);
         setScaleType(ScaleType.FIT_XY);
         float corner = AssistantUi.dp(context, CORNER_DP);
         setOutlineProvider(new ViewOutlineProvider() {
@@ -31,7 +31,16 @@ final class AssistantPictureView extends androidx.appcompat.widget.AppCompatImag
 
     /** How long its shorter side is on a phone held upright, which most of them are of. */
     int leastPx() {
-        return high / 2;
+        return full / 2;
+    }
+
+    /** As high as this, and never higher than it is made for; whether that is another height. */
+    boolean setHigh(int px) {
+        int now = Math.min(full, px);
+        if (now == high) return false;
+        high = now;
+        forceLayout();
+        return true;
     }
 
     /** How wide it may be where what it stands in scrolls sideways. */

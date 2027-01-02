@@ -619,6 +619,11 @@ answers 400 `bad_kind`. Kinds:
 `home`, `terminal`, `sizes`; `display` is accepted and is the Terminal's
 document.
 
+Body `{"op":"picture","place":"home","files":["bar.home.row.1 = search"]}` draws `place` with what `files` say and puts
+nothing on. `place` is one of [`/v1/screenshot`](#a-picture-of-a-place)'s but `front`, and the answer and `"format": "text"` are that route's too. Each of `files` is the text of a
+layout document, as `get` answers it, or lines of the Dock as in a settings file. What cannot be drawn answers 400
+`invalid_layout` and says why.
+
 ### Device routes: vibrate, torch, battery, volume, toast, wallpaper
 <!-- asked: how do i change the wallpaper using the api | my torch api request keeps returning an error | set wallpaper -->
 

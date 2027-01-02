@@ -56,7 +56,7 @@ final class LayoutPicture implements PlaceSight.Trial {
     }
 
     /** It cannot be drawn, in words for who asks. */
-    private static final class Unfit extends Exception {
+    static final class Unfit extends Exception {
         Unfit(@NonNull String why) {
             super(why);
         }
@@ -68,15 +68,21 @@ final class LayoutPicture implements PlaceSight.Trial {
         SightPlace place = SightPlace.of(asked.optString("place"));
         if (place == null || place.kind == SightPlace.Kind.FRONT)
             return PaneRoutes.error(400, "bad_request", "No such place: a place is home, home:N, workspace, workspace:N or display");
-        JSONArray files = asked.optJSONArray("files");
-        LayoutPicture with = new LayoutPicture(app);
         try {
-            for (int i = 0; files != null && i < files.length(); i++) with.read(app, place, files.optString(i));
-            if (with.rows == null && with.layouts == null) throw new Unfit("There is nothing in the file to draw");
+            return ScreenshotRoute.take(app, place, of(app, place, asked.optJSONArray("files")), asked);
         } catch (Unfit e) {
             return PaneRoutes.error(400, "invalid_layout", String.valueOf(e.getMessage()));
         }
-        return ScreenshotRoute.take(app, place, with, asked);
+    }
+
+    /** What the texts of {@code files} propose, all of it together. */
+    @NonNull
+    @WorkerThread
+    static LayoutPicture of(@NonNull Context app, @NonNull SightPlace place, @Nullable JSONArray files) throws Unfit {
+        LayoutPicture with = new LayoutPicture(app);
+        for (int i = 0; files != null && i < files.length(); i++) with.read(app, place, files.optString(i));
+        if (with.rows == null && with.layouts == null) throw new Unfit("There is nothing in the file to draw");
+        return with;
     }
 
     private void read(@NonNull Context app, @NonNull SightPlace place, @NonNull String text) throws Unfit {

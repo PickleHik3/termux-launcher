@@ -368,6 +368,7 @@ launcherctl config apply setup.conf       # checks every line first; one bad lin
 launcherctl look get|set|reset PROPERTY [VALUE] [--element background]
 launcherctl layout get <home|terminal|sizes>   # display = the Terminal's
 launcherctl layout set <kind> FILE
+launcherctl layout picture PLACE FILE... OUT.png   # how home, home:N, workspace, workspace:N or display would look; puts nothing on
 launcherctl state save NAME | list | restore STATE   # STATE: an id or a name from the list
 ```
 
@@ -383,6 +384,8 @@ launcherctl state save NAME | list | restore STATE   # STATE: an id or a name fr
 - `layout set` replaces the whole document, so start from `layout get` and change one field; a
   field left out goes back to its default. A value the launcher can't use is refused with the
   field named, and nothing changes.
+- `layout picture`: a FILE is a layout as `layout get` prints it, or Dock lines as in `config export`
+  (`bar.home.row.1 = ...`); more than one are drawn together. Other settings can't be drawn ahead of time.
 - `state`: the settings, the Dock, the layouts, the wallpapers and the files that say how the launcher looks, to go back to.
   In a chat of the Assistant's the launcher saves itself before the first change, and the user has Undo on the chat's card;
   from a pane nothing is saved for you. `restore` names what was changed since and stayed.
