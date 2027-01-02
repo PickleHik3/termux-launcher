@@ -3,6 +3,7 @@ package com.termux.app.chrome;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.chrome.HomeViewPolicy.Kind;
@@ -115,6 +116,15 @@ public class WallpaperFrameTest {
         assertEquals(0, frame.panDownPx());
         assertEquals(frame.sparePx(), frame.extents()[WallCanvas.RIGHT]);
         assertEquals(SW + frame.sparePx(), frame.captureWidth());
+    }
+
+    @Test
+    public void twoOfTheSameInputsAreEqual() {
+        WallpaperFrame frame = WallpaperFrame.of(0, 0, SW, SH, true, framed(), null, 0, 0);
+        assertEquals(frame, WallpaperFrame.of(0, 0, SW, SH, true, framed(), null, 0, 0));
+        assertEquals(frame.hashCode(), WallpaperFrame.of(0, 0, SW, SH, true, framed(), null, 0, 0).hashCode());
+        assertNotEquals(frame, WallpaperFrame.of(0, 0, SW, SH, false, framed(), null, 0, 0));
+        assertNotEquals(frame, WallpaperFrame.of(0, 0, SW, SH, true, null, null, 0, 0));
     }
 
     @Test

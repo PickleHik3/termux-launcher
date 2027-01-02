@@ -1,6 +1,8 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -99,5 +101,23 @@ public class BackdropCarryTest {
         pass(null, LANDSCAPE);
         assertEquals(View.INVISIBLE, relaunched.getVisibility());
         assertNull(relaunched.heldFrame());
+    }
+
+    @Test
+    public void theBlurredFramesAreTakenOnceAndGoUnderPressure() {
+        WallpaperBlurCache cache = new WallpaperBlurCache(new FakeWallpaperBlurSource());
+        cache.obtain(12, new android.view.View(org.robolectric.RuntimeEnvironment.getApplication()));
+        WallpaperBlurCache.HandOver blurred = cache.handOver();
+        assertNotNull(blurred);
+        assertFalse("a start, not a relaunch", carry.takeRelaunch());
+        carry.relaunch(blurred);
+        assertSame(blurred, carry.takeBlurred());
+        assertNull(carry.takeBlurred());
+        assertTrue(carry.takeRelaunch());
+        assertFalse(carry.takeRelaunch());
+        carry.relaunch(blurred);
+        carry.drop();
+        assertNull(carry.takeBlurred());
+        assertTrue("it waits for the terminals all the same", carry.takeRelaunch());
     }
 }
