@@ -4,6 +4,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"; H=$RAW/htc-swipes; apks
 on_phone() { $A shell 'md5sum $(pm path com.termux | cut -d: -f2)' | cut -c1-32; }
 mkdir -p $H
+"$P/keep.sh" check || { echo "no good copy of the settings: nothing was installed"; exit 1; }
 lease
 trap '$A shell cmd package set-home-activity com.termux/.app.TermuxActivity' EXIT
 $A shell cmd package set-home-activity com.android.launcher3/.uioverrides.QuickstepLauncher

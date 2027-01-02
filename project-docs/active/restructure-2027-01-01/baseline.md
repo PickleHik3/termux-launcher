@@ -176,9 +176,10 @@ For the second series, with `com.termux` as home (section 5), the same steps wit
 The scripts in `baseline/` are the ones the first series was taken with (kept in `BASE/scripts/`), with the
 fixed paths taken out and the parts no step used. Run against a stand-in for the phone, both sent the
 same commands in the same order. Since then `keep.sh` also refuses a copy or a put-back that is not
-whole, and `turns.sh` turns the screen upright however it ends; only the stand-in has seen that. The second series ran `before.sh`, `keep.sh`, `pages.sh`, `base.sh`,
-`phone.sh` and `summarize.py` from `baseline/` on the phone; `swipes.sh` and `turns.sh` from there have not
-run on it.
+whole, `phone.sh` and `swipes.sh` look at the copy before they start, and `turns.sh` turns the screen
+upright however it ends; only the stand-in has seen that. The second series ran `before.sh`, `keep.sh`,
+`pages.sh`, `base.sh`, `phone.sh` and `summarize.py` from `baseline/` on the phone; `swipes.sh` and
+`turns.sh` from there have not run on it.
 
 Changes from #564's scripts:
 

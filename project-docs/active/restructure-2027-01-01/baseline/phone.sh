@@ -10,6 +10,7 @@ put() { # APK
   [ "$(on_phone)" = "$sum" ] || { echo "INSTALL FAILED: $1"; exit 1; }
 }
 mkdir -p $H/pics
+"$P/keep.sh" check || { echo "no good copy of the settings: nothing was installed"; exit 1; }
 lease
 # The stock launcher is home while measuring, and com.termux again however the script ends. A run with
 # com.termux as home once read no cold start at all (baseline.md says more).

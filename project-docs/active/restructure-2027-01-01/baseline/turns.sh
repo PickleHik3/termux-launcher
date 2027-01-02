@@ -25,3 +25,4 @@ many "Assistant sideways upright" "workspace.go.1 wall.assistant" 20
 $A shell 'wm user-rotation lock 1' >/dev/null; sleep 4
 many "Assistant sideways on its side" "workspace.go.1 wall.assistant" 20
 $A shell 'wm user-rotation lock 0' >/dev/null; "$D" home >/dev/null 2>&1
+exit 0   # all swipes are in, also when Home is not in front yet
