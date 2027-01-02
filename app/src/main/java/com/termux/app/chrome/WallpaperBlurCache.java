@@ -1663,6 +1663,11 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         return mPending.isEmpty() && !mByRadius.isEmpty();
     }
 
+    /** Whether a frame is being made. */
+    public boolean isMaking() {
+        return !mPending.isEmpty();
+    }
+
     /** True while a worker job is out for {@code blurRadiusDp}. */
     public boolean isPending(int blurRadiusDp) {
         return mPending.contains(blurRadiusDp);

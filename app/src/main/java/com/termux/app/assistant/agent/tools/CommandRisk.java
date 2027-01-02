@@ -321,6 +321,14 @@ final class CommandRisk {
                 return Risk.READ;
             case "config":
             case "settings":
+                if (verb.equals("apply")) {
+                    if (here.ahead && !here.askedAgain) return Risk.ALWAYS;
+                    // What came through a pipe launcherctl hands on behind the dash when it asks.
+                    boolean piped = has(rest, "-");
+                    String held = named.size() != 3 ? null : piped ? named.get(2) : here.text(named.get(2));
+                    // A script may keep launcherctl from asking, out of sight.
+                    return held == null && here.askedAgain && here.file == null || !OwnTerms.applies(held, here.look) ? Risk.OVERWRITE : Risk.ALWAYS;
+                }
                 return OwnTerms.set(rest) ? Risk.ALWAYS : verb.equals("set") ? Risk.OVERWRITE : Risk.READ;
             case "look":
             case "layout":

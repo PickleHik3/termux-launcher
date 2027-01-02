@@ -104,7 +104,7 @@ public final class SettingDeclaration {
      * as stored, or null when it is none. Applied to any text that names no choice.
      */
     @Nullable private final UnaryOperator<String> freeform;
-    /** Whether the Assistant may offer to change it; false after {@link #notOffered}. */
+    /** Whether a small model on the phone may change it in the Assistant; false after {@link #notOffered}. */
     public final boolean mayOffer;
 
     private SettingDeclaration(@NonNull String id, @NonNull Kind kind, @NonNull Store store,
@@ -218,9 +218,9 @@ public final class SettingDeclaration {
     }
 
     /**
-     * This declaration kept from the Assistant's offers: a setting that can hide the launcher, lock
-     * the user out, wipe data, change privileged access or cost heavy battery is only changed by
-     * the user's own hand.
+     * This declaration kept from the small models on the phone: one that can hide the launcher, lock
+     * the user out, change privileged access or cost heavy battery. An online agent may change all but the
+     * Assistant's own ({@code assistant.}), on the user's yes and with Undo (ADR 0107).
      */
     @NonNull
     public SettingDeclaration notOffered() {

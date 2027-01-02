@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** What a tool is given for one answer: where the chat works, whether it was stopped, where progress goes. */
 public final class ToolContext {
@@ -37,6 +38,8 @@ public final class ToolContext {
     @NonNull public final Consumer<String> progress;
     /** Whether something the running tool started waits for the user's word: that is no time of its own. */
     @NonNull public volatile BooleanSupplier asks = () -> false;
+    /** Whether a line of a settings file says of the launcher what it is set to already. */
+    @NonNull public volatile Predicate<String> settled = line -> false;
     /** Names of the deferred tools this chat has brought in. The caller keeps it for the chat. */
     @NonNull public final Set<String> activated;
 
@@ -73,6 +76,7 @@ public final class ToolContext {
         this.progress = from.progress;
         this.activated = from.activated;
         this.asks = from.asks;
+        this.settled = from.settled;
         this.imageDir = imageDir;
     }
 

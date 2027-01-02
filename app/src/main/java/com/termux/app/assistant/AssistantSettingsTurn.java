@@ -36,6 +36,7 @@ import java.util.regex.Pattern;
  */
 final class AssistantSettingsTurn {
     static final int SHORTLIST = 8;
+    private static final int SHORTLIST_ALL = 12;
     static final int MAX_CHANGES = 2;
     private static final int MAX_LINKS = 2;
     /** The one call for every change: {@code changes}, a list of id and value. */
@@ -179,6 +180,25 @@ final class AssistantSettingsTurn {
         return new Shortlist(picked, links);
     }
 
+    /** The settings nearest {@code message} of all but the Assistant's own: for an agent, which the limits of {@link #lookup} are not for. */
+    @NonNull
+    static List<Candidate> lookupAll(@NonNull SettingsRegistry registry, @NonNull String message) {
+        String lower = message.toLowerCase(Locale.ROOT).trim();
+        Set<String> query = stems(lower);
+        List<Scored> found = new ArrayList<>();
+        for (SettingsRegistry.Entry entry : registry.list()) {
+            SettingDeclaration d = entry.declaration;
+            int score = d.title.isEmpty() || isItsOwn(d) ? 0 : score(d, lower, query) + (lower.contains(d.id) ? 16 : 0);
+            if (score > 0) found.add(new Scored(d, score));
+        }
+        found.sort((a, b) -> b.score - a.score);
+        List<Candidate> nearest = new ArrayList<>();
+        for (int i = 0; i < found.size() && i < SHORTLIST_ALL; i++) {
+            nearest.add(new Candidate(found.get(i).declaration, now(registry, found.get(i).declaration)));
+        }
+        return nearest;
+    }
+
     private static final class Scored {
         final SettingDeclaration declaration;
         final int score;
@@ -270,6 +290,8 @@ final class AssistantSettingsTurn {
                 return "number " + d.min + " to " + d.max + " (up or down moves by " + d.step + ")";
             case BOOLEAN:
                 return "true or false";
+            case TEXT:
+                return d.rangeNote.isEmpty() ? "text" : d.rangeNote;
             default:
                 return "one of: " + String.join(", ", d.choices)
                     + (d.ordered ? " (in that order; up or down moves one place)" : "");

@@ -62,5 +62,3 @@ launcherctl keyboard hide --hold     # keep it down while a full-screen program 
 
 - See what a Linux app shows: a picture of the launcher has its pane without what is in it.
 - No clipboard read from an X11 app beyond the same OSC 52 rules as the terminal.
-- Settings, the look and layouts can be changed (`launcherctl.md` → *Settings, the look and
-  layouts*), but only when the user asks.
