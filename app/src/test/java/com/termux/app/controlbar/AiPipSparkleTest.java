@@ -10,7 +10,7 @@ import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
 
-
+import com.termux.app.controlbar.dock.model.ControlBarTool;
 import com.termux.app.page.PaneKind;
 
 import org.junit.Test;

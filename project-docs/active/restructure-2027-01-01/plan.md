@@ -152,13 +152,8 @@ assumes 2.1 and 2.2 are done; 2.3 and 2.4 take a further 181 off it.
 | 2.5 | The questions that 3 or more host interfaces ask under the same name (30 in #564's baseline) become a few shared interfaces: context, preferences, reduced motion, glass, ink | `core:platform`, `ui:look` | #564 part 10's second box |
 | 2.6 | `core:platform`, `core:model`, `core:notice` become Gradle modules (16 references to cut between them and the layers above) | | They compile alone. |
 
-**Found in 2.3a, for the rest of 2.3:** what each class names of the layers above, to be cut before it moves.
-
-- 2.3d: seventeen classes go together, since they name each other: the seven of the table, `FrequentShow`, `PinnedLook`, `MediaLook`,
-  `DockCells`, `DockTrim`, `DockGroup` and `DockDivider` beside them, and `ControlBarTool`, `ControlBarToolOrder` and `ReadingKind` of
-  `app/controlbar`. None imports Android. What ties them to another part is `AzFold.MIN_CELLS`, a number that `DockBlock` asks for, and
-  the app's own `R`, which `DockBlock` names in 16 lines and a module of its own would not have. `DockLayouts` stays: it asks for the
-  layouts as shipped. 677 lines name one of the seventeen or `DockLayouts` in full, which has to end before the move (rule 1).
+**Found in 2.3:** `DockBlock`, in `core:model` now, names the app's own `R` in 16 lines, for the names and glyphs of the dock's items. A module of its
+own does not have them: 2.6 takes them along, as it does the tools' texts.
 
 **Found before 2.4:** the registry names nothing of the app's but the app's own `R`, in 199 places, and links to
 `TerminalActionDispatcher` in comments.

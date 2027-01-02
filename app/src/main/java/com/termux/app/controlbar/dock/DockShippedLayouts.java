@@ -1,6 +1,5 @@
 package com.termux.app.controlbar.dock;
 
-import com.termux.app.controlbar.ReadingKind;
 import com.termux.app.controlbar.StatusPlacement;
 
 import android.content.Context;
@@ -9,6 +8,8 @@ import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.ReadingKind;
 import com.termux.app.page.UseAs;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;

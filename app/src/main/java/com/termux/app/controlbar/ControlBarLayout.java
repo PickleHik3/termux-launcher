@@ -13,7 +13,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 
 /**
  * Lays the control bar out in the pages host for its form (#427): a row along the bottom at its

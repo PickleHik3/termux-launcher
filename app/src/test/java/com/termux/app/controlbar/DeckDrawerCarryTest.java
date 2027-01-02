@@ -6,6 +6,7 @@ import android.app.Application;
 import android.graphics.RenderNode;
 import android.os.Build;
 
+import com.termux.app.controlbar.dock.model.ControlBarTool;
 import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.icon.AppDeckBead;
 

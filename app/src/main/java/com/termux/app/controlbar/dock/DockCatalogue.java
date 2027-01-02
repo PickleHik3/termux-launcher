@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
+import com.termux.app.controlbar.dock.model.DockAct;
 import com.termux.app.models.LauncherToolRegistry;
 
 import java.util.ArrayList;

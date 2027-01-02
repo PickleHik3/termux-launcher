@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.controlbar.dock.model.ControlBarTool;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.WindowStateMark;
 import com.termux.app.tiling.TilingStack;

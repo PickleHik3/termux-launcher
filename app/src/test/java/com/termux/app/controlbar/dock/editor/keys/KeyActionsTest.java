@@ -6,9 +6,9 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 
 import org.junit.Test;
 

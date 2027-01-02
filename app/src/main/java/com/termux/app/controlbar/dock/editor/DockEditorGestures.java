@@ -3,13 +3,13 @@ package com.termux.app.controlbar.dock.editor;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Box;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Item;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.NewRow;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Row;
+import com.termux.app.controlbar.dock.model.DockLayout;
 
 import java.util.ArrayList;
 import java.util.Collections;

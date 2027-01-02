@@ -15,11 +15,11 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockRow;
-import com.termux.app.controlbar.dock.PinnedLook;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockRow;
+import com.termux.app.controlbar.dock.model.PinnedLook;
 import com.termux.app.launcher.folder.DockFolderDeck;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;

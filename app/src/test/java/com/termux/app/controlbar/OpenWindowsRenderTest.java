@@ -13,10 +13,11 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.cursor.BubbleSign;
 import com.termux.app.controlbar.DockAssistant.State;
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockRow;
 import com.termux.app.page.PaneKind;
 
 import org.junit.Test;

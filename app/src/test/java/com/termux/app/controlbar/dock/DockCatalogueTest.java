@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.controlbar.dock.model.DockAct;
 import com.termux.app.models.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 

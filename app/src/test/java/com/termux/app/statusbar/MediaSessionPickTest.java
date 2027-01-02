@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.media.session.PlaybackState;
 
-import com.termux.app.controlbar.ReadingKind;
+import com.termux.app.controlbar.dock.model.ReadingKind;
 
 import org.junit.Test;
 

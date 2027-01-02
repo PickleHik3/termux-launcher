@@ -4,6 +4,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockDivider;
+import com.termux.app.controlbar.dock.model.DockGroup;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockTrim;
+
 import org.junit.Test;
 
 import java.util.Arrays;

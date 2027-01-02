@@ -2,10 +2,10 @@ package com.termux.app.controlbar.dock.edit;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
-import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.DockRow;
 
 import java.util.List;
 

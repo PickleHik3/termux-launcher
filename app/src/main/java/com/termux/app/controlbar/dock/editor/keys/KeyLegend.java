@@ -9,7 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.controlbar.ControlBar;
-import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.model.DockAct;
 import com.termux.app.terminal.inappkeyboard.KeyEdits;
 import com.termux.app.terminal.inappkeyboard.KeyboardSymbolIcons;
 

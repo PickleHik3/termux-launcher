@@ -12,11 +12,11 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.controlbar.dock.DockExtraKeysSource;
-import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.edit.DockEditSession;
 import com.termux.app.controlbar.dock.edit.DockLayoutSink;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.shared.termux.TermuxConstants;

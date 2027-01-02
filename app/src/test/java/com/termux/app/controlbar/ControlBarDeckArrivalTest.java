@@ -10,6 +10,8 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;

@@ -10,8 +10,8 @@ import android.content.Context;
 
 import androidx.test.core.app.ApplicationProvider;
 
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockButton;
 import com.termux.app.models.LauncherToolRegistry;
 
 import org.junit.Test;

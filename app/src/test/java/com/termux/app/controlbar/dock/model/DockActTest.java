@@ -1,4 +1,4 @@
-package com.termux.app.controlbar.dock;
+package com.termux.app.controlbar.dock.model;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;

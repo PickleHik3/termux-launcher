@@ -3,6 +3,8 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.WindowStateMark;
 

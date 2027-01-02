@@ -11,7 +11,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-
+import com.termux.app.controlbar.dock.model.ControlBarTool;
 import com.termux.app.page.PaneKind;
 
 import org.junit.Before;

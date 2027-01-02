@@ -23,7 +23,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.model.DockLayout;
 import com.termux.app.look.MemoryLookStore;
 import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxLookStore;

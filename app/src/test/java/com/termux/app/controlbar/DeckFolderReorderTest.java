@@ -8,6 +8,7 @@ import android.os.Build;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.dock.model.ControlBarTool;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.items.LegacyItemBackend;
 import com.termux.app.launcher.model.AppRef;

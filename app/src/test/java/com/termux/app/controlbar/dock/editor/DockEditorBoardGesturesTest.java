@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Drag;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Hold;
@@ -17,6 +16,7 @@ import com.termux.app.controlbar.dock.editor.DockEditorStage.Box;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Item;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Row;
+import com.termux.app.controlbar.dock.model.DockLayout;
 
 import org.junit.Test;
 

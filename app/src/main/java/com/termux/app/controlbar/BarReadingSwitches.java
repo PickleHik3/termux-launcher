@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.dock.model.ReadingKind;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.util.EnumSet;

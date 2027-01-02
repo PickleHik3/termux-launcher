@@ -5,17 +5,17 @@ import android.graphics.RectF;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockDivider;
-import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockCellLayouts;
 import com.termux.app.controlbar.dock.DockGrid;
-import com.termux.app.controlbar.dock.DockGroup;
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockLayoutKind;
-import com.termux.app.controlbar.dock.DockRow;
-import com.termux.app.controlbar.dock.DockTrim;
 import com.termux.app.controlbar.dock.StatusItems;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockDivider;
+import com.termux.app.controlbar.dock.model.DockGroup;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.DockRow;
+import com.termux.app.controlbar.dock.model.DockTrim;
 import com.termux.app.page.PaneKind;
 
 import java.util.ArrayList;

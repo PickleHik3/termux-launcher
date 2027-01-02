@@ -8,11 +8,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.controlbar.ControlBarTool;
-import com.termux.app.controlbar.ControlBarToolOrder;
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 import com.termux.app.launcher.home.HomeGestures;
 import com.termux.app.leader.Leader;
 import com.termux.app.terminal.TerminalKeyBindingResolver;

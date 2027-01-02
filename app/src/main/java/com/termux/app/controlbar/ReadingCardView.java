@@ -39,6 +39,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.termux.R;
 import com.termux.app.chrome.surface.PhysicalSurface;
 import com.termux.app.chrome.surface.PhysicalSurfaceViews;
+import com.termux.app.controlbar.dock.model.ReadingKind;
 import com.termux.app.statusbar.KernelProcessName;
 import com.termux.app.statusbar.TopPaneFeed;
 import com.termux.app.statusbar.TopPaneMediaState;

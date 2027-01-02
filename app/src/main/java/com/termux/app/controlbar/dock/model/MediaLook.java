@@ -1,4 +1,4 @@
-package com.termux.app.controlbar.dock;
+package com.termux.app.controlbar.dock.model;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -65,7 +65,7 @@ public final class MediaLook {
 
     /** The words after the item's name in a row line; empty for {@link #BUTTONS}. */
     @NonNull
-    String words() {
+    public String words() {
         StringBuilder words = new StringBuilder();
         if (mTitle) words.append(TITLE_WORD);
         if (mBars) words.append(words.length() > 0 ? "+" : "").append(BARS_WORD);
@@ -75,7 +75,7 @@ public final class MediaLook {
 
     /** The look {@code words} name, or null when one of them is no word of a look. */
     @Nullable
-    static MediaLook ofWords(@NonNull String words) {
+    public static MediaLook ofWords(@NonNull String words) {
         MediaLook look = BUTTONS;
         for (String word : words.split("\\+", -1)) {
             switch (word) {

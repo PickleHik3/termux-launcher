@@ -5,7 +5,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.controlbar.ControlBarToolOrder.Place;
+import com.termux.app.controlbar.dock.model.ControlBarToolOrder.Place;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
 import com.termux.app.page.PaneKind;
 
 import org.junit.Test;

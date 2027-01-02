@@ -1,10 +1,8 @@
-package com.termux.app.controlbar.dock;
+package com.termux.app.controlbar.dock.model;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.ControlBarTool;
-import com.termux.app.controlbar.ControlBarToolOrder;
 import com.termux.app.models.LauncherToolRegistry;
 
 import java.util.ArrayList;
@@ -206,7 +204,7 @@ public final class DockAct {
         return true;
     }
 
-    /** Whether this act can be stored and read back: see {@link DockLimits.Reason#BAD_ACT}. */
+    /** Whether this act can be stored and read back: see {@code DockLimits.Reason.BAD_ACT}. */
     public boolean isValid() {
         switch (mKind) {
             case KEY:

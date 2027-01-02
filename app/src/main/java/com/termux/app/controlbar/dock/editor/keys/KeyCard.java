@@ -16,12 +16,12 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
-import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockCatalogue;
-import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
 import com.termux.app.controlbar.dock.editor.DockAddEntries;
 import com.termux.app.controlbar.dock.editor.DockEditorKit;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 import com.termux.app.editmode.add.ActionTable;
 import com.termux.app.surfaces.EditSurfaceLook;
 import com.termux.app.terminal.inappkeyboard.KeyEdits;

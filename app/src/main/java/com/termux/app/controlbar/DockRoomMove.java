@@ -12,8 +12,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockItem;
 
 import java.util.ArrayList;
 import java.util.List;

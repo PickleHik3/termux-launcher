@@ -2,9 +2,9 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockRow;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.util.List;

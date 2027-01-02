@@ -2,7 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 
-import com.termux.app.controlbar.dock.FrequentShow;
+import com.termux.app.controlbar.dock.model.FrequentShow;
 import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;

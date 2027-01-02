@@ -1,5 +1,12 @@
 package com.termux.app.controlbar.dock;
 
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockButton;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockRow;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;

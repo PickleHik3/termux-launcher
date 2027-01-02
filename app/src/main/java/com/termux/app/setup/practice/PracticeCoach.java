@@ -15,12 +15,12 @@ import androidx.annotation.StringRes;
 
 import com.termux.R;
 import com.termux.app.controlbar.ControlBar;
-import com.termux.app.controlbar.ControlBarTool;
-import com.termux.app.controlbar.ControlBarToolOrder;
 import com.termux.app.controlbar.DockSwipePolicy;
 import com.termux.app.controlbar.JoystickSteps.Dir;
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 import com.termux.app.overview.StackOverview;
 import com.termux.app.page.PaneKind;
 import com.termux.app.setup.LandingWatch;

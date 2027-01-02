@@ -17,7 +17,7 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 R=[ # longest prefix wins
  ('app/settings','core:settings'),('app/state','core:settings'),('app/page','core:model'),('app/things','core:model'),('app/window','core:model'),('app/event','core:model'),('app/models','core:model'),('app/journal','core:model'),
  ('app/haptics','core:platform'),('app/touch','core:platform'),('app/network','core:platform'),('app/memory','core:platform'),('app/processlimit','core:platform'),('app/diagnostics','core:platform'),
- ('app/notice','core:notice'),('app/launcher/model','core:model'),
+ ('app/notice','core:notice'),('app/launcher/model','core:model'),('app/controlbar/dock/model','core:model'),
  ('ai','service:ai'),('app/install','service:install'),('app/store','service:install'),('privileged','service:privileged'),
  ('app/launcher/data','service:apps'),('app/launcher/icon','service:apps'),('app/launcher/notifications','service:apps'),
  ('app/colours','ui:look'),('app/material','ui:look'),('app/look','ui:look'),('app/theme','ui:look'),('app/fonts','ui:look'),

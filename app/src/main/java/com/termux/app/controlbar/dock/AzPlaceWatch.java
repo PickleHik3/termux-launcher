@@ -2,6 +2,8 @@ package com.termux.app.controlbar.dock;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
+
 /**
  * Tells when Home's A-Z strip changed place between two Dock layouts the store told, so Home's
  * arrangement is resolved again only then. It starts from the place the store holds when the

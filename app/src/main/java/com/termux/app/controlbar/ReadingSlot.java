@@ -5,6 +5,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.model.ReadingKind;
 import com.termux.app.statusbar.BatteryChipController;
 import com.termux.app.statusbar.BatteryChipState;
 import com.termux.app.statusbar.StatusBarStatSmoother;

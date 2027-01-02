@@ -1,4 +1,4 @@
-package com.termux.app.controlbar.dock;
+package com.termux.app.controlbar.dock.model;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -10,7 +10,7 @@ import java.util.Objects;
  * stands in it. It holds nothing itself: an item belongs to the group whose cells it stands in, so
  * moving an item off the plate takes it out, and moving the plate carries all that stands on it.
  * The plate wraps what stands on it and no more ({@link #wrapping}): it follows its items.
- * Lines and cells are 0-based. Immutable; whether it fits the row is {@link DockLimits}'s to say.
+ * Lines and cells are 0-based. Immutable; whether it fits the row is {@code DockLimits}'s to say.
  */
 public final class DockGroup {
 

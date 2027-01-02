@@ -5,9 +5,10 @@ import android.graphics.RectF;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.MediaLook;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.MediaLook;
+import com.termux.app.controlbar.dock.model.ReadingKind;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -15,16 +15,19 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockButton;
-import com.termux.app.controlbar.dock.DockGroup;
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockTestHomes;
-import com.termux.app.controlbar.dock.DockRow;
-import com.termux.app.controlbar.dock.MediaLook;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockButton;
+import com.termux.app.controlbar.dock.model.DockGroup;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockRow;
+import com.termux.app.controlbar.dock.model.MediaLook;
+import com.termux.app.controlbar.dock.model.ReadingKind;
 import com.termux.app.page.PaneKind;
 
 import org.junit.Before;

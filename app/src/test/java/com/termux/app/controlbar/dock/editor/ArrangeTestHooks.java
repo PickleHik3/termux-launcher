@@ -2,7 +2,7 @@ package com.termux.app.controlbar.dock.editor;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 
 /** Tests outside this package reaching the Dock editor's model the way a tap on the board does. */
 public final class ArrangeTestHooks {

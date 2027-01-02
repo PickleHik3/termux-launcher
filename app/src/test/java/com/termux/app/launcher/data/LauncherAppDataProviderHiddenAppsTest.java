@@ -16,7 +16,7 @@ import android.content.pm.ResolveInfo;
 import android.os.Build;
 
 import com.termux.app.controlbar.FrequentAppsSource;
-import com.termux.app.controlbar.dock.FrequentShow;
+import com.termux.app.controlbar.dock.model.FrequentShow;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.shared.termux.TermuxConstants;

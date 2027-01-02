@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.termux.app.controlbar.dock.model.ReadingKind;
 import com.termux.app.statusbar.SystemStatsController;
 
 import org.junit.Before;

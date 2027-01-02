@@ -13,11 +13,11 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
-import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockLayoutText;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.DockShippedLayouts;
+import com.termux.app.controlbar.dock.model.DockBlock;
 import com.termux.app.fragments.settings.trmx.TrmxSettings;
 import com.termux.app.page.UseAs;
 import com.termux.app.place.layout.LayoutKind;

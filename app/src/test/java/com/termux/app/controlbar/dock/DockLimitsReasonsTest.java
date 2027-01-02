@@ -10,6 +10,8 @@ import android.os.Build;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.app.controlbar.dock.editor.DockRefusals;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;

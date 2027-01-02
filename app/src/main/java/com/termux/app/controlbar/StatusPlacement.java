@@ -3,8 +3,8 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockRow;
 
 /**
  * Where status stands (#492), pure: in the dock (its top row, today's look), on top (one unbroken

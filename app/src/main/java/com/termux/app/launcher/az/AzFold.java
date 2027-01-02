@@ -13,9 +13,6 @@ import androidx.annotation.Nullable;
  */
 public final class AzFold {
 
-    /** The fewest cells the item stands in: three hold the letters folded to about every third. */
-    public static final int MIN_CELLS = 3;
-
     /** The pitch a letter reads at, in text sizes: the widest letter (M, W) and a gap beside it. */
     public static final float PITCH_EM = 1.05f;
 

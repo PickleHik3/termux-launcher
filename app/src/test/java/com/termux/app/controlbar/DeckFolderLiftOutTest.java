@@ -21,6 +21,7 @@ import android.widget.PopupWindow;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.model.ControlBarTool;
 import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.data.LauncherAppDataProvider;

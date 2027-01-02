@@ -2,10 +2,11 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
-import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.DockTestHomes;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockRow;
 
 /**
  * The Dock a test bar stands in front of: the shipped layout of the place in front, placed on its

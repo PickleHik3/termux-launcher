@@ -1,4 +1,4 @@
-package com.termux.app.controlbar.dock;
+package com.termux.app.controlbar.dock.model;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
@@ -6,7 +6,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
-import com.termux.app.controlbar.ReadingKind;
 
 /**
  * The wide things of a Dock layout that have their own behaviour and are placed like a button. Search and the four-arrow Navigation are not blocks: they are Action
@@ -24,8 +23,11 @@ public enum DockBlock {
     /** The apps opened most, as many as fit; which ones is the layout's own ({@link FrequentShow}). */
     FREQUENT_APPS("frequent", 3, new Kind("Frequent apps item", R.string.dock_editor_block_frequent, R.drawable.ic_ms_star)
         .tallAsRows()),
-    /** The A-Z letters: an item like any other; a row holding only this is a thin band, not counted toward the row limit. */
-    AZ("az", com.termux.app.launcher.az.AzFold.MIN_CELLS, new Kind("A-Z letters", R.string.dock_editor_block_az, R.drawable.ic_ms_sort_by_alpha)),
+    /**
+     * The A-Z letters: an item like any other; a row holding only this is a thin band, not counted toward the row limit.
+     * Three cells hold them folded to about every third ({@code AzFold}).
+     */
+    AZ("az", 3, new Kind("A-Z letters", R.string.dock_editor_block_az, R.drawable.ic_ms_sort_by_alpha)),
     /** The place chip: the Workspace number with its pane dots; on Home, the Home mark. Alone in the Dock it is the Workspaces reel: one cell and one line at least, two lines tall at most. */
     PLACE("chip", 1, new Kind("place chip", R.string.dock_editor_block_place, R.drawable.ic_rl_home)
         .tallAsRows().status()),
@@ -95,7 +97,7 @@ public enum DockBlock {
             return this;
         }
 
-        /** One to {@link DockLimits#SIZED_ITEM_LINES} lines, showing the richest form its cells hold. */
+        /** One to {@code DockLimits.SIZED_ITEM_LINES} lines, showing the richest form its cells hold. */
         Kind sized() {
             sized = true;
             return this;
@@ -138,8 +140,7 @@ public enum DockBlock {
     /**
      * The least width the block is drawn in, in units: a twelfth of the line per least cell it had
      * on the old grid, the narrowest cell that grid had, so every saved layout stays within it. The
-     * A-Z letters' is the least that still holds them folded
-     * ({@link com.termux.app.launcher.az.AzFold#MIN_CELLS}).
+     * A-Z letters' is the least that still holds them folded.
      */
     public int leastWidth() {
         return mMinCells * DockLayout.LEAST_WIDTH;
@@ -194,7 +195,7 @@ public enum DockBlock {
 
     /**
      * Whether the block is a sized item: it takes one to
-     * {@link DockLimits#SIZED_ITEM_LINES} lines and shows the richest form its cells hold.
+     * {@code DockLimits.SIZED_ITEM_LINES} lines and shows the richest form its cells hold.
      */
     public boolean isSized() {
         return mKind.sized;

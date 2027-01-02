@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.controlbar.dock.model.ControlBarTool;
 import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.notifications.NotificationDots;
 

@@ -8,7 +8,7 @@ import android.graphics.RectF;
 
 import com.termux.app.controlbar.DockAssistant.Tap;
 import com.termux.app.controlbar.DockAssistantLayout.Shows;
-import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.model.DockBlock;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;

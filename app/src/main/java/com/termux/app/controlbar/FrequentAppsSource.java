@@ -5,7 +5,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.termux.R;
-import com.termux.app.controlbar.dock.FrequentShow;
+import com.termux.app.controlbar.dock.model.FrequentShow;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.data.LauncherHiddenAppsStore;

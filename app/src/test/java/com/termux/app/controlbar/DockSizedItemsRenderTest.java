@@ -14,12 +14,13 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockTestHomes;
-import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockRow;
 import com.termux.app.statusbar.SystemStatsController;
 import com.termux.app.statusbar.WeatherController;
 

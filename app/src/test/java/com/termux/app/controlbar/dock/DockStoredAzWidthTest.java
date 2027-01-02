@@ -4,6 +4,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.DockRow;
+
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -42,7 +48,7 @@ public class DockStoredAzWidthTest {
         // A-Z alone on a line of ten cells, stored one cell wide: widened to the fold's least.
         DockLayouts loaded = loadOld(10, "az*1");
         // Widened by whole cells of the line it was stored on: the fold's three of ten.
-        assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS * DockCellLayouts.SHIPPED_KEY_WIDTH,
+        assertEquals(3 * DockCellLayouts.SHIPPED_KEY_WIDTH,
             azIn(loaded.of(DockLayoutKind.HOME)).width());
     }
 
