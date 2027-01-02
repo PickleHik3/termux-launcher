@@ -434,7 +434,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NEW));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WINDOW_NEW));
         idle();
 
         assertEquals(3, desktop.stack().focusedPaneId());
@@ -453,7 +453,7 @@ public class TilingDesktopTest {
         idle();
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NEW));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WINDOW_NEW));
         idle();
         assertEquals("the first, its split, one more, a new window", List.of(true, true, false, true), host.welcomes);
     }
@@ -465,7 +465,7 @@ public class TilingDesktopTest {
         idle();
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NEW));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WINDOW_NEW));
         idle();
         assertEquals(List.of(true, false, false), host.welcomes);
     }
@@ -497,7 +497,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         idle();
         assertTrue(desktop.isAutoTile(1));
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE));
         assertFalse(desktop.isAutoTile(1));
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
@@ -6136,7 +6136,7 @@ public class TilingDesktopTest {
 
     @Test public void theFitPanesKeyIsTheWorkspacesSwitchAndOnBringsAPushedPaneBack() {
         TilingDesktop desktop = twoRows();
-        String tool = com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FIT;
+        String tool = LauncherToolRegistry.TOOL_PANE_FIT;
         assertTrue("on by default", desktop.isFitPanes(1));
         int room = inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight();
         assertTrue(desktop.onTool(tool));
@@ -7700,28 +7700,28 @@ public class TilingDesktopTest {
         idle();
         int half = bounds(frame(desktop, 1))[3];
 
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_SIZE_NEXT));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_PANE_SIZE_NEXT));
         idle();
         assertTrue("two thirds", bounds(frame(desktop, 1))[3] > half);
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_SIZE_PREVIOUS));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_PANE_SIZE_PREVIOUS));
         idle();
         assertEquals("back to a half", half, bounds(frame(desktop, 1))[3], 2);
 
         int width = bounds(frame(desktop, 1))[2];
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_WIDTH_DECREASE));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_PANE_WIDTH_DECREASE));
         idle();
         assertEquals("no edge beside it: nothing moves", width, bounds(frame(desktop, 1))[2]);
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_HEIGHT_INCREASE));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_PANE_HEIGHT_INCREASE));
         idle();
         assertTrue("its own edge pushed down", bounds(frame(desktop, 1))[3] > half);
     }
 
     @Test public void pageDownFromHomeGoesToWorkspaceOneAndPageUpBack() {
         TilingDesktop desktop = start();
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_NEXT));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_WORKSPACE_NEXT));
         idle();
         assertEquals(Place.workspace(1), desktop.stack().current());
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS));
         idle();
         assertTrue(desktop.stack().current().isHome());
     }
@@ -7732,7 +7732,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_POP_OUT));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_PANE_POP_OUT));
         idle();
 
         assertTrue(desktop.stack().pane(2).isFloat());
@@ -7745,9 +7745,9 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.NEW_PANE);
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FOCUS_FIRST));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_PANE_FOCUS_FIRST));
         assertEquals(1, desktop.stack().focusedPaneId());
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FOCUS_LAST));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_PANE_FOCUS_LAST));
         assertEquals(3, desktop.stack().focusedPaneId());
     }
 
@@ -7755,12 +7755,12 @@ public class TilingDesktopTest {
         TilingDesktop desktop = twoRows();
         int[] before = bounds(frame(desktop, 2));
 
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_MAXIMISE));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_PANE_MAXIMISE));
         idle();
         assertTrue("it takes the whole view", bounds(frame(desktop, 2))[3] > before[3]);
         assertFalse("not full screen", desktop.frontFullScreen());
 
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_MAXIMISE));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_PANE_MAXIMISE));
         idle();
         assertArrayEquals("back where it was", before, bounds(frame(desktop, 2)));
     }
@@ -7852,7 +7852,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         idle();
 
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_SPLIT_OTHER));
+        assertTrue(tool(desktop, LauncherToolRegistry.TOOL_PANE_SPLIT_OTHER));
         idle();
 
         assertEquals("portrait's other way is side by side", 2, desktop.stack().workspace(1).groups().size());
@@ -12019,7 +12019,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_PANE_FLOAT));
         desktop.stack().focusPane(1);
         idle();
         float[] onFloat = centreOf(floatFrame(desktop, 2));
@@ -12049,10 +12049,10 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_PANE_FLOAT));
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_PANE_FLOAT));
         desktop.stack().focusPane(1);
         idle();
         TilingDesktopView.FloatFrame a = floatFrame(desktop, 2);
@@ -12490,14 +12490,14 @@ public class TilingDesktopTest {
 
     @Test public void theFullScreenToolTogglesAndHomeHasNone() {
         TilingDesktop desktop = start();
-        assertFalse(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FULLSCREEN));
+        assertFalse(desktop.onTool(LauncherToolRegistry.TOOL_PANE_FULLSCREEN));
         assertFalse(desktop.setFrontFullScreen(true));
         desktop.run(TilingInput.Command.DOWN);
         idle();
 
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FULLSCREEN));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_PANE_FULLSCREEN));
         assertTrue(desktop.frontFullScreen());
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FULLSCREEN));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_PANE_FULLSCREEN));
         assertFalse(desktop.frontFullScreen());
     }
 
@@ -12578,7 +12578,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_PANE_FLOAT));
         idle();
 
         assertTrue(desktop.stack().pane(2).isFloat());
@@ -12624,7 +12624,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_PIN));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_PANE_PIN));
         idle();
         assertTrue(desktop.stack().pane(2).isPinned());
         assertSame("one frame, over every page", view(desktop).pinnedLayer(), floatFrame(desktop, 2).getParent());
@@ -13050,8 +13050,8 @@ public class TilingDesktopTest {
 
     @Test public void floatAndPinSayWhenTheyChangedNothing() {
         TilingDesktop desktop = start();
-        String float_ = com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT;
-        String pin = com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_PIN;
+        String float_ = LauncherToolRegistry.TOOL_PANE_FLOAT;
+        String pin = LauncherToolRegistry.TOOL_PANE_PIN;
 
         assertFalse("Home has nothing to float", desktop.onTool(float_));
         desktop.run(TilingInput.Command.DOWN);
@@ -15225,7 +15225,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_PANE_FLOAT));
         desktop.stack().focusPane(1);
         idle();
         WorkspaceTrackpad trackpad = trackpadOn(desktop);
@@ -15262,7 +15262,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_PANE_FLOAT));
         desktop.stack().focusPane(1);
         idle();
         WorkspaceTrackpad trackpad = trackpadOn(desktop);
@@ -16139,10 +16139,10 @@ public class TilingDesktopTest {
         assertTrue(desktop.onTool("session.next"));
         idle();
         assertEquals(Place.workspace(2), desktop.stack().current());
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS));
         idle();
         assertEquals(Place.workspace(1), desktop.stack().current());
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS));
         idle();
         assertFalse("Home is the place before Workspace 1", desktop.isWorkspaceInFront());
         // From Home, Next goes on to Workspace 1 (the Terminal gesture's command).
@@ -16155,7 +16155,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = besideWithTwoWorkspaces();
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_PANE_FLOAT));
         idle();
         assertTrue("a place is there to step to", desktop.canStepPlace(1));
         // Workspace 2 stands below Workspace 1.

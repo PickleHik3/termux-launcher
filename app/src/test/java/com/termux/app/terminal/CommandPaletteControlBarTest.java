@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -394,8 +395,8 @@ public class CommandPaletteControlBarTest {
         List<CommandPaletteFilter.Entry> entries = ReflectionHelpers.getField(palette, "mEntries");
         int count = 0;
         for (CommandPaletteFilter.Entry entry : entries) {
-            com.termux.launcherctl.LauncherToolRegistry.ToolMetadata tool =
-                com.termux.launcherctl.LauncherToolRegistry.getInstance().getTool(entry.toolName);
+            LauncherToolRegistry.ToolMetadata tool =
+                LauncherToolRegistry.getInstance().getTool(entry.toolName);
             if (tool != null && tool.terminalOnly) count++;
         }
         return count;

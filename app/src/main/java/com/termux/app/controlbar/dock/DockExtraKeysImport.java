@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.terminal.io.ExtraKeyEligibility;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
+import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
@@ -34,7 +35,7 @@ public final class DockExtraKeysImport {
     /** The Dock's action for the old KEYBOARD key (shows or hides the keyboard). */
     private static final String KEYBOARD_ACTION = "keyboard";
     /** The old DRAWER key opened Overview, which is this tool. */
-    private static final String DRAWER_ACTION = com.termux.launcherctl.LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE;
+    private static final String DRAWER_ACTION = LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE;
 
     /** What an import did. Immutable. */
     public static final class Result {

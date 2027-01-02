@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
+import com.termux.launcherctl.LauncherToolRegistry;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -48,7 +49,7 @@ public final class DockCatalogue {
     public static final String[] KEYBOARD_FORMS = {"docked", "floating"};
 
     /** The greatest number a number button carries (a pane or a Workspace). */
-    public static final int MAX_NUMBER = com.termux.launcherctl.LauncherToolRegistry.MAX_NUMBERED;
+    public static final int MAX_NUMBER = LauncherToolRegistry.MAX_NUMBERED;
 
     /** One button of the table. */
     public static final class Button {
