@@ -22727,16 +22727,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop != null) mTilingDesktop.programsMayHaveChanged();
     }
 
-    /** The bottom rows of a pane, which is all a screen rule ever looks at. */
-    @Nullable
-    private static String agentScreenTail(@NonNull TerminalSession shell) {
-        com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
-        if (emulator == null) return null;
-        int top = Math.max(0, emulator.mRows - com.termux.app.terminal.AgentScreenRules.TAIL_ROWS);
-        return emulator.getContent().text(0, top, emulator.mColumns,
-            emulator.mRows - 1, true, false);
-    }
-
     /**
      * Record that {@code session} asked for the user. The terminal bell is the signal: it is what
      * shells, editors, and agent CLIs already ring when a command finishes or a prompt needs an
@@ -22750,12 +22740,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (pid < 1 || mPaneController == null) return;
         if (mScene != null) mScene.onBell(mPaneController.getViewForSession(session));
         if (mShellWatch != null) mShellWatch.bell(pid);
-    }
-
-    /** Whether {@code shell} has a full-screen application on the alternate screen buffer. */
-    private static boolean isFullScreenApplication(@NonNull TerminalSession shell) {
-        com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
-        return emulator != null && emulator.isAlternateBufferActive();
     }
 
     // ---- Trmx pane state marks (#488) ----------------------------------------------------------
@@ -22862,6 +22846,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Nullable @Override public String screenTail() { return agentScreenTail(mShell); }
+
+        /** The bottom rows of a pane, which is all a screen rule ever looks at. */
+        @Nullable
+        private static String agentScreenTail(@NonNull TerminalSession shell) {
+            com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
+            if (emulator == null) return null;
+            int top = Math.max(0, emulator.mRows - com.termux.app.terminal.AgentScreenRules.TAIL_ROWS);
+            return emulator.getContent().text(0, top, emulator.mColumns,
+                emulator.mRows - 1, true, false);
+        }
+
+        /** Whether {@code shell} has a full-screen application on the alternate screen buffer. */
+        private static boolean isFullScreenApplication(@NonNull TerminalSession shell) {
+            com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
+            return emulator != null && emulator.isAlternateBufferActive();
+        }
     }
 
     private boolean mTrmxMarksPending;
