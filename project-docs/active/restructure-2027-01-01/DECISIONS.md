@@ -108,3 +108,10 @@ once a picture has landed, and need an interface. Other modules for the two gave
 **2027-01-02 · The Made for Termux notice also comes in a separate terminal's window.** The developer's answer. A
 command from a Termux guide fails there just as it does in the launcher, and until now only the launcher's
 terminals offered to run it again. It is new behaviour, so it is a step of its own, 1.3b, after the move.
+
+**2027-01-02 · Step 2.2 is done together with 2.6** (the worker's choice, found when 2.2 was up). The package
+`app/notice` counts as `core:notice` already, rule 2 keeps its package name, and the module it goes to comes with
+2.6. Moved now, its files would only stand in another folder of `app` and move a second time.
+
+**2027-01-02 · Where the classes of 2.3 go** (the worker's choice). Into packages that are `core:model`'s already:
+`PaneKind` to `app/page`, beside `PageKind`, and `X11Apps` to `app/launcher/model`, beside the `AppRef` it makes.

@@ -48,7 +48,11 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 
 - [ ] 2.1 `ReducedMotion`, `AnimationSpeed`, `Spring`, `AppEdition` to `core:platform` · needs 0.1, 0.3, 1.6
 - [ ] 2.2 `notice/` to `core:notice` · needs 0.1, 0.3
-- [ ] 2.3 `PaneKind`, `UseAs`, `WindowStateMark`, `X11Apps`, the dock's model to `core:model` · needs 0.1, 0.3
+- [ ] 2.3a `PaneKind` and `X11Apps` to `core:model` · needs 0.1, 0.3
+- [ ] 2.3b `UseAs` to `core:model`, free of the desktop's three classes first · needs 2.3a
+- [ ] 2.3c `WindowStateMark` to `core:model`, free of `ShellPhaseTracker` first · needs 2.3a
+- [ ] 2.3d The dock's model to `core:model`, free of its neighbours first · needs 2.3a, 2.4
+- [ ] 2.3 `PaneKind`, `UseAs`, `WindowStateMark`, `X11Apps`, the dock's model to `core:model` · needs 2.3a, 2.3b, 2.3c, 2.3d
 - [ ] 2.4 `LauncherToolRegistry` as a registry in `core` · needs 0.1, 0.3
 - [ ] 2.5 Shared host questions as a few interfaces · needs 0.2, 2.1
 - [ ] 2.6 `core:platform`, `core:model`, `core:notice` as Gradle modules · needs 1.8, 2.1, 2.2, 2.3, 2.4
