@@ -80,7 +80,8 @@ package. Only `shell` sees everything.
 | 0.2 | Commit the script behind #564's structure counts and hold them the same way. `TermuxActivityOnlyShrinksTest` (limit 29,250 lines) stays beside them. | The four counts of rule 7 are in the gate. |
 | 0.3 | A check for rule 1: given a commit marked as a move, it fails unless only paths, `package` and `import` lines changed. | It passes on a real rename and fails on a rename with one edited line. |
 | 0.4 | Renumber the duplicate ADRs (0011, 0088) and correct the 23 that name classes that no longer exist. | #564 part 10's last box can be ticked. |
-| 0.5 | Group `scripts/` into `gate/ release/ perf/ device/ voice/ codegen/`, with a forwarding stub at each old path for one release. | Every path CI, the docs and the skills name still resolves. |
+
+Step 0.5 (`scripts/` grouped) was moved to the end, under phase 7.
 
 **Step 0.0, done when** (written before the work, and judged by the reviewer, not the worker):
 
@@ -113,7 +114,7 @@ First, because every later move would otherwise be merged into `trmx-edition` as
 | # | Step | Done when |
 |---|---|---|
 | 1.0 | Take #564's baseline again on the starting commit: structure counts, unit tests, pictures, cold start (30 starts, builds taking turns) and frame times (3 rounds of 20) on the test phone. Done by someone who does none of the restructuring. | The numbers are in `baseline.md` in this folder, each labelled with its device. |
-| 1.1 | Merge `trmx-edition` into `restructure`, keeping `com.termux` as the identity, so the edition's files are in the tree for 1.2 to 1.5 to sort. From then on a change on `trmx-edition` is carried over by hand. | `git diff restructure origin/trmx-edition` lists only identity: ids, ABI rules, the icon. |
+| 1.1 | Merge `trmx-edition` into `restructure`, keeping `com.termux` as the identity, so the edition's files are in the tree for 1.2 to 1.5 to sort. From then on a change on `trmx-edition` is carried over by hand. | The merge, held against the same merge with `trmx-edition` winning every line, differs only in identity and in what `v2-redesign` rewrote since; and every hook `trmx-edition` added to shared code is followed to its caller (`DECISIONS.md`, 2 January). |
 | 1.2 | Add the flavor dimension `edition` with `termux` (`com.termux`) and `trmx` (`io.trmx.tl`): application id, manifest placeholders, ABI splits (trmx builds x86_64 and arm64 only, no universal APK). | `assembleTermuxDebug` and `assembleTrmxDebug` both build here. |
 | 1.3 | Move Trmx-only files to `app/src/trmx/`: `assets/repath/`, `RepathTool`, `MadeForTermuxNotice`, `strings_made_for_termux.xml`, the icon, `shortcuts.xml`, the store and motd differences. Code both editions call gets a no-op twin in `src/termux/`. | No `if (edition)` was added to shared code for these. |
 | 1.4 | `TermuxConstants.TERMUX_PACKAGE_NAME` (134 uses) comes from a per-flavor generated constant in `termux-shared`, still a compile-time constant. Audit the 50 literal `"com.termux"` strings in main code. | The trmx APK has no `com.termux` path except where it runs Termux's own packages. |
@@ -121,6 +122,18 @@ First, because every later move would otherwise be merged into `trmx-edition` as
 | 1.6 | `AppEdition` reads `BuildConfig`; the `NIX` and `VAJ` values, their 11 main and 14 test files' branches, the Nix and VAJ guides, and their CI and script paths are deleted. Nothing is kept for taking over from a retired edition. | `grep -ri 'nix\|vaj'` finds only history and release notes. |
 | 1.7 | CI builds both flavors from one commit. The full suite runs on `termux`; `trmx` runs only tests tagged for it. `cut-prerelease.sh`, `sign-apk.sh` and `merge-gated.sh` lose their per-edition branch steps. | One tag produces both editions' APKs. |
 | 1.8 | Compare each flavor's APK with the last branch-built one: manifest, resource names, dex class list, native libs. Install each over its last pre-release on a device and check data survives. | Differences are listed and explained; the upgrade keeps sessions, settings and layout. |
+
+**Found in 1.1, for the steps after it:**
+
+- 1.2: `app/build.gradle` on `trmx-edition` has what the flavor needs: no `abiFilters`, splits for x86_64 and arm64-v8a, no
+  universal APK, and the remark that a new id needs `repath/build.sh` run with `NEW=<id>`.
+- 1.3: `assets/repath/` (about 1 MB) is in the `com.termux` APK until then. The page `Termux_Guides.md` and its line in
+  `SPECIAL_PAGES` are the Trmx edition's too.
+- 1.3: a shell in a separate terminal (`SeparateTerminalScreen`) gets no Made for Termux notice; `trmx-edition` had no such
+  screen. Share the activity client's delayed check, and ask the developer whether it is wanted there.
+- 1.4: `RepathToolTest.theCompiledToolsAreForThisApp` compares with a literal, for the constant is `com.termux` here. Give it
+  the flavor's id again, or an id changed without `repath/build.sh` passes.
+- 1.4: `trmx-edition`'s launcherctl help has the example `launcherctl launch io.trmx.tl.api`, left out here.
 
 ## Phase 2: sink the hubs
 
@@ -202,6 +215,17 @@ After phase 2 these figures will be lower; rerun the script before briefing each
 | 7.4 | `strings.xml` (3,413 lines, 25 locales) is split by module; `check-translations.py` walks all of them. | No string lives in `app/` that one feature alone uses. |
 | 7.5 | The 38 docs and scripts that cite class paths are fixed; glossary files and ADRs are listed by module in `GLOSSARY-MAP.md`; `project-docs/` folds into `docs/`. | Every path a doc names resolves. |
 | 7.6 | Repeat 1.0 on the last commit and compare, by someone who did none of the restructuring. | Cold start and frame times on the test phone are not worse; build and suite times are reported beside the baseline. |
+| 0.5 | The last step, just before `restructure` goes into `v2-redesign`: group `scripts/` into `gate/ release/ perf/ device/ voice/ codegen/`, with a forwarding stub at each old path for one release. | Every path CI, the docs and the skills name still resolves. |
+
+**Step 0.5** was planned for phase 0. Git follows a moved file only when its old path is gone, and a stub, a small script or a
+symlink, stops that: each edit `v2-redesign` makes to a script would be a conflict (160 commits there touched `scripts/` in the
+two weeks before 2 January). For whoever does it:
+
+- Scripts find the root by `dirname "$0"/..`, or `parent.parent` in Python: one level more in a group. Full list:
+  `git grep -nE 'dirname|BASH_SOURCE|__file__|import\.meta|parents\[' scripts`.
+- `voice-eval/common.py` imports its parent folder's modules: moved together into `voice/` it needs no change.
+- `merge-check.sh` runs `scripts/contract-tests.sh` of an older commit too, so the old path has to stay valid there.
+- Outside this repository only `~/.config/ad/hub.md` names a script here (`scripts/app-driver.sh`).
 
 ## Decided
 

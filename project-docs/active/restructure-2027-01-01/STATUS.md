@@ -22,12 +22,13 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
       done: ace71bf9f8 · `python3 -I test_moves.py` 11 pass (13 with 7fb9861eac, after the review) · over the 127 commits of the history that rename a Java file (at 30% likeness): 6 pass, d7ea770d47 with 9 files among them, and 1a01f2d4c3, a rename with one line edited, fails and shows the line · a commit marked as a move that edits a line: contract-tests exit 1 and name it · contract-tests pass as committed · no device, no build
 - [x] 0.4 ADRs renumbered and corrected · needs none
       done: c13aa2668d · done on `v2-redesign` (960e8cef12, cc29e3fe7a, f6f1bfc851) and merged from it at 28dca83d9f · 85 records, no number twice, none names a class that is gone; `scripts/check-docs.py` 0 problems · boundaries 1740 to 1743, states 650 to 654, by that merge (`DECISIONS.md`) · 2acbc769e5: the new merge gate looks at marked moves each time, `scripts/test_merge_gated.sh` 212 ok · `contract-tests.sh --build` pass · no device · the box in #564 itself is the developer's to tick
-- [ ] 0.5 `scripts/` grouped, with stubs · needs none
+0.5, `scripts/` grouped, is the last step: see the end of phase 7.
 
 ## Phase 1: two editions, one branch
 
 - [ ] 1.0 Baseline taken again on the starting commit, by someone not restructuring · needs 0.2
-- [ ] 1.1 `trmx-edition` merged into `restructure` · needs 0.1
+- [x] 1.1 `trmx-edition` merged into `restructure` · needs 0.1
+      done: c157e8be45 · `trmx-edition` at 58e841318a; against the same merge with `trmx-edition` winning every line: ids, ABI rules, version, workflows, `.gitignore`, and the welcome and launcherctl help that `v2-redesign` rewrote · its hooks followed to their callers, one was cut off and is joined again (2c688aa7fe) · boundaries 1743, structure 132, 384, 654, 915, 82, none up · touched-tests: app 3447 (1 skipped), terminal-emulator 794, terminal-view 77, 0 failed · `contract-tests.sh --build` pass, `com.termux` for three ABIs and universal · the Trmx edition not seen on a device: it is not built before 1.2, and 1.8 tests both
 - [ ] 1.2 Flavors `termux` and `trmx` · needs 1.1
 - [ ] 1.3 Trmx-only files in `app/src/trmx/` · needs 1.2
 - [ ] 1.4 Package name from a per-flavor constant; literals audited · needs 1.2
@@ -150,6 +151,7 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 - [ ] 7.4 Strings split by module · needs 6.12e
 - [ ] 7.5 Docs' paths fixed; `project-docs/` into `docs/` · needs 6.12e
 - [ ] 7.6 Baseline repeated and compared, by someone not restructuring · needs 7.1, 7.2, 7.4
+- [ ] 0.5 `scripts/` grouped, with stubs, just before `restructure` goes into `v2-redesign` · needs 7.3, 7.5, 7.6
 
 ## Audit log
 
