@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** The Docks that ship: the set Use as picks, status where its setting stands (spec dock-defaults-2026-12-10). */
+/** The Docks that ship: the set Use as picks, status where its setting stands. */
 public class DockShippedLayoutsTest {
 
     /** Each item of {@code row} as "what at first*width", in written order, in the shipped ten cells. */

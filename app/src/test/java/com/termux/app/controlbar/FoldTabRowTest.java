@@ -85,7 +85,7 @@ public class FoldTabRowTest {
         assertEquals(32f, FoldTabRow.roomPx(28f, 4f), 0f);
     }
 
-    // ---- capsules (spec dock-folders-workspace-view-2026-12-16) ----
+    // ---- capsules ----
 
     @Test
     public void aFirstSplitsTwoCapsulesFillTheRowInEqualHalves() {

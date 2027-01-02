@@ -65,8 +65,8 @@ public class RowRenderCacheTest {
                 onCursorRow ? cursorColumn : -1, 1, true, 0, CURSOR_COLOR,
                 selectionStart, selectionEnd, 0);
         }
-        // Exactly what the render loop does between comparing and recording: D4 B folds the rows a
-        // block spans into one answer.
+        // Exactly what the render loop does between comparing and recording: the rows a
+        // block spans are folded into one answer.
         mCache.spreadTextBlockGroups(recorded);
         return recorded;
     }
@@ -447,7 +447,7 @@ public class RowRenderCacheTest {
         assertAll(frame());
     }
 
-    // --- kitty text sizing (OSC 66): D4 B, the rows a block spans are one cached layer ---
+    // --- kitty text sizing (OSC 66): the rows a block spans are one cached layer ---
 
     /** A plain two-row block at rows 0 and 1, columns 0 and 1. */
     private void markTwoRowBlock() {

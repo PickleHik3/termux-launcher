@@ -1,7 +1,7 @@
 package com.termux.app.controlbar;
 
 /**
- * The numbered Home-page segments beside the Home pill (control bar refinement, "Home bar"), pure
+ * The numbered Home-page segments beside the Home pill, pure
  * geometry: how wide a segment is for its number, when they show, the segment's rect in a cell and
  * how far a number shrinks when the strip narrows the cells. The cells themselves, and so the hit
  * rects, are {@link MarkStrip}'s.

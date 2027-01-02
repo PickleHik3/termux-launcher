@@ -29,8 +29,7 @@ import org.robolectric.annotation.GraphicsMode;
 /**
  * The flip card's end pins (back by decision, 2026-10-25): two small tabs on the rim at the ends
  * of the split line, sized with the card, and nothing drawn across the digits. The geometry is
- * held here, and the pixels of the status bar's Full Flip; the Clock widget's are probed by
- * {@code ClockWidgetFlipPinsTest} with {@link #checkEndPins}.
+ * held here, and the pixels of the status bar's Full Flip.
  */
 @RunWith(RobolectricTestRunner.class)
 // Native graphics: real pixels to probe.

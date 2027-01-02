@@ -214,8 +214,25 @@ undo_hook = undo.sh
 - An optional `setup_hook` is for a tool switched on by a line in your shell startup file. Turning
   the tool on offers you the command to run once; the launcher never edits that file itself.
 
-The launcher also exports its palette for your own scripts to `~/.termux/material-colors.sh` and
-`.properties`. A wallpaper palette adds `material-colors-dark.*` and `material-colors-light.*`.
+### Colours in your own scripts
+<!-- asked: how do I use the launcher colours in my shell script | tmux status line in wallpaper colours | material colors variables -->
+
+The launcher also writes its palette to `~/.termux/material-colors.sh` and `.properties`. A wallpaper palette adds
+`material-colors-dark.*` and `material-colors-light.*`. The store's fish setup
+reads the colours already. For bash or zsh, add this to the shell's startup file:
+
+```sh
+if [ -r "$HOME/.termux/material-colors.sh" ]; then
+    . "$HOME/.termux/material-colors.sh"
+fi
+```
+
+Each token is then a variable, such as `TERMUX_MATERIAL_PRIMARY` or `TERMUX_MATERIAL_SURFACE_CONTAINER`. tmux reads one as
+`#{E:NAME}`:
+
+```tmux
+set -g status-style "fg=#{E:TERMUX_MATERIAL_ON_SURFACE},bg=#{E:TERMUX_MATERIAL_SURFACE_CONTAINER}"
+```
 
 ## Theming from a color scheme
 <!-- asked: how do I use my termux color scheme | the launcher does not match termux colors | import color scheme -->

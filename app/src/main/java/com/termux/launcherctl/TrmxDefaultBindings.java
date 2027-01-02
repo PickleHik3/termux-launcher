@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The default bindings under the Trmx desktop (ADR 0042, after Omarchy and niri; the table is in
- * project-docs/active/action-set-2026-12-08.md): leader+Enter a new pane where you are (Shift: a
+ * The default bindings under the Trmx desktop (ADR 0042, after Omarchy and niri; the user's table
+ * is in docs/en/Keyboard_Shortcuts.md): leader+Enter a new pane where you are (Shift: a
  * new window), leader+W close the pane, leader+arrows focus a pane (up and down go on to the
  * Workspace there), leader+[ and ] the previous and next window, leader+Home/End the first and
  * last pane, leader+Shift+arrows move the pane, leader+J split (Shift: the other way), leader+R

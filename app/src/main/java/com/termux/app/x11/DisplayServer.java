@@ -168,7 +168,7 @@ public final class DisplayServer {
 
     /**
      * A display came up or went down. Up, it holds its window in the row from now on; down, and
-     * not asked for again, its window goes (ADR 0008) — the row, if it was in front, lands on the
+     * not asked for again, its window goes — the row, if it was in front, lands on the
      * window on its left, or the last Home page when there is none.
      */
     private void onRunningChanged(boolean running) {

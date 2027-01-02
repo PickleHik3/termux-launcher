@@ -738,7 +738,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Nullable private StatusItemCells.Cell mItemTouched;
     /** A Workspace's bottom row's two capsules; empty where it has none. */
     @NonNull private final RectF mWorkspaceLeft = new RectF();
-    /** The Workspaces capsule (decision 6): the front's plate, its pips' plate, the other numbers. */
+    /** The Workspaces capsule: the front's plate, its pips' plate, the other numbers. */
     @NonNull private final WorkspaceCapsuleDrawer mCapsule;
     /** A row's folded tabs float above the bar as glass pills ({@link FoldTabRow}); a rail's float beside it. */
     @NonNull private final FoldTabRowView mFoldRow;
@@ -783,7 +783,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private Set<String> mDotPackages = Collections.emptySet();
     @NonNull private final Runnable mHold = this::fireHold;
 
-    // Home's App deck (control bar refinement): placed by place(), drawn by mDeckDrawer.
+    // Home's App deck: placed by place(), drawn by mDeckDrawer.
     @androidx.annotation.VisibleForTesting
     @NonNull final AppDeckLayout.Geometry mDeck = new AppDeckLayout.Geometry();
     /** The status row's items laid by content in the grid, as the top bar lays them. */
@@ -1032,7 +1032,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mTurnDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
         mButtonDrawer.setCues(mCues);
         mTurnDrawer.setCues(mCues);
-        mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
+        mAssistantSign = new AssistantMark(mKit, new BarSign(this, "AssistantMark", listener::assistantSign));
+        mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb, mAssistantSign);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
         mFoldRow = new FoldTabRowView(context, mKit, mKindIcons, mTools, new FoldTabRowView.Listener() {
@@ -3553,7 +3554,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         float tool = dp(TOOL_DP);
         boolean cardBefore = false;
         boolean cardAfter = false;
-        // A Workspace's window pips stand in its capsule when the layout shows one (decision 6).
+        // A Workspace's window pips stand in its capsule when the layout shows one.
         // The Place block on its own is the Workspaces reel, which carries no pips: the marks draw theirs.
         boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
             && !gridHoldsOwnPlace(grid);
@@ -3916,11 +3917,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     if (shown > 0) cell = Math.max(cell, Math.min(dp(WindowPips.TAB_MOST_DP), (room - markGap * (shown - 1)) / shown));
                     mStrip = pagesStrip(shown, cell, cell, markGap);
                 } else {
-                    // The Assistant's icon stands first, in a cell of its own: it keeps its place however many
+                    // The Assistant's icon stands first, in a cell of its own: one spot leads to it however many
                     // windows share the rest.
                     float lead = rows.assistantFirst ? WindowPips.leadPx(room, pipCell(), cell, markGap) : 0f;
                     if (lead > 0f) {
-                        mAssistantMark.set(from, top, from + pipCell(), bottom);
+                        // Its cell reaches so far into the gap before the item that it stands in the middle between
+                        // what comes before it and the first window's fill.
+                        mAssistantMark.set(Math.max(0f, from - dp(StatusRun.GAP_DP - MARK_GAP_DP - PageSegments.TRACK_PAD_DP)), top,
+                            from + pipCell(), bottom);
                         room -= lead;
                         mStripStart = from + lead;
                         mStripRoom = room;
@@ -3955,6 +3959,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         WindowPips.hugTabsPx(mTabWants, shown, room - more, markGap, mKit.density, mTabWidths);
                         mStrip = new MarkStrip(java.util.Arrays.copyOf(mTabWidths, shown), markGap, mStripRoom);
                     } else {
+                        // Spread, the Assistant's icon takes a share as each window does: all stand equally far apart.
+                        float all = room + lead - more, least = WindowPips.leastCellPx(band, mKit.density);
+                        // Before cards it stays as it stands before a tab: in a card's room it would be lost.
+                        if (lead > 0f && shown > 0 && WindowPips.form(cell, band, mKit.density) == WindowPips.Form.PIP
+                            && WindowPips.packedPx(shown + 1, least, markGap) <= all) {
+                            cell = WindowPips.spreadCellPx(shown + 1, all, markGap, least, band, mKit.density);
+                            mAssistantMark.set(from, top, from + cell, bottom);
+                            mStripStart = from + cell + markGap;
+                            mStripRoom = Math.max(0f, from + room + lead - mStripStart);
+                        }
                         mStrip = new MarkStrip(shown, cell, markGap, mStripRoom);
                     }
                     if (fold.hidden > 0) {
@@ -6448,7 +6462,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mTopInsetPx;
     }
 
-    /** Whether a bare window's title line is joined under the top spot's left and right ends (spec bare-single-window 2026-12-16). */
+    /** Whether a bare window's title line is joined under the top spot's left and right ends. */
     private boolean mLineBelowLeft;
     private boolean mLineBelowRight;
     /** How much of that line shows, px, as far as the corner: past it the two meet square. */
@@ -6804,7 +6818,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     mToolOrder.add(ControlBarTool.SEARCH);
                     break;
                 case MARKS:
-                    // A Workspace's pips already stand in its capsule (decision 6); the room this
+                    // A Workspace's pips already stand in its capsule; the room this
                     // zone would fill is still the marks' row, where a sideways swipe steps.
                     if (mCapsule.shown()) {
                         if (i >= fill) mStripRoom = Math.max(mStripRoom, limit - mStripStart);
@@ -7384,6 +7398,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         else if (rows.home) mPlace.drawBadge(canvas, rows, mPlaceBacking);
         else mCapsule.draw(canvas, mPlaceBacking);
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        boolean live = !mPicturing && !mLeaves;
+        // In the editor the board is the Dock as it is with nothing going on.
+        mAssistantSign.beginDraw(live, movesApart(), mPicturing || mStaged);
         if (mStaged && !mStripRail && mStrip.count() == 0 && mStripRoom > 0f && mStripBandTo > mStripBandFrom) {
             drawEmptyMarksNote(canvas);
         }
@@ -7399,9 +7416,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mCarried, mPillChrome, mPillLitInk, mWindowThumb.slotAt(now));
             if (mWindowThumb.movingAt(now)) invalidateMarks(true);
             if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
-            if (!mAssistantMark.isEmpty()) mMarks.drawAssistant(canvas, mAssistantMark, mStripBandTo - mStripBandFrom);
+            if (!mAssistantMark.isEmpty()) mMarks.drawAssistant(canvas, mAssistantMark, mStripBandTo - mStripBandFrom, now);
         }
-        boolean live = !mPicturing && !mLeaves;
+        mAssistantSign.endDraw(live, now);
         if (live) {
             mPlayer.beginDraw();
             mAssistantDrawer.beginDraw(movesApart());
@@ -7573,9 +7590,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         else if (wait != DockAssistantSign.STILL) postDelayed(mAssistantTick, wait);
     }
 
-    /** What the Assistant's widget shows. */
+    /** The Assistant's sign where the bar leads to its page. */
+    @NonNull private final AssistantMark mAssistantSign;
+
+    /** What the Assistant's widget shows, and its sign in Open windows. */
     void setAssistant(@NonNull DockAssistant now) {
         if (now.equals(mAssistantDrawer.value())) return;
+        if (mAssistantSign.set(now)) {
+            invalidate();
+            mAccess.invalidateRoot();
+        }
         boolean here = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.ASSISTANT);
         // Out of sight it goes on too: it is drawn as far as it is then.
         boolean another = now.state != mAssistantDrawer.value().state;
@@ -8663,7 +8687,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     public void onVisibilityAggregated(boolean visible) {
         super.onVisibilityAggregated(visible);
         mPlayer.setVisible(visible);
-        if (mAssistantDrawer.setVisible(visible)) invalidate();
+        if (mAssistantDrawer.setVisible(visible) | mAssistantSign.setVisible(visible)) invalidate();
         if (!visible) mCues.cancel();
     }
 
@@ -8685,6 +8709,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mCues.cancel();
         mPlayer.release();
         mAssistantDrawer.release();
+        mAssistantSign.release();
         mReadingDrawer.releaseCover();
         mReel.snap();
         cancelButton();
@@ -9136,7 +9161,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * The fingers while a lifted pin is carried (ADR 0015 §5's carry rule, as v1's dock had it): a
+     * The fingers while a lifted pin is carried (ADR 0015 §5's carry rule): a
      * second finger's swipe turns the deck's page when it lifts, by the plain swipe's rule
      * ({@link AppDeckLayout#settlePage}), and the carry goes on over the new page; the carrying
      * finger lifting first lets the pin go there. True when the event was this, and is done.
@@ -9947,7 +9972,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return mRunMore.isEmpty() ? null : context.getString(R.string.control_bar_more_apps);
         }
         if (id == ASSISTANT_NODE) {
-            return mAssistantMark.isEmpty() ? null : context.getString(R.string.control_bar_assistant_page);
+            return mAssistantMark.isEmpty() ? null : mAssistantDrawer.value().spokenOn(context, context.getString(R.string.control_bar_assistant_page));
         }
         if (id == WORKSPACES_MORE_NODE) {
             return mCapsule.hiddenNumbers <= 0 ? null : context.getResources().getQuantityString(
@@ -9989,7 +10014,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         if (!pipShown(id) || id >= rows.marks.size()) return null;
         ControlBarRows.Mark mark = rows.marks.get(id);
-        if (mark.isAssistant()) return context.getString(R.string.control_bar_assistant_page);
+        if (mark.isAssistant()) return mAssistantDrawer.value().spokenOn(context, context.getString(R.string.control_bar_assistant_page));
         if (mark.kind == null) {
             return context.getString(R.string.control_bar_home_page, (int) mark.target + 1, rows.homePageMarks());
         }

@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The one-line description of an imported video or GIF (spec decision 9), built from plain values
+ * The one-line description of an imported video or GIF, built from plain values
  * so it can be tested without a device. It describes; it never recommends (the picker shows the
  * recommended-format line itself).
  */
@@ -109,7 +109,7 @@ public final class VideoHint {
         return Math.round(bytes / 1_000_000.0) + " MB";
     }
 
-    /** A decoder that is not one of Android's own software ones counts as hardware (spec decision 9). */
+    /** A decoder that is not one of Android's own software ones counts as hardware. */
     static boolean isHardwareName(@Nullable String codecName) {
         if (codecName == null) return false;
         return !codecName.startsWith("OMX.google.") && !codecName.startsWith("c2.android.");

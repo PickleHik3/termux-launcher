@@ -3,10 +3,9 @@ package com.termux.app.overview;
 import androidx.annotation.Nullable;
 
 /**
- * The name a terminal's card in Overview reads (terl-integration-1): the title its shell set, else
- * the program running in it, else the folder it stands in ({@code ~} for home), as v1's window bar
- * labels an idle pane by its directory. Null only when none is known, and the card then reads its
- * kind.
+ * The name a terminal's card in Overview reads: the title its shell set, else the program running
+ * in it, else the folder it stands in ({@code ~} for home). Null only when none is known, and the
+ * card then reads its kind.
  *
  * <p>Pure.
  */

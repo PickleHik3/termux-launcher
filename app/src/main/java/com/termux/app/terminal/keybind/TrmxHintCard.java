@@ -16,7 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * What the Trmx key's hint strip lists (ADR 0042, spec "Keys"): the bindings under the leader as
+ * What the Trmx key's hint strip lists (ADR 0042): the bindings under the leader as
  * the binding table holds them now (Trmx's defaults with the user's rebinds; never a list kept by
  * hand), grouped by intent (Open & close, Focus, Move, Resize & split, Workspaces, Layout, Tools),
  * one row per action in plain words with the keys that fire it. The strip shows one layer at a
@@ -281,7 +281,7 @@ public final class TrmxHintCard {
         // The arrows in the prototype's order, whatever order the table holds them in.
         for (String token : new String[] {"left", "up", "down", "right"})
             if (arrows.contains(token)) caps.add(new Cap(capFace(token), prefix + token));
-        // 0 is Workspace 10: it sorts last (K7).
+        // 0 is Workspace 10: it sorts last.
         Collections.sort(digits, (a, b) -> Integer.compare(workspaceOf(a), workspaceOf(b)));
         if (digits.size() > 4 && contiguous(digits)) {
             // An unbroken run of Workspaces is its first and its last: 1 … 0.

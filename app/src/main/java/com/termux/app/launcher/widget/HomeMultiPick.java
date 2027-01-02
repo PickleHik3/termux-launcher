@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * A multi-pick on Home (ADR 0015 §5, project-docs/active/home-multi-pick-2026-12-02.md): the held
+ * A multi-pick on Home (ADR 0015 §5): the held
  * stack of items one carry takes together, and where they land. Pure, so every rule is testable
  * without a view or a store.
  *

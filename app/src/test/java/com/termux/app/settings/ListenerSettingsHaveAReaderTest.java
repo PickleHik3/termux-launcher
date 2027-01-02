@@ -31,7 +31,7 @@ import java.util.stream.Stream;
  */
 public class ListenerSettingsHaveAReaderTest {
 
-    /** Switches of the old status bar and the old menu: their ids stay for a settings file that names one. */
+    /** Switches nothing reads: their ids stay for a settings file that names one. */
     private static final Set<String> READ_BY_NOBODY = new HashSet<>(Arrays.asList("status.battery", "status.media",
         "status.weather", "notifications.badge_style", "home.quick_reply_swipe"));
 

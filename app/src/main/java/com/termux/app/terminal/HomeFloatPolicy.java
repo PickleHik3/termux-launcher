@@ -3,10 +3,9 @@ package com.termux.app.terminal;
 
 
 /**
- * The arithmetic of a <b>Home float</b> (Classic glossary): a window of the current session drawn
- * floating over one Home page instead of in the Terminal's row. Pure, so the room it is born into,
- * which page shows it, its memory of each orientation and the chip it is tucked into read as
- * arithmetic without a window to float.
+ * The arithmetic of a Home Float and of a terminal that stands on a Home page. Pure, so the room it
+ * is born into, which page shows it, its memory of each orientation and the chip it is tucked into
+ * read as arithmetic without a window to float.
  */
 public final class HomeFloatPolicy {
 

@@ -547,6 +547,7 @@ launcherctl motion-log dump
 launcherctl motion-log clear
 launcherctl motion-log places
 launcherctl motion-log go home:N|workspace:N
+launcherctl motion-log probe on|off
 ```
 
 With **Settings → System → Diagnostics → Motion log** on, the launcher notes each page change and resize as
@@ -554,7 +555,8 @@ one line with its uptime in milliseconds, in memory and in `adb logcat -s Termux
 prints the last 2,000 lines, oldest first; `clear` empties them. Nothing is recorded while the
 switch is off. For scripted checks, `places` prints Home's pages, the Workspaces with their windows
 and the place in front as JSON, and `go` brings a place to the front (Home's page `N`, from 1, or
-Workspace `N`).
+Workspace `N`). `probe on` makes the launcher write where each view and the wallpaper stand, frame by
+frame, into a system trace that records at the time; it costs time in every frame until `probe off`.
 
 ```sh
 launcherctl motion-log clear

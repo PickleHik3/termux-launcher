@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.util.ReflectionHelpers;
 
-/** The old Dock screen's "Search apps from the terminal" row reaches the one stored value. */
+/** The "Search apps from the terminal" row reaches the one stored value. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)

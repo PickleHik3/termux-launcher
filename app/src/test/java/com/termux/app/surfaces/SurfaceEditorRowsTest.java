@@ -22,7 +22,7 @@ public class SurfaceEditorRowsTest {
         for (SurfaceSlot slot : SurfaceSlot.values()) {
             for (SurfaceProperty property : SurfaceProperty.values()) {
                 SurfaceEditorRows.Row row = SurfaceEditorRows.forCell(slot, property);
-                // Corners and Margin are edit mode's alone (spec one-bar-geometry-2026-12-13).
+                // Corners and Margin are edit mode's alone.
                 if (TermuxAppSharedPreferences.surfaceOverrideKey(slot, property) != null
                         && !TermuxAppSharedPreferences.isEditModeShape(property)) {
                     assertNotNull(slot + "/" + property, row);

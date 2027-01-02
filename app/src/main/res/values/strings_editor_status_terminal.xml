@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Status bar and Terminal cards of the Appearance editor (editor-redesign §2). -->
+<!-- The Status bar and Terminal cards of the Appearance editor. -->
 <resources>
     <!-- The search hit for the Elements list, whose lines are dragged to set the bar's order. -->
     <string name="editor_st_row_order">Status bar order</string>

@@ -17,8 +17,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * A grid of preview tiles (editor-redesign §2, appearance-cards overhaul §4: the Presets, clock
- * faces, dock style and type, cursor trails, screen effects): tiles each a live preview over its
+ * A grid of preview tiles (the Presets, clock faces, dock style and type, cursor trails, screen effects): tiles each a live preview over its
  * name, tapped to choose, with no popup. The tiles wrap onto as many lines as they need, three to
  * five to a line as the width and their names allow; nothing scrolls sideways. The chosen tile is
  * filled with the primary (its name on-primary) with 22dp corners; the rest stand on the

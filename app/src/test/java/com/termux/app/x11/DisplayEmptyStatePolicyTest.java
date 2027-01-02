@@ -64,7 +64,7 @@ public class DisplayEmptyStatePolicyTest {
     }
 
     /**
-     * D9's offer hangs off exactly one of the three states: the one a home screen rests in. The
+     * The offer to set up a container hangs off exactly one of the three states: the one a home screen rests in. The
      * other two already carry the single thing the user has to do, and a second call to action
      * beside it is a nag.
      */

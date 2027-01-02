@@ -18,7 +18,7 @@ import java.io.File;
 import java.io.IOException;
 
 /**
- * The still of a video or GIF wallpaper (spec decision 7): one frame, centre-cropped to the screen
+ * The still of a video or GIF wallpaper: one frame, centre-cropped to the screen
  * the way the layer draws it. The live frame lives in the scene thread's GL context and its
  * external texture is bound to that context only, so the still is not drawn through the passthrough
  * program: the retriever (video, a frame about half a second in, past a fade-in) or the image

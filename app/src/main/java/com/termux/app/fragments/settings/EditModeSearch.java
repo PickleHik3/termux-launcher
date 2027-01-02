@@ -28,7 +28,7 @@ public final class EditModeSearch {
         return entries(context::getString);
     }
 
-    /** The words people say for edit mode besides its title (spec "Edit mode and Settings"). */
+    /** The words people say for edit mode besides its title. */
     public static final String DOOR_WORDS = "appearance edit look";
 
     /** Everyday words for an opacity control, besides its title. */

@@ -9,7 +9,7 @@ import org.junit.Test;
 import com.termux.app.page.PageKind;
 
 /**
- * The row's arithmetic (ADR 0008): the seam out of Home, steps between windows, where a new
+ * The row's arithmetic: the seam out of Home, steps between windows, where a new
  * window goes, Start in, and the saved row position.
  */
 public class WallRowTest {
@@ -68,7 +68,7 @@ public class WallRowTest {
 
     /**
      * The last window or float closing with nothing else open: Home shows, and the service (and
-     * the activity bound to it) stays, unless there is no Home at all (slice 4 pass, finding A).
+     * the activity bound to it) stays, unless there is no Home at all.
      */
     @Test
     public void theLastShellClosingShowsHomeWheneverThereIsAHome() {

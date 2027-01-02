@@ -9,7 +9,7 @@ import androidx.annotation.Nullable;
 import com.termux.shared.termux.TermuxConstants;
 
 /**
- * The Settings › Home rows added with the settings restructure's second wave, stored in the
+ * The Settings › Home rows, stored in the
  * app's default preferences and read through this one class. Every default is what Home did
  * before the row existed, so an install that never opens these rows sees no change and nothing
  * needs pinning for existing installs.
@@ -90,7 +90,7 @@ public final class HomeSettings {
                 getString(context, KEY_LABEL_SIZE, null)),
             getBoolean(context, KEY_LABEL_TWO_LINES, false),
             getBoolean(context, KEY_LABEL_SHADOW, true),
-            // The one icon size (ADR 0020 §3): the Home grid and the dock draw the same icon,
+            // The one icon size (ADR 0020 §2): the Home grid and the dock draw the same icon,
             // the choice capped by what the pinned apps fit at (the dock publishes the cap).
             com.termux.app.dock.IconSizeCap.effective(com.termux.app.place.layout.IconSize.of(
                     com.termux.app.place.layout.LayoutStore.shared(context).current().sizes()),

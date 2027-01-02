@@ -11,7 +11,7 @@ import org.junit.Test;
 
 import java.util.List;
 
-/** The ways into the tracer's moves (#418): chords, v1's tools, Home's gesture and the gaps. */
+/** The ways into the desktop's moves: chords, tools, Home's gesture and the gaps. */
 public class TilingInputTest {
 
     @Test

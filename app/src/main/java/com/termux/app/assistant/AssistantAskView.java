@@ -109,14 +109,15 @@ final class AssistantAskView extends LinearLayout {
         for (View each : new View[] {asked, said}) each.setOnClickListener(v -> opens.run());
     }
 
-    AssistantAskView(@NonNull Context context, @NonNull Answers listener) {
+    /** {@code onPage}: it stands on the Assistant's page, where its sign is the cursor alone. */
+    AssistantAskView(@NonNull Context context, @NonNull Answers listener, boolean onPage) {
         super(context);
         this.listener = listener;
         setOrientation(VERTICAL);
         // What the user is to choose reaches into it.
         setClipToPadding(false);
         asked = new LinearLayout(context);
-        mark = new CursorView(context, MARK_DP);
+        mark = onPage ? new CursorView(context, MARK_DP) : CursorView.inBubble(context, MARK_DP);
         int size = AssistantUi.dp(context, MARK_DP);
         LayoutParams mp = new LayoutParams(size, size);
         mp.setMarginEnd(AssistantUi.dp(context, 10));

@@ -18,7 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Every glass surface draws the layered Live glass through the registry (ADR 0028 to 0032): the
+ * Every glass surface draws the layered Live glass through the registry (ADR 0028, ADR 0029): the
  * ground, the pages and the local layer, attached to the recorder as a surface by the glass service
  * (or by {@code PanelBackdrop}, which registers its panel with the service first). A panel keeping
  * "one picture" of everything beneath it was the legacy branch; it is deleted, and this keeps it
@@ -49,7 +49,7 @@ public class LayeredGlassSourceRulesTest {
         "app/terminal/TerminalCommandPaletteController.java",
         "app/terminal/TerminalSheetController.java",
         "app/launcher/popup/AnchoredMenu.java",
-        // a popup's glass slab under Trmx (decisions 9 and 10): Live in the sheets layer
+        // a popup's glass slab under Trmx: Live in the sheets layer
         "app/launcher/popup/PopupGlass.java");
 
     private static final Pattern PANEL_FLAG = Pattern.compile("\\b(mPanelRadius|panelRadius)\\b");

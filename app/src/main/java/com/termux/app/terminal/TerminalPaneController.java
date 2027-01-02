@@ -200,7 +200,7 @@ public class TerminalPaneController {
     /** Nested controller-wide lease covering every source of transient host geometry. */
     private int mHostSurfaceResizeDepth;
     /**
-     * The activity's return hold ({@link ReturnResizeHold}) is one of the leases above: one count
+     * The activity's return hold is one of the leases above: one count
      * of {@link #mHostSurfaceResizeDepth}, taken when the launcher stops and given back once the
      * layout it returns to has settled, so it composes with the scheduler's holds rather than one
      * ending the other's pause early.
@@ -1622,8 +1622,8 @@ public class TerminalPaneController {
     }
 
     /**
-     * Where a desktop shell's mark lives (Shell watch). The panes' own store keeps v1 windows'
-     * marks until v1 retires (#444); a shell the port does not own falls back to it.
+     * Where a desktop shell's mark lives (Shell watch). The panes' own store keeps marks too; a
+     * shell the port does not own falls back to it.
      */
     public interface ShellMarks {
         /** {@code pid}'s mark when the port owns the shell, else null. */

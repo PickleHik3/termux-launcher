@@ -1,6 +1,9 @@
 package com.termux.view;
 
+import android.os.Build;
+
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 
 import com.termux.terminal.KittyUnicodePlaceholder;
 import com.termux.terminal.TerminalRow;
@@ -280,6 +283,7 @@ final class RowRenderCache {
      *
      * @return true when every row has to be recorded again.
      */
+    @RequiresApi(Build.VERSION_CODES.Q)
     boolean beginFrame(Object emulator, int emulatorRows, int columns, int topRow, int extraRows,
                        float horizontalOffset, boolean transparentBackground,
                        int transparentOverlayColor, boolean reverseVideo, boolean boldWithBright,
@@ -651,8 +655,8 @@ final class RowRenderCache {
     }
 
     /**
-     * Fold the rows a text sizing block spans into one answer, in place: D4 B makes an anchor row
-     * and the rows under it a single cached layer, so they are recorded together or not at all.
+     * Fold the rows a text sizing block spans into one answer, in place: an anchor row
+     * and the rows under it are a single cached layer, so they are recorded together or not at all.
      *
      * <p>The block's ink is recorded into the node of the row that draws it — its anchor's, or the
      * first visible row when the anchor has scrolled off the top — and reaches down over the rows

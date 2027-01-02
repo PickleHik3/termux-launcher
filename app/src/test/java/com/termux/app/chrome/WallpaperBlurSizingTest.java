@@ -12,7 +12,7 @@ import org.junit.Test;
 public class WallpaperBlurSizingTest {
 
     /**
-     * The sizing WallpaperBlurRenderer had inline before the GPU bake, kept as the reference, with
+     * The sizing the GPU bake is held to, kept as the reference, with
      * the half-size floor of 2026-12-15 in place of its full-size floor.
      */
     private static float[] legacyFactorAndRadius(float blurRadiusPx) {

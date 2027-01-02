@@ -57,7 +57,7 @@ public class LauncherToolRegistryTest {
             assertNotNull(name, tool.category);
             assertTrue(name, tool.hasUiMetadata());
         }
-        // The action set of action-set-2026-12-08.md. No retired id is listed.
+        // The action set of ADR 0054. No retired id is listed.
         assertEquals(136, registry.getUiTools().size());
         // A retired id is in no list, yet it still resolves by name, to its successor.
         assertEquals(LauncherToolRegistry.TOOL_WINDOW_NEW, registry.getTool("window.new_left").name);
@@ -289,7 +289,7 @@ public class LauncherToolRegistryTest {
         assertTrue(registry.getTool("pane.close_focused").terminalOnly);
     }
 
-    /** Root shell is cut (the Dock editor polish, 2026-12-08): the id is unknown, as any unknown word is. */
+    /** Root shell is cut: the id is unknown, as any unknown word is. */
     @Test
     public void rootShell_isNoLongerAnAction() {
         assertNull(registry.getTool("pane.root_shell"));

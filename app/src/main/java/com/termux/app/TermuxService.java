@@ -462,7 +462,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private void actionStopService() {
         LifecycleTrail.service("stop-action", "Exit");
         mWantsToStop = true;
-        // Exit is itself the arrangement (wall rework slice 9): the next cold start shows exactly
+        // Exit is itself the arrangement: the next cold start shows exactly
         // what Exit leaves, an empty Terminal. Written before the shells die; the activity's
         // autosave stands down once mWantsToStop is set.
         try {
@@ -555,7 +555,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * kill is guarded separately instead of aborting the whole sweep on the first foreign pid.
      *
      * The launcher's sound processes, and the helper's own children, are spared: the sound server
-     * outlives every shell, and Sound off is what stops it (decision 1 of the sound spec).
+     * outlives every shell, and Sound off is what stops it.
      */
     private void reapOrphanedProcesses() {
         RunningPrograms processes = RunningPrograms.read();

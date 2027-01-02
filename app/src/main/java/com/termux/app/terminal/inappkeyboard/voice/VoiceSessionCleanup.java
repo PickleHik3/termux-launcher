@@ -15,7 +15,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.function.BooleanSupplier;
 
 /**
- * A dictation session's cleanup (spec D5): the model warms on its own {@code voice-cleanup} thread
+ * A dictation session's cleanup: the model warms on its own {@code voice-cleanup} thread
  * as the microphone opens when that costs no load, else at the session's end
  * ({@link #warmIfResident}, {@link VoiceCleanupWarmUp}); every phrase collects in the panel as
  * heard meanwhile, and the text goes

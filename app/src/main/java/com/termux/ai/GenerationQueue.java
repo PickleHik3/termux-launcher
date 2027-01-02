@@ -11,7 +11,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * The runtime's serial lane: one job runs at a time, on one thread of its own (ADR 0027 §4).
+ * The runtime's serial lane: one job runs at a time, on one thread of its own (ADR 0027 §3).
  * Every job has an id and a priority. A waiting {@link TaiRuntimeLink.Priority#INTERACTIVE} job
  * goes ahead of waiting {@link TaiRuntimeLink.Priority#NORMAL} ones; jobs of one priority run in
  * the order they came. A running job is never interrupted by another.

@@ -214,7 +214,7 @@ final class AssistantComposer extends FrameLayout {
             @Override public void choose(long messageId, int step, @NonNull String choice) {
                 if (listener != null) listener.onChoice(messageId, step, choice);
             }
-        });
+        }, true);
         ask.setOnStop(() -> {
             if (listener != null) listener.onStop();
         });

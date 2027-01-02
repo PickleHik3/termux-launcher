@@ -1,6 +1,11 @@
+---
+status: accepted
+date: 2026-12-17
+---
+
 # 0061. Virgl apps draw into CPU-writable lent buffers
 
-Date: 2026-12-17. Status: accepted (the developer, 2026-12-17). Builds on ADR 0059 and 0060.
+Builds on ADR 0059 and 0060.
 
 ## Context
 

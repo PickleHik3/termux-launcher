@@ -1,23 +1,16 @@
 ---
 status: accepted
 date: 2026-12-20
-amends: docs/agents/performance.md (a store's budget is its figure on the phone's memory tier)
 ---
 
 # The launcher judges memory pressure itself, and every pixel store's budget follows the phone's tier
 
-The trims were written for Android's memory warnings. Android 14 (API 34) stopped sending
-`TRIM_MEMORY_RUNNING_MODERATE`, `RUNNING_LOW`, `RUNNING_CRITICAL`, `MODERATE` and `COMPLETE`. Only
-`UI_HIDDEN` and `BACKGROUND` still arrive, and per the reference page the running levels come back
-in API 38 with a new meaning: pressure against the app's own limit. So on a current phone nothing
-trimmed while the launcher was in front, which is where a home app spends most of its time. The
-stored blur frames (cleared only at `MODERATE`) were never trimmed at all. Measured on pong
-(Android 16, 2026-12-20), a process up for 30 h held 268 MB and 21 MB of GPU memory with the screen
-off, against 172 MB fresh. Every pixel store also set its own size: some by the phone's RAM
-(terminal images, icons, the page-picture pool), some fixed (stored blur frames 72 MB, Layered photo
-pictures 24 MB).
+Android 14 (API 34) stopped sending `TRIM_MEMORY_RUNNING_MODERATE`, `RUNNING_LOW`, `RUNNING_CRITICAL`, `MODERATE` and
+`COMPLETE`. Only `UI_HIDDEN` and `BACKGROUND` still arrive, and the running levels come back in API 38 with another meaning. So on
+a current phone nothing tells a home app in front to let go, which is where it spends most of its time. Without a rule of our own, a
+process up for 30 hours on a Nothing Phone 2 held 268 MB, against 172 MB fresh.
 
-We decided, with the developer (2026-12-20):
+## Decision
 
 1. **One memory budget** (`app/memory/MemoryBudget`) gives every store that holds pixels its budget
    and the signal to let go: stored blur frames, Live glass and page pictures, window pictures, the
@@ -49,8 +42,9 @@ We decided, with the developer (2026-12-20):
    go stays as it was.
 7. **Silent.** Tier, counted kills and step changes go to the log, never to the screen.
 
-Considered:
+## Considered
+
 - A screen-off release: the developer declined it.
-- A timer that reads memory: rejected, because no continuous work runs (performance.md).
+- A timer that reads memory: rejected, because nothing may run all the time.
 - Counting every kill: rejected, because the model's kills would shrink the launcher's glass for
   days.

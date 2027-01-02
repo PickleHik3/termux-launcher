@@ -5,9 +5,10 @@ package com.termux.app.controlbar;
  * The top status bar (#492, board "Home · status on top"), pure: one card wearing Global's Corners
  * (half its height at most; 2026-12-12, no longer always a capsule) as tall as its
  * items ({@link StatusPlacement#topBarDp}) under Android's status bar, Margin in from each side
- * (Floating), or full width from the screen's top behind Android's status bar (Docked, spec
- * one-bar-geometry-2026-12-13), the place and its marks at its start and the indicators at its end. It stands while
- * the layout in front has status on top, keyboard up or down. The top spot ({@link ControlBarView#topSpot}, {@link TopSpot}) applies these answers.
+ * (Floating), or full width from the screen's top behind Android's status bar (Docked), the place and
+ * its marks at its start and the indicators at its end. It stands while
+ * the layout in front has status on top, keyboard up or down. The top spot ({@link
+ * ControlBarView#topSpot}, {@link TopSpot}) applies these answers.
  */
 public final class TopStatusBar {
 

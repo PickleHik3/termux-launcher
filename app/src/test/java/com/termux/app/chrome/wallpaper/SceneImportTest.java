@@ -25,7 +25,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 
-/** Opening a received shader wallpaper file, and adding it (spec §5b). */
+/** Opening a received shader wallpaper file, and adding it (ADR 0066). */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {android.os.Build.VERSION_CODES.TIRAMISU}, application = Application.class)
 public class SceneImportTest {

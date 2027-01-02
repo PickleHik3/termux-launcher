@@ -20,8 +20,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
- * {@link ItemRules}: what may go where, and the old surface rules run over the same cases (spec
- * 1.3). Where the old rules differ the test says so by name; those cases go to the developer.
+ * {@link ItemRules}: what may go where, and the old surface rules run over the same cases. Where the old rules differ the test says so by name; those cases go to the developer.
  */
 public class ItemRulesTest {
 
@@ -186,7 +185,7 @@ public class ItemRulesTest {
             ItemRules.canMerge(s, HOME_APP, DOCK_FOLDER, new ItemRules.Capacities(2, 2, 2)));
     }
 
-    // ---- the old rules side by side (spec 1.3: differences go to the developer) -----------------------
+    // ---- the old rules side by side (differences go to the developer) -----------------------
 
     @Test
     public void oldRulesAgreeOnWhatMayMerge() {

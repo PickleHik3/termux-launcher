@@ -87,7 +87,7 @@ public class ExtraKeyIconRegistryTest {
     }
 
     @Test public void aStoredDirectionalKeyWearsItsDirectionsAction() {
-        // Keys stored before each direction became its own action (action-set-2026-12-08.md).
+        // Keys stored before each direction became its own action (ADR 0054).
         assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.PANE_FOCUS_UP),
             ExtraKeyActionLabels.defaultCapGlyph("pane.focus_direction", "up"));
         assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.PANE_MOVE_EDGE_LEFT),

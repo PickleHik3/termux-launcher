@@ -411,15 +411,15 @@ public class TerminalCommandPaletteControllerTest {
 
     /**
      * Round 6 (pong, build 25dc7048d): opened from a Workspace, the palette stood above the
-     * status bar, off the top of the screen. Trmx stacks its places vertically: with a Workspace
-     * in front, Home and v1's terminal host above it stand moved up by Home's height, and the
-     * bar's palette took its room from that host. It is placed in the window's own coordinates,
-     * on the bar as drawn, whatever the pages' vertical offsets.
+     * status bar, off the top of the screen. Places stand one under another: with a Workspace in
+     * front, Home and the terminal host above it stand moved up by Home's height, and the bar's
+     * palette took its room from that host. It is placed in the window's own coordinates, on the
+     * bar as drawn, whatever the pages' vertical offsets.
      */
     @Test
     public void fromAWorkspaceWithThePlacesStackedTheGlassStaysOnScreen() {
         FakeCommandPaletteHost host = hostWithViews();
-        // v1's terminal host, carried up with Home while a Workspace is in front.
+        // The terminal host, carried up with Home while a Workspace is in front.
         android.widget.FrameLayout terminal = new android.widget.FrameLayout(host.context());
         terminal.setId(R.id.terminal_surface_host);
         ((android.widget.FrameLayout) host.viewRoot).addView(terminal,

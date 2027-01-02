@@ -25,8 +25,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * One visit to edit mode: every change applies at once, and this keeps the history of the visit
- * (spec "Edit mode and Settings", History). One slider drag is one Undo step, from where the finger
+ * One visit to edit mode: every change applies at once, and this keeps the history of the visit. One slider drag is one Undo step, from where the finger
  * landed to where it lifted; Follow Global, a Tint colour, an icon pack, Revert and a Look pick are
  * one step each, so Undo right after Revert brings the session back and Undo after a Look pick
  * restores the old Look and every own value it cleared. The history ends with the session.
@@ -74,7 +73,7 @@ public final class EditSession {
         String AZ_LEFT = "left";
         String AZ_RIGHT = "right";
         String AZ_BOTTOM = "bottom";
-        /** {@link #azEdge} only: v1's top edge, which no chip offers. */
+        /** {@link #azEdge} only: the top edge, which no chip offers. */
         String AZ_TOP = "top";
         String LABEL_DEFAULT = "default";
         String LABEL_LARGE = "large";
@@ -99,7 +98,7 @@ public final class EditSession {
 
         /**
          * Whether the screen stands in landscape, whose grid the card then edits: each
-         * orientation keeps its own columns and rows (ADR 0020 §13).
+         * orientation keeps its own columns and rows (ADR 0020 §4).
          */
         default boolean landscape() { return false; }
 
@@ -450,7 +449,7 @@ public final class EditSession {
         public static final Setting COLUMNS = new Setting(Kind.COLUMNS, null, null);
         /** Home's grid rows. */
         public static final Setting ROWS = new Setting(Kind.ROWS, null, null);
-        /** Landscape's own grid columns; null while they follow portrait's (ADR 0020 §13). */
+        /** Landscape's own grid columns; null while they follow portrait's (ADR 0020 §4). */
         public static final Setting LANDSCAPE_COLUMNS =
             new Setting(Kind.LANDSCAPE_COLUMNS, null, null);
         /** Landscape's own grid rows; null while they follow portrait's. */

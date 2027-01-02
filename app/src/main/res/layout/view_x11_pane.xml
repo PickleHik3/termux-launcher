@@ -113,7 +113,7 @@
             android:visibility="gone"
             android:text="@string/termux_x11_install_keyboard_data" />
 
-        <!-- D9's offer. Out only in the plain "nothing running" state, and only while a
+        <!-- The offer to set up a container. Out only in the plain "nothing running" state, and only while a
              container is found that is not set up and the user has not already turned this
              situation down; the offer is a button the user goes to, never a dialog that arrives. -->
         <com.google.android.material.button.MaterialButton

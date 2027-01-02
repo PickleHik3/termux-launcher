@@ -65,7 +65,7 @@ public class SurfaceInheritanceTest {
         preferences.setSurfaceGlobalValue(SurfaceProperty.BLUR, 21);
         assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.nearestStopByBlur(21)), preferences.getExtraKeysBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.nearestStopByBlur(21)), preferences.getStatusBarBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
-        // The terminal's Background is its own and never follows Global (ADR 0031 §4, #287).
+        // The terminal's Background is its own and never follows Global (ADR 0031 §2, #287).
         assertEquals(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_BG_BLUR, preferences.getTerminalGlassBlurRadius());
 
         preferences.setSurfaceGlobalValue(SurfaceProperty.OPACITY, 64);
@@ -197,7 +197,7 @@ public class SurfaceInheritanceTest {
         assertFalse(store.contains(TERMUX_APP.KEY_IN_APP_KEYBOARD_HORIZONTAL_INSET));
         assertEquals(preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP),
             preferences.getInAppKeyboardHorizontalInset());
-        assertEquals("every surface reads the one Margin (spec one-bar-geometry-2026-12-13)",
+        assertEquals("every surface reads the one Margin",
             TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, preferences.getDockHorizontalInset());
     }
 
@@ -301,7 +301,7 @@ public class SurfaceInheritanceTest {
 
         for (SurfaceSlot slot : SurfaceSlot.values())
             assertEquals(slot.toString(), 0, preferences.surfaceOverrideCount(slot));
-        // The side gap is the one Margin, as the Dock shows it (spec one-bar-geometry-2026-12-13).
+        // The side gap is the one Margin, as the Dock shows it.
         assertEquals(TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, preferences.getInAppKeyboardHorizontalInset());
     }
 

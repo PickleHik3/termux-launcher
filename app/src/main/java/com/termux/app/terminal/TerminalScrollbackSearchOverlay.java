@@ -22,12 +22,10 @@ import java.util.List;
  * The fallback scrollback search, for the one case the find strip cannot serve: no in-app keyboard
  * to type a query into, and hence nothing on screen to aim its three input channels at.
  *
- * <p>Shaped to match the strip that replaced it — a bare bar on the terminal's own bottom edge, no
- * plane backdrop,
- * mono query with the count at the trailing end — so the fallback looks like the thing it stands in
- * for rather than like the full-screen list it used to be. The transcript stays visible above it;
- * the only thing it gives up versus the strip is the in-place highlighting, which is why it lists
- * its hits instead.
+ * <p>Shaped to match the find strip — a bare bar on the terminal's own bottom edge, no plane
+ * backdrop, mono query with the count at the trailing end — so the fallback looks like the thing it
+ * stands in for. The transcript stays visible above it; the only thing it gives up versus the strip
+ * is the in-place highlighting, which is why it lists its hits instead.
  *
  * <p>Nothing here takes focus: the query is a label typed from the sheet's key channel, so the
  * terminal keeps its {@code InputConnection} and no system IME is summoned.

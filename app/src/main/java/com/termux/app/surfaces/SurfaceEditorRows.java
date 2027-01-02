@@ -21,8 +21,7 @@ import java.util.function.ToIntFunction;
  * <p>One row per cell, tying it to the label and unit it announces, the ceiling its track runs to,
  * and the preference accessors that own its clamp.
  *
- * <p>Each surface also has one {@link Page}, which is only its user-facing name — the tab row the
- * pages used to select is gone: a surface is picked by touching it.
+ * <p>Each surface also has one {@link Page}, which is only its user-facing name: a surface is picked by touching it.
  *
  * <p>Pure data, no views and no {@code Context}, so the set is testable on its own.
  */

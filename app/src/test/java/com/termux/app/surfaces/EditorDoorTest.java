@@ -12,7 +12,7 @@ import java.util.Set;
 import com.termux.app.page.PageKind;
 
 /**
- * The door table (editor-redesign §5, the After column): each door into the editor and the card
+ * The door table: each door into the editor and the card
  * it opens, and the one line each logs.
  */
 public class EditorDoorTest {

@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@link ItemWriter}'s Home until the one store exists (spec section 9, step 3b): Home's records in
+ * {@link ItemWriter}'s Home until the one store exists: Home's records in
  * {@link LauncherWidgetRepository}, read as items on Home pages and in Home folders and written
  * back as records.
  *

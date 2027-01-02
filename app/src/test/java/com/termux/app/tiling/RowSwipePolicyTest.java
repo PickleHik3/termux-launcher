@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-/** The row swipe on a terminal (spec terl-tiling-rework decision 5): what it claims and what it steps. */
+/** The row swipe on a terminal: what it claims and what it steps. */
 public class RowSwipePolicyTest {
 
     private static final float SLOP = 8f;

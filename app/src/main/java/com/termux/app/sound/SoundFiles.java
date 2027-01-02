@@ -19,7 +19,7 @@ final class SoundFiles {
 
     private SoundFiles() {}
 
-    /** Where the server sends its sound (decision 2), tried in this order. */
+    /** Where the server sends its sound, tried in this order. */
     enum Sink {
         /**
          * Android's current audio path through tlstore's fixed module ({@link SoundOverlay}),
@@ -84,10 +84,10 @@ final class SoundFiles {
      *
      * <p>The sink and the prefix's socket are loaded in {@code .fail} mode: a sink that does not
      * load ends the start, and the launcher reads which module failed and starts again with
-     * {@link Sink#SLES} (decision 2). The loopback listener is {@code .nofail}, so a port someone
+     * {@link Sink#SLES}. The loopback listener is {@code .nofail}, so a port someone
      * else holds costs the distros their sound and never the server. It takes the cookie and no
      * {@code auth-ip-acl}: an ACL would let every app on the phone in, since they all share
-     * loopback (decision 5). The prefix's socket authenticates by the peer's uid as well.
+     * loopback. The prefix's socket authenticates by the peer's uid as well.
      */
     @NonNull
     static String startupFile(@NonNull Sink sink, @NonNull String socket, @NonNull String cookie,
@@ -130,7 +130,7 @@ final class SoundFiles {
 
     /**
      * The server's command line. Not daemonized, so the launcher's thread can wait on the process
-     * itself; never idle-exiting (decision 1); its own startup file and nothing of
+     * itself; never idle-exiting; its own startup file and nothing of
      * {@code default.pa} ({@code -n}). No pid file: the launcher waits on its own child and finds
      * a leftover one by its command line. A pid file outlives a killed server, and once Android
      * hands that pid to another app the server cannot read it in {@code /proc} and refuses to
@@ -179,7 +179,7 @@ final class SoundFiles {
     /**
      * The prefix's client drop-in: every client in the prefix that is not handed
      * {@code PULSE_SERVER} — ssh, Termux:Widget, run-command, services — finds the server
-     * through it (decision 4), with the cookie the server's sockets ask for: without it a client
+     * through it, with the cookie the server's sockets ask for: without it a client
      * offers {@code ~/.config/pulse/cookie} and is turned away. No autospawn: a client never
      * starts a second server.
      */
@@ -191,7 +191,7 @@ final class SoundFiles {
             + "autospawn = no\n";
     }
 
-    /** A distro's client drop-in: the loopback listener and the cookie's copy (decisions 4, 5). */
+    /** A distro's client drop-in: the loopback listener and the cookie's copy. */
     @NonNull
     static String distroDropIn(@NonNull String server, @NonNull String cookieFile) {
         return SoundPaths.MARKER + "; it rewrites this file and removes it when Sound is off\n"
@@ -201,7 +201,7 @@ final class SoundFiles {
     }
 
     /**
-     * The session bus's configuration (decision 9). Anonymous connections are allowed because a
+     * The session bus's configuration. Anonymous connections are allowed because a
      * distro's apps cannot prove who they are: proot reports a uid the bus does not know. The
      * socket sits in the launcher's private directory, which no other app can reach, so that
      * lets nothing in from outside.

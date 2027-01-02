@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The feature callers of the per-function model picks (tai-device-tiers spec sections 4.4 and 4.5):
+  The feature callers of the per-function model picks:
   the background-app warning, the app-category dialog's model row and the keyboard's entries to the
   picker sheet.
 -->

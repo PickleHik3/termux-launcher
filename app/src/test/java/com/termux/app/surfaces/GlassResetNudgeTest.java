@@ -11,7 +11,7 @@ import org.junit.Test;
 import java.util.HashMap;
 import java.util.Map;
 
-/** The upgrade nudge's eligibility (overhaul §6). */
+/** The upgrade nudge's eligibility. */
 public class GlassResetNudgeTest {
 
     private static final LookGrid SHIPPED = new LookGrid(new LookGrid.MemoryStore());

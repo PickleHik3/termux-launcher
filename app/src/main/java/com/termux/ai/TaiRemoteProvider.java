@@ -79,7 +79,7 @@ public final class TaiRemoteProvider {
             format == null ? TaiRemoteFormat.OPENAI : format);
     }
 
-    /** As above, stoppable through {@code cancel} (ADR 0027 section 5). */
+    /** As above, stoppable through {@code cancel} (ADR 0027 §4). */
     @NonNull
     public JSONObject chatCompletions(@NonNull String body, long timeoutMs, @NonNull TaiRemoteClient.Cancel cancel)
         throws JSONException {

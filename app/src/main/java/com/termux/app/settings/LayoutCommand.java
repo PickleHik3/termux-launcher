@@ -12,9 +12,9 @@ import com.termux.app.place.layout.Sizes;
 import org.json.JSONException;
 
 /**
- * {@code launcherctl layout get <kind>} and {@code layout set <kind> FILE} (ADR 0020 §10): one
+ * {@code launcherctl layout get <kind>} and {@code layout set <kind> FILE} (ADR 0020 §6): one
  * kind's layout document, or the shared {@code sizes}, read whole and written whole through the
- * one {@link LayoutStore}, whose update asks for the one redress (ADR 0018 §2). A document handed
+ * one {@link LayoutStore}, whose update asks for the one redress. A document handed
  * in is validated first and refused with the field named; nothing is written then.
  */
 public final class LayoutCommand {
@@ -29,7 +29,7 @@ public final class LayoutCommand {
     public static String names() {
         StringBuilder out = new StringBuilder();
         for (LayoutKind kind : LayoutKind.values()) {
-            // A retired name (display, assistant) still works and names the Terminal's (ADR 0025).
+            // A retired name (display, assistant) still works and names the Terminal's.
             if (!kind.retired() && worn(kind)) out.append(kind.key).append(", ");
         }
         return out.append(SIZES).toString();

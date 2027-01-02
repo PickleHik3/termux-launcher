@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Keyboard up (spec "The tiling wall", The keyboard): panes keep their places and only the
+ * Keyboard up: panes keep their places and only the
  * focused one changes its real size. The others are covered: a strip along the top or bottom, or
  * a sliver on their own side, each shown by moving and clipping its frame, never by resizing it.
  */

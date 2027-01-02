@@ -318,7 +318,7 @@ final class ReadingDrawer {
         mText.setTextAlign(was);
     }
 
-    // ---- one item in its own cell (spec "Status", 2026-12-08) ------------------------------------
+    // ---- one item in its own cell ------------------------------------
 
     /** Between an item's glyph and its number, dp. */
     private static final float ITEM_GAP_DP = 2f;
@@ -1160,7 +1160,7 @@ final class ReadingDrawer {
                 mNeedWhole[m] = mNeedPair[0];
                 mNeedBare[m] = mNeedPair[1];
                 // The pad at a plate's end comes first: the line fits in what the pad leaves, its
-                // readings dropping their % or shrinking together (spec one-bar-geometry-2026-12-13).
+                // readings dropping their % or shrinking together.
                 mNeedCell[m] = cell.drawn.width();
                 mNeedAt[m] = j;
                 m++;

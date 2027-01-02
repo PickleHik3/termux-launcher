@@ -32,7 +32,7 @@ import static org.robolectric.Shadows.shadowOf;
 import org.robolectric.annotation.Config;
 
 /**
- * The runtime process dying under a request (SIGKILL mid-load, plan §3c) is the end of that
+ * The runtime process dying under a request (SIGKILL mid-load) is the end of that
  * request: the caller gets {@code tai_runtime_crashed} naming the operation, nothing is sent again,
  * and the binding is released so ActivityManager does not bring the process back on its own. Only
  * a new request binds a fresh runtime.

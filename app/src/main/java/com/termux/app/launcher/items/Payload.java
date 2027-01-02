@@ -10,7 +10,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * What a carry holds when it is let go over an {@link ItemTarget} (spec section 4.1): an app, a
+ * What a carry holds when it is let go over an {@link ItemTarget}: an app, a
  * folder with its apps, a shortcut or widget (Home only), or a stack of several in pick order.
  */
 public abstract class Payload {

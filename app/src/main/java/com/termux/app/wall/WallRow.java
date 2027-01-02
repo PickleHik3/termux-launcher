@@ -5,7 +5,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.page.PageKind;
 
 /**
- * The wall's row as a list of pages (ADR 0008): Home page 1 … Home page n, then the Terminal's
+ * The wall's row as a list of pages: Home page 1 … Home page n, then the Terminal's
  * windows, the display window among them while a display was up (before ADR 0015 A3b). Pure, so the
  * seam, the insertion of a new window, Start in and the saved position read as arithmetic.
  *

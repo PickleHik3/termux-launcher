@@ -27,7 +27,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
-/** F2 on the real host: a push slides on the shared axis, a jump fades through, reduce motion cuts. */
+/** On the real host: a push slides on the shared axis, a jump fades through, reduce motion cuts. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)

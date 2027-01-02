@@ -8,7 +8,7 @@ import com.termux.app.page.PageKind;
 
 import org.junit.Test;
 
-/** v1's wall under Trmx: Home's pages, and the AI page left of Home 1 while it is on. */
+/** Home's wall: Home's pages, and the AI page left of Home 1 while it is on. */
 public class TrmxWallTest {
 
     @Test public void theRowUnderTrmxHoldsHomePagesAlone() {

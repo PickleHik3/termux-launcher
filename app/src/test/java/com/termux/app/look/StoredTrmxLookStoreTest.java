@@ -240,7 +240,7 @@ public class StoredTrmxLookStoreTest {
         int lookOpacity = 0;
         for (SurfacePresets.Preset preset : SurfacePresets.presets()) {
             TrmxLookSource.Look look = TrmxLooks.shipped().find(preset.id);
-            // Clear is Trmx's own since 2026-12-09 (it wears what Liquid wore); v1's keeps its numbers.
+            // Clear has numbers of its own; {@code SurfacePresets}' Clear keeps its numbers.
             if (look == null || TrmxLooks.CLEAR.equals(preset.id)) continue;
             lookOpacity++;
             assertEquals(preset.id, preset.values.get(

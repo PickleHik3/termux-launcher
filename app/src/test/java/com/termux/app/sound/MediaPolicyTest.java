@@ -12,7 +12,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-/** Which player the media session shows (decision 11) and what audio focus does (decision 12). */
+/** Which player the media session shows and what audio focus does. */
 public class MediaPolicyTest {
 
     private static PlayerState player(String name, PlayerState.Status status) {
@@ -22,7 +22,7 @@ public class MediaPolicyTest {
 
     private static final List<String> NONE = Collections.emptyList();
 
-    // ---- Decision 11: the pick ----------------------------------------------------------------------
+    // ---- the pick ----------------------------------------------------------------------
 
     @Test public void thePlayerThatMostRecentlyStartedPlayingIsShown() {
         PlayerPick pick = new PlayerPick();
@@ -86,7 +86,7 @@ public class MediaPolicyTest {
         assertEquals(Collections.singletonList("org.mpris.MediaPlayer2.kew"), pick.playing());
     }
 
-    // ---- Decision 12: focus -------------------------------------------------------------------------
+    // ---- focus -------------------------------------------------------------------------
 
     private static final List<String> KEW = Collections.singletonList("kew");
 

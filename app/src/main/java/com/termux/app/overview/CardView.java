@@ -22,7 +22,7 @@ import java.util.List;
  * plain list {@link CardGeometry} filled when the card got its size and facts, with its paints made
  * once, so {@code onDraw} allocates nothing; and it draws only when it is told to, so a card at rest costs
  * nothing. It holds no view; its one bitmap route is a pane's picture from the store
- * ({@link #setPicture}, Trmx spec B), drawn centre-cropped with a reused paint, rects and clip, and
+ * ({@link #setPicture}), drawn centre-cropped with a reused paint, rects and clip, and
  * held only by reference: the store owns it.
  */
 final class CardView extends android.view.View {

@@ -225,7 +225,7 @@ public class ControlBarViewTest {
 
     /**
      * The Workspaces capsule (side 6, the plate 3 in), then on the plate the front's number between
-     * its pads (7 each): the first pip starts there (decision 6).
+     * its pads (7 each): the first pip starts there.
      */
     private float firstMarkLeft() {
         android.graphics.Paint text = new android.graphics.Paint();
@@ -283,7 +283,7 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("mark 1", "mark 2"), heard);
     }
 
-    /** Developer decision 11-29: the bar-wide slide up no longer opens the Switcher; the tool is not tapped either. */
+    /** A slide up along the bar does not open the Switcher; the tool is not tapped either. */
     @Test public void aSlideUpFromAToolRaisesNothingAndTheToolIsNotTapped() {
         view.setOverviewTapEnabled(true);
         long t = SystemClock.uptimeMillis();
@@ -297,7 +297,7 @@ public class ControlBarViewTest {
      * Developer decision, pong round 4: a sideways swipe on the marks' row goes one pane along
      * from the focused one (window 1 here), through the bar's real touch path, and a slide up from
      * it raises nothing (the Switcher lives on the four-arrow button). The windows' tabs take the
-     * item's spare width (spec dock-item-sizes-and-forms-2026-12-12), so the swipe is one that
+     * item's spare width, so the swipe is one that
      * stays inside a tab: it reaches no other window's, and still steps one along.
      */
     @Test public void aSidewaysSwipeOnTheMarksRowGoesOnePaneAlong() {
@@ -1252,7 +1252,7 @@ public class ControlBarViewTest {
         assertEquals(1L, order.get(2).id);
     }
 
-    /** Workspace navigation (2026-12-09): no map takes a mark carried up; it holds its slot. */
+    /** Workspace navigation: no map takes a mark carried up; it holds its slot. */
     @Test public void aHeldMarkCarriedUpOffTheBarMovesNothing() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.layout(0, 0, 388, room());
@@ -1365,7 +1365,7 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, x, y, 0));
     }
 
-    /** Home's badge has no menu: its tap asks for Overview (2026-12-09), and so does its hold, once. */
+    /** Home's badge has no menu: its tap asks for Overview, and so does its hold, once. */
     @Test public void homesBadgeOpensOverviewOnATapAndOnAHold() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setOverviewTapEnabled(true);
@@ -1443,7 +1443,7 @@ public class ControlBarViewTest {
         return new android.graphics.PointF(cell.centerX(), cell.centerY());
     }
 
-    /** Developer decision 11-29: a tap on the four-arrow button still toggles navigation mode. */
+    /** A tap on the four-arrow button toggles navigation mode. */
     @Test public void aTapOnTheFourArrowButtonTogglesNavigation() {
         android.graphics.PointF nav = nav();
         tap(nav.x, nav.y);

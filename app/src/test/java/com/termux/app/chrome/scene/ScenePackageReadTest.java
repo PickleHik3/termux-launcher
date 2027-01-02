@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/** A .tlscene file: what is refused before anything is saved, and what comes back out (spec §5a). */
+/** A .tlscene file: what is refused before anything is saved, and what comes back out (ADR 0066). */
 public class ScenePackageReadTest {
 
     private static final String SCENE = "{\"format\":1,\"name\":\"Rain\",\"tagline\":\"Drops.\",\"rate\":30}";

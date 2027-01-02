@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Appearance surface's Overview (appearance-round-2026-10-04.md; it was the wallpaper picker
-     page), modelled on
+<!-- The Appearance surface's Overview,
+     modelled on
      project-docs/reference/lock-wallpaper/reference-nothing-picker.png. WallpaperPickerPage fills
      it; the surface adds it to the activity's content and sets the system bar insets as padding.
 

@@ -138,10 +138,14 @@ final class AgentChatHost implements AgentHost {
         boolean shown = begun.remove(id) == null;
         if (!asks) {
             if (!shown) turn.began(id, tool, call.args, risk);
+            turn.goes(id, tool, call.args);
             return null;
         }
         // What it said it would do and what it asks for may differ: the user sees what is asked for.
-        if (turn.asked(id, tool, call.args, risk)) return null;
+        if (turn.asked(id, tool, call.args, risk)) {
+            turn.goes(id, tool, call.args);
+            return null;
+        }
         refused.add(id);
         return context.cancelled.getAsBoolean() ? STOPPED : DENIED;
     }

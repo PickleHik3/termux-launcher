@@ -168,7 +168,7 @@ public final class PlaceLayoutStore {
 
     // ---------------------------------------------------------------- Home's widget grid
 
-    /** The grid's columns: landscape's own, or portrait's while landscape has none (ADR 0020 §13). */
+    /** The grid's columns: landscape's own, or portrait's while landscape has none (ADR 0020 §4). */
     public int widgetColumns(@NonNull PlaceOrientation orientation) {
         int own = orientation == PlaceOrientation.LANDSCAPE ? ownLandscapeWidgetColumns() : 0;
         return own > 0 ? own : clampColumns(readInt(gridKey(PlaceOrientation.PORTRAIT,
@@ -231,8 +231,7 @@ public final class PlaceLayoutStore {
 
     /*
      * How tall the keyboard and the air under its last key row stand, one value for every
-     * page (docs/adr/0001-sizes-live-in-the-layout-store.md, whose per-place scope ADR 0003
-     * retired). They are not part of PlaceLayout: they move under a dragging finger, so they are
+     * page (ADR 0020 §1). They are not part of PlaceLayout: they move under a dragging finger, so they are
      * asked for where they are used instead of retiring the held layout per frame.
      */
 

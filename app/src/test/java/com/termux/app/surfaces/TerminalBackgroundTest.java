@@ -23,7 +23,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
- * The Terminal's Background (ADR 0031 §4, #287): the panes' Opacity and Blur and the Wallpaper
+ * The Terminal's Background (ADR 0031 §2, #287): the panes' Opacity and Blur and the Wallpaper
  * dim live in keys of their own. Global never reaches them, an unset value reads the Terminal's
  * shipped value, and the dim lies on every page of the Terminal and none of Home's.
  */

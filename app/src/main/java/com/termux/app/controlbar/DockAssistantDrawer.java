@@ -22,7 +22,6 @@ import com.termux.app.controlbar.DockAssistant.Tap;
 import com.termux.app.controlbar.DockAssistantLayout.Shows;
 import com.termux.app.page.ModelMark;
 import com.termux.app.page.PageDock;
-import com.termux.app.tiling.PaneMarkLook;
 
 import java.util.function.Supplier;
 
@@ -38,9 +37,6 @@ final class DockAssistantDrawer {
     /** Of the ink: a plate, a button on it or one of the answers, a press, quiet words. */
     private static final int PLATE = 26, KEY = 36, PRESS = 30, QUIET = 184;
     private static final float CORNER_DP = 24f, PILL_PAD_DP = 12f, FOLDER_DP = 18f, ICON_DP = 21f;
-    private static final float MARK_DP = 7f, MARK_HALO_DP = 1.5f;
-    /** On a light bar the check is this much darker. */
-    private static final float DARKER = .42f;
     /** Another picture of it comes in over so long. */
     static final long COMES_MS = 180L;
     private static final long MINUTE_MS = 60_000L;
@@ -67,14 +63,9 @@ final class DockAssistantDrawer {
     /** What the model's mark is drawn with. */
     @NonNull private final DockModelDrawer model;
     @NonNull private final Supplier<DockAssistantSign> signs;
-    /** Null until it is first needed, and while nobody gives one: its place is empty then. {@link #rests}: the one of a field with nothing going on. */
-    @Nullable private DockAssistantSign sign, rests;
-    /** The sign of what goes on moves by itself: where the bar drew it, in what colour, and whether this draw of the bar did. */
-    @NonNull private final ItemNode signNode;
-    @NonNull private final SignTurn signTurn;
-    @NonNull private final RectF signAt = new RectF();
-    private int signLit;
-    private boolean drawing, alone, signDrawn;
+    /** The sign of what goes on, and the one of a field with nothing going on; null while nobody gives one. */
+    @NonNull private final BarSign sign;
+    @Nullable private DockAssistantSign rests;
     @NonNull private final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final FittedWords.Measure measure = new FittedWords.Measure(paint);
     @NonNull private final DockAssistantLayout layout = new DockAssistantLayout();
@@ -94,8 +85,7 @@ final class DockAssistantDrawer {
                         @NonNull Supplier<Typeface> serif, @NonNull Supplier<DockAssistantSign> signs) {
         this.kit = kit;
         context = bar.getContext();
-        signNode = new ItemNode(bar, "AssistantSign", this::paintSign);
-        signTurn = new SignTurn(context, signNode::redraw);
+        sign = new BarSign(bar, "AssistantSign", signs);
         this.tools = tools;
         this.art = art;
         this.model = model;
@@ -113,14 +103,14 @@ final class DockAssistantDrawer {
             : value.ask == null || next.ask.message != value.ask.message || next.ask.step != value.ask.step);
         value = next;
         // Held still, it asks for nothing: what may move now is heard with the job's next step.
-        signTurn.read();
+        sign.read();
         if (another) {
             // With animations off a change is there at once.
-            came = signTurn.isStill() ? Long.MIN_VALUE : now;
+            came = sign.isStill() ? Long.MIN_VALUE : now;
             pressed = null;
         }
         // From what it was to what it is: the draw gives the colours.
-        turn(now, colour(signState()));
+        turn(now, false);
     }
 
     /** The finger is on {@code tap}, or on nothing of it; whether that changes the picture. */
@@ -130,65 +120,32 @@ final class DockAssistantDrawer {
         return true;
     }
 
-    private void turn(long now, int lit) {
-        if (sign == null) sign = signs.get();
-        if (sign != null) sign.show(signState(), lit, now, signTurn.isStill());
+    /** {@code twoSigns}: the field has one of its own, and the dot stands there. */
+    private void turn(long now, boolean twoSigns) {
+        sign.show(value.sign(), BarSign.colour(kit, value, restInk()), twoSigns ? 0 : BarSign.dot(kit, value), now);
+    }
+
+    private int restInk() {
+        return kit.glow != 0 ? kit.accent : ColorUtils.blendARGB(kit.ink, kit.accent, .35f);
     }
 
     /** The bar came on screen or left it; whether it is then to be drawn. */
     boolean setVisible(boolean visible) {
-        signTurn.setSeen(visible);
-        return visible && !signAt.isEmpty();
+        return sign.setVisible(visible);
     }
 
     /** The bar left its window. */
     void release() {
-        signTurn.setSeen(false);
-        signAt.setEmpty();
-        signNode.clear();
+        sign.release();
     }
 
-    /** Around the bar's own draw, as it stands on screen. {@code alone}: the sign may then move with nothing else of the bar drawn. */
+    /** {@link BarSign#beginDraw} */
     void beginDraw(boolean alone) {
-        drawing = true;
-        signDrawn = false;
-        this.alone = alone;
+        sign.beginDraw(alone);
     }
 
     void endDraw(long now) {
-        drawing = false;
-        if (signDrawn) return;
-        signAt.setEmpty();
-        signNode.clear();
-        signTurn.drawn(null, now);
-    }
-
-    private void paintSign(@NonNull Canvas canvas, long now) {
-        turn(now, signLit);
-        drawSign(canvas, signAt, sign, now);
-        signTurn.drawn(sign, now);
-    }
-
-    @NonNull
-    private State signState() {
-        return value.ask != null ? State.ASKS : value.state;
-    }
-
-    /** The state's colour on this bar; on a display, the display's. */
-    private int colour(@NonNull State state) {
-        if (kit.glow != 0) return kit.accent;
-        switch (state) {
-            case ASKS: return value.ask != null && value.ask.loses ? AskInk.loses(pale()) : AskInk.waits(pale());
-            case FAILED: return AskInk.loses(pale());
-            case DONE: return pale() ? PaneMarkLook.FINISHED_RING : ColorUtils.blendARGB(PaneMarkLook.FINISHED_RING, 0xFF000000, DARKER);
-            case WORKS: return kit.accent;
-            default: return ColorUtils.blendARGB(kit.ink, kit.accent, .35f);
-        }
-    }
-
-    /** The bar's ink is light, so what is under it is dark. */
-    private boolean pale() {
-        return ColorUtils.calculateLuminance(kit.ink) >= .4;
+        sign.endDraw(now);
     }
 
     private int ofInk(int alpha) {
@@ -370,15 +327,17 @@ final class DockAssistantDrawer {
     void draw(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form, boolean grouped, boolean idle, long now) {
         if (cell.isEmpty()) return;
         // The bar's inks may have changed since it was told.
-        if (!idle) turn(now, colour(signState()));
+        if (!idle) turn(now, false);
         if (rests == null) rests = signs.get();
-        if (rests != null) rests.show(State.REST, colour(State.REST), now, true);
+        if (rests != null) {
+            rests.showWaits(0);
+            rests.show(State.REST, restInk(), now, true);
+        }
         DockAssistant shown = idle ? DockAssistant.REST.next(value.folder, value.model) : value;
-        DockAssistantSign own = idle ? rests : sign;
         int saved = canvas.save();
         canvas.clipRect(cell);
         if (isLow(cell)) {
-            drawLow(canvas, cell, form, shown, own, now);
+            drawLow(canvas, cell, form, shown, idle, now);
             canvas.restoreToCount(saved);
             return;
         }
@@ -399,9 +358,13 @@ final class DockAssistantDrawer {
         if (layer >= 0) canvas.restoreToCount(layer);
         // The sign goes from one shape to the next by itself.
         boolean twoSigns = !layout.bodySign.isEmpty();
-        drawOwn(canvas, twoSigns ? layout.bodySign : layout.sign, own, now);
-        if (twoSigns && rests != null) drawSign(canvas, layout.sign, rests, now);
-        if (!idle && value.waits && value.ask == null && value.state != State.ASKS) drawDot(canvas, layout.sign);
+        if (!idle && twoSigns) {
+            // The question put off is the field's to mark, not the job's.
+            turn(now, true);
+            if (rests != null) rests.showWaits(BarSign.dot(kit, value));
+        }
+        drawOwn(canvas, twoSigns ? layout.bodySign : layout.sign, idle, now);
+        if (twoSigns) drawRests(canvas, layout.sign, now);
         canvas.restoreToCount(saved);
     }
 
@@ -423,43 +386,25 @@ final class DockAssistantDrawer {
         plate(canvas, at, whole ? corner() : at.height() / 2f, ofInk(PRESS));
     }
 
-    /** The sign of the widget: what goes on, by itself where the bar is on screen, or the one at rest. */
-    private void drawOwn(@NonNull Canvas canvas, @NonNull RectF at, @Nullable DockAssistantSign own, long now) {
-        if (!drawing || own == null || own != sign || at.isEmpty()) {
-            drawSign(canvas, at, own, now);
-            return;
-        }
-        signAt.set(at);
-        signLit = colour(signState());
-        signDrawn = true;
-        signNode.draw(canvas, signAt, now, alone);
+    /** The sign of the widget: what goes on, or the one at rest. */
+    private void drawOwn(@NonNull Canvas canvas, @NonNull RectF at, boolean idle, long now) {
+        if (idle) drawRests(canvas, at, now);
+        else sign.draw(canvas, at, now);
     }
 
-    private void drawSign(@NonNull Canvas canvas, @NonNull RectF at, @Nullable DockAssistantSign shown, long now) {
-        if (shown != null && !at.isEmpty()) shown.draw(canvas, at.centerX(), at.centerY(), at.width(), now);
-    }
-
-    /** What was put off still waits: beside the cursor's head. */
-    private void drawDot(@NonNull Canvas canvas, @NonNull RectF sign) {
-        if (sign.isEmpty()) return;
-        float r = kit.dp(MARK_DP) / 2f, x = sign.centerX() + Math.max(.3f * sign.width(), r), y = sign.centerY() - .32f * sign.height();
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(kit.haloBacking());
-        canvas.drawCircle(x, y, r + kit.dp(MARK_HALO_DP), paint);
-        paint.setColor(kit.glow != 0 ? kit.accent : AskInk.waits(pale()));
-        canvas.drawCircle(x, y, r, paint);
+    private void drawRests(@NonNull Canvas canvas, @NonNull RectF at, long now) {
+        if (rests != null && !at.isEmpty()) rests.draw(canvas, at.centerX(), at.centerY(), at.width(), now);
     }
 
     /** In the top bar: the sign and a word, in the middle of their cell. */
-    private void drawLow(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form, @NonNull DockAssistant now, @Nullable DockAssistantSign own, long time) {
+    private void drawLow(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form, @NonNull DockAssistant now, boolean idle, long time) {
         float side = Math.min(kit.dp(DockAssistantLayout.SIGN_DP), cell.height() - kit.dp(4f)), gap = kit.dp(7f);
         String said = form == DockItemForm.Form.ASSISTANT_SIGN ? "" : FittedWords.cut(measure, now.words(context), Math.max(0f, cell.width() - side - gap - kit.dp(12f)),
             kit.sp(BarType.READING_SP), kit.readingFace, FittedWords.Cut.END);
         float text = said.isEmpty() ? 0f : gap + measure.width(said, kit.sp(BarType.READING_SP), kit.readingFace);
         float left = cell.centerX() - (side + text) / 2f;
         kit.scratch.set(left, cell.centerY() - side / 2f, left + side, cell.centerY() + side / 2f);
-        drawOwn(canvas, kit.scratch, own, time);
-        if (now.waits && now.state != State.ASKS) drawDot(canvas, kit.scratch);
+        drawOwn(canvas, kit.scratch, idle, time);
         if (text > 0f) write(canvas, said, left + side + gap, cell.centerY(), BarType.READING_SP, kit.readingFace, kit.ink);
     }
 
@@ -537,11 +482,11 @@ final class DockAssistantDrawer {
         if (ask == null) return;
         if (!layout.title.isEmpty()) one(canvas, layout.title, now.asked, TITLE_SP, serif.get(), kit.ink);
         command.draw(canvas, layout.command, ask.what, CODE_SP, ask.typed ? Typeface.MONOSPACE : regular, kit.ink, ANY, false);
-        if (!layout.takes.isEmpty()) one(canvas, layout.takes, ask.takes, SMALL_SP, regular, kit.glow != 0 ? kit.ink : AskInk.loses(pale()));
+        if (!layout.takes.isEmpty()) one(canvas, layout.takes, ask.takes, SMALL_SP, regular, kit.glow != 0 ? kit.ink : AskInk.loses(BarSign.pale(kit)));
         tools.drawIcon(canvas, art.stop, layout.button, kit.dp(18f), kit.ink);
         answer(canvas, layout.refuse, ask.no, ofInk(KEY), kit.ink);
         boolean glows = kit.glow != 0;
-        answer(canvas, layout.run, ask.yes, ask.loses && !glows ? AskInk.loses(pale()) : kit.accent, ask.loses && !glows ? AskInk.onLoses(pale()) : accentInk());
+        answer(canvas, layout.run, ask.yes, ask.loses && !glows ? AskInk.loses(BarSign.pale(kit)) : kit.accent, ask.loses && !glows ? AskInk.onLoses(BarSign.pale(kit)) : accentInk());
         if (!layout.always.isEmpty()) answer(canvas, layout.always, ask.always, ofInk(KEY), kit.ink);
     }
 

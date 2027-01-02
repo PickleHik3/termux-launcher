@@ -25,7 +25,7 @@ public final class X11Autostart {
     /**
      * The command to run at service start, or null when nothing should be: the build has no
      * server, the opt-in is off, the launcher's {@code termux-x11} is not in the prefix yet, or a
-     * server already answers on the X socket. There is no display switch to ask (ADR 0008).
+     * server already answers on the X socket. There is no display switch to ask.
      */
     @Nullable
     public static String[] commandToRun(@NonNull Context context) {

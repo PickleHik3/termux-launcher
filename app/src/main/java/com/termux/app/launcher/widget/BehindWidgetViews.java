@@ -21,7 +21,7 @@ import java.util.function.Supplier;
 
 /**
  * Makes the views {@link BehindLayer} stands behind the subject (ADR 0064): one of the launcher's
- * own widgets with Home's data and style, drawn Bare (§3), sized to the cells its box would take on
+ * own widgets with Home's data and style, drawn Bare, sized to the cells its box would take on
  * Home; or an app's widget from {@link BehindAppWidgets}. Main thread.
  */
 public final class BehindWidgetViews implements BehindLayer.Widgets {

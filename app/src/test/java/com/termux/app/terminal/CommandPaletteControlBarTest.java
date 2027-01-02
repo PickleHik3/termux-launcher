@@ -31,7 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The command palette as the Trmx control bar's search opens it (Trmx decisions 2026-11-28),
+ * The command palette as the Trmx control bar's search opens it,
  * driven through its hosts alone: it opens on its list with All apps first, pairs with the keyboard
  * it raised, wears the glass the Trmx host gives it, keeps one height while typing, and its rows
  * run through the Trmx host.
@@ -155,9 +155,8 @@ public class CommandPaletteControlBarTest {
     }
 
     /**
-     * Review P2: under Trmx the glass is the glass service's panel whatever it is granted; v1's
-     * frost (its own radius) is never asked for, and the stored frame stands beneath at Global's
-     * blur without putting the panel's surface away.
+     * The glass is the glass service's panel whatever it is granted, and the stored frame stands
+     * beneath at Global's blur without putting the panel's surface away.
      */
     @Test
     public void theStoredFrameStandsAtGlobalsBlurAndNeverClosesThePanel() {
@@ -179,7 +178,7 @@ public class CommandPaletteControlBarTest {
             host.viewRoot.findViewById(R.id.command_palette_blur).getVisibility());
         palette.dismissImmediately();
 
-        // v1's palette (no material off Trmx) keeps v1's frost.
+        // A palette with no material keeps its own frost.
         trmx.material = null;
         palette.show();
         assertEquals(1, host.v1FrostCalls);
@@ -238,8 +237,8 @@ public class CommandPaletteControlBarTest {
         RecordingTrmxHost trmx = new RecordingTrmxHost();
         palette.setTrmxHost(trmx);
 
-        // Emulator, 094beada9: a printable key on Trmx's Home (keyboard not "always on", a v1
-        // setting) went past the palette into the hidden shell.
+        // A printable key on Trmx's Home (keyboard not "always on") goes to the palette, never past
+        // it into the hidden shell.
         assertTrue(CommandPaletteHomeTyping.offer('g', false, true, false, palette));
         assertTrue(palette.isOpen());
         assertEquals("g", palette.query());
@@ -254,6 +253,27 @@ public class CommandPaletteControlBarTest {
         assertFalse("a space is the caller's",
             CommandPaletteHomeTyping.offer(' ', false, true, false, palette));
         assertFalse(palette.isOpen());
+    }
+
+    @Test
+    public void whatIsTypedWhileItWaitsForItsKeyboardIsInTheQuery() {
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(hostWithViews(), () -> "");
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        trmx.raises = true;
+        palette.setTrmxHost(trmx);
+        assertFalse("shut, it takes nothing", palette.handleSoftKeyboardCodePoint('x', false));
+
+        assertTrue(CommandPaletteHomeTyping.offer('g', false, true, false, palette));
+        for (char typed : "o on".toCharArray())
+            assertTrue(palette.handleSoftKeyboardCodePoint(typed, false));
+        assertFalse("a chord is not text", palette.handleSoftKeyboardCodePoint('v', true));
+        assertFalse(palette.isOpen());
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue(palette.isOpen());
+        assertEquals("go on", palette.query());
+        palette.dismissImmediately();
+        assertFalse(palette.handleSoftKeyboardCodePoint('x', false));
     }
 
     @Test

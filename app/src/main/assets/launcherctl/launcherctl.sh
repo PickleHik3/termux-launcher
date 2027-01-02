@@ -548,11 +548,14 @@ Usage:
   launcherctl motion-log clear
   launcherctl motion-log places
   launcherctl motion-log go home:N|workspace:N
+  launcherctl motion-log probe on|off
 
 With Settings > System > Diagnostics > Motion log on, the launcher notes page changes and
 resizes, one line each with its uptime in milliseconds. dump prints the last 2,000 lines, then
 the counters: every hold and guard with its count, first and last time. clear empties both.
 places lists the Home pages and Workspaces and the one in front; go moves to one.
+probe on writes where every view and the wallpaper stand in each frame into a system trace that is
+being recorded, until probe off or a restart. It makes each frame slower.
 EOF
       ;;
     look) cat <<'EOF'
@@ -1529,6 +1532,7 @@ layout() {
 motion_log() {
   case "$SUB" in
     go) count "$#" 1 1 "one place: home:N or workspace:N" ;;
+    probe) count "$#" 1 1 "on or off" ;;
     dump|clear|places) count "$#" 0 0 "it takes no words" ;;
     *) mistake "there is no such command" ;;
   esac
@@ -1544,6 +1548,13 @@ motion_log() {
     clear) api POST /v1/motion-log/clear '{}' ;;
     places) api GET /v1/motion-log/places ;;
     go) text place "$1"; post /v1/motion-log/go ;;
+    probe)
+      case "$1" in
+        on) field on true ;;
+        off) field on false ;;
+        *) mistake "on or off" ;;
+      esac
+      post /v1/motion-log/probe ;;
   esac
 }
 # The graphics test and the media helper call these two: their words are read in order.

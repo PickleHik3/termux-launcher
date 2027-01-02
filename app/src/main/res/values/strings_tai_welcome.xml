@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The "What runs on this phone" welcome card (tai-device-tiers spec section 5). No tier
+<!-- The "What runs on this phone" welcome card. No tier
      jargon beyond the header and no parameter counts in the copy. -->
 <resources>
     <string name="tai_welcome_title">Models for this phone</string>

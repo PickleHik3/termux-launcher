@@ -77,7 +77,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
     @Nullable private android.content.SharedPreferences mWidgetsOnGlassStore;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener
         mWidgetsOnGlassListener = (store, key) -> {
-            // The Widgets cells (ADR 0017): glass off is Opacity 100 at Frost 0 there. A Widgets
+            // The Widgets cells (ADR 0031): glass off is Opacity 100 at Frost 0 there. A Widgets
             // cell redresses the cards; a Global or page cell only when it moves the switch, since
             // the chrome pass already redresses on the Look's own change.
             com.termux.shared.termux.settings.preferences.LookGrid.Key cell = key == null ? null
@@ -842,7 +842,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         if (!mWidgetsOnGlassWatched) readWidgetsOnGlass();
         float density = getResources().getDisplayMetrics().density;
         float requestedRadiusPx = PaneGlass.radiusPx(style, density);
-        // A Home page wears no frame (ADR 0008): no slab, no line, the widgets straight on the
+        // A Home page wears no frame: no slab, no line, the widgets straight on the
         // wallpaper as on any launcher. The style still dresses the corner tab below.
         boolean framed = false;
         boolean glass = PaneGlass.apply(framed ? style : null, this, mGlass, requestedRadiusPx);

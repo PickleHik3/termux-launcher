@@ -19,7 +19,7 @@ public class AzBarHostGeometryTest {
     /**
      * The column is the band the stack hands it, end to end. It used to subtract a top status
      * bar's height and the dock's, which was true while the side stacks stood outside the content
-     * column; since they flank the canvas alone (P4) both of those are outside the band already,
+     * column; since they flank the canvas alone both of those are outside the band already,
      * and subtracting them left the letters bunched in the top third under a stub of a capsule.
      */
     @Test

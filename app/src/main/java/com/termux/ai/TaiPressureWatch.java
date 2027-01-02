@@ -47,7 +47,7 @@ import java.util.concurrent.TimeUnit;
  * {@code /proc/meminfo} and one {@code MemoryInfo} call.
  *
  * The two eviction tiers give up one resident per evaluation, cheapest first, and the watch looks
- * again on its next tick: MemAvailable is noisy and memory comes back late (§3c of the plan), so
+ * again on its next tick: MemAvailable is noisy and memory comes back late, so
  * closing everything the moment the line is crossed would over-shoot. A busy resident is never
  * touched by either tier; only RELEASE_ALL interrupts work.
  */
@@ -76,7 +76,7 @@ final class TaiPressureWatch {
     static final long IMAGE_IDLE_MS = TimeUnit.MINUTES.toMillis(3);
     /**
      * With only the {@link TaiResidency#RUNTIME_BASELINE_BYTES} entry left and no request for this
-     * long, the process exits to give the baseline back (§3b of the plan).
+     * long, the process exits to give the baseline back.
      */
     static final long IDLE_EXIT_MS = TimeUnit.MINUTES.toMillis(10);
 

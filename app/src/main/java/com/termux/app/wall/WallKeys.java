@@ -8,7 +8,7 @@ import java.util.List;
 import com.termux.app.page.PageKind;
 
 /**
- * The wall keys' one source (ADR 0016 section 7): a wall key (Home, Terminal, Display) is on the
+ * The wall keys' one source (ADR 0015): a wall key (Home, Terminal, Display) is on the
  * extra-keys row exactly when the arranged page list has a page of that kind, whatever page the
  * wall is on and however it got there. Nothing here reads the layout's cells or the display's
  * state, so a Display page is on the row before the display has ever run.

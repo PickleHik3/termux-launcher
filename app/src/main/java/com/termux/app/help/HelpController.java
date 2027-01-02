@@ -31,8 +31,7 @@ public final class HelpController {
     }
 
     /**
-     * The explorer's way back into the reading side — the B–C seam of
-     * the help guide. Phase C's {@code HelpOverlayView} declares the
+     * The explorer's way back into the reading side. {@code HelpOverlayView} declares the
      * same five calls.
      */
     public interface ExploreListener {
@@ -49,7 +48,7 @@ public final class HelpController {
         void onCardDoesNotFit(String topicId);
     }
 
-    /** The explorer, as the reading side needs it. Phase C's {@code HelpOverlayView} answers it. */
+    /** The explorer, as the reading side needs it. {@code HelpOverlayView} answers it. */
     public interface Explorer {
         void setExploreListener(ExploreListener listener);
         /** The curated overview help opens on: a few cards at once over the live launcher. */

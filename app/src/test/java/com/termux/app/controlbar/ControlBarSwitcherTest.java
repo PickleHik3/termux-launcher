@@ -37,7 +37,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The Switcher by touch (Trmx spec B): the four-arrow button's flick and hold, the Workspace chip's
+ * The Switcher by touch: the four-arrow button's flick and hold, the Workspace chip's
  * tap, and what a slide up opens, on the real bar in the window. Driven through the bar's view with
  * motion events, as a finger is.
  */
@@ -183,7 +183,7 @@ public class ControlBarSwitcherTest {
         touch(MotionEvent.ACTION_MOVE, x, toY);
     }
 
-    /** Developer decision 11-29: the bar-wide slide up no longer opens the Switcher. */
+    /** A slide up along the bar does not open the Switcher. */
     @Test public void aSlideUpOnTheBarOpensNothing() {
         slideUpTo(BAR_TOP - 60f);
         assertFalse("no Overview", calls.contains("overview"));
@@ -238,7 +238,7 @@ public class ControlBarSwitcherTest {
     }
 
     /**
-     * Workspace navigation (2026-12-09): a tap on the Workspace chip opens Overview, to stay, and no
+     * Workspace navigation: a tap on the Workspace chip opens Overview, to stay, and no
      * map: the navigator's map is gone.
      */
     @Test public void aTapOnTheWorkspaceChipOpensOverview() {

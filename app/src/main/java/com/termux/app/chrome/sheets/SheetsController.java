@@ -20,7 +20,7 @@ import com.termux.shared.view.KeyboardUtils;
 import com.termux.view.TerminalView;
 
 /**
- * The sheets' own code (ADR 0018 §1, wave H step one, D17), moved out of the activity line for
+ * The sheets' own code, moved out of the activity line for
  * line: the notices first. It reaches the activity only through {@link Host}.
  */
 public final class SheetsController {

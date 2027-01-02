@@ -5,10 +5,9 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 /**
- * One radius for every pane. The shape used to be chosen three ways — the glass slab's radius,
- * a hardcoded 6dp for anything sharing the wall, a straight edge for a lone docked pane — so the
- * Appearance editor's number reached some panes and not others, and splitting a window changed its
- * corners. These are the cases that rule has to answer the same way.
+ * One radius for every pane. One number, the Appearance editor's, gives every pane its shape, so
+ * splitting a window never changes its corners. These are the cases that rule has to answer the
+ * same way.
  */
 public class PaneCornerRadiusTest {
 

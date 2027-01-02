@@ -1116,7 +1116,7 @@ public final class TerminalRenderer {
     /**
      * How far the cursor reaches across one row. Over a plain cell that is the one column it
      * stands on; over a cell of a text sizing block it is the block's full width, on every row the
-     * block covers, because D2 grows the cursor to the whole block.
+     * block covers, because the cursor grows to the whole block.
      */
     private static final class CursorSpan {
         /** The first column covered, or -1 when the cursor is not drawn on this row at all. */
@@ -1174,7 +1174,7 @@ public final class TerminalRenderer {
         mKittyLayer.collect(mEmulator, topRow, Math.max(0, endRow - topRow));
         Trace.endSection();
         clearFrame(mEmulator, canvas, transparentBackground, transparentOverlayColor);
-        // D2: a cursor standing anywhere inside a text sizing block covers the whole block, so the
+        // A cursor standing anywhere inside a text sizing block covers the whole block, so the
         // block is resolved once per frame and every row it reaches is told about it. A focused
         // pane resolves it even while its cursor blinks off or is hidden, so the trail aiming at
         // it keeps one target through a blink or a redraw that hides the cursor.
@@ -1370,7 +1370,7 @@ public final class TerminalRenderer {
         final CursorSpan span = mCursorSpan;
         final Selection selection = mSelection;
         selection.set(selectionY1, selectionY2, selectionX1, selectionX2);
-        // D4 B: the rows a block spans are one cached node, so every row is compared before any is
+        // The rows a block spans are one cached node, so every row is compared before any is
         // recorded — a change in a row under a block has to re-record the row that draws it.
         final boolean[] changedRows = changedRowsBuffer(visibleRows);
         // A block's cells are filled from its anchor cell, which the selection may reach without
@@ -1474,7 +1474,7 @@ public final class TerminalRenderer {
                     span.columns, cursorVisible, cursorShape, selx1, selx2, boldWithBright,
                     reverseVideo, horizontalOffset, true, mUrlUnderlines.segmentsFor(index));
                 // The block a row heads reaches down over the rows beneath it. Nodes are never
-                // clipped to their row and are moved whole to it, so the tall layer D4 asks for is
+                // clipped to their row and are moved whole to it, so the block's tall layer is
                 // this one node — which is why the whole group was dirtied above.
                 drawRowTextBlocks(into, screen, lineObject, palette, heightOffset, row, topRow,
                     columns, cursorX, span.columns, cursorShape, selection, boldWithBright,
@@ -3259,7 +3259,7 @@ public final class TerminalRenderer {
             }
 
             float y = mFontLineSpacingAndAscent + (cursor.row - topRow + 1) * mFontLineSpacing;
-            // D2 for the kitty extra cursors too: standing anywhere on a block covers all of it.
+            // The kitty extra cursors too: standing anywhere on a block covers all of it.
             TerminalBuffer.TextBlock block = screen.textBlockAt(cursor.col, cursor.row);
             if (block != null) {
                 drawExtraCursorOverBlock(canvas, screen, block, row, palette, topRow,

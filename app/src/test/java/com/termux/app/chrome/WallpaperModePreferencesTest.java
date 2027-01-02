@@ -38,7 +38,7 @@ public class WallpaperModePreferencesTest {
     @Test
     public void disablingWallpaperForcesOpaqueUnblurredSurfacesAndEnablingRestoresValues() {
         preferences.setUseSystemWallpaperEnabled(true);
-        // The terminal's Opacity is its own Background's (ADR 0031 §4), never the shared layer's.
+        // The terminal's Opacity is its own Background's (ADR 0031 §2), never the shared layer's.
         preferences.setAppBarOpacity(63);
         preferences.setTerminalBackgroundOpacity(37);
         preferences.setExtraKeysBlurRadius(19);

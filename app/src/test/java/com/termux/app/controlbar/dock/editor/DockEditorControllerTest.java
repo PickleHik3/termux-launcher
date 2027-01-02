@@ -417,7 +417,7 @@ public class DockEditorControllerTest {
         controller.open();
         controller.stepRows(1);
         assertEquals(2, stored.of(DockLayoutKind.TERMINAL).rows().size());
-        // Both keyboard states have room: the new row shows always (spec "Rows × columns").
+        // Both keyboard states have room: the new row shows always.
         assertEquals(DockRow.Show.ALWAYS, stored.of(DockLayoutKind.TERMINAL).rows().get(1).show());
         controller.select(Selection.row(1));
         controller.setShow(DockRow.Show.ALWAYS);
@@ -521,7 +521,7 @@ public class DockEditorControllerTest {
 
     @Test
     public void onlyAnEmptyBottomRowIsRemovedAndTheSelectedRowFollows() {
-        // Rows × columns (spec "Rows × columns and tall items"): Rows takes only an empty bottom row.
+        // Rows × columns: Rows takes only an empty bottom row.
         emptyRowAboveButtons();
         controller.select(Selection.row(1));
         assertFalse(controller.canStepRows(-1));

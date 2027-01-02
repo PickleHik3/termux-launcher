@@ -1,28 +1,28 @@
 ---
 status: accepted
 date: 2026-12-31
-amends: 0073 (a swipe on the Dock moves, but not while a chat is open in it), 0079 (the field stands free where the Dock under it only has buttons), 0085 (one card holds every chat), 0087 (Stop has a line round it), 0090 §2 (no face), 0092 §2 and §3 (the field is one of three things, not all at once), 0096 §1 (no All chats)
 ---
 
 # The Assistant is one piece of glass, and a cursor
-
-The developer asked for every part of the Assistant to be drawn anew, "professional, production ready". Of three designs
-they took the one in glass, with the chat in a Workspace "like a page" from another, and "a cursor" for the sign. They
-chose from drawings that could be tapped, and then: it turns; bubbles on the page, text in the Dock.
 
 ## Decision
 
 1. **The Assistant's sign is a terminal's cursor.** Upright at rest. At work it turns in place, an eighth at a time. "!"
    when it needs the user: amber, red where something would be lost. A check at the end, a cross where it failed. With
-   motion off, work is the bar at a slant. It is the same in the Dock, on the page, in a notification and in the share
-   menu, and there is no face, no mood and no sheet of dots (`CursorSign`). It turns at 30 frames a second, not at the
+   motion off, work is the bar at a slant. There is no face and no mood. It turns at 30 frames a second, not at the
    screen's own rate: every frame draws the launcher's whole window again, for as long as a job takes.
+   **On its page it stands alone** (`CursorSign`), since there everything is the Assistant's. **Everywhere else it is cut out
+   of a speech bubble** with three stars at its corner (`BubbleSign`): in Open windows, the widget, the line, a notification,
+   Overview, the keyboard, the app drawer and the share menu. A bar alone told nobody that it leads to the AI page, and left
+   the room beside it empty. At work the cursor turns an eighth and rests, and in each rest one star fades and comes back:
+   one thing moves at a time. A "!", a check or a cross takes the whole bubble, without stars. A question put off is a dot
+   in the large star's place.
+   **Open windows says the state too**, also for a user with no widget in the Dock. On the accent, while the page is in
+   front, the sign keeps the ink that reads there and only its shape changes.
 2. **Its page has no frame.** The wallpaper is blurred from one end of the screen to the other, and what stands on it are
    the chat's own pieces and the field's. With a terminal effect the page keeps the effect's case.
-   **It looks like a Workspace's window** (the developer, 2027-01-01: "same as everything else in the app, following
-   workspace's settings"). The page wears a window's Opacity, Blur, Grain and Tint, the terminals' background, and the
-   same thickening over a bright wallpaper in the dark theme (`WindowGround`, `PaneInkFloor`). It had a darkening of its
-   own, at least half, which no setting reached, and which came out brighter or darker by the way the page was opened.
+   **It looks like a Workspace's window.** The page wears a window's Opacity, Blur, Grain and Tint, the terminals' background, and the
+   same thickening over a bright wallpaper in the dark theme (`WindowGround`, `PaneInkFloor`).
    Where its words would not read on that ground the ink moves, as in a terminal, not the ground (`AssistantInk.reads`).
 3. **The field stands free** where its Dock holds only buttons and the model (`FreeField`): the folder and the model in a
    row, then the user's own buttons, and under them Chats and the field. A Dock with an item that draws itself, such as
@@ -67,8 +67,9 @@ chose from drawings that could be tapped, and then: it turns; bubbles on the pag
 ## Rejected
 
 - **Working signs that wink, hop or write**: turning is seen from the side of the eye, and needs no room.
+- **The cursor and the stars moving all at once**: too busy for something that stands in sight for minutes.
+- **Stars inside the bubble**, **the letters AI** and **a star beside the cursor** with no bubble: the developer saw each drawn.
 - **Bubbles in the Dock**, and **text on the page**: the developer took one of each.
 - **A second view of the chat for the Dock**: two of everything, and what is typed in one is not in the other.
 - **A widget that opens an answer row under itself**: the Dock would grow for a question the widget has room for.
-- **The branch `feat/assistant-on-dock`** with a card over the Dock: dropped by the developer. Single pieces were taken
-  from it, listed in `project-docs/active/assistant-glass-2026-12-31.md`.
+- **A card over the Dock** for the chat in a Workspace.

@@ -996,8 +996,7 @@ public final class ChromeInk {
     /**
      * The wallpaper under {@code rootRect} under the launcher's dim, opaque, read afresh through
      * the one sampler; {@link Color#TRANSPARENT} while nothing can be read there. For text drawn
-     * straight on the wallpaper (editor-redesign §8: Home's labels, the page dots, the empty
-     * page's hint), which keeps its own answer against {@link #wallpaperGeneration} rather than
+     * straight on the wallpaper (Home's labels, the page dots, the empty page's hint), which keeps its own answer against {@link #wallpaperGeneration} rather than
      * crowding the widgets' memo. Read through the legibility scope ({@link LegibilityScope}):
      * the one cached whole-picture measurement unless Adaptive legibility is on, then the rect's own.
      */
@@ -1138,7 +1137,7 @@ public final class ChromeInk {
     }
 
     /**
-     * The even-out a chrome band draws with (ADR 0014, wave 2c; decided 2026-10-28), or null for
+     * The even-out a chrome band draws with (ADR 0014), or null for
      * none. {@code terminal} is the terminal pane's stage as the Developer switch and the Contrast
      * level make it, at the terminal Opacity's strength — null while the switch is off, which
      * turns every band off. By default a band copies it: the terminal palette's ceilings and the
@@ -2430,7 +2429,7 @@ public final class ChromeInk {
      * only there to drop the veils recorded against the old one.</p>
      */
     /**
-     * The ground under {@code rootRect} (page-chrome spec C): the wallpaper dim of whichever page,
+     * The ground under {@code rootRect}: the wallpaper dim of whichever page,
      * or both with a seam between, the rect stands on. {@link ChromeRenderer.Surfaces#groundUnder}
      * answers it; {@link #mDimColor} stays the wall-wide dim for answers that have no rect.
      */
@@ -2517,7 +2516,7 @@ public final class ChromeInk {
         // Before anything is measured a band is answered with the wallpaper as the system
         // describes it, else with the mode's nominal glass, which is what the app drew before
         // this round: no flash, and no crash. Without the description, bare text over a light
-        // wallpaper kept the dark theme's pale ink (editor-redesign §8).
+        // wallpaper kept the dark theme's pale ink.
         mCache.setFallbackWallpaper(WallpaperInk.fallbackWallpaper(base, hint));
         if (schemeMoved) forgetPicture();
         invalidate(!otherMoved);

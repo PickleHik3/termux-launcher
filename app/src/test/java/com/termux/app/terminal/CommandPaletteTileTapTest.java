@@ -93,7 +93,7 @@ public class CommandPaletteTileTapTest {
         return hits;
     }
 
-    /** A drag that has nothing to scroll opens nothing, whichever way it goes (review P2). */
+    /** A drag that has nothing to scroll opens nothing, whichever way it goes. */
     @Test public void aDragOverATileOpensNothing() {
         CommandPaletteView view = palette("f");
         float density = view.getResources().getDisplayMetrics().density;

@@ -33,7 +33,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The sections of the function picker sheet (tai-device-tiers spec §4.3) per function and tier:
+ * The sections of the function picker sheet per function and tier:
  * Automatic named, the models on the phone with fit lines, Remote only when set up and able, the
  * without-a-model choice, the downloads, and the GPU choice. Pure, like the model it tests.
  */

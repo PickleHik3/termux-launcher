@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Trmx's Settings (spec "Edit mode and Settings", ADR 0040; round 3 of 2026-11-28): five groups,
-     opening on search, with a Changed filter. Shown only while the Trmx desktop switch is on. -->
+<!-- Trmx's Settings (ADR 0040), opening on search. -->
 <resources>
-    <!-- Groups: each place and everything about it (decided 2026-11-28, round 3). -->
+    <!-- Groups: each place and everything about it. -->
     <string name="trmx_settings_group_home">Home</string>
     <string name="trmx_settings_group_home_summary">Home pages, icons, drawer and notifications</string>
     <string name="trmx_settings_group_gestures">Gestures</string>
@@ -49,7 +48,7 @@
     <string name="trmx_settings_heading_voice">Voice</string>
     <string name="trmx_settings_heading_display_input">In Linux apps</string>
 
-    <!-- Links to v1's pages. -->
+    <!-- Links to pages of their own. -->
     <string name="trmx_settings_drawer_title">Drawer</string>
     <string name="trmx_settings_drawer_summary">Categories and how apps are sorted</string>
     <string name="trmx_settings_clipboard_summary">What programs may read from the clipboard</string>

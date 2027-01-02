@@ -4,7 +4,7 @@ import com.termux.app.chrome.ConcentricCorner;
 
 /**
  * Where Home's App deck and its tools pill stand in the bar's bottom row, pure, the one owner of
- * the deck's numbers (control bar refinement, "Home bar"). The deck is an inset plane, the
+ * the deck's numbers. The deck is an inset plane, the
  * container, holding the pinned apps and their reflections; its bottom border marks the app pages.
  * The tools pill (move, search) stands beside it on the deck's top and bottom edges. The tools
  * pill's room is reserved first; the deck takes the rest. Pinned apps past a page flow onto the
@@ -436,8 +436,7 @@ public final class AppDeckLayout {
 
         /**
          * Gives the deck and the pill the corner every piece in the bar wears: {@code cardCornerPx}
-         * less the inside air {@code airPx}, whatever further in the deck stands (spec
-         * one-bar-geometry-2026-12-13). Called after {@code place}, which leaves the
+         * less the inside air {@code airPx}, whatever further in the deck stands. Called after {@code place}, which leaves the
          * {@link #RADIUS_DP} default.
          */
         public void followCorner(float cardCornerPx, float airPx, float density) {

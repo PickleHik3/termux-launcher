@@ -78,6 +78,8 @@ public class TermuxApplication extends Application {
         if (ProcessPhoenix.isPhoenixProcess(this)) {
             return;
         }
+        // Before the rest, so that what the start itself reads is said too; in every process.
+        com.termux.app.diagnostics.StrictModeLog.install();
         Context context = getApplicationContext();
         com.termux.app.terminal.io.ExtraKeyActionLabels.registerIcons();
         // Set crash handler for the app
@@ -167,7 +169,7 @@ public class TermuxApplication extends Application {
                 () -> com.termux.app.launcher.widget.LauncherWidgetRepository.create(context)
                     .pageCount(),
                 com.termux.app.wall.WallPagesStore.open(context));
-            // The look's halves became pages (ADR 0015 §6): tell the preferences which page the
+            // The look's halves became pages: tell the preferences which page the
             // Terminal is, then fold the old half keys into wall values and Terminal-page
             // overrides, once, before any look migration or activity reads a look.
             com.termux.app.wall.WallPages.Page terminalPage =
@@ -201,7 +203,7 @@ public class TermuxApplication extends Application {
             com.termux.ai.TidyOnlineCarryOver.runOnce(context);
             final boolean lookFresh = com.termux.app.surfaces.AppearanceReset.runAtStartUp(
                 context, surfacePreferences, freshInstall) || freshInstall || fromV1;
-            // Every look value moves into the one grid (ADR 0017), once, before the glass
+            // Every look value moves into the one grid (ADR 0031), once, before the glass
             // controls' start-up work reads and writes looks through it.
             com.termux.app.wall.WallPagesStore wallStore =
                 com.termux.app.wall.WallPagesStore.open(context);
@@ -229,7 +231,7 @@ public class TermuxApplication extends Application {
         TermuxShellManager shellManager = TermuxShellManager.init(context);
         // Set NightMode.APP_NIGHT_MODE
         TermuxThemeUtils.setAppNightMode(properties.getNightMode());
-        // The upgrade nudge (appearance overhaul §6) is decided once, after the migrations.
+        // The upgrade nudge is decided once, after the migrations.
         com.termux.app.setup.GlassResetNudgeCard.decideAtStart(context, surfacePreferences,
             properties.getNightMode(), wallMigrationStoredBefore);
         // Check and create termux files directory. If failed to access it like in case of secondary
@@ -297,7 +299,7 @@ public class TermuxApplication extends Application {
      * flip until the user reopens the launcher. This re-derives the export and reruns the template
      * pass from here instead, off the UI thread, so those tools do not have to wait.
      *
-     * <p>It does push the new palette into the live sessions (D2) — the shells are running whether
+     * <p>It does push the new palette into the live sessions — the shells are running whether
      * an activity is or not, and a terminal wearing the palette from before the flip is the symptom
      * the whole path exists for. What it still leaves alone is everything that needs a live
      * activity: repainting a view, the window background, the in-app keyboard. All of that happens
@@ -334,7 +336,7 @@ public class TermuxApplication extends Application {
      * rather than redoing finished work.
      *
      * <p>The sessions are told last, and from the export thread: the files the shells re-read have
-     * to be on disk before anything tells them to re-read (D2). The ping itself has to happen on the
+     * to be on disk before anything tells them to re-read. The ping itself has to happen on the
      * main looper — the session list is the one an activity's adapter observes — so the hand-off is
      * a post from there.
      */
@@ -347,7 +349,7 @@ public class TermuxApplication extends Application {
         Configuration effectiveConfig = NightMode.worn(newConfig);
         ThemeTemplates.exportPaletteAndRunPassAsync(context, () -> {
             Context configuredContext = context.createConfigurationContext(effectiveConfig);
-            // In the app-only picture's colours while the launcher wears them (ADR 0011).
+            // In the app-only picture's colours while the launcher wears them (ADR 0102).
             Context themedContext = com.termux.app.theme.AppOnlyWallpaperColors.wrap(
                 new ContextThemeWrapper(configuredContext,
                     R.style.Theme_TermuxActivity_DayNight_NoActionBar));

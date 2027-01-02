@@ -79,7 +79,7 @@ public final class GuiAppsSetup {
 
     /**
      * {@code /etc/asound.conf} in a distro: ALSA's default device is PulseAudio, so an app that
-     * plays through ALSA alone reaches the launcher's server too (sound decision 6). Its first
+     * plays through ALSA alone reaches the launcher's server too. Its first
      * line marks it as the launcher's, which is what lets a later run rewrite it.
      */
     static final String ASOUND_CONF = "# written by termux-launcher: ALSA plays through the launcher sound server\n"
@@ -127,10 +127,10 @@ public final class GuiAppsSetup {
     /**
      * The routes {@code edition} offers on the "Get GUI apps" screen, in menu order.
      *
-     * <p>Decision D1 (user, 2026-09-20), reversed (user, 2026-09-21): VAJ's own apt repository
-     * (repo.pathayam.xyz, aarch64) now carries {@code xkeyboard-config}, {@code pcmanfm},
+     * <p>VAJ's own apt repository
+     * (repo.pathayam.xyz, aarch64) carries {@code xkeyboard-config}, {@code pcmanfm},
      * {@code mousepad}, {@code thunar} and {@code xfce4-terminal}, so its X11 route works there
-     * after all and is offered again alongside the distro route — see
+     * and is offered alongside the distro route — see
      * {@link #command(Route, Distro, Set, AppEdition)} for the two things that route drops for
      * VAJ (the separate {@code x11-repo} step, which that repo has no equivalent of, and the
      * browser, which it ships none of). Decision (user, 2026-09-20): the nix edition offers
@@ -521,7 +521,7 @@ public final class GuiAppsSetup {
         List<String> packages = new ArrayList<>();
         // The display itself needs the keyboard data before it can start.
         packages.add(KEYBOARD_DATA_PACKAGE);
-        // A whole desktop needs a session bus and XFCE starts none of its own on X11 (D6).
+        // A whole desktop needs a session bus and XFCE starts none of its own on X11.
         packages.add(BUS_PACKAGE);
         if (edition == AppEdition.VAJ) return packages;
         packages.addAll(displayPackages(display));

@@ -110,6 +110,13 @@ the real disks and the network.
 can read system process data and run tools outside the app sandbox. Its `RISH_APPLICATION_ID` must
 match the installed edition: `com.termux`, `io.trmx.tl`, `com.termux.launcher.nix` or `io.vaj.tl`.
 
+If `rish` does not start, its second file, `rish_shizuku.dex`, is usually missing or old:
+
+1. In Shizuku, export the terminal files again (`rish` and `rish_shizuku.dex`).
+2. Copy both into the same folder of your `$PATH`, and make `rish` executable: `chmod +x "$(command -v rish)"`.
+3. At the bottom of `rish`, set `RISH_APPLICATION_ID` to what `echo $TERMUX_APP__PACKAGE_NAME` prints.
+4. Run `rish -c id` once and allow it in Shizuku's prompt.
+
 ## Troubleshooting
 
 ### Shizuku is unavailable after a reboot

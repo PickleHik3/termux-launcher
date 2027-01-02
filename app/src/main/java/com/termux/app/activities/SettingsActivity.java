@@ -484,7 +484,7 @@ public class SettingsActivity extends AppCompatActivity implements
         invalidateOptionsMenu();
     }
 
-    // ---- Search from every screen (F1) ----
+    // ---- Search from every screen ----
 
     private static final int MENU_SEARCH = 1;
 

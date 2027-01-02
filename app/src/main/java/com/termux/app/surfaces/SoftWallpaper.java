@@ -11,7 +11,7 @@ import com.termux.shared.settings.preferences.SharedPreferenceUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
- * Soft wallpaper (appearance-layout-editor SPEC §3.4): the launcher's own wallpaper drawn with a
+ * Soft wallpaper: the launcher's own wallpaper drawn with a
  * fixed blur and a mild dim. The dim half is plain {@code wallpaper_backdrop_dim} (see
  * {@link AppearanceLooks#storedDim}); this is the switch itself and the blur half, a
  * {@link RenderEffect} on the wallpaper backdrop view, so nothing in the chrome renderer has to

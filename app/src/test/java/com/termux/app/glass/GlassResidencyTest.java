@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Live window residency (live-window-residency-2026-11-28.md): rings with promotion, hysteresis
+ * Live window residency (docs/architecture/glass-and-effects.md): rings with promotion, hysteresis
  * and eviction, routes, RAM tiers, the area budget and the trim table.
  */
 public class GlassResidencyTest {

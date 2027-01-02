@@ -117,7 +117,7 @@ public class BuiltinWidgetZoomReturnTest {
         widget.bind(null);
         settle(widget, width, height);
         float before = widget.content().getScaleX();
-        // Never zoomed (ADR 0020 §12): the card keeps its design at 1, and comes back at 1.
+        // Never zoomed (ADR 0020 §3): the card keeps its design at 1, and comes back at 1.
         assertTrue("never zoomed: " + before, before <= 1f);
         assertTrue("the label fits at first", !cutShort(widget.label));
 

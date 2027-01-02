@@ -10,7 +10,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.
 import java.util.Arrays;
 
 /**
- * The look values one half of the wall dresses its chrome in (ADR 0013): the blur, opacity, grain
+ * The look values one half of the wall dresses its chrome in: the blur, opacity, grain
  * and tint the dock, the keyboard and the status bar resolve to there, and whether each still
  * follows that half's Look. A value, read once where the chrome is arranged or settles, so two
  * halves are compared without asking the store per frame.

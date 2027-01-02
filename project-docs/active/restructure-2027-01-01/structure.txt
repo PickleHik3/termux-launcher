@@ -1691,6 +1691,10 @@ state MnnTaiRuntime lastUsedAtMs
 state MnnTaiRuntime wasCancelled
 state ModelAvailability lastProgressAt
 state ModelExportService lastNotificationMs
+state MotionProbe drawnX
+state MotionProbe drawnY
+state MotionProbe seenAlpha
+state MotionProbe shownCounter
 state NavigationGesture mLastX
 state NavigationGesture mLastY
 state NoticeSequence mHeldForDockEditor

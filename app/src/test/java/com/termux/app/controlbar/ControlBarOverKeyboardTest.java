@@ -314,7 +314,7 @@ public class ControlBarOverKeyboardTest {
         // on the next traversal; the drawer reads the bar's top in this pass.
         keyboardUp = false;
         layout.sync();
-        // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
+        // A Workspace's bar is one row with the keyboard down too.
         assertEquals(ControlBarForm.ONE_ROW, bar.form());
         int read = layout.drawnTopAbovePx();
 
@@ -372,7 +372,7 @@ public class ControlBarOverKeyboardTest {
         runPosted();
         settle();
 
-        // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
+        // A Workspace's bar is one row with the keyboard down too.
         assertEquals(ControlBarForm.ONE_ROW, bar.form());
         float rest = H - REST - MARGIN;
         assertEquals("on the keyboard-down rest", rest, barDrawnBottom(), 0.5f);

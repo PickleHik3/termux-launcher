@@ -7,8 +7,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.widget.TooltipCompat;
 
 /**
- * A glyph's name on long-press (editor-redesign §8: cards keep no summaries, each glyph's name
- * shows on long-press). The app's tooltip, as the keyboard layout and colour pages use it.
+ * A glyph's name on long-press (cards keep no summaries, each glyph's name shows on long-press). The app's tooltip, as the keyboard layout and colour pages use it.
  */
 public final class GlyphNames {
 

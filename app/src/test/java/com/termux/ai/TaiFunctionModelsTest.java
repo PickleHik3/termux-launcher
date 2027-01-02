@@ -25,7 +25,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/** The pick, Automatic, chain order of tai-device-tiers §4.5, with a fake store and a fake installed set. */
+/** The order of the pick, Automatic and the chain, with a fake store and a fake installed set. */
 public class TaiFunctionModelsTest {
     private static final long GIB = 1024L * 1024L * 1024L;
     private static final String E2B = TaiModelRegistry.MODEL_GEMMA_4_E2B_IT;

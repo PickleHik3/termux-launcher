@@ -5,7 +5,7 @@ import androidx.annotation.Nullable;
 
 /**
  * Who raised the launcher's keyboard, and so who lowers it (the keyboard model,
- * {@code project-docs/active/keyboard-model-2026-12-03.md}), pure. One rule: whoever raised the
+ * {@code docs/architecture/wall-and-workspaces.md}), pure. One rule: whoever raised the
  * keyboard lowers it.
  *
  * <ul>

@@ -19,7 +19,7 @@ public final class PageRef {
     @NonNull public static final PageRef HOME = new PageRef(PageKind.HOME, -1);
     /** The Terminal page, with no id said. */
     @NonNull public static final PageRef TERMINAL = new PageRef(PageKind.TERMINAL, -1);
-    /** The Assistant page (ADR 0022): a kind of its own, never read as a window's. */
+    /** The Assistant page (ADR 0043): a kind of its own, never read as a window's. */
     @NonNull public static final PageRef ASSISTANT = new PageRef(PageKind.ASSISTANT, -1);
 
     @NonNull public final PageKind kind;

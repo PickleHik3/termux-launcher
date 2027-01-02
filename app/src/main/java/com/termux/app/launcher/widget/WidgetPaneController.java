@@ -117,7 +117,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         default void onHomeLongPressed(float rawX, float rawY) { }
         /**
          * The palette gesture on the page's free area let go: up opens the palette with the
-         * keyboard, down puts them away (spec §5.1).
+         * keyboard, down puts them away.
          */
         default void onHomePaletteSwipe(boolean up) { }
         /** A press on the free area with swipe up set to the drawer: ready its content. */
@@ -201,7 +201,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Nullable default LiftOverlay.Place dropTargetPlace() { return null; }
         /**
          * Whether a second finger's tap adds Home items to a carry (a multi-pick,
-         * {@link HomeMultiPick}): Trmx's Home only; v1 keeps its single carry.
+         * {@link HomeMultiPick}).
          */
         default boolean multiPickOn() { return false; }
     }
@@ -225,7 +225,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @Nullable private HomeFolderPopup folderPopup;
     /** Which of Home's pages is shown: read it here each time, turn Home through it. */
     @NonNull private final com.termux.app.launcher.home.HomePageInFront inFront;
-    /** Home's records as the one writer's items (spec step 3b); made on first use. */
+    /** Home's records as the one writer's items; made on first use. */
     @Nullable private HomeItemBackend homeItems;
     private boolean editorFocusActive;
 
@@ -411,7 +411,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     @NonNull public WidgetGridCaps gridCaps() {
         // Portrait's caps upright; turned, landscape's on an axis landscape holds its own count
-        // and portrait's on one that follows portrait (ADR 0020 §13), so a landscape that never
+        // and portrait's on one that follows portrait (ADR 0020 §4), so a landscape that never
         // set its own draws the grid it always drew.
         if (orientationGrids == null) return portraitGridCaps();
         return orientationGrids.drawCaps(isLandscape(), portraitGridCaps(), landscapeGridCaps());
@@ -427,13 +427,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return WidgetGridCaps.forPortraitWall(portraitScreen(), gridEdgeDp);
     }
 
-    /** The caps of landscape's own grid, from the same screen turned (ADR 0020 §13). */
+    /** The caps of landscape's own grid, from the same screen turned (ADR 0020 §4). */
     @NonNull public WidgetGridCaps landscapeGridCaps() {
         return WidgetGridCaps.forLandscapeWall(portraitScreen(), gridEdgeDp);
     }
 
     /**
-     * Home's grid in each orientation, as the store holds it (ADR 0020 §13); null until the
+     * Home's grid in each orientation, as the store holds it (ADR 0020 §4); null until the
      * activity's first grid pass, when the portrait caps hold the grid on screen.
      */
     @Nullable private HomeOrientationGrids orientationGrids;
@@ -542,7 +542,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 config.screenHeightDp, statusBarDp(), appIcons.style().iconDp, gridEdgeDp,
                 columns, rows, density);
         }
-        // The orientation on screen as laid out; the other as its grid will be drawn (§13).
+        // The orientation on screen as laid out; the other as its grid will be drawn.
         boolean landscape = isLandscape();
         WidgetGridCaps portraitCaps = portraitGridCaps(), landscapeCaps = landscapeGridCaps();
         int otherColumns = grids.drawnColumns(!landscape, portraitCaps, landscapeCaps);
@@ -1555,7 +1555,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /**
      * A dock pin a second finger (or a screen reader's "Add to moving items") put into the carry
-     * held on Home: what the dock does as the stack goes on (one-item-model spec 5.2, multi-pick).
+     * held on Home: what the dock does as the stack goes on.
      * The pin stays pinned until the stack lands on a Home page.
      */
     public interface DockPick {
@@ -3358,8 +3358,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         boolean takes = (record.isApp() || folder || drag.stack != null)
             && LiftDropPolicy.accepts(folder ? LiftDropPolicy.Item.HOME_FOLDER
                 : LiftDropPolicy.Item.HOME_APP, LiftDropPolicy.Place.DOCK);
-        // What the dock takes is its own (ItemTargets): a folder parts only Trmx's App deck, a
-        // stack lands as its apps and folders; v1's row takes apps only.
+        // What the dock takes is its own (ItemTargets): a folder parts only the App deck, a stack
+        // lands as its apps and folders.
         return hoverDock(drag, takes ? dragPayload(drag, record) : null);
     }
 

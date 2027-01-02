@@ -21,9 +21,8 @@ import android.app.Application;
 /**
  * How long the pill keeps a notice, and which notices are not kept by a clock at all.
  *
- * <p>The app used to say the same things on three surfaces with three unrelated timings. Folding
- * them onto one pill is only an improvement if the scale it lands on is the reading: these are the
- * numbers the whole app now agrees on.
+ * <p>Every transient message is on one surface with one set of timings. The scale is the reading:
+ * these are the numbers the whole app agrees on.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class)

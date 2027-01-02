@@ -85,7 +85,7 @@ public final class Leader {
     }
 
     /**
-     * The upgrade from v1 (spec "Keys"): a user who customised their bindings file keeps those
+     * The upgrade from v1: a user who customised their bindings file keeps those
      * bindings with Ctrl+Alt as the leader; everyone else starts on the Trmx key. Answers the
      * choice to store, or null when nothing is to be written (a choice is already stored, or the
      * default is right).

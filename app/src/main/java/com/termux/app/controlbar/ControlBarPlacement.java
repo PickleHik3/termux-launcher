@@ -23,7 +23,7 @@ public final class ControlBarPlacement {
     public static final float ROW_DP = 44f;
     /**
      * The inside air, dp: the one gap between a bar's edge and what it holds, the same on all four
-     * sides, in the Dock and the rail alike (spec one-bar-geometry-2026-12-13). The top bar is its
+     * sides, in the Dock and the rail alike. The top bar is its
      * row and keeps none: its items stand only their own air ({@link DockButtonRows#ITEM_AIR_DP})
      * from its edges ({@link StatusPlacement#topBarHeightPx}). Every piece's corner is the card's
      * less the air it stands in from the card's edge ({@link #pieceCornerPx}).
@@ -145,8 +145,7 @@ public final class ControlBarPlacement {
     }
 
     /**
-     * The screen edge a bar stands flush against, its corners there square: only Docked is flush
-     * (spec one-bar-geometry-2026-12-13), Margin 0 never is. A row stands on the bottom, a rail on
+     * The screen edge a bar stands flush against, its corners there square: only Docked is flush, Margin 0 never is. A row stands on the bottom, a rail on
      * its side, the top bar on the top.
      */
     public enum FlushEdge {
@@ -199,7 +198,7 @@ public final class ControlBarPlacement {
 
     /**
      * The A–Z letters' row in the card, in dp: Home's A–Z placed at the bottom under Trmx joins
-     * the bar's glass as a row under its tools (Trmx decisions 2026-11-28), inside its padding.
+     * the bar's glass as a row under its tools, inside its padding.
      */
     public static final float AZ_ROW_DP = 24f;
 

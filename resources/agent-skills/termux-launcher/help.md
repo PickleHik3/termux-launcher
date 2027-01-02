@@ -22,7 +22,6 @@ behaviour: how things look and where they sit is changed in edit mode (`docs/Edi
 - `docs/Launcher_Settings.md` — Where is a setting; every top-level Settings row in order with its page; how to open Settings.
 - `docs/Settings_Reference.md` — Every setting `launcherctl config` reads and changes: its id, values and default.
 - `docs/Config_Files.md` — Which files in my home directory does the launcher read or write, and how do I reload them without a restart.
-- `docs/Developer_Docs.md` — Internals beyond the beginner guide: project shape, launcherctl internals and security, AI runtime notes, model import, Material colours, Shizuku and rish.
 
 ## Home screen, dock, widgets and look
 

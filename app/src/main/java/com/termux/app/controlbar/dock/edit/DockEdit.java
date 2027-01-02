@@ -432,8 +432,7 @@ public final class DockEdit {
     }
 
     /**
-     * Makes the item at {@code spot} {@code height} lines tall (spec "Rows × columns and tall
-     * items"). Reaching past its row's last line joins the rows under it into one band, only rows
+     * Makes the item at {@code spot} {@code height} lines tall. Reaching past its row's last line joins the rows under it into one band, only rows
      * that show and turn as its own; shrinking splits the band wherever no item crosses any more.
      * Buttons, the Pinned apps, the place chip and the sized items grow, each to its
      * {@link DockLimits#mostLines}.

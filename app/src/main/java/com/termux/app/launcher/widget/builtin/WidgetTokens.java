@@ -6,7 +6,7 @@ import androidx.annotation.NonNull;
 
 
 /**
- * The shared tokens of every built-in widget (spec #101, "Widget tokens"; research note §4.1–4.2):
+ * The shared tokens of every built-in widget (spec #101, "Widget tokens"):
  * the content inset, the inner radius, the gap rhythm, the touch target and the five type roles
  * with their 11 sp floor. Sizes are in dp unless named sp. Android-free, so a widget layout plan
  * built from them is tested on the JVM.

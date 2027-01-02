@@ -1,15 +1,12 @@
 ---
 status: accepted
 date: 2026-12-31
-amends: 0047 decision 2 (the pages share the reach between them), 0044 (a Workspace pans only down)
 ---
 
 # A place is a column and a row, and the wallpaper shows where it is
 
 The developer wants the wallpaper to be one wall behind the launcher: what stands in the picture tells the user which
-place they are in. It could not. The picture's reach was spread over whatever was open, so opening a window or a Workspace
-moved every other place's part, a Workspace reached from Home page 2 stood elsewhere than from page 1, and the windows of a
-Workspace all showed the same.
+place they are in. So a place's part must not change with what else is open.
 
 ## Decision
 
@@ -40,13 +37,13 @@ Workspace all showed the same.
    Videos and shaders keep their own framing.
 8. **The widget behind a photo's subject is Home's and the Assistant's.** The photo goes down with the Workspaces, which
    would leave the widget cut off under the status bar; it fades out on the way to a Workspace, in
-   the picture and in glass alike. This ends "it shows on every screen" (2026-12-19).
+   the picture and in glass alike.
 
 ## Rejected
 
 - **The reach shared between all open places**: more movement with few places open, and no place that keeps its part.
 - **A step as wide as the screen**: a wall for three pages and four Workspaces would show a tenth of a photo at a time.
-- **Writing the larger framing over the stored one**, as the re-fit of ADR 0047 did: it took the user's framing away, had to
+- **Writing the larger framing over the stored one**: it takes the user's framing away, has to
   know in time what kind of wallpaper was being set, and could not be undone by switching Parallax off.
 - **Home at the top of the picture**, so that four Workspaces have a part of their own in a photo of the screen's shape:
   Home then shows mostly sky.

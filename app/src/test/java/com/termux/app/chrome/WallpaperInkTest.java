@@ -18,7 +18,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
- * Text over the wallpaper follows the wallpaper (editor-redesign §8), per surface: a light
+ * Text over the wallpaper follows the wallpaper, per surface: a light
  * wallpaper under a dark theme gives dark ink, a dark wallpaper under a light theme gives pale
  * ink, and a glassed surface keeps the theme's ink.
  */

@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Where Home's App deck, its tools pill, targets and rail stand (control bar refinement). */
+/** Where Home's App deck, its tools pill, targets and rail stand. */
 public class AppDeckLayoutTest {
 
     private static final float EPS = 1e-3f;
@@ -241,7 +241,7 @@ public class AppDeckLayoutTest {
     public void theDeckAndPillCornerFollowTheCardsLessTheirGap() {
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
         g.place(6f, 354f, 48f, 116f, 40f, 6f, 2, 0, 5, 1f, 0);
-        // Every piece: the card's corner less the inside air, 4 dp (spec one-bar-geometry-2026-12-13).
+        // Every piece: the card's corner less the inside air, 4 dp.
         g.followCorner(26f, 4f, 1f);
         assertEquals(22f, g.radiusPx, EPS);
         g.followCorner(12f, 4f, 1f);

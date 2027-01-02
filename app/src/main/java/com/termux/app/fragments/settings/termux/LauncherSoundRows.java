@@ -15,7 +15,7 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 /**
  * The Sound and Media controls rows (General's Audio group) and the status line under them: the
  * store behind the two switches, the status line's text and the change listener that hides it.
- * See project-docs/active/launcher-sound-2026-10-25.md.
+ * See docs/architecture/linux-apps.md.
  */
 public final class LauncherSoundRows {
 
@@ -81,8 +81,8 @@ public final class LauncherSoundRows {
     }
 
     /**
-     * The line under the sound switches: the user's own setup in use (decision 7), or the server
-     * left down after it kept stopping (decision 3). Hidden when there is nothing to say.
+     * The line under the sound switches: the user's own setup in use, or the server
+     * left down after it kept stopping. Hidden when there is nothing to say.
      */
     public static void updateStatus(@NonNull PreferenceFragmentCompat page) {
         Preference row = page.findPreference(KEY_STATUS);

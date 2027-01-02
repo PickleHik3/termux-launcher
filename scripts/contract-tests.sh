@@ -3,7 +3,8 @@
 # package can break (an import cycle, a new overlay, a declaration without phrases or an upgrade
 # fate, a stale settings corpus). Run them before every handoff and every merge; a scoped test run
 # alone misses them. scripts/check-translations.py runs with them, and after a changed text its list of
-# translations that stayed and places that still say the old words: read it, it fails nothing. The
+# translations that stayed and places that still say the old words: read it, it fails nothing.
+# scripts/check-docs.py runs too: links, ADR numbers, the ADR index and the glossary map. The
 # restructure's module layering and its structure counts are held here too: a new reference out of bounds
 # fails (boundaries.py), so does one more of what structure.py counts, and so does a commit marked
 # `Move: pure` that edits something (moves.py).
@@ -15,7 +16,8 @@
 #   --build       also run :app:assembleDebug
 #   PATTERN       extra :app test filters, e.g. 'com.termux.app.tiling.*'
 #
-# Prints the failing classes and exits with Gradle's code.
+# Prints the failing classes and exits with Gradle's code. A run that passed is written down for the files
+# as they were, committed or not: scripts/merge-gated.sh pushes a branch whose head has such a run at once.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
@@ -92,8 +94,16 @@ fi
 tasks=(:termux-shared:testDebugUnitTest "${shared_args[@]}" :app:testDebugUnitTest "${app_args[@]}")
 [ "$build" = 1 ] && tasks+=(:app:assembleDebug)
 
+# The tree a commit of everything here would have, without touching the index.
+tree_now() {
+    local index; index=$(mktemp) && cp "$(git rev-parse --git-path index)" "$index" \
+        && GIT_INDEX_FILE=$index git add -A 2> /dev/null && GIT_INDEX_FILE=$index git write-tree 2> /dev/null
+    rm -f "$index"
+}
+
 LOG=$ROOT/build/contract-tests.log
 mkdir -p "$ROOT/build"
+tree=$(tree_now)
 started=$(date +%s)
 gw --continue "${tasks[@]}" > "$LOG" 2>&1
 code=$?
@@ -118,11 +128,20 @@ print('\n'.join(unused), end='\n' if unused else '')
 if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest')) for n in bad):
     print('hint: scripts/contract-tests.sh --regenerate, then commit the corpus and reference')
 PY
-grep -a -m3 -E 'error:|What went wrong' "$LOG" || true
+grep -a -m10 -E 'error:|What went wrong' "$LOG" || true
+[ "$code" = 0 ] || grep -aoE "Execution failed for task '[^']+'" "$LOG" | sort -u  # a build step that failed beside a test
 python3 -I scripts/check-translations.py || [ "$code" != 0 ] || code=1
 for check in "boundaries.py --check" "structure.py --check" moves.py; do
     python3 -I project-docs/active/restructure-2027-01-01/$check || [ "$code" != 0 ] || code=1
 done
+python3 -I scripts/check-docs.py || [ "$code" != 0 ] || code=1
+# "build" when the app was built too; a run without it does not take that back.
+if [ "$code" = 0 ] && [ -n "$tree" ] && [ "$tree" = "$(tree_now)" ]; then
+    passed=$(git rev-parse --git-common-dir)/contract-passed
+    mkdir -p "$passed"
+    find "$passed" -type f -mtime +30 -delete 2> /dev/null
+    if [ "$build" = 1 ]; then echo build > "$passed/$tree"; elif [ ! -e "$passed/$tree" ]; then echo tests > "$passed/$tree"; fi
+fi
 # A head that no longer merges is reviewed twice: before main is merged into it and after.
 if [ "$build" = 0 ] && main=$(git config claude.mainBranch); then
     clash=$(git merge-tree --write-tree --name-only --no-messages HEAD "$main" 2> /dev/null) ||

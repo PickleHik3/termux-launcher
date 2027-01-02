@@ -10,8 +10,7 @@ import java.util.Locale;
 import com.termux.app.page.PageKind;
 
 /**
- * Every door into edit mode, and the card each one opens (editor-redesign §5, the
- * Door · Today · After table). The rule: a screen's door opens that screen's card, and Global (the
+ * Every door into edit mode, and the card each one opens. The rule: a screen's door opens that screen's card, and Global (the
  * palette's card, {@link EditorCard#APPEARANCE}) is always one tap further.
  *
  * <p>Every door logs one line under {@link #LOG_TAG} naming itself and the card, so a stray open
@@ -139,7 +138,7 @@ public enum EditorDoor {
 
     /**
      * Whether this door opens the wallpaper picker, over the Global card ({@link #cardFor}), rather
-     * than a card. No editor card holds a Change wallpaper row (cards overhaul §1), so every door
+     * than a card. No editor card holds a Change wallpaper row, so every door
      * named Wallpaper goes straight to the picker; its Done closes the editor.
      */
     public boolean opensWallpaperPicker() {

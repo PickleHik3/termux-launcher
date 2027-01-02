@@ -57,7 +57,7 @@ public class LinuxTextFieldPolicyTest {
         assertEquals(Action.NONE, p.lowerDue(true));
     }
 
-    /** E23, the keyboard model (2026-12-03): what a field raised goes when its window loses focus. */
+    /** The keyboard model: what a field raised goes when its window loses focus. */
     @Test
     public void focusMovingToAnotherWindowLowersWhatTheFieldRaised() {
         p.focused(3, true, true, false);

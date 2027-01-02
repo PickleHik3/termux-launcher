@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config;
 import java.util.Properties;
 
 /**
- * The grey text and Contrast bug (editor-redesign §9): the terminal's dim text (ANSI bright
+ * The grey text and Contrast bug: the terminal's dim text (ANSI bright
  * black, slot 8: comments, autosuggestions, a prompt's grey) hardly moved between Softer, Default
  * and Harder, because its tone was 45 or 50 at every level and its floor a fixed 3.0:1. On pong's
  * dark theme it read about 3.0, 3.3 and 3.7:1 against the background; a light theme 3.5, 4.2 and

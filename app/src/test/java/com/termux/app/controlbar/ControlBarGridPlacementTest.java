@@ -139,7 +139,7 @@ public class ControlBarGridPlacementTest {
     }
 
     /**
-     * The strip stands where its row stands (spec az-engine-2026-12-10): between two rows it takes
+     * The strip stands where its row stands: between two rows it takes
      * a band there, the rows under it move down by it, and the letters' view is laid over it.
      */
     @Test
@@ -169,7 +169,7 @@ public class ControlBarGridPlacementTest {
     }
 
     /**
-     * The A-Z item is an item like any other (az-engine spec, item decision): in a row with buttons
+     * The A-Z item is an item like any other: in a row with buttons
      * it stands in its own cells, a line tall like them, and the letters' view is placed over those
      * cells and nowhere else.
      */

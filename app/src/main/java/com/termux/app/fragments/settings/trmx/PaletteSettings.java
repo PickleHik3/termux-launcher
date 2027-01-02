@@ -101,7 +101,7 @@ public final class PaletteSettings {
                 declaration = SettingDeclarations.THEME_MODE;
             String summary;
             if (entry.kind == TrmxSettingsSearch.Kind.PAGE_ROW) {
-                // The row's words there are its path; its summary is in v1's index.
+                // The row's words there are its path; its summary is in the search index.
                 String words = rowSummaries.get(entry.page + '#' + entry.key);
                 summary = words == null ? "" : words;
             } else if (declaration != null && entry.kind == TrmxSettingsSearch.Kind.SETTING) {

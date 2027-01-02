@@ -47,7 +47,7 @@ final class DeviceLayoutPlanner {
     /** The kind declares it ({@link BuiltinWidgetKind#maxSpan}); past it the widget only gains room. */
     static final BuiltinWidgetSpan MAX_SPAN = BuiltinWidgetKind.DEVICE.maxSpan;
 
-    /** Every bar's height: the spec's floor. */
+    /** Every bar's height. */
     static final float BAR_DP = 6f;
     /** The shortest the 24 h chart and the CPU history are drawn. */
     static final float CHART_MIN_DP = 32f;

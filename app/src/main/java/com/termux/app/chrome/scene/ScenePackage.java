@@ -17,7 +17,7 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
- * A scene package (ADR 0066, spec §5a): {@code image.glsl}, {@code scene.json} and an optional
+ * A scene package (ADR 0066): {@code image.glsl}, {@code scene.json} and an optional
  * {@code poster.jpg}. The bundled scenes are packages unzipped under {@code assets/shaders/scenes/},
  * and a {@code .tlscene} file is one zipped; this reads the parts both share. Pure.
  */
@@ -155,7 +155,7 @@ public final class ScenePackage {
     }
 
     /**
-     * Reads and checks a {@code .tlscene} file (spec §5a). Every entry is one of the three known
+     * Reads and checks a {@code .tlscene} file (ADR 0066). Every entry is one of the three known
      * names, at most once, and read with its cap counted as it is read, whatever the zip claims;
      * the scene must parse and run on {@code runningVersion}. Nothing is written anywhere.
      */

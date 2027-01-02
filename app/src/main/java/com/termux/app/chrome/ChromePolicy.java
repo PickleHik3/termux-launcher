@@ -164,7 +164,7 @@ public final class ChromePolicy {
                 FrostStops.nearestStopByBlur(blur));
             preferences.setSurfaceValueExact(TermuxAppSharedPreferences.SurfaceSlot.DOCK,
                 TermuxAppSharedPreferences.SurfaceProperty.OPACITY, appBar);
-            // The terminal's Opacity is its own key, outside the grid (ADR 0031 §4).
+            // The terminal's Opacity is its own key, outside the grid (ADR 0031 §2).
             preferences.setTerminalBackgroundOpacity(terminal);
             preferences.setSurfaceValueExact(TermuxAppSharedPreferences.SurfaceSlot.DOCK,
                 TermuxAppSharedPreferences.SurfaceProperty.BLUR, blur);
@@ -203,7 +203,7 @@ public final class ChromePolicy {
     }
 
     /**
-     * Whether a trim level reaches the pane pictures (Trmx spec B): real pressure, RUNNING_LOW
+     * Whether a trim level reaches the pane pictures: real pressure, RUNNING_LOW
      * and above, but not UI_HIDDEN, which arrives on every ordinary departure from the home
      * screen, with the pictures still wanted on the way back.
      */

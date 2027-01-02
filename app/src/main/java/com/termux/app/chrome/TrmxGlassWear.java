@@ -26,7 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 
 /**
- * Trmx's glass in the glass service (ADR 0021, 0029, 0031 section 2, 0040): every surface that
+ * Trmx's glass in the glass service (ADR 0029, ADR 0031 section 2, ADR 0040): every surface that
  * wears Trmx's glass (the control bar, its full-screen pill and reading card, the sheets) is an
  * entry of the registry for as long as its view is in the window, so it records what is beneath
  * it, windows and pages included, and blurs that.
@@ -275,7 +275,7 @@ public final class TrmxGlassWear {
      * with that one by {@link #refreshStored} as it lands; the old frame is let go at that swap.
      * When no replacement is coming, it is dressed now with what the cache has (nothing), so the
      * drawable lets the frame go. Either way {@link #holds} answers for the frame while the
-     * drawable draws it: the bookkeeping follows what the drawable holds (review P2). Called after
+     * drawable draws it: the bookkeeping follows what the drawable holds. Called after
      * the clear, posted.
      */
     public void onCacheCleared() {
@@ -375,9 +375,9 @@ public final class TrmxGlassWear {
     /**
      * A sheet at rest covers what it hides (ADR 0029 section 4, {@code GlassCover}): the service
      * takes the Live slots of the surfaces wholly under it, so the sheet and what rides on it are
-     * Live first, as v1's drawer card does. Its rest rectangle is its laid-out place in the window,
-     * the translations of its opening and closing left out; told once per change, never per frame.
-     * The cover goes with the sheet's entry ({@link GlassService#unregister} uncovers).
+     * Live first. Its rest rectangle is its laid-out place in the window, the translations of its
+     * opening and closing left out; told once per change, never per frame. The cover goes with the
+     * sheet's entry ({@link GlassService#unregister} uncovers).
      */
     private void cover(@NonNull GlassHandle place, @NonNull Worn worn) {
         if (!covers(worn.layer)) return;
@@ -564,10 +564,10 @@ public final class TrmxGlassWear {
      * glass, ADR 0033; each surface keeps its program across dresses, {@link KeptPrograms}) the
      * picture is drawn through the physical glass program as the dock's backdrop is
      * ({@link GlassRefraction}, the rim and the bent edge from the shader) and the material lays
-     * no rim of its own: one rim. Without it, or where the program cannot run, the picture is
-     * plain and the material draws the rim, as v1's panels wear their Live picture. A spec that
-     * draws the ground ({@link GlassStack.Spec#drawsGround}) lays the colour of a Linux window's
-     * keyboard over the picture ({@link BelowOverPicture}); the rest of the ground is in it.
+     * no rim of its own: one rim. Without it, or where the program cannot run, the picture is plain
+     * and the material draws the rim. A spec that draws the ground ({@link
+     * GlassStack.Spec#drawsGround}) lays the colour of a Linux window's keyboard over the picture
+     * ({@link BelowOverPicture}); the rest of the ground is in it.
      */
     @NonNull
     public static Drawable overLive(@NonNull GlassSurfaceFactory glass, @NonNull GlassStack.Spec spec,

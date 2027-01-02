@@ -66,7 +66,7 @@ public final class TaiManager {
     /** Not final only for {@link #useLocalRuntimeForTesting}. */
     boolean runtimeProcess;
     /**
-     * The seam's two sides (ADR 0027 §4), each built once when first used; {@link #runtimeLink}
+     * The seam's two sides (ADR 0027 §3), each built once when first used; {@link #runtimeLink}
      * chooses between them. A test may set its own link instead.
      */
     @Nullable private InProcessTaiRuntimeLink inProcessLink;
@@ -172,7 +172,7 @@ public final class TaiManager {
     }
 
     /**
-     * The link generations and residency go through (ADR 0027 §4): the Messenger adapter in the app
+     * The link generations and residency go through (ADR 0027 §3): the Messenger adapter in the app
      * process, the in-process adapter where this manager holds the runtime itself ({@code
      * :tai_runtime}, or a test's runtime). Both adapters are built once; the choice follows
      * {@link #shouldDelegateRuntime} so a runtime a test sets after construction is honoured.
@@ -1100,8 +1100,8 @@ public final class TaiManager {
             // Management can retain imported packages whose backend is not executable yet, but
             // generation discovery must publish only models with at least one runnable endpoint.
             if (stored.endpointCapabilities.isEmpty()) continue;
-            // Speech-to-text models aren't chat models: MultiBackendTaiRuntime doesn't route
-            // speech_to_text yet (phase 2), and they're never a valid /v1/chat/completions target.
+            // Speech-to-text models aren't chat models: they have a runtime of their own,
+            // and are never a valid /v1/chat/completions target.
             if (stored.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT)) continue;
             if (stored.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH)) continue;
             // Vision tool models are never a chat target.
@@ -1592,8 +1592,7 @@ public final class TaiManager {
     @Nullable
     private JSONObject makeResident(@NonNull TaiModelSpec spec, @NonNull TaiRuntimeOptions options,
                                     boolean explicit, boolean fresh, boolean userAsking) throws JSONException {
-        // Resident: used as it is, unless a feature asks for a larger window than it was loaded with
-        // (decision 5) - then it reloads once at the feature's window, and stays if that cannot happen.
+        // Resident: used as it is, unless a feature asks for a larger window than it was loaded with - then it reloads once at the feature's window, and stays if that cannot happen.
         boolean resident = localRuntime().isModelLoaded(spec.id);
         // A resident the load cannot replace keeps serving as it is, rather than a refusal that reads as
         // no model at all; a fresh load asked for a rebuild and is refused.
@@ -1657,7 +1656,7 @@ public final class TaiManager {
         new java.util.concurrent.atomic.AtomicBoolean(false);
 
     /**
-     * A chat load, with the GPU check of spec section 2.3 after it. On the first GPU load of a Gemma 4
+     * A chat load, with the GPU check after it. On the first GPU load of a Gemma 4
      * file on a phone whose GPU path is unconfirmed, a fixed prompt is answered greedily before the
      * caller's request; a wrong answer (or a crash, which {@link TaiGpuVerdict} reads on the next
      * start) stores Failed, and this load is redone on the CPU with the reason stamped on it.
@@ -2156,7 +2155,7 @@ public final class TaiManager {
     }
 
     /**
-     * Whether the resident {@code spec} can serve a feature's request as it is (decision 5): its window is
+     * Whether the resident {@code spec} can serve a feature's request as it is: its window is
      * at least the one the feature asks, or the load that put it there asked as much and the memory budget
      * gave less, which a reload would only repeat. A request that names no feature always reuses.
      */

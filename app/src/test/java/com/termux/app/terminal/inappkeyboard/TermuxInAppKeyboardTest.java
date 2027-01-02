@@ -847,7 +847,7 @@ public class TermuxInAppKeyboardTest {
 
     /**
      * The keyboard is the observer of the place's keyboard type, not its owner: it hears a change
-     * and re-runs the geometry pass. That pass is all phase 1 does with it — the floating frame
+     * and re-runs the geometry pass. That pass is all it does with it — the floating frame
      * and the split row transform hang off the same callback.
      */
     @Test
@@ -1057,8 +1057,8 @@ public class TermuxInAppKeyboardTest {
     }
 
     /**
-     * The keys wear the look's corners; confirming the height grip without moving the radius
-     * leaves them following it and v1's stored radius alone, while a radius moved on the grip is
+     * The keys wear the look's corners; confirming the height grip without moving the radius leaves
+     * them following it and the stored radius of 1.x alone, while a radius moved on the grip is
      * handed to {@link TermuxInAppKeyboard.KeyCorners#keep} as the keys' own.
      */
     @Test

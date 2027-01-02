@@ -20,12 +20,11 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * The launcher's sound server, decided without running anything: stepping aside for a user's own
- * setup (decisions 7, 8), the restart cap (3), the files it writes and when it may rewrite them
- * (2, 4, 5, 9), and the proot artwork mapping (11).
+ * setup, the restart cap, the files it writes and when it may rewrite them, and the proot artwork mapping.
  */
 public class SoundPolicyTest {
 
-    // ---- Decision 7: the user's own files ---------------------------------------------------------
+    // ---- the user's own files ---------------------------------------------------------
 
     @Test public void whatPulseaudioWritesItselfIsNotTheUsersSetup() {
         String[] entries = {"cookie", "0f1e2d3c-runtime", "0f1e2d3c-default-sink",
@@ -76,7 +75,7 @@ public class SoundPolicyTest {
         assertEquals(Arrays.asList("client.conf"), StepAside.userFiles(entries, null));
     }
 
-    // ---- Decisions 7 and 8: whose a running server is ---------------------------------------------
+    // ---- whose a running server is ---------------------------------------------
 
     private static final String OURS = "/p/var/lib/termux-launcher/sound/startup.pa";
 
@@ -118,7 +117,7 @@ public class SoundPolicyTest {
         assertTrue(StepAside.parseCmdline(null, 0).isEmpty());
     }
 
-    // ---- Decision 3: three exits within a minute --------------------------------------------------
+    // ---- three exits within a minute --------------------------------------------------
 
     @Test public void theThirdExitWithinAMinuteGivesUp() {
         RestartCap cap = new RestartCap();
@@ -150,7 +149,7 @@ public class SoundPolicyTest {
         assertTrue(cap.onExit(4));
     }
 
-    // ---- Decisions 2 and 5: the startup file --------------------------------------------------------
+    // ---- the startup file --------------------------------------------------------
 
     @Test public void theStartupFileTriesAaudioAndFailsTheStartWhenItWillNotLoad() {
         String file = SoundFiles.startupFile(SoundFiles.Sink.AAUDIO, "/t/native", "/s/cookie", 4713);
@@ -309,7 +308,7 @@ public class SoundPolicyTest {
         assertFalse(SoundPaths.BUS_NAME.startsWith("X"));
     }
 
-    // ---- Decisions 4 and 9: the drop-ins and the bus ----------------------------------------------
+    // ---- the drop-ins and the bus ----------------------------------------------
 
     @Test public void thePrefixDropInNamesTheSocketItsCookieAndNeverAutospawns() {
         String dropIn = SoundFiles.termuxDropIn("unix:/t/native", "/t/cookie");
@@ -355,7 +354,7 @@ public class SoundPolicyTest {
         assertTrue(argv.contains("--config-file=/s/bus.conf"));
     }
 
-    // ---- Decision 12: what pactl says -------------------------------------------------------------
+    // ---- what pactl says -------------------------------------------------------------
 
     @Test public void theVolumeAndTheMuteAreReadOffPactl() {
         assertEquals(65, SoundFiles.volumePercent("Volume: front-left: 42598 /  65% / -11.23 dB,"
@@ -367,7 +366,7 @@ public class SoundPolicyTest {
         assertFalse(SoundFiles.isMuted(null));
     }
 
-    // ---- Decision 11: artwork ---------------------------------------------------------------------
+    // ---- artwork ---------------------------------------------------------------------
 
     @Test public void onlyLocalArtIsTaken() {
         assertEquals("/home/u/Kind of Blue/cover.jpg",

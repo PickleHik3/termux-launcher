@@ -9,12 +9,12 @@ package com.termux.app.chrome.scene;
  * layer or the context goes (a lost context makes a new channel; release must then not touch GL
  * beyond deleting its own names).</p>
  *
- * <p>Implementations: {@link ImageChannel} (a still image, {@code GL_TEXTURE_2D}). Wave B adds the
- * video and GIF channel: a {@code SurfaceTexture} over an {@code GL_TEXTURE_EXTERNAL_OES} texture
- * ({@link #external} true) that {@code MediaPlayer} or an {@code AnimatedImageDrawable} drawn on its
+ * <p>Implementations: {@link ImageChannel} (a still image, {@code GL_TEXTURE_2D}), and {@link
+ * VideoChannel} for a video or GIF: a {@code SurfaceTexture} over an {@code GL_TEXTURE_EXTERNAL_OES} texture
+ * ({@link #external} true) that the video decoder or an {@code AnimatedImageDrawable} drawn on its
  * {@code Surface} feeds; {@link #update} calls {@code updateTexImage} when a frame is waiting. An
  * external texture can be sampled only by a program that declares {@code samplerExternalOES}
- * (wave B's passthrough program, spec decision 2); the renderer binds it to that target.</p>
+ * (the passthrough program); the renderer binds it to that target.</p>
  */
 public interface SceneChannel {
 

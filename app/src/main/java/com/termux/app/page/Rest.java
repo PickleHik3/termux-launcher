@@ -16,7 +16,7 @@ public final class Rest {
     @NonNull public final PageKind keys;
     /** Whether the page's text fields type with the phone's keyboard. */
     public final boolean systemIme;
-    /** The look kind the page wears; Terminal pages wear TERMINAL's (ADR 0025). */
+    /** The look kind the page wears; Terminal pages wear TERMINAL's. */
     @NonNull public final PageKind look;
 
     public Rest(boolean keyboardUp, @NonNull PageKind keys, boolean systemIme,

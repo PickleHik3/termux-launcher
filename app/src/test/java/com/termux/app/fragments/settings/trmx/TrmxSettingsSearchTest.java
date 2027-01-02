@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Trmx's search ranks as v1's does, and Trmx's own rows come before rows of v1's pages. */
+/** A group's own rows come before rows of the pages it opens. */
 public class TrmxSettingsSearchTest {
 
     private static TrmxSettingsSearch.Entry setting(String title, String words, String id) {

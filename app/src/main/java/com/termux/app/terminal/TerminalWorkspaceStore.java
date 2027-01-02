@@ -80,7 +80,7 @@ public final class TerminalWorkspaceStore {
     }
 
     /**
-     * The autosave slot (wall rework slice 9): the arrangement as it last stood, in the Saved
+     * The autosave slot: the arrangement as it last stood, in the Saved
      * sessions model, in {@code .autosave.json} beside the saved files. Its name starts with a
      * dot, which no Saved sessions name can, so {@link #list}, {@link #load} and {@link #delete}
      * never reach it. Null writes the empty arrangement: everything closed, or Exit.

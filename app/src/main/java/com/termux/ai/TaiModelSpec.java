@@ -29,8 +29,8 @@ public final class TaiModelSpec {
     public static final String FORMAT_GGUF = "gguf";
     public static final String CAPABILITY_TEXT_CHAT = "text_chat";
     public static final String CAPABILITY_TEXT_EMBEDDINGS = "text_embeddings";
-    // Whisper ACFT .tflite graphs (speech-to-text, phase 1: catalog + downloader only, no runtime
-    // routing yet). Kept out of chat catalogs, installed-model lists and /v1/models chat listings.
+    // Speech-to-text models, which have runtimes of their own. Kept
+    // out of chat catalogs, installed-model lists and /v1/models chat listings.
     public static final String CAPABILITY_SPEECH_TO_TEXT = "speech_to_text";
     // KittenTTS .tflite graphs (speech output, KittenTtsRuntime). Speech-only like speech_to_text:
     // kept out of chat catalogues, the installed chat list, the STT picker and /v1/models.

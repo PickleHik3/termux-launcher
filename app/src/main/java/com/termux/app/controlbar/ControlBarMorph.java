@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The control bar's state morph (control bar refinement, "Motion"), pure: the one owner of the
+ * The control bar's state morph, pure: the one owner of the
  * bar's outline in each of its four states and between any two of them. Its thickness at rest is
  * {@link ControlBarPlacement}'s; the palette open is the one row plus the palette's wanted height
  * above it. The view draws the outline this answers on every frame of a morph; the room the pages
@@ -186,7 +186,7 @@ public final class ControlBarMorph {
         return Math.max(0f, Math.min(radiusPx, Math.max(0f, heightPx) / 2f));
     }
 
-    /** Below this many dp a Docked top row's corners are square (spec bare-single-window 2026-12-16). */
+    /** Below this many dp a Docked top row's corners are square. */
     public static final float DOCKED_ROW_SQUARE_BELOW_DP = 5f;
 
     /**

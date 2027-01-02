@@ -42,7 +42,7 @@ final class TaiMotion {
         }
         view.setTranslationY(dp(view, 18));
         view.setAlpha(0f);
-        // Alpha rides along linearly while the travel is eased, per the motion spec.
+        // Alpha rides along linearly while the travel is eased.
         view.animate().translationY(0f).alpha(1f).setDuration(ARRIVE_MS).setInterpolator(Motion.settle())
             .withLayer().start();
     }

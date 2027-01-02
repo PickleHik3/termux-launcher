@@ -5,7 +5,7 @@ import static org.junit.Assert.assertFalse;
 
 import org.junit.Test;
 
-/** The A–Z strip's Show modes and glass switch (editor-redesign §4). */
+/** The A–Z strip's Show modes and glass switch. */
 public class AzShowModeTest {
 
     @Test

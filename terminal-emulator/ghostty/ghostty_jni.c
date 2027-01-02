@@ -2518,7 +2518,7 @@ JNIEXPORT jlong JNICALL Java_com_termux_terminal_GhosttyNative_nativeKittyImageG
     return (jlong) generation;
 }
 
-// ---- Fail-safes and memory (wave 3 slice 6) ----
+// ---- Fail-safes and memory ----
 
 // The extras a replay restores: everything that shapes what the pane shows and how keys and the
 // mouse are reported, except the palette, which the Java emulator already holds (theme colours plus

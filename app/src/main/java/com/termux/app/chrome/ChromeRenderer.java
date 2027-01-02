@@ -24,11 +24,10 @@ import java.util.concurrent.Executors;
  * in-app keyboard, the under-pill nav strip, the top pane, the command palette and the app drawer
  * plane.
  *
- * <p>All of it used to be ~130 methods and ~35 correlated fields on {@code TermuxActivity}, where
- * the pieces that must agree — the shared pre-blurred wallpaper frame, the per-surface "is the crop
- * still valid" bookkeeping, and the render pass that consumes both — sat over a thousand lines
- * apart. They are one mechanism, so they live in one module: the callers say <em>what changed</em>
- * through {@link #requestSync(int)} and the module decides what that costs.</p>
+ * <p>The pieces that must agree, the shared pre-blurred wallpaper frame, the per-surface "is the
+ * crop still valid" bookkeeping and the render pass that consumes both, live in this one module:
+ * the callers say <em>what changed</em> through
+ * {@link #requestSync(int)} and the module decides what that costs.</p>
  *
  * <p>Everything the module needs from the Activity goes through {@link Surfaces}, which is what
  * makes the ordering testable without a window: build the spec, apply it, then let the frame
@@ -53,7 +52,7 @@ public final class ChromeRenderer {
 
         /**
          * The half of the wall whose look values the stack (the dock, its sheets and bands and
-         * the keyboard) wears now (ADR 0013): the half whose rows it stands.
+         * the keyboard) wears now: the half whose rows it stands.
          */
         @NonNull
         default int keyboardLookPage() {

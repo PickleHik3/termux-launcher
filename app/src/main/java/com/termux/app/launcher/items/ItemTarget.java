@@ -8,7 +8,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * A place a carried {@link Payload} can be put down (spec section 4.2): the dock.
+ * A place a carried {@link Payload} can be put down: the dock.
  *
  * <p>A drag hovers ({@link #hover}) while it moves and ends in
  * {@code drop(p, landing(p, x, y))}; a screen reader's move ends in {@code drop(p, landingAt(p))}.

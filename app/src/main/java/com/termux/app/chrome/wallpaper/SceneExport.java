@@ -18,7 +18,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 
 /**
- * Writes a saved shader as a {@code .tlscene} file in the cache for the share sheet (spec §5b). The
+ * Writes a saved shader as a {@code .tlscene} file in the cache for the share sheet (ADR 0066). The
  * poster is the shader's own still; a shader drawn over a photo gets none, since that still would
  * show the photo, which stays on the phone.
  */

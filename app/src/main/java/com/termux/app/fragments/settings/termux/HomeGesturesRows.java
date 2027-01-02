@@ -30,10 +30,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Home's gesture rows, on v1's Home page and on Trmx's Gestures page: one list row per gesture,
- * its choices filled from {@link HomeGestures#choices} each time the page shows, so an action that
- * needs the accessibility service or Shizuku appears as soon as one is turned on, and a row below
- * says what to turn on while neither is. Picking Open an app asks which app first; the row then names it.
+ * Home's gesture rows on the Gestures page: one list row per gesture, its choices filled from
+ * {@link HomeGestures#choices} each time the page shows, so an action that needs the accessibility
+ * service or Shizuku appears as soon as one is turned on, and a row below says what to turn on
+ * while neither is. Picking Open an app asks which app first; the row then names it.
  */
 public final class HomeGesturesRows {
 
@@ -89,8 +89,8 @@ public final class HomeGesturesRows {
     }
 
     /**
-     * The store v1's Home page saves through: Home's keys go to {@code HomeSettings}, the terminal
-     * swipe to the terminal store. A page that builds these rows elsewhere saves them here.
+     * The store these rows save through: Home's keys go to {@code HomeSettings}, the terminal swipe
+     * to the terminal store. A page that builds these rows elsewhere saves them here.
      */
     @NonNull
     public static androidx.preference.PreferenceDataStore store(@NonNull Context context) {

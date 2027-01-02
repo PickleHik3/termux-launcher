@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What a page's cell shows, for every page kind (ADR 0016 section 2). Each kind has one view,
+ * What a page's cell shows, for every page kind (ADR 0015). Each kind has one view,
  * bound to one of its pages: that page is live. Every other page of the kind stands as a still:
  * its last picture once it has one, else its card. A picture is taken when the page stops being
  * live (a binding moving to another page takes the leaving page's picture first, W5), at half the
@@ -26,7 +26,7 @@ public final class PageStillPolicy {
     /**
      * The page whose picture a binding takes as it moves from {@code boundPageId} to
      * {@code nextPageId}: the page it leaves, which stops being live here; -1 when the binding
-     * stays where it is or was on no page. The picture is taken before the view turns (W5), so
+     * stays where it is or was on no page. The picture is taken before the view turns, so
      * it is the leaving page's and never the arriving one's.
      */
     public static int pictureOnRebind(int boundPageId, int nextPageId) {

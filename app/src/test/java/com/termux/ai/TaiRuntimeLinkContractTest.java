@@ -19,7 +19,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * What every {@link TaiRuntimeLink} does with generations (ADR 0027 §4), run against the in-memory
+ * What every {@link TaiRuntimeLink} does with generations (ADR 0027 §3), run against the in-memory
  * fake ({@link FakeTaiRuntimeLinkContractTest}) and the in-process adapter over a fake runtime
  * ({@link InProcessTaiRuntimeLinkContractTest}): chunks in order, cancel by id of the running and of
  * a waiting generation, an interactive request ahead of waiting normal ones but never the running

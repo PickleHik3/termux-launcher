@@ -39,7 +39,7 @@ public final class ScrollingColumns {
 
     /**
      * The tab strip, {@code stripPx} tall, over each tab group of {@code workspace} (two panes or more)
-     * in {@code layout}: the shown pane keeps its whole place in the row (ADR 0045, Auto keeps tab
+     * in {@code layout}: the shown pane keeps its whole place in the row (Auto keeps tab
      * groups in the row) and the strip is the top of its frame, which draws the tabs as its own top
      * bar, so the group is one shape.
      */

@@ -9,7 +9,7 @@ import com.termux.app.window.Hold;
 
 import org.junit.Test;
 
-/** The system keyboard's ownership (a request, its backstop) and the ride's offset (ADR 0030 section 5). */
+/** The system keyboard's ownership (a request, its backstop) and the ride's offset (ADR 0030 section 3). */
 public class SystemImeRideTest {
 
     private long now = 1_000L;

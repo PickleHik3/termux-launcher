@@ -11,7 +11,7 @@ import org.robolectric.RobolectricTestRunner;
 import java.util.Collections;
 import java.util.List;
 
-/** What the shader page's Gallery row offers from the gallery's index (spec §5b). */
+/** What the shader page's Gallery row offers from the gallery's index (ADR 0066). */
 @RunWith(RobolectricTestRunner.class)
 public class SceneGalleryTest {
 

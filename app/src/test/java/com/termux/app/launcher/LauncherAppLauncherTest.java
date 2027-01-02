@@ -40,7 +40,7 @@ public class LauncherAppLauncherTest {
         assertNull(LauncherAppLauncher.linuxAppRunner());
     }
 
-    // --- D5: a Terminal=true entry forks to the terminal runner, not the display ---------------
+    // --- a Terminal=true entry forks to the terminal runner, not the display ---------------
 
     private LauncherAppEntry linuxAppEntry(String desktopId) {
         return new LauncherAppEntry(X11Apps.ref(desktopId), desktopId, null);

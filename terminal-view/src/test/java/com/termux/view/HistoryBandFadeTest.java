@@ -17,8 +17,7 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 /**
- * A bare pane's band of old lines fades in or out as Live glass starts or stops (spec
- * bare-single-window 2026-12-16), rather than coming or going at once.
+ * A bare pane's band of old lines fades in or out as Live glass starts or stops, rather than coming or going at once.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)

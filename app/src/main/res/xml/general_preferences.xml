@@ -6,7 +6,7 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <!-- Use as and Start in, together (editor-redesign §1): Terminal only takes Home's section
+    <!-- Use as and Start in, together: Terminal only takes Home's section
          away, so Start in cannot live there. Start in's key is the one it had on Home. Its
          choices are filled in code: Home goes under Terminal only, Display on a build without
          one (GeneralPreferencesFragment). -->
@@ -26,7 +26,7 @@
         <Preference
             app:key="app_launcher_setup_cards"
             app:title="@string/setup_cards_row_title" />
-        <!-- Start in: the page a cold start shows (ADR 0008). -->
+        <!-- Start in: the page a cold start shows. -->
         <ListPreference
             app:key="app_launcher_start_in"
             app:title="@string/settings_start_in_title"
@@ -65,7 +65,7 @@
             app:summary="@string/settings_behavior_keyboard_vibration_summary" />
     </PreferenceCategory>
 
-    <!-- The launcher's sound server and media controls (project-docs/active/launcher-sound-2026-10-25.md).
+    <!-- The launcher's sound server and media controls (docs/architecture/linux-apps.md).
          The last row says when the user's own setup is in use or the server kept stopping, and
          is hidden otherwise. -->
     <PreferenceCategory app:key="general_sound" app:title="@string/settings_x11_group_sound">

@@ -4,8 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * What a bare window in front wears, which the screen around it wears too (spec bare-window-glass
- * 2026-12-17): its glass at the Windows Blur with {@link #glassTintPercent} of tint, and over it
+ * What a bare window in front wears, which the screen around it wears too: its glass at the Windows Blur with {@link #glassTintPercent} of tint, and over it
  * {@link #ground}, the terminal's own ground at the Windows Opacity. A terminal's glass carries no
  * tint (its ground does); a Linux app's or a card's carries the Opacity as its tint and has no
  * ground over it. Immutable; made only when what the window wears changes.

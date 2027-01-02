@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The one Undo (spec section 3.3): it holds the last move's way back and raises the notice that
+ * The one Undo: it holds the last move's way back and raises the notice that
  * offers it. One step: a new offer replaces the one held, and the older notice's Undo then does
  * nothing. An Undo that finds its items changed since says so ("it has moved since") and changes
  * nothing.

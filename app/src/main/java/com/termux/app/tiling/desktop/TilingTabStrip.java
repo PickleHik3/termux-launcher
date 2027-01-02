@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A Trmx pane's titlebar (spec {@code terl-title-bar-2026-12-02.md}): one thin glass bar flush
+ * A Trmx pane's titlebar: one thin glass bar flush
  * with the pane's top edge (or its bottom), geometry from {@link TitleBar}. On its left a sole
  * pane's name, or a tab group's tabs ({@link TabStripLayout}); on its right the pane pill.
  *
@@ -480,7 +480,7 @@ final class TilingTabStrip {
     }
 
     /**
-     * Whether the bar is a bare window's title line (spec bare-single-window 2026-12-16): the chrome
+     * Whether the bar is a bare window's title line: the chrome
      * draws it over the bar's glass ({@link #drawLine}), so it lays no tint of its own and wears the
      * line's ink, not the row facing it.
      */
@@ -1298,7 +1298,7 @@ final class TilingTabStrip {
         return cleared;
     }
 
-    // ---- the landing frame's slot in this row (spec landing-frame, "A tab row") -------------------
+    // ---- the landing frame's slot in this row -------------------
 
     /** Carried tabs landing in this row: {@link #mLandSpan} of them at this index, -1 for none. */
     private int mLandIndex = -1;
@@ -1412,7 +1412,7 @@ final class TilingTabStrip {
     }
 
     /**
-     * The landing frame's tab shape (spec landing-frame): the slot this row opened for the carried
+     * The landing frame's tab shape: the slot this row opened for the carried
      * tabs ({@link #setLanding}), where the drop lays them out and scrolls the row, cut to the row,
      * into {@code out} in frame coordinates. False when the row makes no room or it is scrolled away.
      */

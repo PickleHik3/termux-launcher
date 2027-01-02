@@ -311,7 +311,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     private void showInAppKeyboardForTap() {
-        // A tap is you raising the keyboard (the keyboard model, 2026-12-03): it comes back from
+        // A tap is you raising the keyboard (the keyboard model): it comes back from
         // "away for now", and one a field raised becomes yours, so the field's end leaves it up.
         // A Home terminal widget tapped is the typing target: a stale external-field flag would
         // keep the keyboard's container hidden on Home (#178).
@@ -1596,6 +1596,19 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             selected = view == null ? null : view.getStoredSelectedText();
         if (selected != null && !selected.isEmpty())
             ClipboardHistory.copy(mContext, selected);
+        return true;
+    }
+
+    /**
+     * A key struck where no terminal has the keys (Home, a Workspace with no window), and nothing open took it: the
+     * launcher's own bindings, copy and paste, as {@link #onKeyDown} reads them. False for a key that is none of
+     * these, which is then typed.
+     */
+    public boolean consumeStrokeWithNoTerminal(@NonNull KeyEvent e) {
+        int keyCode = e.getKeyCode();
+        if (e.getAction() == KeyEvent.ACTION_DOWN) return handleHardwareEditKey(keyCode, e) || handleRegistryKeybinds(e);
+        if (keyCode == 0 || keyCode != mEditKeyUpPending) return false;
+        mEditKeyUpPending = 0;
         return true;
     }
 

@@ -338,7 +338,7 @@ public final class ChromeGlassHost {
     /**
      * A tint surface (no backdrop of its own) in what {@code worn} says: its Opacity, the Blur
      * stop's grain, the Tint colour at its amount and the material rim, at {@code cornerRadiusPx}.
-     * What Trmx's flat strips and cards wear where v1 built a dock surface from its own numbers.
+     * What Trmx's flat strips and cards wear where a surface is no glass element of its own.
      */
     @NonNull
     public Drawable tintSurface(@NonNull TrmxGlass.Worn worn, float opacityPercent,

@@ -383,7 +383,7 @@ public class GlassRefractionTest {
         assertEquals(19.75f, fromFloats[3], 0f);
     }
 
-    // --------------------------------------------- the gathered light (glass plan 2026-10-16, E-1)
+    // --------------------------------------------- the gathered light
 
     @Test
     public void aSeamIsPushedPastTheGlow() {

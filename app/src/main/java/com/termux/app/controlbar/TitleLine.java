@@ -3,7 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 /**
- * A bare window's title line (spec bare-single-window 2026-12-16), pure: where it stands in the
+ * A bare window's title line, pure: where it stands in the
  * chrome layer and which of its corners are round. Joined under the top row it runs the row's
  * width, square where it meets the row and round below; with no row to join it stands alone in
  * the row's place, under Android's status bar. The view applies the answer ({@link TitleLineView}).

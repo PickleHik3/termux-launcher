@@ -10,7 +10,7 @@ import java.util.Objects;
 import com.termux.app.page.PageKind;
 
 /**
- * The wall's ordered pages and its home (ADR 0015, page list design 2026-10-27). Immutable: every
+ * The wall's ordered pages and its home (ADR 0015). Immutable: every
  * edit returns a {@link Result} holding the new value and what changed, or the value unchanged
  * and the rule that refused it. Pure; {@link WallPagesStore} keeps it.
  *
@@ -22,8 +22,8 @@ import com.termux.app.page.PageKind;
  * leaves {@link #pages()} at once but stays until {@link #commitRemoval}
  * (or {@link #undo}).
  *
- * <p>Transitional (slice 1 only): the display is still a row window, so home may be the display
- * window ({@link #homeIsDisplayWindow()}); then {@link #home()} is null.
+ * <p>An older install may have the display's window as its home ({@link
+ * #homeIsDisplayWindow()}) until {@code WallPagesMigration} has run; then {@link #home()} is null.
  */
 public final class WallPages {
 

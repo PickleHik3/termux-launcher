@@ -10,7 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * A split pane's share of the Docked divider (SPEC 3.7): one line between two panes, drawn half
+ * A split pane's share of the Docked divider: one line between two panes, drawn half
  * from each side. Each pane draws half the line's thickness along those of its own edges that face
  * another pane, in the line's colour, or in the active colour when it is the focused pane, so the
  * focused pane wears it along its own edges of that line only. The edges that run against the

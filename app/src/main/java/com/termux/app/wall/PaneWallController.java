@@ -12,7 +12,7 @@ import com.termux.app.page.PageKind;
 import com.termux.app.terminal.PaneSurfaceStyle;
 
 /**
- * Owns Home's pages: their row (the AI page while it is on, then the Home pages; ADR 0016, ADR
+ * Owns Home's pages: their row (the AI page while it is on, then the Home pages; ADR 0015, ADR
  * 0043), which page is in front, and every way in and out of them. Terminals, Linux windows and
  * the Display are panes of the Workspaces, never pages here. The activity hands it the layout and
  * the answers it cannot work out for itself, and nothing else needs to know the wall exists.
@@ -126,7 +126,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     /** How much of the pages' outlines the last frame left showing; 1 at rest. */
     private float mOutlineAlpha = 1f;
 
-    // ---- The cells and the binding (ADR 0016) -----------------------------------------------
+    // ---- The cells and the binding (ADR 0015) -----------------------------------------------
     // The wall lays out one cell per page; each kind's one view is bound to one page.
     /** The page list the cells were laid out from; null where only the kinds are known. */
     @Nullable private WallPages mKnownPages;
@@ -267,7 +267,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     }
 
     /**
-     * Re-read the page list (ADR 0016): the wall lays out one cell per page, and keeps the page
+     * Re-read the page list (ADR 0015): the wall lays out one cell per page, and keeps the page
      * it is on. Harmless and cheap when nothing changed. A page that leaves while the wall rests
      * on it hands the wall to the page on its left, which is bound and shown where it stands.
      */
@@ -386,7 +386,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     /**
      * The page kind of the cell {@code steps} cells from the current one (0: the current cell),
      * in cell order; null past either end of the wall. What the chrome dresses for during a
-     * slide: the arriving cell's kind, live or still (ADR 0016 section 3).
+     * slide: the arriving cell's kind, live or still (ADR 0015).
      */
     @Nullable
     public PageKind kindAt(int steps) {
@@ -422,7 +422,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     /**
      * The page kinds of the cells as the slide shows them, for the chrome's travel: {@link
-     * #cellKinds}, but during a far jump (W3) the cell the wall left stands beside the arriving
+     * #cellKinds}, but during a far jump the cell the wall left stands beside the arriving
      * one, so every cell on that side reads as the left page's kind. Without this a jump from
      * the AI page to Home 2 over Home 1 reads Home beside Home, and the chrome never travels
      * toward the arriving place.
@@ -452,7 +452,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * Go to page {@code pageId}'s cell. The slide shows the page as it stands, live or as its
      * still (picture, else card); the landing binds its kind's view to it ({@link
      * #onWallCellSettled}), so a slide caught and rested elsewhere leaves every binding as it was
-     * (ADR 0016). From one Home page to another the wall stands still and its frame turns.
+     * (ADR 0015). From one Home page to another the wall stands still and its frame turns.
      */
     private boolean goToPage(int pageId, boolean animate) {
         PageKind kind = mWall.kindOf(pageId);
@@ -815,7 +815,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * Go to a page by name ({@code wall.go}, the extra keys): {@code left}/{@code right} the
      * neighbouring page; {@code home} and {@code widgets} alike the page the home press lands on.
      * The target arrives as it stands, live or as its still, and its view is bound when the wall
-     * lands; a far one arrives one width from a stand-off (W3). False when the wall has no such page.
+     * lands; a far one arrives one width from a stand-off. False when the wall has no such page.
      */
     public boolean goTo(@Nullable String name) {
         if (name == null) return false;
@@ -841,7 +841,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     /**
      * The Android home press: the page set as home, wherever the wall is. A far one slides one
-     * width from a stand-off and the pages between are never shown or started (W3, W9).
+     * width from a stand-off and the pages between are never shown or started.
      */
     public void goHome(boolean animate) {
         PageKind home = homeKind();
@@ -924,8 +924,8 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     /**
      * The wall came to rest on page {@code pageId}'s cell: the landing binds that page's kind's
-     * view to it, and the still there gives way (ADR 0016). The chrome is not touched here: it
-     * took the page kind's dress when the slide committed (ADR 0012).
+     * view to it, and the still there gives way (ADR 0015). The chrome is not touched here: it
+     * took the page kind's dress when the slide committed.
      */
     @Override
     public void onWallCellSettled(int pageId, @NonNull PageKind page) {

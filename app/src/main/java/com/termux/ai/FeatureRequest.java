@@ -15,7 +15,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * A Feature request: the one way a Feature (or an HTTP caller) asks for an answer (ADR 0027 section 5).
+ * A Feature request: the one way a Feature (or an HTTP caller) asks for an answer (ADR 0027 §4).
  * It parses the body once, resolves the Feature load plan once, picks the model by one rule, sends the
  * request to the remote provider or through the {@link TaiRuntimeLink}, and turns what comes back into
  * {@link Event}s. A stream and a single reply are the same flow; the reply is one event.

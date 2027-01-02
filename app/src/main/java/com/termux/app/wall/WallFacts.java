@@ -49,7 +49,7 @@ public interface WallFacts {
     @Nullable default WallPages wallPages() { return null; }
 
     /**
-     * What builds the Assistant page's view (ADR 0022), asked when the wall first holds an
+     * What builds the Assistant page's view (ADR 0043), asked when the wall first holds an
      * Assistant page. The wall owns the view; the host only says how it is made.
      */
     @NonNull default com.termux.app.assistant.AssistantPageHost assistantPageHost() {

@@ -83,8 +83,8 @@ public final class LauncherAppLauncher {
     }
 
     /**
-     * Runs a Linux app entry that wants a terminal rather than the display (D5,
-     * {@code Terminal=true}). {@link #handles} decides ahead of {@link #run} so the launcher can
+     * Runs a Linux app entry that wants a terminal rather than the display
+     * ({@code Terminal=true}). {@link #handles} decides ahead of {@link #run} so the launcher can
      * fall back to {@link LinuxAppRunner} for every entry this one does not claim, without either
      * runner needing to know about the other.
      */
@@ -202,7 +202,7 @@ public final class LauncherAppLauncher {
             return runner != null && id != null && runner.open(id);
         }
         if (com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef)) {
-            // Not an Android component: a Terminal=true entry (D5) gets a window; every other Linux
+            // Not an Android component: a Terminal=true entry gets a window; every other Linux
             // app still goes to the display's runner, or nothing does.
             TerminalAppRunner terminal = terminalAppRunner;
             if (terminal != null && terminal.handles(entry)) {

@@ -395,7 +395,7 @@ final class GhosttyNative {
     /** An image's generation, 0 when it is not stored. */
     static native long nativeKittyImageGeneration(long handle, int imageId);
 
-    // Fail-safes and memory (wave 3 slice 6).
+    // Fail-safes and memory.
 
     /**
      * The active screen and up to {@code historyRows} rows of history above it as VT bytes, for a

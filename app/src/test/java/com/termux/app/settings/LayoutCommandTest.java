@@ -18,7 +18,7 @@ import org.junit.Test;
 import java.util.HashMap;
 import java.util.Map;
 
-/** {@code launcherctl layout get/set} (ADR 0020 §10): whole documents, validated, field named. */
+/** {@code launcherctl layout get/set} (ADR 0020 §6): whole documents, validated, field named. */
 public class LayoutCommandTest {
 
     private final Map<String, String> written = new HashMap<>();
@@ -60,7 +60,7 @@ public class LayoutCommandTest {
         String refused = LayoutCommand.refusal("page2", "{}");
         assertNotNull(refused);
         for (LayoutKind kind : LayoutKind.values()) {
-            // A retired name still works but is not offered (ADR 0025).
+            // A retired name still works but is not offered.
             if (!kind.retired() && LayoutCommand.worn(kind)) assertTrue(refused.contains(kind.key));
         }
         // No page wears the Terminal's minimal layout: setting it would change nothing.

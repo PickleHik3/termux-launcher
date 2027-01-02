@@ -39,7 +39,7 @@ import com.termux.app.terminal.inappkeyboard.FloatingKeyboardGeometry;
  * toward the thumb, over the pane's right side. It lives in the window's content frame rather
  * than the keyboard's container, so it never takes part in the keyboard's geometry passes; the room it
  * may sit in is re-read from the place viewport ({@code terminal_surface_host}, the frame the
- * pane wall slides inside, so the same room on Home, Terminal and Display - ADR 0003, and above
+ * pane wall slides inside, so the same room everywhere, and above
  * the keyboard and under the status bar and the top bars) on every level update, which is cheap
  * and follows bars that move.
  *

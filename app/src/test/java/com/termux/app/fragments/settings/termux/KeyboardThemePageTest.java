@@ -56,7 +56,7 @@ public class KeyboardThemePageTest {
         assertEquals("system", preferences.getInAppKeyboardTheme());
     }
 
-    /** The keyboard's look moved from Look to Keyboard, Look (settings restructure 10-19). */
+    /** The keyboard's look moved from Look to Keyboard, Look. */
     @Test
     public void keyboardScreenHasOneKeyboardThemeRow() {
         Fragment keyboard = launch(KeyboardPreferencesFragment.class);

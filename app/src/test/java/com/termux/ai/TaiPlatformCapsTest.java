@@ -15,7 +15,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/** The GPU classification of tai-device-tiers §2.2 and the ABI rules of §2.1. */
+/** The GPU classification and the ABI rules. */
 public class TaiPlatformCapsTest {
     private static final int QUALCOMM = 0x5143;
     private static final int ARM = 0x13B5;

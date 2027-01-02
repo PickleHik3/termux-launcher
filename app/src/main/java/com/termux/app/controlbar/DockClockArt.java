@@ -24,7 +24,7 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * The Dock clock's larger forms (spec dock-items-by-size-2026-12-09): the face picked in its card,
+ * The Dock clock's larger forms: the face picked in its card,
  * drawn by the Clock widget's own {@link ClockFaceDrawer} so the two cannot drift, the date, and
  * the next alarm. Not a view: the bar that holds the clock draws it into the item's box.
  *

@@ -148,7 +148,7 @@ public class EditCardsSweepTest extends SweepBase {
         tapCase("tap a window", null, ThingIds.WORKSPACE, EditModeController.Card.WINDOWS);
         tapCase("tap the Dock", null, ThingIds.DOCK, EditModeController.Card.BAR);
         tapCase("tap empty air, nothing selected", null, ThingIds.WALLPAPER, EditModeController.Card.WALLPAPER);
-        // With a pane selected, bare wallpaper selects the Wallpaper in one tap (miniature spec).
+        // With a pane selected, bare wallpaper selects the Wallpaper in one tap.
         tapCase("tap empty air, Workspace selected", ThingIds.WORKSPACE, ThingIds.WALLPAPER,
             EditModeController.Card.WALLPAPER);
         SWEPT.put("Workspace taps", 4);

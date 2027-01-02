@@ -117,8 +117,7 @@ final class WorkspaceReelDrawer {
         }
         mUnit = WorkspaceReelGeometry.unitPx(mShape, block.width(), block.height());
         float w = mShape.width * mUnit;
-        // A reel that turns up and down stands its block's whole height (spec: the reel "fills the
-        // tile's height"): its glyphs keep the size its width allows, and the stations spread along
+        // A reel that turns up and down stands its block's whole height (the reel "fills the tile's height"): its glyphs keep the size its width allows, and the stations spread along
         // the rest.
         float h = mVertical ? block.height() : mShape.height * mUnit;
         mAlong = mVertical ? h / mShape.height : mUnit;

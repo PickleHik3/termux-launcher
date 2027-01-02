@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
 
 /**
  * Migration version 6: per-place layouts and per-place looks in, one shared layout per
- * orientation and one shared look out (ADR 0003). The terminal's layout and look are what the user
+ * orientation and one shared look out. The terminal's layout and look are what the user
  * was looking at most, so they are what survives; nothing the terminal showed may move.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -123,7 +123,7 @@ public class PlaceLayoutSharedMigrationTest {
         seedThreeDifferentPlaces();
         PlaceLayoutStore store = store();
         assertEquals(6, store.widgetColumns(PlaceOrientation.PORTRAIT));
-        // One grid for both orientations (ADR 0020 §12): landscape reads the portrait count.
+        // One grid for both orientations (ADR 0020 §3): landscape reads the portrait count.
         assertEquals(store.widgetRows(PlaceOrientation.PORTRAIT),
             store.widgetRows(PlaceOrientation.LANDSCAPE));
     }

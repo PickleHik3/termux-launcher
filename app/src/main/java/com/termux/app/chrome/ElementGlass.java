@@ -8,7 +8,7 @@ import com.termux.shared.termux.settings.preferences.LookGrid;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
- * One glass element's look on one page, read from the look grid (ADR 0017): the numbers a
+ * One glass element's look on one page, read from the look grid (ADR 0031): the numbers a
  * {@link GlassStack.Spec} is built from, plus the refraction, tint colour and rim the element
  * holds of its own. Every element reads the same four cells in the same order, so a surface that
  * borrowed another element's glass (the drawer the dock's, say) now names its own element.

@@ -6,11 +6,11 @@ import androidx.annotation.Nullable;
 
 /**
  * The one resolver every Trmx glass takes its numbers from: a {@link Wearer} and the Trmx look in,
- * what it wears out ({@link TrmxLookStore#wear}, ADR 0063). Nothing here reads v1's look grid. A
+ * what it wears out ({@link TrmxLookStore#wear}, ADR 0063). Nothing here reads the look grid. A
  * wearer wears its surface's own Opacity and Blur where {@link TrmxSurface#valuesFrom} names a
  * holder (the sheets wear the Dock's, so a solid Dock never opens a blurred drawer), else the
- * Look's. Grain is the worn Blur's stop's (a raised glass grains at its raised Blur), and
- * the Tint colour and amount (Custom's while Custom is worn) are Global's, one for every surface.
+ * Look's. Grain is the worn Blur's stop's (a raised glass grains at its raised Blur), and the Tint
+ * colour and amount (Custom's while Custom is worn) are Global's, one for every surface.
  *
  * <p>Every glass stands in one of four tiers (ADR 0031, the developer, 2026-12-17):
  * <ul>

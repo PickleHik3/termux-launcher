@@ -521,6 +521,16 @@ public final class TerminalCommandPaletteController
         return true;
     }
 
+    /**
+     * Typed while the palette waits for the keyboard it raised ({@link #open(String)}): a pasted line or a fast
+     * typist's next letters, which belong to the query it opens with.
+     */
+    private boolean typedOnTheWayUp(int codePoint, boolean ctrlDown) {
+        if (!mRaisedKeyboard || ctrlDown || Character.isISOControl(codePoint)) return false;
+        mInitialQuery = (mInitialQuery == null ? "" : mInitialQuery) + new String(Character.toChars(codePoint));
+        return true;
+    }
+
     /** Opens without raising a keyboard: the doors go through {@link #open()}. */
     @VisibleForTesting
     void show() {
@@ -1181,9 +1191,9 @@ public final class TerminalCommandPaletteController
     /**
      * The top of the room the glass from the bar stands in, in the palette host's own
      * coordinates: below the status bar and the camera's cutout as the window has them, never a
-     * view's place in the pages. Round 6 (pong, build 25dc7048d): read off v1's terminal host,
-     * which Trmx's stacked places carry up with Home while a Workspace is in front, the room began
-     * far above the screen and the palette opened from a Workspace stood above the status bar.
+     * view's place in the pages. Never read off the terminal host: the places carry it up with
+     * Home while a Workspace is in front, so the room would begin far above the screen and the
+     * palette would stand above the status bar.
      */
     private float barRoomTopPx() {
         androidx.core.view.WindowInsetsCompat insets =
@@ -1875,7 +1885,7 @@ public final class TerminalCommandPaletteController
      * without this the palette opens on a modifier chord and then ignores everything typed into it.
      */
     public boolean handleSoftKeyboardCodePoint(int codePoint, boolean ctrlDown) {
-        if (!mOpen) return false;
+        if (!mOpen) return typedOnTheWayUp(codePoint, ctrlDown);
         if (mMode == Mode.CAPTURE) {
             // Committed text is a dead end for a capture: a binding needs a key code and a
             // modifier state, and neither survives the trip through the InputConnection. Swallowed

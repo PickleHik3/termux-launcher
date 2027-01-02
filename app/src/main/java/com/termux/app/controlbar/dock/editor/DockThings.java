@@ -42,8 +42,7 @@ import java.util.Objects;
 
 /**
  * The Dock as things in edit mode: its keys, buttons and blocks ({@code dock:<row>.<page>.<cell>})
- * and its rows ({@code dock:row:<n>}), edited the way widgets are on Home (spec "one edit mode",
- * board "The Dock"). It hosts the Dock editor's model ({@link DockEditorController}) for the visit:
+ * and its rows ({@code dock:row:<n>}), edited the way widgets are on Home. It hosts the Dock editor's model ({@link DockEditorController}) for the visit:
  * the live Dock is the stage, edit mode's one touch owner sends the gestures here, the overlay
  * draws the rows, cells, rings and handles, and every step joins edit mode's one journal.
  *

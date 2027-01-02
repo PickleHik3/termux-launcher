@@ -388,7 +388,7 @@ public class WallPagesTest {
         assertEquals(java.util.Arrays.asList(1, 2, 3, 4, 5), ids(back));
     }
 
-    // ---- the Assistant page (ADR 0022) ---------------------------------------------------------
+    // ---- the Assistant page (ADR 0043) ---------------------------------------------------------
 
     @Test
     public void theAssistantPageLandsAfterTheAnchorAndOnlyOneStands() {

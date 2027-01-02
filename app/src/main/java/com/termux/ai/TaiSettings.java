@@ -71,7 +71,7 @@ public final class TaiSettings {
     public static final String KEY_TTS_VOICE = "tai_tts_voice";
     public static final String KEY_TTS_VOICE_PHONON = "tai_tts_voice_phonon";
     public static final String KEY_TTS_SPEED = "tai_tts_speed";
-    /** How many model downloads run side by side (D3): 1 to 3, default 2. */
+    /** How many model downloads run side by side: 1 to 3, default 2. */
     public static final String KEY_DOWNLOAD_PARALLEL = "tai_download_parallel";
     /**
      * Developer override of the RAM tier ({@link TaiDeviceTier}): {@code ""} is automatic, else

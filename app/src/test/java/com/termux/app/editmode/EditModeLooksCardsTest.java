@@ -48,7 +48,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The developer's decisions of 2026-11-28 on the Global (then All glass) and Home cards, through the real
+ * The Global and Home cards, through the real
  * controller on a 360 dp wide screen: the filmstrip holds only the shipped Looks and Custom, each
  * drawn as its glass, in one row that never scrolls; Tint offers Auto and the wallpaper's colours;
  * Depth, Shine, the icon weight and All settings stand on the card; the Home card has Grid columns

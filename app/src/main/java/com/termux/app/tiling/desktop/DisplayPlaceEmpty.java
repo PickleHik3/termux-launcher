@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Display place while no Linux app shows in it (ADR 0055, spec "The empty place"): one line,
+ * The Display place while no Linux app shows in it (ADR 0055): one line,
  * "Open a Linux app", and the installed Linux apps as icons, a tap opening that app. Never a blank
  * screen. The apps are the drawer's own entries; a Linux app's artwork lives in the drawer's icon
  * store, not on its entry, so a cell shows what the store holds at once and loads a miss on the

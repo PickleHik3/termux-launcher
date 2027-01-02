@@ -10,7 +10,7 @@ import com.termux.app.place.layout.LayoutsJson;
 import org.junit.Test;
 
 /**
- * Terminal, Display and Assistant pages are one Terminal (ADR 0025): one layout document, whichever
+ * Terminal, Display and Assistant pages are one Terminal: one layout document, whichever
  * scope a key names; each place keeps only its remembered keyboard.
  */
 public class TerminalLayoutTest {

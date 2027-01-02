@@ -3,7 +3,7 @@ package com.termux.app.launcher.widget;
 import androidx.annotation.NonNull;
 
 /**
- * Home's grid in each orientation (ADR 0020 §13): portrait's columns and rows, and landscape's
+ * Home's grid in each orientation (ADR 0020 §4): portrait's columns and rows, and landscape's
  * own where the user set them. An axis landscape has not set follows portrait, held to portrait's
  * caps as before, so an install that never set one draws exactly the grid it drew when one grid
  * served both orientations. An axis landscape holds is held to landscape's caps.

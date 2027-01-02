@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner;
 
 import java.util.List;
 
-/** Auto is the one layout (ADR 0045): every stored word reads as Auto; a Dwindle Workspace keeps its tabs. */
+/** Auto is the one layout (ADR 0048): every stored word reads as Auto; a Dwindle Workspace keeps its tabs. */
 @RunWith(RobolectricTestRunner.class)
 public class WorkspaceLayoutTest {
 

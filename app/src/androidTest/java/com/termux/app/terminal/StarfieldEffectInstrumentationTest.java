@@ -20,7 +20,7 @@ import androidx.test.filters.SdkSuppress;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/** The Starfield drawn by the device: the pane's near glint rides with the pane (spec decision 8). */
+/** The Starfield drawn by the device: the pane's near glint rides with the pane. */
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 33)
 public class StarfieldEffectInstrumentationTest {

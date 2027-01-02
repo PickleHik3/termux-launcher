@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The tier a phone's RAM puts it in (tai-device-tiers spec §1). A tier decides what the launcher
+ * The tier a phone's RAM puts it in. A tier decides what the launcher
  * suggests and preselects; it never forces a load (the live gate still decides that) and never
  * blocks a model the user added themselves.
  *

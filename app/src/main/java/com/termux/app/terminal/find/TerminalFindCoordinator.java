@@ -26,12 +26,9 @@ import java.util.List;
 /**
  * Runs scrollback search as a strip in the Dock's place with the matches lit in the transcript itself.
  *
- * <p>Search used to open on the sheet plane: a full-screen blurred backdrop with a list of snippets
- * on it, which took the transcript away from the reader at the exact moment they were trying to
- * read it. Here the terminal stays where it is, every hit is highlighted in place, and the strip
- * costs one text line at the bottom. Once a query is committed the session is vim's normal mode
- * over the transcript — n/N between matches, motions, charwise, linewise and block selection, and a
- * yank that ends the session with the text on the clipboard.</p>
+ * <p>The terminal stays where it is, every hit is highlighted in place, and the strip costs one text line at the bottom. Once a query is committed the session
+ * is vim's normal mode over the transcript — n/N between matches, motions, charwise, linewise and
+ * block selection, and a yank that ends the session with the text on the clipboard.</p>
  *
  * <p>The strip never takes focus, so the terminal keeps its {@code InputConnection} and no system
  * IME is summoned. Where there is no keyboard at all to type into, the host falls back to the

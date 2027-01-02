@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The Model Centre's wording rules (tai-device-tiers spec §4.2): the device line, the text of a
+ * The Model Centre's wording rules: the device line, the text of a
  * function row for each kind of resolution, "Used by" and the delete fallback, the fit lines and the
  * Get models grouping. Pure: a fake store, a fake installed set and a fake Labels that prints the
  * message names, so the tests read the decision and not the English.
@@ -125,7 +125,7 @@ public class TaiFunctionRowsTest {
             // Retired vision tools: never shown anywhere in the Centre.
             item("depth-anything-3-small", 55L << 20, lite, TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION),
             item("u2net", 170L << 20, lite, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION),
-            // An image-generation entry: never shown anywhere in the Centre (spec §3.6).
+            // An image-generation entry: never shown anywhere in the Centre.
             item("sd-turbo", 2L * GIB, TaiModelSpec.BACKEND_MNN_DIFFUSION, TaiModelSpec.CAPABILITY_IMAGE_GENERATION));
     }
 
@@ -492,7 +492,7 @@ public class TaiFunctionRowsTest {
         TaiFunctionModels.Resolution resolution = models(env(12, 34, GpuPath.YES)).resolve(TaiFunction.TIDY_DICTATION);
         // The fake prints the message name; the real line lower-cases the without-model end ("raw text").
         assertEquals("CHAIN[" + E4B + " → raw_text]", TaiFunctionRows.chainLine(resolution.chain, LABELS, false));
-        // Search falls back to the other EmbeddingGemma 2 file, then the v1 300M.
+        // Search falls back to the other EmbeddingGemma 2 file, then EmbeddingGemma 300M.
         assertEquals("CHAIN[" + TaiModelCatalog.EMBEDDING_GEMMA_2_TEXT_270M_ID + " → " + TaiModelCatalog.EMBEDDING_GEMMA_300M_ID + "]",
             TaiFunctionRows.chainLine(models(env(12, 34, GpuPath.YES)).resolve(TaiFunction.EMBEDDINGS).chain, LABELS, false));
         // Where Tidy dictation kept its online stand-in, the line names it first.

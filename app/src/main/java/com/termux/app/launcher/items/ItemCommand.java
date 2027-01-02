@@ -12,9 +12,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What a surface asks {@link ItemWriter} to do, by item id (spec section 3.1). Every command is
+ * What a surface asks {@link ItemWriter} to do, by item id. Every command is
  * checked against {@link ItemRules} and the snapshot first; applying one gives back its inverse, a
- * {@link Restore} (spec section 3.2).
+ * {@link Restore}.
  */
 public abstract class ItemCommand {
 

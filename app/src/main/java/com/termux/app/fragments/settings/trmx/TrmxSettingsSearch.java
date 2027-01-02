@@ -12,10 +12,10 @@ import java.util.Locale;
 
 /**
  * Search over Trmx's Settings: every group, every setting row (found by its title, its summary and
- * the words people use for it), every link, and the rows of the v1 pages the groups open. Ranked
- * by {@link SettingsSearchRank}: a title that is the query, then one that starts with it, then a
- * word start, then anywhere in the title, then summary words. Within a rank Trmx's own rows come
- * before rows of v1's pages, then tree order.
+ * the words people use for it), every link, and the rows of the pages the groups open. Ranked by
+ * {@link SettingsSearchRank}: a title that is the query, then one that starts with it, then a word
+ * start, then anywhere in the title, then summary words. Within a rank a group's own rows come
+ * before rows of the pages it opens, then tree order.
  */
 public final class TrmxSettingsSearch {
 
@@ -25,9 +25,9 @@ public final class TrmxSettingsSearch {
         GROUP,
         /** A group's page, landed on a setting's row. */
         SETTING,
-        /** A v1 page a group links. */
+        /** A page a group links. */
         LINK,
-        /** A row of a v1 page a group opens, landed on that row. */
+        /** A row of a page a group opens, landed on that row. */
         PAGE_ROW,
         /** Edit mode, opened on the card holding a control ({@link #card}); no Settings page. */
         EDIT_MODE
@@ -45,9 +45,9 @@ public final class TrmxSettingsSearch {
         @Nullable public final String card;
         /** A setting's id; null otherwise. */
         @Nullable public final String id;
-        /** The v1 page a LINK or PAGE_ROW opens; null otherwise. */
+        /** The page a LINK or PAGE_ROW opens; null otherwise. */
         @Nullable public final String page;
-        /** The v1 row a PAGE_ROW lands on; null otherwise. */
+        /** The row a PAGE_ROW lands on; null otherwise. */
         @Nullable public final String key;
         @NonNull final String titleLower;
         @NonNull final String wordsLower;
@@ -147,7 +147,8 @@ public final class TrmxSettingsSearch {
         return grouped;
     }
 
-    /** A link and the v1 page's own entry for the same page show once; one control on two cards shows on both. */
+    /** A link and the page's own entry for the same page show once; one control on two cards shows
+     * on both. */
     private static boolean isDuplicate(@NonNull List<Entry> hits, @NonNull Entry entry) {
         for (Entry hit : hits) {
             if (hit.title.equals(entry.title) && eq(hit.page, entry.page) && eq(hit.key, entry.key)

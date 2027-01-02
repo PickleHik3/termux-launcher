@@ -15,7 +15,7 @@ import com.termux.app.tiling.PaneKind;
 import java.util.List;
 
 /**
- * A pane header's parts for a screen reader (spec section 07): the header is drawn, so each tab,
+ * A pane header's parts for a screen reader: the header is drawn, so each tab,
  * the grip and each button is a virtual view. A tab reads as "Terminal 2 of 3, ~/src", selected or
  * not, with its full folder; it is clicked to show it, and offers Move tab left, Move tab right
  * and Move to its own pane, so grouping needs no drag.

@@ -34,7 +34,7 @@ public final class X11DisplayReceiver extends BroadcastReceiver {
 
     /**
      * Told when a server announces itself and no controller is there to take it: a display started
-     * from a shell, or by Start with the launcher. The display window opens on demand (ADR 0008),
+     * from a shell, or by Start with the launcher. The display window opens on demand,
      * so the activity builds its controller then, and the controller takes the kept announcement.
      */
     public interface UnclaimedListener {

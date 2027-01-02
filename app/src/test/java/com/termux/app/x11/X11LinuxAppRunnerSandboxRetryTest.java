@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * D7: a container app that dies at once without {@code --no-sandbox} is retried once with it, and
+ * A container app that dies at once without {@code --no-sandbox} is retried once with it, and
  * the outcome is remembered by {@link LinuxAppCatalog.LinuxApp#id} so a later tap goes straight to
  * the flag. Drives {@link X11LinuxAppRunner#runAndWatch} and
  * {@link X11LinuxAppRunner#shouldStartWithNoSandbox} directly — the seams left for testing this
@@ -98,7 +98,7 @@ public class X11LinuxAppRunnerSandboxRetryTest {
     }
 
     @Test public void anExitAfterTheWindowIsTooLateToChangeAnAlreadySettledSuccess() {
-        // A crash minutes into a healthy-looking run is out of scope for D7 — only proves the
+        // A crash minutes into a healthy-looking run is no sandbox crash — this only proves the
         // timeout and a late exit do not both act.
         LinuxAppCatalog.LinuxApp app = app("typora");
         runner.runAndWatch(app, "exec typora\n", false, DISPLAY, ENV);

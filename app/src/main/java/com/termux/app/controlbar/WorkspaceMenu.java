@@ -15,7 +15,7 @@ import com.termux.R;
  * The Workspace's menu (#420), opened by a hold on the control bar's place badge: the Auto tile
  * row first (ADR 0050) and the Fit panes row (ADR 0069), tick rows showing and flipping the
  * Workspace's switches, then Save Workspace (#431) when it has panes. It always opens on a Workspace. There is no Layout row: Auto is the
- * one layout (ADR 0045). The Workspace list (#429) and the pane menu (#425) add their rows here.
+ * one layout (ADR 0048). The Workspace list (#429) and the pane menu (#425) add their rows here.
  */
 final class WorkspaceMenu {
 
