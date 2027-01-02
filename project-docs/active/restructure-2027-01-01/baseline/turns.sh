@@ -18,7 +18,7 @@ many() { # NAME "START ACTIONS" HEIGHT%: two warm-up pairs, then ten there and t
     one "$1" $i there $3; [ "$i" != 1 ] || $A shot "$B/pics/t-$L-$R-${1// /_}.png" >/dev/null
     one "$1" $i back $3
   done; awk -F'\t' -v l="$L" -v r="$R" -v m="$1" '$1==l&&$2==r&&$3==m{n[$5" "$6" > "$7]++} END{for(k in n) print l, r, m ": " k, n[k]}' "$B/turns.tsv"; }
-lease
+lease; trap 'rm -f "$f"; $A shell "wm user-rotation lock 0" >/dev/null' EXIT   # upright again, however this ends
 $A shell 'wm user-rotation lock 0' >/dev/null; $A shell 'am start -n com.termux/.app.TermuxActivity' >/dev/null 2>&1; sleep 6; "$D" home >/dev/null 2>&1; sleep 2
 [ "${3:-}" = nopages ] || many "Home pages" wall.widgets 45
 many "Assistant sideways upright" "workspace.go.1 wall.assistant" 20

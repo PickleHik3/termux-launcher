@@ -14,6 +14,6 @@ for L in old new; do
   [ "$(on_phone)" = "$sum" ] || { echo "INSTALL FAILED: $L"; exit 1; }
   "$P/keep.sh" back | tail -4; [ "${PIPESTATUS[0]}" = 0 ] || { echo "settings not put back"; exit 1; }
   "$P/pages.sh" >/dev/null || echo "no second page"
-  N=8 "$P/turns.sh" $L 1
+  N=8 "$P/turns.sh" $L 1 || echo "STOPPED before its end: $L"
 done
 echo "== done $(date +%T)"

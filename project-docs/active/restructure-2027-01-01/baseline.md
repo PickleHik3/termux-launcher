@@ -150,7 +150,20 @@ $S/phone.sh > $RAW/phone.log                        # all six rounds: htc/start.
 $S/swipes.sh > $RAW/htc-swipes.log                  # the finger swipes: htc-swipes/turns.tsv
 python3 -I $S/summarize.py                          # the medians and means below
 python3 -I $S/swipe-table.py                        # the finger-swipe table
-# then: install htc/before.apk, `keep.sh back`, `keep.sh forget`, and release the lease
+ad -s htc install $RAW/htc/before.apk && $S/keep.sh back && $S/keep.sh forget      # forget only after a good back
+ad -s htc lease release
+```
+
+**A run that stopped half way** can leave the phone with a measured build, a second Home page, the stock
+launcher as home, its screen turned on its side, and a readable copy of the settings in
+`/data/local/tmp`. The saved copy in `RAW/keep/` is then the only whole one, so do not run `forget` yet.
+With the lease, run the lines below and after them the last two above. `htc/before.txt` has the home app
+and the rotation as they were found.
+
+```bash
+ad -s htc shell cmd package set-home-activity com.termux/.app.TermuxActivity
+ad -s htc shell wm user-rotation lock 0
+ad -s htc shell 'cd /data/local/tmp && rm -f keep.tar wall_pages.xml launcher_widget_repository.xml'
 ```
 
 For 1.8 and 7.6: the build that is measured goes into `NEW_APK` and 9db9d417e8 into `OLD_APK`, both
@@ -161,8 +174,9 @@ For the second series, with `com.termux` as home (section 5), the same steps wit
 `AS_HOME=1 $S/phone.sh`; only its frame times are used.
 
 The scripts in `baseline/` are the ones the first series was taken with (kept in `BASE/scripts/`), with the
-fixed paths taken out and the parts no step used. Run against a stand-in for the phone, both send the
-same commands in the same order. The second series ran `before.sh`, `keep.sh`, `pages.sh`, `base.sh`,
+fixed paths taken out and the parts no step used. Run against a stand-in for the phone, both sent the
+same commands in the same order. Since then `keep.sh` also refuses a copy or a put-back that is not
+whole, and `turns.sh` turns the screen upright however it ends; only the stand-in has seen that. The second series ran `before.sh`, `keep.sh`, `pages.sh`, `base.sh`,
 `phone.sh` and `summarize.py` from `baseline/` on the phone; `swipes.sh` and `turns.sh` from there have not
 run on it.
 

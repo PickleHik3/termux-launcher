@@ -19,5 +19,5 @@ def widgets(d):
 edit('launcher_widget_repository', widgets)
 P
 $A shell am force-stop com.termux
-for f in wall_pages launcher_widget_repository; do $A adb push "$d/$f.xml" /data/local/tmp/$f.xml >/dev/null; done
+for f in wall_pages launcher_widget_repository; do $A adb push "$d/$f.xml" /data/local/tmp/$f.xml >/dev/null || exit 1; done
 $A shell "am force-stop com.termux; chmod 644 /data/local/tmp/*.xml; for f in wall_pages launcher_widget_repository; do run-as com.termux sh -c \"cat /data/local/tmp/\$f.xml > shared_prefs/\$f.xml\"; rm /data/local/tmp/\$f.xml; done"
