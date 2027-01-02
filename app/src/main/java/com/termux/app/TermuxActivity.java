@@ -65,7 +65,6 @@ import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
 import com.termux.app.controlbar.dock.model.DockAct;
 import com.termux.app.controlbar.dock.model.DockButton;
 import com.termux.app.controlbar.dock.model.DockLayoutKind;
-import com.termux.app.controlbar.dock.model.FrequentShow;
 import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.notice.AppNotice;
@@ -498,7 +497,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final Handler mMotionInvariantHandler = new Handler(Looper.getMainLooper());
     private final Runnable mMotionInvariantTick = MotionLog::tick;
     /** The one sampler of the processor, memory and graphics readings; made when something reads it. */
-    @Nullable private com.termux.app.statusbar.SystemStatsController mStatsController;
+    @Nullable com.termux.app.statusbar.SystemStatsController mStatsController;
 
     /** See {@link com.termux.app.controlbar.dock.editor.LauncherDockEditorHost#gpuNeedsBackend}. */
     @Override
@@ -518,7 +517,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Sampling cadence while the mini-btop card is open. A live monitor is the point of the card, so
      * this is the one number here that must not grow.
      */
-    private static final long STATS_CARD_INTERVAL_MS = 1500L;
+    static final long STATS_CARD_INTERVAL_MS = 1500L;
     /**
      * And with the card closed, when the only consumers are the two bar readings. Those go through
      * {@link com.termux.app.statusbar.StatusBarStatSmoother} and repaint no faster than every 3 s
@@ -526,7 +525,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * it with a privileged {@code /proc} read. Six seconds also widens the {@code /proc/stat} delta
      * window, which makes the raw CPU reading less spiky before any smoothing is applied.
      */
-    private static final long STATS_BAR_INTERVAL_MS = 6000L;
+    static final long STATS_BAR_INTERVAL_MS = 6000L;
     /** Lazy-mode multipliers for the two sampling cadences; the readings are the same, just rarer. */
     private static final long STATS_LAZY_MULTIPLIER = com.termux.app.chrome.LazyCadence.MULTIPLIER;
     @Nullable private com.termux.app.statusbar.WeatherController mWeatherController;
@@ -1324,7 +1323,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
     /** Set once this activity has settled what its start does; see armArrangementAutosave. */
     private boolean mArrangementAutosaveArmed;
-    private final android.os.Handler mArrangementAutosaveHandler =
+    final android.os.Handler mArrangementAutosaveHandler =
         new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable mArrangementAutosave = this::autosaveArrangementNow;
 
@@ -23094,12 +23093,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** The sampler follows whether anything shows its readings ({@link #statsConsumerVisible}). */
-    private void syncStatsConsumer() {
+    void syncStatsConsumer() {
         if (mStatsController != null) mStatsController.setConsumerVisible(statsConsumerVisible());
     }
 
     /** The sampling cadence, stretched in lazy mode. */
-    private long statsInterval(long normalMs) {
+    long statsInterval(long normalMs) {
         return isLazyModeEnabled() ? normalMs * STATS_LAZY_MULTIPLIER : normalMs;
     }
 
@@ -23107,7 +23106,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mPreferences != null && mPreferences.isLazyModeEnabled();
     }
 
-    private com.termux.app.statusbar.SystemStatsController ensureStatsController() {
+    com.termux.app.statusbar.SystemStatsController ensureStatsController() {
         if (mStatsController == null) {
             mStatsController = new com.termux.app.statusbar.SystemStatsController(this, this::onStatsUpdated);
         }
@@ -23672,7 +23671,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @NonNull
-    private com.termux.app.statusbar.WeatherController ensureWeatherController() {
+    com.termux.app.statusbar.WeatherController ensureWeatherController() {
         if (mWeatherController == null) {
             mWeatherController = new com.termux.app.statusbar.WeatherController(this, this::onWeatherUpdated);
         }
@@ -24655,10 +24654,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Feeds the Dock layouts to the bar as the store changes them (ADR 0051). */
     @Nullable private com.termux.app.controlbar.dock.DockLayoutStore.Listener mDockLayoutsListener;
     /** What the Dock's Frequent apps item lists; null while no bar stands. */
-    @Nullable private com.termux.app.controlbar.FrequentAppsSource mFrequentApps;
+    @Nullable com.termux.app.controlbar.FrequentAppsSource mFrequentApps;
 
     /** An app was opened or hidden, or the catalogue changed: the Dock ranks its Frequent apps again. */
-    private void refreshFrequentApps() {
+    void refreshFrequentApps() {
         if (mControlBar != null) mControlBar.refreshFrequentApps();
     }
 
@@ -24675,7 +24674,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }));
         mControlBar.setRetroCase(mRetro.skin());
         mControlBar.setBehindStatusBar(mChromeGlass::dockCoat, mStatusIcons::bar);
-        mControlBar.setFrequentHost(new FrequentAppsHost());
+        mControlBar.setFrequentHost(new FrequentAppsHost(this));
         mControlBar.setOnSheetBehindKeyboardChanged(this::onSheetBehindKeyboardChanged);
         mControlBar.setTintSource(() -> controlBarTint(false));
         mControlBar.setTopRowSources(() -> controlBarInk(true), () -> controlBarTint(true));
@@ -24860,7 +24859,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         mControlBar.setModifiers(mExtraKeyModifiers);
         // The reading slot keeps the one sampler running only while it needs it (#428).
-        mControlBar.attachReadings(new ControlBarReadingHost());
+        mControlBar.attachReadings(new ControlBarReadingHost(this));
         android.view.ViewGroup chromeLayer = com.termux.app.window.WindowLayers.host(this,
             com.termux.app.window.WindowLayer.CHROME);
         if (chromeLayer != null) mControlBar.attachTopBar(chromeLayer);
@@ -25547,36 +25546,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.controlbar.StatusPlacement.of(mPreferences.getTrmxBarStatusPlace());
     }
 
-    private final class ControlBarReadingHost implements com.termux.app.controlbar.ReadingSlot.Host {
-        /** The slot stands always: the readings placed in the Dock or the top row are the ones that run. */
-        @Override public boolean shown() {
-            return true;
-        }
-
-        @Override public boolean fahrenheit() {
-            return mPreferences != null && mPreferences.isStatusWidgetWeatherFahrenheit();
-        }
-
-        @Override public void samplerWanted(boolean wanted, boolean hardware, boolean card,
-                                            boolean processes) {
-            ensureStatsController().setSlotHardware(wanted && hardware);
-            if (wanted) {
-                // The one sampler, at the bar's cadence (the card's while it is open); never a second.
-                // The process list is read only while the popover's More page is open.
-                ensureStatsController().start(statsInterval(card
-                    ? STATS_CARD_INTERVAL_MS : STATS_BAR_INTERVAL_MS), processes, hardware);
-                syncStatsConsumer();
-            } else if (mStatsController != null) {
-                syncStatsConsumer();
-                mStatsController.stop();
-            }
-        }
-
-        @Override public void weatherWanted() {
-            ensureWeatherController().refreshIfStale();
-        }
-    }
-
     /** The control bar's search raised the system keyboard, which it puts away again. */
     private boolean mBarPaletteRaisedIme;
     /** The control bar's search raised the phone's keyboard over the Display's view. */
@@ -25774,7 +25743,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** An app on the Dock opens as a pane, or as its own full-screen app. */
-    private void openDockEntry(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+    void openDockEntry(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         openOnDesktop(entry);
     }
 
@@ -26316,40 +26285,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         return false;
-    }
-
-    /** The Dock's Frequent apps item: the launcher's stores behind it, listened to from its first ask. */
-    private final class FrequentAppsHost implements com.termux.app.controlbar.ControlBar.FrequentHost {
-        @NonNull private com.termux.app.controlbar.FrequentAppsSource source() {
-            if (mFrequentApps == null) {
-                mFrequentApps = new com.termux.app.controlbar.FrequentAppsSource(TermuxActivity.this,
-                    () -> mArrangementAutosaveHandler.post(TermuxActivity.this::refreshFrequentApps));
-            }
-            return mFrequentApps;
-        }
-
-        @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> apps(
-                @NonNull FrequentShow show, boolean besidePins) {
-            // The stores outlive the activity: nothing listens again once it is gone.
-            return isDestroyed() ? Collections.emptyList() : source().ranked(show, besidePins);
-        }
-
-        @NonNull @Override public com.termux.app.controlbar.ControlBarView.PinnedApp tile(
-                @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
-            return source().tile(entry);
-        }
-
-        @Override public void open(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
-            openDockEntry(entry);
-        }
-
-        @Override public void hold(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry,
-                                   @NonNull View anchor) {
-            if (mAppShelf == null) return;
-            mAppShelf.showFrequentAppMenuFor(anchor, entry, () -> {
-                if (mFrequentApps != null) mFrequentApps.hide(entry);
-            });
-        }
     }
 
     /** What the control bar reads and does through the activity. */
