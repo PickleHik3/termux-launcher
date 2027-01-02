@@ -11525,7 +11525,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 root.getRootView().getLocationOnScreen(at);
                 windowTop = at[1];
             }
-            int bottom = windowTop + mLastStatusBarInsetTop;
+            int bottom = mLastStatusBarInsetTop + windowTop;
             // The widget behind the subject is Home's: Home's top bar, by the band its own placement gives it.
             boolean homeBar = mControlBar != null && mControlBar.topHeld();
             if (root != null) bottom = Math.max(bottom, windowTop + topBarBandPx(root, homeBar, true));
