@@ -440,6 +440,7 @@ final class AssistantComposer extends FrameLayout {
     void setInDock(boolean inDock) {
         if (this.inDock == inDock) return;
         this.inDock = inDock;
+        if (first != null) first.setTitled(inDock);
         orderPills();
         sizeLine();
         refreshLine();
@@ -657,9 +658,17 @@ final class AssistantComposer extends FrameLayout {
         if (first == card) return;
         if (first != null) capsule.removeView(first);
         first = card;
-        if (card != null) capsule.addView(card, 0, wide());
+        if (card != null) {
+            card.setTitled(inDock);
+            capsule.addView(card, 0, wide());
+        }
         refreshPanel();
         refreshLine();
+    }
+
+    /** It asks a new user who is to answer, and has no field. */
+    boolean asksWho() {
+        return first != null;
     }
 
     /** Whether the field asks the user about a step. */
@@ -1070,7 +1079,8 @@ final class AssistantComposer extends FrameLayout {
 
     /** The field takes the keys, and the keyboard comes. */
     void write() {
-        type();
+        // There is nobody to write to yet, and no field: the keyboard would only take the card's room.
+        if (!asksWho()) type();
     }
 
     /** What it is at was tapped: its checklist opens over the line, and the user can write into the answer either way. */

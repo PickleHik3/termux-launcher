@@ -298,6 +298,10 @@ public class AssistantPageView extends PaneContentFrame
         controller.keepCall();
     }
 
+    boolean stepsBack() {
+        return controller.stepsBack();
+    }
+
     boolean isFieldEmpty() {
         return chat.composer().field().length() == 0;
     }

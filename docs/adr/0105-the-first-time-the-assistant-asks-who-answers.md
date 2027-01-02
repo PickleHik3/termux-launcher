@@ -31,6 +31,8 @@ Codex and OpenCode, which the launcher's store has, can answer there too: those 
    never in the place of something.
 6. **The AI page comes with the first opening.** A way in asks first when the page is off; for who opens the Assistant for the
    first time that question and "Who should answer?" would be two in a row.
+7. **Called into the Dock it asks there**: the same card with its question as a heading, since no page stands over it, and without
+   the keyboard, since there is no field. Back goes from the key to who answers before it puts the card away.
 
 ## Left out
 

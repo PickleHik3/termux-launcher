@@ -1800,6 +1800,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         };
     }
 
+    /** Back's work where the page has asked a new user for a key. */
+    boolean stepsBack() {
+        return firstSteps.back();
+    }
+
     /**
      * Back's work on the page, one step per press ({@link AssistantScreen#nextBack}): the composer's focus drops and the
      * keyboard goes down. False with nothing to do, and Back then does nothing more (#434); a focus left over with the
@@ -2593,6 +2598,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onMic() {
+        if (chatView.composer().asksWho()) return;
         if (dictation.isActive()) return;
         composerNotice = null;
         // Dictating before it starts: listening drops the field's focus, and the page must not pass through Idle on the way.

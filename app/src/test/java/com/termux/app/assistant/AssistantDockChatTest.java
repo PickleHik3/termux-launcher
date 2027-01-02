@@ -190,6 +190,45 @@ public class AssistantDockChatTest {
         return null;
     }
 
+    /** Seen on an emulator on 2027-01-02: the keyboard came up under a card with no field, and nothing said what it asked. */
+    @Test
+    public void aNewUserIsAskedWhoAnswersHereTooAndBackGoesFromTheKeyToThat() {
+        AssistantFirstStart start = AssistantFirstStart.of(activity);
+        AssistantFirstStart.Step was = start.step();
+        agents.setPicked(null);
+        start.to(AssistantFirstStart.Step.WHO);
+        try {
+            assertTrue(chat.call(sees(), AssistantPageView::write));
+            page.controllerForTest().onShown();
+            page.write();
+            lay();
+            assertFalse("no field to type in", page.isTyping());
+            String asks = activity.getString(com.termux.R.string.assistant_first_provider);
+            assertNotNull(text(page, activity.getString(com.termux.R.string.assistant_first_who)));
+            View row = text(page, activity.getString(com.termux.R.string.assistant_first_api));
+            while (!row.hasOnClickListeners()) row = (View) row.getParent();
+            row.performClick();
+            assertNull(text(page, asks));
+            assertTrue(chat.onBack());
+            assertTrue(chat.isOpen());
+            assertNotNull(text(page, asks));
+            assertTrue(chat.onBack());
+            assertFalse(chat.isOpen());
+        } finally {
+            start.to(was);
+        }
+    }
+
+    @Nullable
+    private static View text(View in, String words) {
+        if (in instanceof android.widget.TextView && words.contentEquals(((android.widget.TextView) in).getText())) return in;
+        if (in instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) in).getChildCount(); i++) {
+            View found = text(((ViewGroup) in).getChildAt(i), words);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     @Test
     public void theTerminalsInSightAreSharedForTheCallAndTakenBackWhenNothingIsAsked() {
         PretendBash mine = new PretendBash(true, 0), theirs = new PretendBash(true, 0);

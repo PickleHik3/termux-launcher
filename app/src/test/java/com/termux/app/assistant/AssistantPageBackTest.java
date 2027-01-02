@@ -88,6 +88,8 @@ public class AssistantPageBackTest {
     @Test public void aNewUserIsAskedWhoAnswersAndHasNoFieldToTypeIn() {
         AssistantPageView view = page(AssistantFirstStart.Step.WHO);
         assertFalse(view.typesUnfocused('h', false));
+        // As a call from the Dock does.
+        view.write();
         assertFalse(view.isTyping());
         assertFalse("Back is not spent on it", view.onBack());
     }

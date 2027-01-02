@@ -363,7 +363,7 @@ final class AssistantChatView extends LinearLayout {
     }
 
     private void measureInDock(int widthSpec) {
-        int wide = MeasureSpec.getSize(widthSpec), most = Math.max(1, inDock.mostPx(card != null));
+        int wide = MeasureSpec.getSize(widthSpec), most = Math.max(1, inDock.mostPx(card != null || composer.asksWho()));
         int exact = MeasureSpec.makeMeasureSpec(wide, MeasureSpec.EXACTLY);
         foot.most = most;
         if (foot.getVisibility() != GONE) foot.measure(exact, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST));

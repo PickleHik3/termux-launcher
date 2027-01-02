@@ -9,6 +9,7 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -85,6 +86,7 @@ final class AssistantFirstCard extends LinearLayout {
     @NonNull private Offer offer = Offer.NONE;
     /** The service whose key is asked for; null while it is asked who answers. */
     @Nullable private TaiRemotePresets.Preset service;
+    private boolean titled;
     /** The key is being tried. */
     private boolean checks;
     /** What was wrong with the key; "" for nothing. */
@@ -109,6 +111,13 @@ final class AssistantFirstCard extends LinearLayout {
     void applyPalette(@NonNull AssistantUi.Palette p) {
         palette = p;
         fill();
+    }
+
+    /** In the Dock there is no page over it that says what it asks. */
+    void setTitled(boolean titled) {
+        if (this.titled == titled) return;
+        this.titled = titled;
+        if (service == null) fill();
     }
 
     void setOffer(@NonNull Offer offer) {
@@ -168,6 +177,14 @@ final class AssistantFirstCard extends LinearLayout {
         if (service != null) {
             key(list, service);
             return;
+        }
+        if (titled) {
+            TextView title = AssistantUi.text(getContext());
+            title.setText(R.string.assistant_first_who);
+            AssistantUi.serif(title, 22f, 28f, palette.onSurface);
+            int side = AssistantUi.dp(getContext(), SIDE_DP);
+            title.setPadding(side, AssistantUi.dp(getContext(), 8), side, AssistantUi.dp(getContext(), 4));
+            column.addView(title, wide());
         }
         list.head(R.string.assistant_first_provider);
         for (CodingAgent each : offer.here) list.pick(each.title, null, AssistantModelMenu.glyph(each), false, () -> host.onAgent(each, true));
