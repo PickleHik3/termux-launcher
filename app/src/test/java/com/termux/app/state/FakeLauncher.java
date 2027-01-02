@@ -21,6 +21,8 @@ public final class FakeLauncher implements LauncherStates.Stores {
     public final Map<String, String> repacked = new TreeMap<>();
     /** So many more looks are answered; the ones after are not, as while the launcher is drawn anew. */
     public int answers = Integer.MAX_VALUE;
+    /** These are there and do not say what they hold. */
+    public final Collection<String> unread = new TreeSet<>();
     private final File folder;
     private final KeptFiles kept;
 
@@ -57,13 +59,18 @@ public final class FakeLauncher implements LauncherStates.Stores {
             String value = held.get(Setup.MAIN + "/" + each.key);
             if (value != null) settings.put(each.id, new LauncherStates.Value(each, value, value));
         }
-        return new LauncherStates.Look(new Setup(seen), settings);
+        return new LauncherStates.Look(seen(seen), settings);
     }
 
     @NonNull @Override public Setup readFiles() {
         Map<String, String> seen = new TreeMap<>(held);
         seen.keySet().removeIf(each -> !each.startsWith("file/"));
-        return new Setup(seen);
+        return seen(seen);
+    }
+
+    private Setup seen(Map<String, String> entries) {
+        for (String part : unread) entries.keySet().removeIf(each -> each.startsWith(part + "/"));
+        return new Setup(entries, unread);
     }
 
     @Nullable @Override public String keep(@NonNull File file) {

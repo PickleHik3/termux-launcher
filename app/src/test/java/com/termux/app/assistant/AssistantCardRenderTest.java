@@ -115,8 +115,9 @@ public class AssistantCardRenderTest {
             messages.add(new AssistantMessage(8, 1, AssistantMessage.ROLE_USER, "Smaller gaps, please", AssistantMessage.STATE_COMPLETE, null, 1));
             messages.add(new AssistantMessage(9, 1, AssistantMessage.ROLE_ASSISTANT, "The gaps are smaller now.", AssistantMessage.STATE_COMPLETE, null, 1));
             context.cards.put(9L, SettingsCard.recorded(earlier, Collections.singletonList(value("windows.gap", "Gap between windows", "12", "4")),
-                Collections.emptyList(), earlier == SettingsCard.State.UNDONE ? Arrays.asList("windows.gap", "dock/all") : Collections.emptyList()));
-            card = SettingsCard.recorded(SettingsCard.State.APPLIED, Arrays.asList(items), Collections.emptyList(), Collections.emptyList());
+                Collections.emptyList(), earlier == SettingsCard.State.UNDONE ? Arrays.asList("windows.gap", "dock/all") : Collections.emptyList(),
+                earlier == SettingsCard.State.UNDONE ? Collections.singletonList("wallpaper/lock") : Collections.emptyList()));
+            card = SettingsCard.recorded(SettingsCard.State.APPLIED, Arrays.asList(items), Collections.emptyList());
         }
         context.cards.put(2L, card);
         messages.add(new AssistantMessage(1, 1, AssistantMessage.ROLE_USER, asked, AssistantMessage.STATE_COMPLETE, null, 1));
@@ -166,7 +167,8 @@ public class AssistantCardRenderTest {
         List<String> words = new ArrayList<>();
         words(chat, words);
         String dock = activity.getString(R.string.assistant_card_part_dock);
-        assertTrue(words.toString(), words.stream().anyMatch(each -> each.startsWith(activity.getString(R.string.assistant_card_left, "")) && each.endsWith(", " + dock)));
+        String not = activity.getString(R.string.launcher_state_not_back, activity.getString(R.string.assistant_card_part_lock));
+        assertTrue(words.toString(), words.stream().anyMatch(each -> each.startsWith(activity.getString(R.string.assistant_card_left, "")) && each.endsWith(", " + dock + "\n" + not)));
     }
 
     @Test

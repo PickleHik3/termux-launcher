@@ -89,7 +89,9 @@ final class SetupStores implements LauncherStates.Stores {
 
     @WorkerThread @NonNull @Override
     public LauncherStates.Look read(boolean pictures) throws LauncherStates.Unread {
-        Map<String, String> entries = files();
+        Collection<String> unread = new TreeSet<>();
+        Map<String, String> entries = files(unread);
+        properties(entries, unread);
         if (pictures) entries.putAll(SetupWallpaper.read(app, kept));
         LauncherStates.Look held;
         try {
@@ -98,14 +100,15 @@ final class SetupStores implements LauncherStates.Stores {
             throw new LauncherStates.Unread(e);
         }
         entries.putAll(held.setup.entries);
-        return new LauncherStates.Look(new Setup(entries), held.settings);
+        return new LauncherStates.Look(new Setup(entries, unread), held.settings);
     }
 
     @WorkerThread @NonNull @Override
     public Setup readFiles() {
-        Map<String, String> entries = files();
-        properties(entries);
-        return new Setup(entries);
+        Collection<String> unread = new TreeSet<>();
+        Map<String, String> entries = files(unread);
+        properties(entries, unread);
+        return new Setup(entries, unread);
     }
 
     @Nullable @Override
@@ -113,13 +116,14 @@ final class SetupStores implements LauncherStates.Stores {
         return kept.keep(file);
     }
 
+    /** {@code unread} gets what is there and does not say what it holds. */
     @NonNull
-    private Map<String, String> files() {
+    private Map<String, String> files(@NonNull Collection<String> unread) {
         Map<String, String> entries = new TreeMap<>();
         for (String path : LauncherFiles.single()) file(path, true, entries);
         for (String folder : LauncherFiles.FOLDERS) {
             List<String> paths = new ArrayList<>();
-            walk(folder, paths);
+            walk(folder, paths, unread);
             paths.remove(LauncherFiles.OWN_FONTS);
             for (String path : paths) file(path, paths.size() <= FILES_MOST, entries);
         }
@@ -133,14 +137,16 @@ final class SetupStores implements LauncherStates.Stores {
         if (held != null) into.put(Setup.FILE + "/" + path, held);
     }
 
-    private void walk(@NonNull String folder, @NonNull List<String> into) {
-        File[] children = new File(home, folder).listFiles();
+    private void walk(@NonNull String folder, @NonNull List<String> into, @NonNull Collection<String> unread) {
+        File at = new File(home, folder);
+        File[] children = at.listFiles();
+        if (children == null && at.exists()) unread.add(Setup.FILE + "/" + folder);
         if (children == null) return;
         Arrays.sort(children);
         for (File child : children) {
             String path = folder + "/" + child.getName();
             if (child.isFile()) into.add(path);
-            else if (path.split("/").length < 6) walk(path, into);
+            else if (path.split("/").length < 6) walk(path, into, unread);
         }
     }
 
@@ -167,12 +173,13 @@ final class SetupStores implements LauncherStates.Stores {
             String line = each.getKey() + " = " + each.getValue() + "\n";
             entries.merge(entry, line, String::concat);
         }
-        properties(entries);
         return entries;
     }
 
-    private void properties(@NonNull Map<String, String> into) {
-        Properties properties = TermuxPropertiesFile.load(app);
+    private void properties(@NonNull Map<String, String> into, @NonNull Collection<String> unread) {
+        Properties properties = TermuxPropertiesFile.read();
+        if (properties == null) unread.add(Setup.PROPERTY);
+        if (properties == null) return;
         for (String name : properties.stringPropertyNames()) into.put(Setup.PROPERTY + "/" + name, properties.getProperty(name));
     }
 
@@ -240,12 +247,18 @@ final class SetupStores implements LauncherStates.Stores {
         Map<String, String> files = part(parts, Setup.FILE), pictures = part(parts, Setup.WALLPAPER);
         // First: a picture that is set switches on that the launcher shows the phone's, which a setting may say otherwise.
         if (!pictures.isEmpty()) for (String each : SetupWallpaper.write(app, kept, pictures)) failed.add(Setup.WALLPAPER + "/" + each);
-        for (Map.Entry<String, String> each : files.entrySet()) if (!writeFile(each.getKey(), each.getValue())) failed.add(Setup.FILE + "/" + each.getKey());
+        Map<String, String> there = files.isEmpty() ? Collections.emptyMap() : files(new TreeSet<>());
+        for (Map.Entry<String, String> each : files.entrySet()) {
+            String entry = Setup.FILE + "/" + each.getKey();
+            // No state has what it holds now: gone or written over, it could not come back.
+            boolean kept = !there.getOrDefault(entry, "").startsWith(NOT_KEPT);
+            if (!kept || !writeFile(each.getKey(), each.getValue())) failed.add(entry);
+        }
         Boolean wrote = onMain(() -> {
             Map<String, LauncherStates.Value> before = settings();
             for (Map.Entry<String, String> each : part(parts, Setup.PROPERTY).entrySet()) {
                 if (each.getValue() == null) TermuxPropertiesFile.remove(app, each.getKey());
-                else TermuxPropertiesFile.write(each.getKey(), each.getValue());
+                else TermuxPropertiesFile.write(each.getKey(), TermuxPropertiesFile.escaped(each.getValue()));
             }
             writeMain(part(parts, Setup.MAIN), failed);
             writeLayouts(part(parts, Setup.LAYOUT), failed);
@@ -270,6 +283,8 @@ final class SetupStores implements LauncherStates.Stores {
         if (!known) return false;
         File file = new File(home, path);
         try {
+            // The same text written again later is a new wish.
+            if (held == null && path.equals(LauncherFiles.CONF)) TrmxConfWatcher.forget(app);
             if (held == null) return !file.exists() || file.delete();
             if (held.startsWith(NOT_KEPT)) return false;
             if (path.equals(LauncherFiles.CONF)) TrmxConfWatcher.takeAsApplied(app, kept.text(held));

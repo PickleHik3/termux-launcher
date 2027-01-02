@@ -68,12 +68,27 @@ public final class Setup {
         /** What each entry is to hold; null for one that is to go. */
         @NonNull public final Map<String, String> writes = new TreeMap<>();
         @NonNull public final Collection<String> kept = new TreeSet<>();
+        /** Nobody can say whether these are as they were left. */
+        @NonNull public final Collection<String> unread = new TreeSet<>();
     }
 
     @NonNull public final Map<String, String> entries;
+    /** What is there and could not be read, as the beginnings of entries: that one of these is not in {@link #entries} says nothing. */
+    @NonNull public final Collection<String> unread;
 
     public Setup(@NonNull Map<String, String> entries) {
+        this(entries, Collections.emptyList());
+    }
+
+    public Setup(@NonNull Map<String, String> entries, @NonNull Collection<String> unread) {
         this.entries = Collections.unmodifiableMap(new TreeMap<>(entries));
+        this.unread = Collections.unmodifiableCollection(new TreeSet<>(unread));
+    }
+
+    /** Whether {@code entry} was read: one that is not there is gone. */
+    boolean knows(@NonNull String entry) {
+        for (String each : unread) if (entry.equals(each) || entry.startsWith(each + "/")) return false;
+        return true;
     }
 
     /** What is otherwise in {@code after}, by entry. */
@@ -83,6 +98,7 @@ public final class Setup {
         TreeSet<String> all = new TreeSet<>(entries.keySet());
         all.addAll(after.entries.keySet());
         for (String entry : all) {
+            if (!knows(entry) || !after.knows(entry)) continue;
             Change change = new Change(entries.get(entry), after.entries.get(entry));
             if (change.moved()) changes.put(entry, change);
         }
@@ -115,6 +131,10 @@ public final class Setup {
         for (Map.Entry<String, Change> each : changes.entrySet()) {
             String now = entries.get(each.getKey());
             Change change = each.getValue();
+            if (!knows(each.getKey())) {
+                way.unread.add(each.getKey());
+                continue;
+            }
             if (Objects.equals(now, change.before)) continue;
             if (Objects.equals(now, change.after)) way.writes.put(each.getKey(), change.before);
             else way.kept.add(each.getKey());
@@ -127,6 +147,7 @@ public final class Setup {
     public Way backTo(@NonNull Setup whole) {
         Way way = new Way();
         for (Map.Entry<String, Change> each : to(whole).entrySet()) way.writes.put(each.getKey(), each.getValue().after);
+        for (String entry : whole.entries.keySet()) if (!knows(entry)) way.unread.add(entry);
         return way;
     }
 

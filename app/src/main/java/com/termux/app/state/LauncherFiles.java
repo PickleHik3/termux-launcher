@@ -46,7 +46,14 @@ public final class LauncherFiles {
 
     /** Whether {@code file} is the settings file, which any setting can stand in. */
     public static boolean isConf(@NonNull File home, @NonNull File file) {
-        return file.getPath().equals(home.getPath() + "/" + CONF);
+        File conf = new File(home, CONF);
+        if (file.equals(conf)) return true;
+        try {
+            // It may be a link into the user's dotfiles, and named by where that leads.
+            return file.getCanonicalFile().equals(conf.getCanonicalFile());
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private static boolean isIn(@NonNull String folder, @NonNull String path) {
@@ -58,7 +65,7 @@ public final class LauncherFiles {
         String under = home.getPath() + "/", path = file.getPath();
         if (!path.startsWith(under)) return false;
         String name = path.substring(under.length());
-        if (!LOOK.contains(name) && !isIn(FONTS, name)) return false;
+        if (!LOOK.contains(name) && !isIn(FONTS, name) || name.equals(OWN_FONTS)) return false;
         try {
             // A link may lead to any file of the user's.
             return file.getCanonicalPath().equals(new File(home.getCanonicalFile(), name).getPath());

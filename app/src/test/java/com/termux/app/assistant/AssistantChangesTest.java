@@ -221,6 +221,20 @@ public class AssistantChangesTest {
         assertEquals("it can be tried again", SettingsCard.State.APPLIED, cards.get(70).state());
     }
 
+    /** One of two is put back: the card says which one is not. */
+    @Test
+    public void whatCouldNotGoBackIsOnTheCard() throws Exception {
+        does(70, GAP, "9");
+        does(70, MODE, "dark");
+        launcher.stuck.add(GAP);
+        waits(after -> changes.undo(CHAT, 70, after));
+        SettingsCard card = cards.get(70);
+        assertEquals(SettingsCard.State.UNDONE, card.state());
+        assertEquals(Arrays.asList("windows.gap"), card.failed);
+        assertEquals(Arrays.asList("windows.gap"), SettingsCard.fromJson(card.toJson()).failed);
+        assertTrue(card.left.isEmpty());
+    }
+
     @Test
     public void aStateThatIsGoneIsSaid() throws Exception {
         does(70, GAP, "9");

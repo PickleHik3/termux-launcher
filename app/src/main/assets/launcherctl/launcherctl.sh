@@ -950,7 +950,13 @@ api() {
   [ -z "$answer" ] || printf '%s\n' "$answer"
   case "$out" in *"$nl"[123]??) ;; *) return 1 ;; esac
 }
-post() { api POST "$1" "{$BODY}"; }
+post() {
+  # The launcher saves itself around a change, and may first have to finish drawing itself anew.
+  case "$1" in
+    /v1/config|/v1/look|/v1/layout|/v1/wallpaper|/v1/actions/run|/v1/state*) [ "$API_MAX_TIME" -ge 180 ] || API_MAX_TIME=180 ;;
+  esac
+  api POST "$1" "{$BODY}"
+}
 
 # ---- apps ----
 
