@@ -557,6 +557,13 @@ public final class ShaderStore {
     /** The marker and the proven keys change together: an apply on main, a proof on the render thread. */
     private static final Object PENDING_LOCK = new Object();
 
+    /** Whether the files {@code motion} plays are still here; a photo needs none. */
+    public static boolean installed(@NonNull Context context, @NonNull WallpaperMotion motion) {
+        if (!motion.moves()) return true;
+        if (motion.id == null) return false;
+        return motion.kind == WallpaperMotion.Kind.SHADER ? sourceFile(context, motion.id).isFile() : VideoImport.file(context, motion.id).isFile();
+    }
+
     /**
      * What a moving choice plays, as one line: its stored form plus the stamps of the files it reads
      * (a shader's source with its length, photo and depth image; a video's import record, or the file

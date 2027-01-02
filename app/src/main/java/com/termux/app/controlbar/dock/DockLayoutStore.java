@@ -570,6 +570,15 @@ public final class DockLayoutStore {
         });
     }
 
+    /**
+     * Stores {@code lines} in place of every stored line, as {@link #storedLines} gave them once. Null when done; else the
+     * plain reason it could not be, with nothing changed.
+     */
+    @Nullable
+    public synchronized String putLines(@NonNull Map<String, String> lines) {
+        return save(new LinkedHashMap<>(lines), shippedLayouts());
+    }
+
     /** A copy of the stored lines, in written order. */
     @NonNull
     public synchronized Map<String, String> storedLines() {

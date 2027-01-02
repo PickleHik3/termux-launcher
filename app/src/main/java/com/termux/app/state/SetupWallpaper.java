@@ -1,0 +1,141 @@
+package com.termux.app.state;
+
+import android.app.WallpaperManager;
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.WorkerThread;
+
+import com.termux.app.chrome.scene.WallpaperMotion;
+import com.termux.app.chrome.wallpaper.HomeWallpaper;
+import com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper;
+import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.scene.ShaderStore;
+import com.termux.app.chrome.wallpaper.WallpaperSlots;
+import com.termux.launcherctl.DeviceControlRoutes;
+import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
+
+import java.io.File;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/**
+ * The home and the lock screen's pictures in a {@link Setup}.
+ *
+ * <p>Home reads as {@code KIND:PICTURE:ID}: {@code photo} the phone has too, {@code own} one only the launcher shows,
+ * {@code layered} one with Depth effects, {@code shader} or {@code video} with the picture beneath. Lock is {@code same},
+ * or {@code photo:PICTURE}. {@code elsewhere} is one another app set that cannot be read, and so not put back.
+ */
+final class SetupWallpaper {
+    static final String HOME = "home", LOCK = "lock";
+    private static final String NONE = "-";
+    private static final String ELSEWHERE = "elsewhere", SAME = "same", PHOTO = "photo", OWN = "own", LAYERED = "layered";
+
+    private SetupWallpaper() {
+    }
+
+    @WorkerThread
+    @NonNull
+    static Map<String, String> read(@NonNull Context app, @NonNull KeptFiles kept) {
+        Map<String, String> entries = new TreeMap<>();
+        WallpaperSlots.State slots = WallpaperSlots.read(app);
+        SharedPreferences prefs = prefs(app);
+        File picture = slots.home.photoFile != null ? slots.home.photoFile : WallpaperSlots.systemHomePicture(app);
+        String held = picture == null ? null : kept.keep(picture);
+        WallpaperMotion motion = ShaderStore.readMotion(prefs);
+        String layered = LayeredPhotoWallpaper.activeId(prefs);
+        String home;
+        if (motion.moves()) home = motion.kind.name().toLowerCase(java.util.Locale.ROOT) + ":" + (held == null ? NONE : held) + ":" + motion.format();
+        else if (held == null) home = ELSEWHERE + ":" + NONE + ":" + ManagedWallpaper.currentSystemWallpaperId(app);
+        else if (layered != null && !layered.isEmpty()) home = LAYERED + ":" + held + ":" + layered;
+        else home = (slots.appOnly ? OWN : PHOTO) + ":" + held;
+        entries.put(SetupStores.WALLPAPER + "/" + HOME, home);
+        String lock = slots.lock.photoFile == null ? null : kept.keep(slots.lock.photoFile);
+        entries.put(SetupStores.WALLPAPER + "/" + LOCK, slots.lock.sameAsHome ? SAME
+            : lock == null ? ELSEWHERE + ":" + NONE + ":" + ManagedWallpaper.currentLockWallpaperId(app) : PHOTO + ":" + lock);
+        return entries;
+    }
+
+    /** Sets what {@code pictures} name; the names of those that could not be. */
+    @WorkerThread
+    @NonNull
+    static Set<String> write(@NonNull Context app, @NonNull KeptFiles kept, @NonNull Map<String, String> pictures) {
+        Set<String> failed = new TreeSet<>();
+        String home = pictures.get(HOME), lock = pictures.get(LOCK);
+        if (pictures.containsKey(HOME) && !home(app, kept, home, SAME.equals(lock))) failed.add(HOME);
+        if (pictures.containsKey(LOCK) && !lock(app, kept, lock, home != null && !failed.contains(HOME))) failed.add(LOCK);
+        return failed;
+    }
+
+    private static boolean home(@NonNull Context app, @NonNull KeptFiles kept, @Nullable String as, boolean lockToo) {
+        String[] parts = as == null ? new String[0] : as.split(":", 3);
+        if (parts.length < 2 || parts[0].equals(ELSEWHERE)) return false;
+        boolean moves = parts[0].equals("shader") || parts[0].equals("video");
+        File picture = picture(app, kept, parts[1]);
+        if (picture == null && !moves) return false;
+        boolean own = parts[0].equals(OWN);
+        int flags = WallpaperManager.FLAG_SYSTEM | (lockToo ? WallpaperManager.FLAG_LOCK : 0);
+        try {
+            boolean layered = parts[0].equals(LAYERED) && parts.length == 3 && LayeredPhotoWallpaper.applyNow(app, parts[2]) == null;
+            if (!layered && picture != null) {
+                String error = own ? WallpaperSlots.applyAppOnlyNow(app, picture, HomeWallpaper.SetKind.CHOSEN_PHOTO)
+                    : WallpaperSlots.applyPhotoNow(app, picture, flags, true, lockToo ? TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME : null,
+                        HomeWallpaper.SetKind.CHOSEN_PHOTO);
+                if (error != null) return false;
+            }
+            if (!moves) {
+                DeviceControlRoutes.photoLanded(app, WallpaperManager.FLAG_SYSTEM);
+                return true;
+            }
+            WallpaperMotion motion = WallpaperMotion.parse(parts.length < 3 ? "" : parts[2]);
+            if (!motion.moves() || !ShaderStore.installed(app, motion)) return false;
+            ShaderStore.apply(app, prefs(app), motion);
+            DeviceControlRoutes.homeWallpaperLanded(app, WallpaperManager.FLAG_SYSTEM);
+            return true;
+        } finally {
+            if (picture != null) picture.delete();
+        }
+    }
+
+    /** {@code homeSet}: Home was put back just now, and took the lock screen along where that is the same. */
+    private static boolean lock(@NonNull Context app, @NonNull KeptFiles kept, @Nullable String as, boolean homeSet) {
+        if (as == null || as.startsWith(ELSEWHERE)) return false;
+        File picture = null;
+        try {
+            if (as.equals(SAME)) {
+                if (homeSet) return true;
+                File home = WallpaperSlots.homePhoto(app);
+                return home != null && WallpaperSlots.applyPhotoNow(app, home, WallpaperManager.FLAG_LOCK, false,
+                    TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME, HomeWallpaper.SetKind.RETIRED_REAPPLY) == null;
+            }
+            picture = picture(app, kept, as.substring(as.indexOf(':') + 1));
+            return picture != null && WallpaperSlots.applyPhotoNow(app, picture, WallpaperManager.FLAG_LOCK, false,
+                TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, HomeWallpaper.SetKind.CHOSEN_PHOTO) == null;
+        } finally {
+            if (picture != null) picture.delete();
+        }
+    }
+
+    /** A copy with a picture's name: a kept file has none, and what sets it may move it. */
+    @Nullable
+    private static File picture(@NonNull Context app, @NonNull KeptFiles kept, @NonNull String hash) {
+        if (hash.equals(NONE)) return null;
+        File copy = new File(app.getCacheDir(), "put-back-" + java.util.UUID.randomUUID() + ".png");
+        try {
+            kept.putBack(hash, copy);
+            return copy;
+        } catch (java.io.IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    @NonNull
+    private static SharedPreferences prefs(@NonNull Context app) {
+        return app.getSharedPreferences(TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION, Context.MODE_PRIVATE);
+    }
+}

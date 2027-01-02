@@ -128,6 +128,11 @@ public final class TrmxConfWatcher {
         observer.startWatching();
     }
 
+    /** {@code text} is being put into the file by the launcher, whose settings already say what it does. */
+    public static void takeAsApplied(@NonNull Context context, @NonNull String text) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_APPLIED, TrmxConf.fingerprint(text)).commit();
+    }
+
     /** On the work thread: re-arm, read, check and apply; only the notice and refreshes touch the UI. */
     private void sync() {
         arm(); // a folder may have appeared or gone; the watch moves to the deepest that exists

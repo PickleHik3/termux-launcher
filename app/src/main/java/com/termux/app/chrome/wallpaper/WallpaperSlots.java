@@ -153,6 +153,20 @@ public final class WallpaperSlots {
         return null;
     }
 
+    /** A copy of the still picture Android's home screen has, whoever set it; null when it may not be read or there is none. */
+    @WorkerThread
+    @Nullable
+    public static File systemHomePicture(@NonNull Context ctx) {
+        Context app = ctx.getApplicationContext();
+        try {
+            // Under another app's live wallpaper there may still be the file of the picture before it.
+            if (WallpaperManager.getInstance(app).getWallpaperInfo() != null) return null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+        return systemPicture(app, new File(app.getCacheDir(), "home-system.png"), WallpaperManager.FLAG_SYSTEM);
+    }
+
     /** Called on the main thread. */
     public interface Callback {
         void onDone(boolean ok, @Nullable String error);
@@ -231,11 +245,17 @@ public final class WallpaperSlots {
     @WorkerThread
     @Nullable
     private static File systemLockPicture(@NonNull Context app) {
-        File target = new File(lockPhotoFile(app).getParentFile(), "lock-system.png");
+        return systemPicture(app, new File(lockPhotoFile(app).getParentFile(), "lock-system.png"),
+            WallpaperManager.FLAG_LOCK, WallpaperManager.FLAG_SYSTEM);
+    }
+
+    /** Copies the first of Android's pictures {@code which} names that can be read into {@code target}. */
+    @Nullable
+    private static File systemPicture(@NonNull Context app, @NonNull File target, @NonNull int... which) {
         File staged = new File(target.getParentFile(), target.getName() + ".tmp");
         WallpaperManager wm = WallpaperManager.getInstance(app);
-        for (int which : new int[] {WallpaperManager.FLAG_LOCK, WallpaperManager.FLAG_SYSTEM}) {
-            try (android.os.ParcelFileDescriptor fd = wm.getWallpaperFile(which)) {
+        for (int each : which) {
+            try (android.os.ParcelFileDescriptor fd = wm.getWallpaperFile(each)) {
                 if (fd == null) continue;
                 try (java.io.InputStream in = new java.io.FileInputStream(fd.getFileDescriptor());
                      java.io.FileOutputStream out = new java.io.FileOutputStream(staged, false)) {
@@ -246,7 +266,7 @@ public final class WallpaperSlots {
                 }
                 if (staged.length() > 0 && staged.renameTo(target)) return target;
             } catch (IOException | RuntimeException e) {
-                Logger.logWarn(LOG_TAG, "Reading the system lock picture failed: " + e.getMessage());
+                Logger.logWarn(LOG_TAG, "Reading the system's picture failed: " + e.getMessage());
             }
         }
         //noinspection ResultOfMethodCallIgnored

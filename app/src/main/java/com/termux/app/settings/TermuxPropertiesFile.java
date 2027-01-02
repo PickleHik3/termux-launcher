@@ -48,6 +48,11 @@ public final class TermuxPropertiesFile {
         rewrite(lines -> withProperty(lines, propertyKey, propertyValue));
     }
 
+    /** Takes the property out of the file; without it there, nothing is written. */
+    public static void remove(@NonNull Context context, @NonNull String propertyKey) {
+        if (load(context).getProperty(propertyKey) != null) rewrite(lines -> withoutProperty(lines, propertyKey));
+    }
+
     private static void rewrite(@NonNull java.util.function.Function<List<String>, List<String>> edit) {
         File propertiesFile = resolveFile();
         File parentDir = propertiesFile.getParentFile();

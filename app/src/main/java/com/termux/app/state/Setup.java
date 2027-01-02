@@ -1,0 +1,128 @@
+package com.termux.app.state;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/**
+ * How the launcher is set up at one moment: what each of its stores holds, one entry for each thing that can be
+ * changed by itself (a setting, a row of the Dock, a line of termux.properties, a picture). An entry goes by its
+ * part and its name there, as {@code dock/bar.home.row.1}; what it holds is that part's own text.
+ */
+public final class Setup {
+    /** What one entry held and holds: null where there is none. */
+    public static final class Change {
+        @Nullable public final String before, after;
+
+        public Change(@Nullable String before, @Nullable String after) {
+            this.before = before;
+            this.after = after;
+        }
+
+        /** This change and then {@code next}. */
+        @NonNull
+        Change then(@NonNull Change next) {
+            return new Change(before, next.after);
+        }
+
+        boolean moved() {
+            return !Objects.equals(before, after);
+        }
+
+        @Override public boolean equals(Object o) {
+            return o instanceof Change && Objects.equals(before, ((Change) o).before) && Objects.equals(after, ((Change) o).after);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(before, after);
+        }
+
+        @NonNull @Override public String toString() {
+            return before + " → " + after;
+        }
+    }
+
+    /** What is to be written, and what is left as it is because it was changed again since. */
+    public static final class Way {
+        /** What each entry is to hold; null for one that is to go. */
+        @NonNull public final Map<String, String> writes = new TreeMap<>();
+        @NonNull public final Collection<String> kept = new TreeSet<>();
+    }
+
+    @NonNull public final Map<String, String> entries;
+
+    public Setup(@NonNull Map<String, String> entries) {
+        this.entries = Collections.unmodifiableMap(new TreeMap<>(entries));
+    }
+
+    /** What is otherwise in {@code after}, by entry. */
+    @NonNull
+    public Map<String, Change> to(@NonNull Setup after) {
+        Map<String, Change> changes = new TreeMap<>();
+        TreeSet<String> all = new TreeSet<>(entries.keySet());
+        all.addAll(after.entries.keySet());
+        for (String entry : all) {
+            Change change = new Change(entries.get(entry), after.entries.get(entry));
+            if (change.moved()) changes.put(entry, change);
+        }
+        return changes;
+    }
+
+    /** One after the other: each entry from what it held first to what it held last. */
+    @NonNull
+    static Map<String, Change> joined(@NonNull Map<String, Change> first, @NonNull Map<String, Change> next) {
+        Map<String, Change> all = new LinkedHashMap<>(first);
+        for (Map.Entry<String, Change> each : next.entrySet()) {
+            Change held = all.get(each.getKey());
+            Change both = held == null ? each.getValue() : held.then(each.getValue());
+            if (both.moved()) all.put(each.getKey(), both);
+            else all.remove(each.getKey());
+        }
+        return all;
+    }
+
+    /**
+     * The way back over {@code changes} from here: an entry that still holds what its change left goes back, one that
+     * someone changed since keeps what it has.
+     */
+    @NonNull
+    public Way back(@NonNull Map<String, Change> changes) {
+        Way way = new Way();
+        for (Map.Entry<String, Change> each : changes.entrySet()) {
+            String now = entries.get(each.getKey());
+            Change change = each.getValue();
+            if (Objects.equals(now, change.before)) continue;
+            if (Objects.equals(now, change.after)) way.writes.put(each.getKey(), change.before);
+            else way.kept.add(each.getKey());
+        }
+        return way;
+    }
+
+    /** The way from here to {@code whole}, whoever changed what since. */
+    @NonNull
+    public Way backTo(@NonNull Setup whole) {
+        Way way = new Way();
+        for (Map.Entry<String, Change> each : to(whole).entrySet()) way.writes.put(each.getKey(), each.getValue().after);
+        return way;
+    }
+
+    /** The part an entry belongs to: {@code dock} of {@code dock/bar.home.row.1}. */
+    @NonNull
+    static String part(@NonNull String entry) {
+        int slash = entry.indexOf('/');
+        return slash < 0 ? entry : entry.substring(0, slash);
+    }
+
+    /** Its name there. */
+    @NonNull
+    static String name(@NonNull String entry) {
+        return entry.substring(entry.indexOf('/') + 1);
+    }
+}

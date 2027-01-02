@@ -128,6 +128,9 @@ public final class SettingsBackupIo {
         prefs.put(Store.PRIVILEGED, app.getSharedPreferences(PrivilegedPolicyStore.PREFS_NAME, Context.MODE_PRIVATE));
         prefs.put(Store.WALL_PAGES, app.getSharedPreferences(
             com.termux.app.wall.WallPagesStore.PREFS, Context.MODE_PRIVATE));
+        prefs.put(Store.LAYOUTS, com.termux.app.place.layout.LayoutStore.prefs(app));
+        prefs.put(Store.DOCK, app.getSharedPreferences(
+            com.termux.app.controlbar.dock.DockLayoutStore.PREFS, Context.MODE_PRIVATE));
         Map<Root, File> roots = new EnumMap<>(Root.class);
         roots.put(Root.TERMUX, TermuxConstants.TERMUX_DATA_HOME_DIR);
         roots.put(Root.CONFIG, TermuxConstants.TERMUX_CONFIG_HOME_DIR);
@@ -536,7 +539,7 @@ public final class SettingsBackupIo {
                     if (store.getKey().includes(key) && !values.containsKey(key)
                         && !refused.contains(key)) editor.remove(key);
                 }
-                for (Map.Entry<String, Object> value : values.entrySet()) put(editor, value.getKey(), value.getValue());
+                for (Map.Entry<String, Object> value : values.entrySet()) SettingsBackupFormat.put(editor, value.getKey(), value.getValue());
                 if (store.getKey() == Store.MAIN) applyKeyboardFont(env, editor, keyboardFontPlaced);
                 if (!editor.commit()) failures++;
             }
@@ -562,16 +565,6 @@ public final class SettingsBackupIo {
             //noinspection ResultOfMethodCallIgnored
             font.delete();
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static void put(@NonNull SharedPreferences.Editor editor, @NonNull String key, @NonNull Object value) {
-        if (value instanceof Boolean) editor.putBoolean(key, (Boolean) value);
-        else if (value instanceof Integer) editor.putInt(key, (Integer) value);
-        else if (value instanceof Long) editor.putLong(key, (Long) value);
-        else if (value instanceof Float) editor.putFloat(key, (Float) value);
-        else if (value instanceof String) editor.putString(key, (String) value);
-        else if (value instanceof Set) editor.putStringSet(key, (Set<String>) value);
     }
 
     /** Where an entry lands on this install, or null when it would land outside its root. */
