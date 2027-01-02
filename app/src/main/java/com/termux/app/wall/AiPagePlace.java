@@ -7,7 +7,7 @@ import com.termux.app.page.AiPageReach;
 /**
  * Where the AI (Assistant) page stands and every way to it: the page left of Home 1 while the Home
  * setting <b>AI page</b> ({@code home.ai_page}) is on (ADR 0043). A way in with the setting off
- * offers to turn it on first; nothing offers it by itself.
+ * offers to turn it on first, but for the first time the Assistant is opened (ADR 0105); nothing offers it by itself.
  *
  * <p>The chrome reads it as an {@link AiPageReach}; whether it shows is the wall's own answer
  * ({@link Host#laidOut}), so the pill, the Switcher and Overview never offer a page the wall did
@@ -22,6 +22,11 @@ public final class AiPagePlace implements AiPageReach {
     public interface Host {
         /** The setting "AI page" (Settings › AI › Assistant). */
         boolean settingOn();
+
+        /** Whether the user opens the Assistant for the first time: its page then comes with it, and nothing is asked. */
+        default boolean opensFirst() {
+            return false;
+        }
 
         /** Turns the setting on; the wall lays the page out by {@link #goToPage}. */
         void turnSettingOn();
@@ -86,6 +91,10 @@ public final class AiPagePlace implements AiPageReach {
     @NonNull
     public Outcome open() {
         if (host.settingOn()) return host.goToPage(true) ? Outcome.WENT : Outcome.FAILED;
+        if (host.opensFirst()) {
+            host.turnSettingOn();
+            return host.goToPage(true) ? Outcome.WENT : Outcome.FAILED;
+        }
         host.offerToTurnOn(this::turnOnAndShow);
         return Outcome.OFFERED;
     }

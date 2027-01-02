@@ -84,9 +84,9 @@ public class AssistantExtensionInputTest extends ExtensionHarness {
     @Test
     public void aHandledQuestionLeavesTheChatsFilesWhereTheyAre() throws Exception {
         filtersInput();
-        File chats = new File(home, AssistantAgent.CHATS), report = new File(home, "report.csv");
+        File chats = new File(home, AssistantChatStore.CHATS), report = new File(home, "report.csv");
         engine.setImages(new File(home, "kept"));
-        engine.setAttached(new AttachedCopies(chats, new File(home, "notes")));
+        engine.setAttached(new AttachedCopies(chat -> store.folder(home, chat), new File(home, "notes")));
         java.nio.file.Files.write(report.toPath(), new byte[] {1});
         replies.add("Read.");
         engine.send(chat, "read it", Collections.singletonList(report));

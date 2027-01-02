@@ -209,7 +209,7 @@
     <string name="assistant_error_empty">Модель не прислала ответ.</string>
     <string name="assistant_error_other">Что-то пошло не так.</string>
     <string name="assistant_error_not_loaded">Модель не загружена.</string>
-    <string name="assistant_error_not_downloaded">Для ответов нужна модель на этом телефоне.</string>
+    <string name="assistant_error_not_downloaded">Для ответов нужен провайдер или модель.</string>
     <string name="assistant_error_memory">Не хватает памяти, чтобы загрузить модель.</string>
     <string name="assistant_error_memory_named">Не хватает памяти, чтобы загрузить %1$s.</string>
     <string name="assistant_error_memory_body">Закройте часть приложений или возьмите Gemma E2B.</string>
@@ -253,8 +253,8 @@
     <string name="assistant_offer_tmp_action">Удалить старые файлы</string>
     <string name="assistant_offer_freed">Освобождено %1$s</string>
     <string name="assistant_offer_nothing_to_clear">Старых файлов нет</string>
-    <string name="assistant_notice_no_model_title">Для ответов нужна модель на этом телефоне.</string>
-    <string name="assistant_notice_no_model_body">Gemma E2B быстрее. Лучше по Wi-Fi.</string>
+    <string name="assistant_notice_no_model_title">Для ответов нужен провайдер или модель.</string>
+    <string name="assistant_notice_no_model_body">Gemma E2B бесплатна и работает на этом телефоне. Лучше по Wi-Fi.</string>
     <string name="assistant_notice_remote_title">Онлайн-модель не настроена.</string>
     <string name="assistant_notice_remote_body">Добавьте её адрес и ключ или выберите модель на телефоне.</string>
     <string name="assistant_notice_downloading_title">Скачивание: %1$s</string>
@@ -355,4 +355,28 @@
         <item quantity="many">Изменено %1$d файлов</item>
         <item quantity="other">Изменено %1$d файла</item>
     </plurals>
+    <string name="assistant_first_who">Кто будет отвечать?</string>
+    <string name="assistant_first_provider">Добавить провайдера</string>
+    <string name="assistant_first_api">API</string>
+    <string name="assistant_first_answers">Только отвечает и меняет настройки</string>
+    <string name="assistant_first_phone">На телефоне</string>
+    <string name="assistant_first_phone_size">%1$s, бесплатно, %2$s</string>
+    <string name="assistant_first_no_key">Сначала скопируйте свой ключ API</string>
+    <string name="assistant_first_key_checks">Проверка ключа</string>
+    <string name="assistant_first_installing">Установка %1$s</string>
+    <string name="assistant_first_not_installed">Не удалось установить %1$s.</string>
+    <string name="assistant_first_still_installing">%1$s ещё устанавливается</string>
+    <string name="assistant_model_not_installed">Не установлено, %1$s</string>
+    <string name="assistant_agent_sign_in_terminal">Войдите в %1$s в терминале</string>
+    <string name="assistant_agent_sign_in_terminal_note">Он запустится там и сам попросит войти. Потом вернитесь сюда.</string>
+    <string name="assistant_first_try">Попробуйте</string>
+    <string name="assistant_first_try_shortcut">Добавь сокращение ll, которое выводит файлы с их размером</string>
+    <string name="assistant_first_try_space">Покажи, что занимает место на этом телефоне</string>
+    <string name="assistant_first_try_workspace">Открой Workspace с часами и тем, что сейчас запущено</string>
+    <string name="assistant_first_try_text">Сделай текст терминала крупнее</string>
+    <string name="assistant_first_try_split">Как разделить терминал?</string>
+    <string name="assistant_first_try_wallpaper">Где поменять обои?</string>
+    <string name="assistant_first_dock">Добавить Ассистента в Dock?</string>
+    <string name="assistant_first_dock_note">Тогда он открывается поверх любого экрана.</string>
+    <string name="assistant_first_dock_full">В Dock нет места. Сначала уберите оттуда что-нибудь.</string>
 </resources>

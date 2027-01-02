@@ -201,7 +201,7 @@
     <string name="assistant_error_empty">O modelo não enviou resposta.</string>
     <string name="assistant_error_other">Algo deu errado.</string>
     <string name="assistant_error_not_loaded">O modelo não está carregado.</string>
-    <string name="assistant_error_not_downloaded">Para responder, é preciso ter um modelo neste celular.</string>
+    <string name="assistant_error_not_downloaded">Para responder, é preciso ter um provedor ou um modelo.</string>
     <string name="assistant_error_memory">Memória insuficiente para carregar o modelo.</string>
     <string name="assistant_error_memory_named">Memória insuficiente para carregar %1$s.</string>
     <string name="assistant_error_memory_body">Feche alguns apps ou use o Gemma E2B.</string>
@@ -244,8 +244,8 @@
     <string name="assistant_offer_tmp_action">Limpar arquivos antigos</string>
     <string name="assistant_offer_freed">%1$s liberados</string>
     <string name="assistant_offer_nothing_to_clear">Nada antigo para limpar</string>
-    <string name="assistant_notice_no_model_title">Para responder, é preciso ter um modelo neste celular.</string>
-    <string name="assistant_notice_no_model_body">O Gemma E2B é o mais rápido. Wi-Fi recomendado.</string>
+    <string name="assistant_notice_no_model_title">Para responder, é preciso ter um provedor ou um modelo.</string>
+    <string name="assistant_notice_no_model_body">O Gemma E2B é grátis e roda neste celular. Wi-Fi recomendado.</string>
     <string name="assistant_notice_remote_title">O modelo on-line não está configurado.</string>
     <string name="assistant_notice_remote_body">Adicione o endereço e a chave dele, ou escolha um modelo neste celular.</string>
     <string name="assistant_notice_downloading_title">Baixando %1$s</string>
@@ -339,4 +339,28 @@
         <item quantity="many">%1$d de arquivos alterados</item>
         <item quantity="other">%1$d arquivos alterados</item>
     </plurals>
+    <string name="assistant_first_who">Quem deve responder?</string>
+    <string name="assistant_first_provider">Adicionar um provedor</string>
+    <string name="assistant_first_api">API</string>
+    <string name="assistant_first_answers">Só responde e muda ajustes</string>
+    <string name="assistant_first_phone">No aparelho</string>
+    <string name="assistant_first_phone_size">%1$s, grátis, %2$s</string>
+    <string name="assistant_first_no_key">Copie primeiro sua chave de API</string>
+    <string name="assistant_first_key_checks">Verificando a chave</string>
+    <string name="assistant_first_installing">Instalando %1$s</string>
+    <string name="assistant_first_not_installed">%1$s não foi instalado.</string>
+    <string name="assistant_first_still_installing">%1$s ainda está sendo instalado</string>
+    <string name="assistant_model_not_installed">Não instalado, %1$s</string>
+    <string name="assistant_agent_sign_in_terminal">Entre no %1$s em um terminal</string>
+    <string name="assistant_agent_sign_in_terminal_note">Ele abre lá e pede a você. Depois volte aqui.</string>
+    <string name="assistant_first_try">Para testar</string>
+    <string name="assistant_first_try_shortcut">Adicione um atalho, ll, que liste os arquivos com o tamanho</string>
+    <string name="assistant_first_try_space">Mostre o que ocupa espaço neste celular</string>
+    <string name="assistant_first_try_workspace">Abra um Workspace com um relógio e o que está em execução</string>
+    <string name="assistant_first_try_text">Aumente o texto do terminal</string>
+    <string name="assistant_first_try_split">Como divido um terminal?</string>
+    <string name="assistant_first_try_wallpaper">Onde mudo o papel de parede?</string>
+    <string name="assistant_first_dock">Colocar o Assistente no seu Dock?</string>
+    <string name="assistant_first_dock_note">Assim ele abre sobre qualquer tela.</string>
+    <string name="assistant_first_dock_full">Não há espaço no seu Dock. Remova algo de lá antes.</string>
 </resources>

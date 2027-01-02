@@ -28,6 +28,7 @@ public class AiPagePlaceTest {
         /** Whether the wall lays the page out with the setting on (false: Use as Terminal only). */
         boolean wallShowsWhenOn = true;
         boolean front;
+        boolean first;
         Runnable offered;
 
         FakeHost(boolean settingOn) {
@@ -46,6 +47,7 @@ public class AiPagePlaceTest {
             front = true;
             return true;
         }
+        @Override public boolean opensFirst() { return first; }
         @Override public void offerToTurnOn(@NonNull Runnable turnOn) {
             calls.add("offer");
             offered = turnOn;
@@ -66,6 +68,14 @@ public class AiPagePlaceTest {
         host.offered.run();
         assertTrue(host.settingOn);
         assertEquals(Arrays.asList("offer", "turnOn", "goToPage"), host.calls);
+    }
+
+    /** Who opens the Assistant for the first time has asked for it. */
+    @Test public void theFirstTimeThePageComesWithoutAQuestion() {
+        FakeHost host = new FakeHost(false);
+        host.first = true;
+        assertEquals(AiPagePlace.Outcome.WENT, new AiPagePlace(host).open());
+        assertEquals(Arrays.asList("turnOn", "goToPage"), host.calls);
     }
 
     /** The tip's tap: on, then the page. */

@@ -271,7 +271,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     private String nextFolder() {
         java.io.File home = new java.io.File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH);
         String path = statuses.nextFolder();
-        if (path == null) path = facts.next() > 0L ? AssistantAgent.folder(home, facts.next()).getPath() : "";
+        if (path == null) path = facts.next() > 0L ? AssistantChatStore.getInstance(context).folder(home, facts.next()).getPath() : "";
         return path.isEmpty() ? "" : AssistantFolderCard.shown(path, home);
     }
 

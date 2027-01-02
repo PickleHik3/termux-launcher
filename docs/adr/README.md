@@ -93,4 +93,5 @@ What was decided before is in git history. How to add a record is in [CONTRIBUTI
 | [0102](0102-the-launcher-can-wear-a-wallpaper-of-its-own.md) | The launcher can wear a wallpaper of its own |
 | [0103](0103-a-chat-can-work-in-a-separate-linux-folder.md) | A chat can work in a separate Linux folder |
 | [0104](0104-the-x11-server-is-termux-x11-inside-the-app.md) | The X11 server is Termux:X11, inside the app |
+| [0105](0105-the-first-time-the-assistant-asks-who-answers.md) | The first time it is opened, the Assistant asks who answers |
 | [0106](0106-an-agent-sees-the-launcher-as-the-launcher-draws-it.md) | An agent sees the launcher as the launcher draws it |

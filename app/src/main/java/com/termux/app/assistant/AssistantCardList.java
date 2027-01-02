@@ -20,7 +20,8 @@ import com.termux.R;
 
 /** What stands in one of the page's cards ({@link AssistantPopupCard}): a title, a line on it, and rows with an icon to tap. */
 final class AssistantCardList {
-    private static final float SIDE_DP = 20f, ROW_DP = 50f, ICON_DP = 22f, FOOT_DP = 40f;
+    static final float SIDE_DP = 20f;
+    private static final float ROW_DP = 50f, ICON_DP = 22f, FOOT_DP = 40f;
 
     @NonNull final LinearLayout view;
     @NonNull private final AssistantUi.Palette palette;
@@ -68,9 +69,7 @@ final class AssistantCardList {
     AssistantCardList row(@DrawableRes int icon, @NonNull String name, @Nullable String says, @DrawableRes int end, @Nullable Runnable tap) {
         LinearLayout row = add(icon, name, says, tap);
         if (end != 0) {
-            LinearLayout.LayoutParams ep = size();
-            ep.setMarginStart(AssistantUi.dp(view, 12));
-            row.addView(icon(end, end == R.drawable.ic_rl_check ? palette.primary : palette.onSurfaceVariant), ep);
+            end(row, end, end == R.drawable.ic_rl_check ? palette.primary : palette.onSurfaceVariant);
             row.setSelected(end == R.drawable.ic_rl_check);
         }
         return this;
@@ -112,6 +111,62 @@ final class AssistantCardList {
         }
         view.addView(row, wide());
         return row;
+    }
+
+    /** What the rows under it are, small. */
+    @NonNull
+    AssistantCardList head(@androidx.annotation.StringRes int words) {
+        TextView head = AssistantUi.text(view.getContext());
+        AssistantUi.rowSmall(head, palette.onSurfaceVariant);
+        head.setText(words);
+        int side = AssistantUi.dp(view, SIDE_DP);
+        head.setPadding(side, AssistantUi.dp(view, 6), side, AssistantUi.dp(view, 4));
+        ViewCompat.setAccessibilityHeading(head, true);
+        view.addView(head, wide());
+        return this;
+    }
+
+    /**
+     * Something to pick, its words told whole, with what it is at the row's end as in the list of models.
+     *
+     * @param says a second line; null for none
+     * @param gets a tap downloads it first
+     */
+    @NonNull
+    AssistantCardList pick(@NonNull String name, @Nullable String says, @DrawableRes int glyph, boolean gets, @NonNull Runnable tap) {
+        LinearLayout row = whole(name, palette.onSurface, says, palette.onSurfaceVariant, tap);
+        if (gets) {
+            end(row, R.drawable.ic_ms_download, palette.onSurfaceVariant);
+            ViewCompat.replaceAccessibilityAction(row, androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+                view.getContext().getString(R.string.assistant_download), null);
+        }
+        end(row, glyph, palette.onSurfaceVariant);
+        return this;
+    }
+
+    /** Something to do, in the accent. {@code wrong}: what came of it the last time, "" for nothing. {@code tap}: null while it is being done. */
+    @NonNull
+    AssistantCardList does(@NonNull String name, @NonNull String wrong, @DrawableRes int glyph, @Nullable Runnable tap) {
+        end(whole(name, tap == null ? palette.onSurfaceVariant : palette.primary, wrong.isEmpty() ? null : wrong, palette.error, tap), glyph, palette.onSurfaceVariant);
+        return this;
+    }
+
+    /** As {@link #add}, with all of its words. */
+    @NonNull
+    private LinearLayout whole(@NonNull String name, int colour, @Nullable String says, int saysColour, @Nullable Runnable tap) {
+        LinearLayout row = add(0, name, says, tap), words = (LinearLayout) row.getChildAt(0);
+        TextView title = (TextView) words.getChildAt(0);
+        title.setSingleLine(false);
+        title.setEllipsize(null);
+        title.setTextColor(colour);
+        if (says != null) ((TextView) words.getChildAt(1)).setTextColor(saysColour);
+        return row;
+    }
+
+    private void end(@NonNull LinearLayout row, @DrawableRes int glyph, int tint) {
+        LinearLayout.LayoutParams lp = size();
+        lp.setMarginStart(AssistantUi.dp(view, 12));
+        row.addView(icon(glyph, tint), lp);
     }
 
     /** A row that is only words, told by their beginning. */

@@ -89,6 +89,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** A command that does one thing with launcherctl's browser, and nothing besides. */
     private static final Pattern BROWSES = Pattern.compile("\\s*launcherctl\\s+browser\\s(?:[^;&|<>`$()'\"\\\\\n]++|'[^']*+'|\"[^\"`$\\\\]*+\")*+");
     @Nullable private EarlierFiles earlier;
+    /** An agent runs the calls: a file is kept in {@link #goes} and at no other time. */
+    private boolean agents;
     /** The files the calls at hand write over, each with the name what it was is kept by. */
     private final Map<String, String[]> writesOver = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile boolean asksWithin;
@@ -117,6 +119,16 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     AssistantAgentTurn keepsIn(@Nullable EarlierFiles files) {
         earlier = files;
         return this;
+    }
+
+    /**
+     * As {@link #keepsIn}, for the steps of an agent. One it only tells of may be done by then, and what the step made of the
+     * file would be kept for what it was before: so a file is kept while the agent waits for a yes, or not at all.
+     */
+    @NonNull
+    AssistantAgentTurn keepsOfAgentsIn(@Nullable EarlierFiles files) {
+        agents = true;
+        return keepsIn(files);
     }
 
     /** Has launcherctl ask here for what a command of this answer has it do, until {@link #end}. */
@@ -365,7 +377,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         com.termux.app.assistant.agent.tools.LineDiff lines = tool.linesChanged(args, context.get());
         String whole = lines == null ? null : lines.numbered(AssistantJob.WHOLE_CHARS);
         java.io.File file = tool.changes(args, context.get());
-        keepEarlier(callId, tool, args);
+        if (!agents) keepEarlier(callId, tool, args);
         become(job -> {
             stepOf.put(callId, job.steps.size());
             AssistantJob next = job.with(said, AssistantJob.State.RUNNING, place == null ? null : place.workspace,
@@ -396,6 +408,11 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         synchronized (oneAtATime) {
             onCall(callId, tool, args, risk);
         }
+    }
+
+    /** The agent that waits with this step is told next that it may. */
+    void goes(@NonNull String callId, @NonNull AgentTool tool, @NonNull JSONObject args) {
+        keepEarlier(callId, tool, args);
     }
 
     /** {@link #began}, and the user's word on it. */
@@ -431,7 +448,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         if (yes) {
             runs.put(called, risk);
             // The user may have changed it while they were asked.
-            keepEarlier(called, tool, args);
+            if (!agents) keepEarlier(called, tool, args);
         }
         become(job -> job.lastBecame(yes ? AssistantJob.State.RUNNING : AssistantJob.State.REFUSED, null, ""));
         return yes;
@@ -495,7 +512,10 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     @Override
     public void onResult(@NonNull String callId, @NonNull ToolResult result) {
         runs.remove(callId);
-        String[] kept = result.error || result.ran != ToolResult.Ran.YES ? null : writesOver.remove(callId);
+        String[] over = writesOver.get(callId);
+        // A file the step took away as well, as a move does, leaves nothing to change places with.
+        boolean stands = over != null && !result.error && result.ran == ToolResult.Ran.YES && new java.io.File(over[0]).isFile();
+        String[] kept = stands ? writesOver.remove(callId) : null;
         forgetEarlier(callId);
         String left = kept == null ? "" : EarlierFiles.mark(new java.io.File(kept[0]));
         become(job -> {

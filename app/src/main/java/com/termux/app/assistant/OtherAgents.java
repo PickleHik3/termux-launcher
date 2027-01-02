@@ -272,12 +272,18 @@ final class OtherAgents {
         links.close(its.chatId);
         StringBuilder line = new StringBuilder();
         for (String word : now.kind.resume(now.session)) line.append(line.length() == 0 ? "" : " ").append(com.termux.app.terminal.WorkspaceRestore.quoted(word));
+        return openTerminal(its.chatId, now.kind.program, line.toString(), folder(now).getPath());
+    }
+
+    /** {@code line} runs in the terminal {@code name} of the chat's, which comes in front. False when that did not open. */
+    @WorkerThread
+    static boolean openTerminal(long chat, @NonNull String name, @NonNull String line, @NonNull String folder) {
         NamedTerminals terminals = NamedTerminals.shared();
-        String caller = AssistantBash.caller(its.chatId);
+        String caller = AssistantBash.caller(chat);
         try {
             // It may be open there already, and is shown then.
-            terminals.run(caller, now.kind.program, line.toString(), folder(now).getPath(), 0L, true, () -> false);
-            com.termux.launcherctl.TerminalsByName.Answer shown = terminals.show(caller, now.kind.program);
+            terminals.run(caller, name, line, folder, 0L, true, () -> false);
+            com.termux.launcherctl.TerminalsByName.Answer shown = terminals.show(caller, name);
             return shown != null && shown.exit == 0;
         } catch (org.json.JSONException e) {
             return false;
