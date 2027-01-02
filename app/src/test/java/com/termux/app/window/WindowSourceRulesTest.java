@@ -393,7 +393,7 @@ public class WindowSourceRulesTest {
                 "lowerFloatKeyboard("}) {
             if (host.contains(banned)) problems.add("HomePageHost declares " + banned);
         }
-        String activity = sources().get("app/TermuxActivity.java");
+        String activity = SourceRules.activityWithItsHosts(sources());
         for (String banned : new String[]{"private int homePageInFront(",
                 "private boolean wantsKeyboardOnEnter(", "new com.termux.app.wall.WidgetPaneFrame.Glass()"}) {
             if (activity.contains(banned)) problems.add("TermuxActivity has " + banned);
@@ -415,7 +415,7 @@ public class WindowSourceRulesTest {
                 }
             }
         }
-        String activity = sources().get("app/TermuxActivity.java");
+        String activity = SourceRules.activityWithItsHosts(sources());
         for (String banned : new String[]{"glassElement(\"widget\"", "attachWidgetLiveGlass", "RANK_WIDGET",
                 "glassElement(\"float\"", "attachLiveGlass(", "detachLiveGlass("}) {
             if (activity.contains(banned)) problems.add("TermuxActivity mentions " + banned);

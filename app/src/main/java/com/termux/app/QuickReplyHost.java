@@ -6,7 +6,6 @@ import android.widget.EditText;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
 import com.termux.shared.view.KeyboardUtils;
 
 /** The bar's quick reply (a slide up on the bar): the shade's notifications, the keys and the sheets' glass. */

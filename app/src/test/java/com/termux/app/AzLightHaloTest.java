@@ -169,6 +169,8 @@ public class AzLightHaloTest {
         String[] owned = {
             "AzScrubRowView.java",
             "TermuxActivity.java",
+            "AzEngineHost.java",
+            "AzRailHost.java",
             "launcher/drawer/AppDrawerRopeColumnView.java",
             "launcher/paging/PageTickStrip.java",
             "chrome/GlassInk.java",
