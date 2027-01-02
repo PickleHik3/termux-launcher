@@ -26,7 +26,8 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 
 ## Phase 1: two editions, one branch
 
-- [ ] 1.0 Baseline taken again on the starting commit, by someone not restructuring · needs 0.2
+- [x] 1.0 Baseline taken again on the starting commit, by someone not restructuring · needs 0.2
+      done: `baseline.md`, of 9db9d417e8 · boundaries 1743 · full-suite 22,719 tests, 0 failed, 75 skipped · tour twice on `hp-office`, 151 of 151 the same · on `htc` against dac047d874: cold start 2426 against 2341 ms with the stock launcher as home (slower in 3 of 3 rounds); on the mean late frames fewer in three movements and more in three, with either app as home; with `com.termux` home the starting commit's rounds swing (drawer 44, 154, 47) · no app code changed
 - [x] 1.1 `trmx-edition` merged into `restructure` · needs 0.1
       done: c157e8be45 · `trmx-edition` at 58e841318a; against the same merge with `trmx-edition` winning every line: ids, ABI rules, version, workflows, `.gitignore`, and the welcome and launcherctl help that `v2-redesign` rewrote · its hooks followed to their callers, one was cut off and is joined again (2c688aa7fe) · boundaries 1743, structure 132, 384, 654, 915, 82, none up · touched-tests: app 3447 (1 skipped), terminal-emulator 794, terminal-view 77, 0 failed · `contract-tests.sh --build` pass, `com.termux` for three ABIs and universal · the Trmx edition not seen on a device: it is not built before 1.2, and 1.8 tests both
 - [ ] 1.2 Flavors `termux` and `trmx` · needs 1.1
