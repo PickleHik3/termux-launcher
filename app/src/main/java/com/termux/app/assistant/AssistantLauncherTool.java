@@ -41,11 +41,6 @@ public final class AssistantLauncherTool implements AgentTool {
     @Nullable private final AssistantChanges changes;
 
     AssistantLauncherTool(@NonNull Supplier<SettingsRegistry> registry, @NonNull Supplier<SettingsApplier> applier,
-                          @NonNull AssistantCards cards) {
-        this(registry, applier, cards, null);
-    }
-
-    AssistantLauncherTool(@NonNull Supplier<SettingsRegistry> registry, @NonNull Supplier<SettingsApplier> applier,
                           @NonNull AssistantCards cards, @Nullable AssistantChanges changes) {
         this.changes = changes;
         this.registry = registry;

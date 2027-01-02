@@ -188,7 +188,7 @@ public class AssistantCardStateTest {
             Collections.singletonList(new TrmxLookSettingsAdapter(look)));
         String id = "look.control-bar.opacity", shown = looks.get(id);
         long answer = askBigger(store.createChat(1));
-        AssistantLauncherTool tool = new AssistantLauncherTool(() -> looks, () -> applier, cards);
+        AssistantLauncherTool tool = new AssistantLauncherTool(() -> looks, () -> applier, cards, null);
         File here = ApplicationProvider.getApplicationContext().getCacheDir();
         ToolContext context = new ToolContext(1, answer, here, here, () -> false, piece -> { }, new HashSet<>());
         for (String value : new String[] {"35", "40"}) {

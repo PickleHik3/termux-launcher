@@ -312,7 +312,7 @@ public class LauncherStatesTest {
         assertTrue(back.failed.isEmpty());
         assertEquals(copy, held.get("file/font"));
         assertEquals("Before oldest", states.saved().list().get(0).name);
-        assertNull(states.saved().get(oldest.id));
+        assertTrue(states.saved().list().stream().noneMatch(each -> each.id.equals(oldest.id)));
     }
 
     /** The launcher reads its settings file a moment after it was written, before or after the step that wrote it has ended. */

@@ -131,7 +131,7 @@ public class AssistantAgentLoopTest {
         engine.setTerminal(terminal, approvals);
         ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new WriteTool()).add(new BashTool((command, directory) ->
             new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true).start(), null))
-            .add(new AssistantLauncherTool(() -> registry, () -> applier, cards));
+            .add(new AssistantLauncherTool(() -> registry, () -> applier, cards, null));
         AssistantTerminalTools.addTo(tools, terminal);
         engine.setAgent(new AssistantAgent(tools, home, () -> ApprovalMode.AUTO, () -> null,
             (folder, model) -> new AgentPrompt.Place("Launcher", "Android", "sh", "/usr", home.getPath(), folder.getPath(), "today", model),

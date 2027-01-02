@@ -128,12 +128,6 @@ public final class SavedStates {
         return new ArrayList<>(read());
     }
 
-    @Nullable
-    public synchronized State get(@NonNull String id) {
-        for (State each : read()) if (each.id.equals(id)) return each;
-        return null;
-    }
-
     /** What {@code chat} changed and has not put back; null for nothing. */
     @Nullable
     public synchronized State ofChat(long chat) {
