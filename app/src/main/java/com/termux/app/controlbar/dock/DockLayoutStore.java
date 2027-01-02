@@ -147,6 +147,8 @@ public final class DockLayoutStore {
     /** The stored lines, in written order; only what the user's layouts and buttons say. */
     @NonNull private Map<String, String> mLines;
     @NonNull private volatile DockLayouts mCurrent;
+    /** What the Dock is drawn with for the length of a picture ({@link #tryOn}); null at any other time. */
+    @Nullable private volatile DockLayouts mTried;
     @NonNull private volatile List<DockLayoutText.Problem> mProblems = Collections.emptyList();
 
     public DockLayoutStore(@NonNull Storage storage, @NonNull DockShippedLayouts.Source shipped,
@@ -303,7 +305,17 @@ public final class DockLayoutStore {
     /** The layouts the Dock draws; never null, and a field read. */
     @NonNull
     public DockLayouts current() {
-        return mCurrent;
+        DockLayouts tried = mTried;
+        return tried != null && Looper.myLooper() == Looper.getMainLooper() ? tried : mCurrent;
+    }
+
+    /**
+     * Has the Dock drawn with {@code layouts} until it is called with null, in the same step of the main thread: nothing is
+     * stored, and other threads and every write go by what the file holds.
+     */
+    public void tryOn(@Nullable DockLayouts layouts) {
+        mTried = layouts == null ? null : StatusItems.withTopRows(layouts);
+        notifyListeners();
     }
 
     /** Whether the user holds layouts or buttons of their own. */
@@ -558,8 +570,8 @@ public final class DockLayoutStore {
     }
 
     private void notifyListeners() {
-        final DockLayouts layouts = mCurrent;
         mMain.run(() -> {
+            DockLayouts layouts = current();
             for (Listener listener : mListeners) {
                 try {
                     listener.onDockLayoutsChanged(layouts);

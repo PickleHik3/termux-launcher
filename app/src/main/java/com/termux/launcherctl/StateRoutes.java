@@ -21,7 +21,7 @@ public final class StateRoutes {
     /** The header launcherctl says in who runs it. */
     static final String CALLER = "x-launcherctl-caller";
     /** What only reads, as launcherctl writes it. */
-    private static final Pattern READS = Pattern.compile("^\\s*\\{\\s*\"op\"\\s*:\\s*\"(get|list|find|export)\"");
+    private static final Pattern READS = Pattern.compile("^\\s*\\{\\s*\"op\"\\s*:\\s*\"(get|list|find|export|picture)\"");
 
     public static final String NOT_NOW = "Nothing was changed: the launcher is busy and could not be saved first. Try again in a moment.";
 

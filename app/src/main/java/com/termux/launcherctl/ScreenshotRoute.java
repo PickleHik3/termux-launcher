@@ -3,6 +3,7 @@ package com.termux.launcherctl;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.termux.app.sight.PlaceSight;
@@ -32,8 +33,15 @@ final class ScreenshotRoute {
     static JSONObject take(@NonNull Context context, @NonNull JSONObject asked) throws JSONException {
         SightPlace place = SightPlace.of(asked.optString("place"));
         if (place == null) return PaneRoutes.error(400, "bad_request", "No such place: a place is " + SightPlace.NAMES);
+        return take(context, place, null, asked);
+    }
+
+    /** {@code trial}: what the place is seen with; null as it is. */
+    @NonNull
+    @WorkerThread
+    static JSONObject take(@NonNull Context context, @NonNull SightPlace place, @Nullable PlaceSight.Trial trial, @NonNull JSONObject asked) throws JSONException {
         CompletableFuture<PlaceSight.Seen> taken = new CompletableFuture<>();
-        PlaceSight.look(context, place, TerminalRoutes.terminals().readableBy(asked.optString("caller")), taken::complete);
+        PlaceSight.look(context, place, trial, TerminalRoutes.terminals().readableBy(asked.optString("caller")), taken::complete);
         try {
             return answer(taken.get(WAIT_MS, TimeUnit.MILLISECONDS), "text".equals(asked.optString("format")));
         } catch (InterruptedException | ExecutionException | TimeoutException e) {

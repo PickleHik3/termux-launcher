@@ -60,6 +60,16 @@ public final class LayoutCommand {
         return kind == null ? null : LayoutsJson.write(store.current().kind(kind));
     }
 
+    /** The document in {@code said}: itself, or what {@code launcherctl layout get} printed of {@code name}; null for another's. */
+    @Nullable
+    public static org.json.JSONObject document(@NonNull String name, @NonNull org.json.JSONObject said) {
+        org.json.JSONObject inside = said.has(LayoutsJson.VERSION) ? null : said.optJSONObject("layout");
+        if (inside == null) return said;
+        LayoutKind is = kind(said.optString("kind")), asked = kind(name);
+        boolean same = is == null || asked == null ? said.optString("kind", name).equals(name) : is.live() == asked.live();
+        return same ? inside : null;
+    }
+
     /**
      * Why {@code json} may not replace the document {@code name} names, or null when it may. Run
      * before {@link #set}, off the main thread if need be: it writes nothing.

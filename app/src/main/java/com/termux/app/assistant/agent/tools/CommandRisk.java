@@ -325,6 +325,8 @@ final class CommandRisk {
             case "look":
             case "layout":
             case "wallpaper":
+                // A file of the chat's, as with screenshot: the launcher stays as it is.
+                if (verb.equals("picture")) return max(Risk.CHANGE, here.writes(named.get(named.size() - 1)));
                 return verb.equals("get") ? Risk.READ : Risk.OVERWRITE;
             case "state":
                 return verb.equals("restore") ? Risk.OVERWRITE : verb.equals("save") ? Risk.CHANGE : Risk.READ;
