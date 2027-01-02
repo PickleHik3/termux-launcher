@@ -14,6 +14,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -550,6 +551,32 @@ public final class LauncherToolRegistry {
     public static final String TOOL_FONTS_PICK = "fonts.pick";
     public static final String TOOL_FONTS_INSTALL = "fonts.install";
 
+    /**
+     * A spot in the list that a feature fills with its own tools. The list's order is what the palette, the
+     * key list and {@code launcherctl} show, so a feature's tools stand where the registry names its place.
+     */
+    public enum Place { ASSISTANT }
+
+    /** A feature's tools, in their order. Asked when the list is made, which is at its first use. */
+    public interface Source {
+        @NonNull
+        List<ToolMetadata> tools();
+    }
+
+    private static final Map<Place, Source> SOURCES = new EnumMap<>(Place.class);
+
+    /** Gives {@code place} its tools; the application does it at its start. A list made before is made anew. */
+    public static synchronized void fill(@NonNull Place place, @NonNull Source source) {
+        SOURCES.put(place, source);
+        instance = null;
+    }
+
+    private static void fill(@NonNull Map<String, ToolMetadata> map, @NonNull Place place) {
+        Source source = SOURCES.get(place);
+        if (source == null) return;
+        for (ToolMetadata tool : source.tools()) map.put(tool.name, tool);
+    }
+
     private static LauncherToolRegistry instance;
 
     private final Map<String, ToolMetadata> tools;
@@ -819,26 +846,7 @@ public final class LauncherToolRegistry {
             "Show the Assistant page, adding it first when there is none.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_wall_assistant, R.string.tool_desc_wall_assistant, null);
-        addUi(map, TOOL_ASSISTANT_CALL,
-            "Call the Assistant over what is in front: its text field takes the Dock, and it sees the panes on the screen.",
-            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WALL, R.string.tool_assistant_call, R.string.tool_desc_assistant_call, null);
-        addUi(map, TOOL_ASSISTANT_CHATS,
-            "Show the Assistant's chats.",
-            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WALL, R.string.tool_assistant_chats, R.string.tool_desc_assistant_chats, null);
-        addUi(map, TOOL_ASSISTANT_NEW_CHAT,
-            "Start a new chat with the Assistant.",
-            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WALL, R.string.tool_assistant_new_chat, R.string.tool_desc_assistant_new_chat, null);
-        addUi(map, TOOL_ASSISTANT_SHARE_TERMINAL,
-            "Give the Assistant's chat a terminal, a picture or a folder to work in.",
-            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WALL, R.string.tool_assistant_share_terminal, R.string.tool_desc_assistant_share_terminal, null);
-        addUi(map, TOOL_ASSISTANT_MODEL,
-            "Choose the Assistant's model.",
-            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WALL, R.string.tool_assistant_model, R.string.tool_desc_assistant_model, null);
+        fill(map, Place.ASSISTANT);
         // The mouse key: bindable on the row, the in-app keyboard and a chord. It is the Dock's
         // Trackpad button; with the Display in front it swaps the keyboard for a touchpad.
         addUi(map, TOOL_MOUSE_TOGGLE,
@@ -1434,7 +1442,9 @@ public final class LauncherToolRegistry {
             || (TOOL_WORKSPACE_LOAD.equals(tool) && "runCommands".equals(argument));
     }
 
-    private static JSONObject schemaEmpty() {
+    /** The schema of a tool that takes no arguments. */
+    @NonNull
+    public static JSONObject schemaEmpty() {
         JSONObject schema = new JSONObject();
         try {
             schema.put("type", "object");

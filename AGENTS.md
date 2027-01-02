@@ -22,7 +22,7 @@ task needs, not all of it.
 |---|---|
 | Build | `gradle-slot :app:assembleTermuxDebug`, or `Trmx` for the other edition (it queues builds across sessions; never `./gradlew --stop`) |
 | Tests for a change | `gradle-slot :app:testTermuxDebugUnitTest $(scripts/touched-tests.sh v2-redesign)` |
-| Before a review | `scripts/contract-tests.sh` (`--regenerate` after a settings declaration changed) |
+| Before a review | `scripts/contract-tests.sh` (`--regenerate` after a settings declaration or a tool changed) |
 | Merge | `scripts/merge-gated.sh <branch>`, after a review, in the background |
 | See it run | `scripts/app-driver.sh` on an emulator |
 

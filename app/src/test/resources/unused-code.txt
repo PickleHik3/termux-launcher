@@ -1280,7 +1280,6 @@ com.termux.app.look.WallPagesMigration.migrateIfNeeded(SharedPreferences, int, W
 com.termux.app.look.WallPagesMigration.seed(String, int, String, int)
 com.termux.app.memory.LowMemoryKills.newestCounted(List, String, String, List, long)
 com.termux.app.models.LauncherToolRegistry.ToolExecutor.label
-com.termux.app.models.LauncherToolRegistry.ToolMetadata.new(String, String, JSONObject, ToolRisk, boolean, ToolExecutor, String, int, int, List)
 com.termux.app.models.LauncherToolRegistry.ToolRisk.label
 com.termux.app.notice.AppNotice.pillClaimsWindowDown(Activity, float, float)
 com.termux.app.notice.AppNoticeItem.new(Kind, CharSequence, CharSequence, String, long)

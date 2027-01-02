@@ -82,6 +82,7 @@ public class TermuxApplication extends Application {
         com.termux.app.diagnostics.StrictModeLog.install();
         Context context = getApplicationContext();
         com.termux.app.terminal.io.ExtraKeyActionLabels.registerIcons();
+        AppTools.fill();
         // Set crash handler for the app
         TermuxCrashUtils.setDefaultCrashHandler(this);
         // Set log config for the app

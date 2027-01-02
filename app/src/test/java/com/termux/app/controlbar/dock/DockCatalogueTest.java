@@ -11,6 +11,7 @@ import com.termux.app.controlbar.dock.model.DockAct;
 import com.termux.app.models.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 
+import org.junit.Before;
 import org.junit.Test;
 
 import java.util.HashMap;
@@ -18,6 +19,11 @@ import java.util.Map;
 
 /** The one catalogue of Dock buttons: every button is real, has a face, and shares it with no other. */
 public class DockCatalogueTest {
+
+    @Before
+    public void fillTheList() {
+        com.termux.app.AppTools.fill();
+    }
 
     @Test
     public void everyActionIsOneTheLauncherRunsUnderItsOwnName() {
