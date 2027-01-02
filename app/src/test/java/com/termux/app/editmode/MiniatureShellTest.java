@@ -1044,6 +1044,16 @@ public class MiniatureShellTest {
         }
     }
 
+    /** The Assistant opens edit mode over its own message field: what is typed then is not a message. */
+    @Test public void aFieldOfThePageUnderneathGivesUpTheFocus() {
+        shell.setFocusableInTouchMode(true);
+        android.widget.EditText message = new android.widget.EditText(shell.getContext());
+        shell.addView(message);
+        assertTrue(message.requestFocus());
+        controller.open(null);
+        assertFalse(message.hasFocus());
+    }
+
     /**
      * Under a search that found nothing, Reset this Dock was the one button on the page and read as the
      * way to clear it; and what was looked for to fill Swipe up hid the whole list afterwards.

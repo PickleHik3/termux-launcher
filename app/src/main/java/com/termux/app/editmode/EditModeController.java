@@ -3196,6 +3196,7 @@ public final class EditModeController {
     public void openOn(@Nullable String thingId) {
         boolean opening = !isOpen();
         if (opening && !build(null)) return;
+        if (opening) takeFocusOffThePage();
         if (thingId != null) selectThing(thingId, false, true);
         else if (opening) selectThing(EditModeDoor.thingAtRest(placeThing().equals(ThingIds.HOME)), false, false);
         // Nothing it knows: the card of the place in front (Home on Home, Workspace on a Workspace).
@@ -3203,6 +3204,12 @@ public final class EditModeController {
         refresh();
         if (opening) layOutNow();
         place();
+    }
+
+    /** A text field of the page under edit mode, as the Assistant's, hears no more: what is typed now is not for it. */
+    private void takeFocusOffThePage() {
+        View focused = mOverlay == null ? null : mOverlay.getRootView().findFocus();
+        if (focused instanceof android.widget.EditText && !isUnder(focused, mOverlay)) focused.clearFocus();
     }
 
     /**
