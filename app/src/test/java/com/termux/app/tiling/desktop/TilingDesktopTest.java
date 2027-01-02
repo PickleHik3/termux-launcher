@@ -4362,6 +4362,81 @@ public class TilingDesktopTest {
         assertEquals("laid out once", 1, heights.size());
     }
 
+    /**
+     * Motion pass of 01-02: a handle let go back where it came from left the pane, for one frame, at the height
+     * of the room the keyboard had been on its way to, above bare wallpaper. It is laid out with the view.
+     */
+    @Test public void aKeyboardTurnedBackGivesThePaneItsHeightWithTheView() {
+        for (PaneLook.Source look : new PaneLook.Source[] {foldingLook(), shorteningLook()}) {
+            String mode = String.valueOf(look.keyboardMode());
+            TilingDesktop desktop = twoRows();
+            host.motion = true;
+            desktop.setPaneLook(look);
+            boolean[] up = {false};
+            desktop.setKeyboardUp(() -> up[0]);
+            idle();
+            TilingDesktopView.PaneFrame pane = frame(desktop, 2);
+            int down = pane.getHeight();
+            keyboardUp(desktop, up);
+            int raised = pane.getHeight();
+            up[0] = false;
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+            idle();
+            assertEquals(mode, down, pane.getHeight());
+
+            up[0] = true;
+            desktop.beginKeyboardMove(true, 800, 0);
+            desktop.keyboardMoveFrame(800f);
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+            idle();
+            desktop.keyboardMoveFrame(400f);
+            desktop.keyboardMoveFrame(800f);
+            up[0] = false;
+            framesWaitForTheClock(true);
+            desktop.endKeyboardMove(false);
+            // The Dock gives the view its room a pass after the landing's.
+            idle();
+            layTall(desktop.view(), 2000);
+            framesWaitForTheClock(false);
+            assertEquals(mode + ", down in the view's own pass", down, pane.getHeight());
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+            idle();
+            assertEquals(mode + ", down at rest", down, pane.getHeight());
+
+            keyboardUp(desktop, up);
+            desktop.beginKeyboardMove(false, 800, 0);
+            desktop.keyboardMoveFrame(0f);
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+            idle();
+            desktop.keyboardMoveFrame(400f);
+            desktop.keyboardMoveFrame(0f);
+            framesWaitForTheClock(true);
+            desktop.endKeyboardMove(true);
+            idle();
+            layTall(desktop.view(), 1200);
+            framesWaitForTheClock(false);
+            assertEquals(mode + ", up in the view's own pass", raised, pane.getHeight());
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+            idle();
+            assertEquals(mode + ", up at rest", raised, pane.getHeight());
+
+            // A view that never has that room: the panes go back to what it has.
+            desktop.beginKeyboardMove(false, 800, 0);
+            desktop.keyboardMoveFrame(0f);
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+            idle();
+            desktop.endKeyboardMove(true);
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(300));
+            assertEquals(mode + ", the room never comes", 2000, pane.getBottom(), 40f);
+        }
+    }
+
+    /** Frames come as the clock runs on, or with every {@link #idle} as ever. */
+    private static void framesWaitForTheClock(boolean wait) {
+        org.robolectric.shadows.ShadowChoreographer.setPaused(wait);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(wait ? 16 : 1));
+    }
+
     /** A handle let go back where it came from puts every pane back, either way. */
     @Test public void aKeyboardTurnedBackPutsThePanesBack() {
         TilingDesktop desktop = twoRows();

@@ -4544,6 +4544,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     @Override
     public void onRoomChanging() {
+        mRoomBackFrames = 0;
         mRoomAheadPx = 0;
         mRoomAheadWidthPx = mRoomAheadLeftPx = 0;
         // The pass resizing the desktop lays the panes out at the last render's size, and the
@@ -4554,6 +4555,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     @Override
     public void onRoomChanged() {
+        mRoomBackFrames = 0;
         mRoomAheadPx = 0;
         mRoomAheadWidthPx = mRoomAheadLeftPx = 0;
         try {
@@ -6483,6 +6485,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * keyboard ({@link #keyboardMoveFrame}), each terminal resized once. Panes that fold into tabs fold at once.
      */
     public void beginKeyboardMove(boolean opening, int travelPx, int roomChangePx) {
+        // The move before went back, and the view has not had its room since: the panes start from what it has.
+        if (mRoomBackFrames > 0) {
+            mView.removeCallbacks(mRoomBackStep);
+            onRoomChanged();
+        }
         mKeyboardMoveTravelPx = Math.max(0, travelPx);
         mKeyboardMoveOpening = opening;
         if (!mDestroyed && !mNavigating && !mView.isResizingGap()
@@ -6582,11 +6589,41 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mView.setKeyboardTakesRoom(keyboardTakesRoom());
         mKeyboardMoveTravelPx = 0;
         mView.endKeyboardRide(open == mKeyboardMoveOpening);
+        boolean known = (open ? mKeyboardUpRoomWidth : mKeyboardDownRoomWidth) == mRoom.width();
+        boolean back = known && open != mKeyboardMoveOpening;
+        // Before the shells may hear of a new size, so they hear of one.
+        if (back) renderForRoomBack(open);
         TerminalPaneController panes = mHost.panes();
         if (panes != null) panes.releaseGridForRide();
         // The first keyboard put away after a start with it up: the room it leaves is learnt here.
-        boolean known = (open ? mKeyboardUpRoomWidth : mKeyboardDownRoomWidth) == mRoom.width();
-        if (mRoomAheadPx != 0 || !known) mView.post(this::onRoomChanged);
+        if (!known || !back && mRoomAheadPx != 0) {
+            mView.post(this::onRoomChanged);
+        } else if (mRoomAheadPx != 0) {
+            mRoomBackFrames = ROOM_BACK_FRAMES;
+            mView.postOnAnimation(mRoomBackStep);
+        }
+    }
+
+    /** How many frames the panes wait for the view to have the room they were laid out for ({@link #renderForRoomBack}). */
+    private static final int ROOM_BACK_FRAMES = 6;
+    private int mRoomBackFrames;
+    private final Runnable mRoomBackStep = this::stepRoomBack;
+
+    private void stepRoomBack() {
+        if (mDestroyed || mRoomBackFrames == 0) return;
+        if (--mRoomBackFrames > 0) mView.postOnAnimation(mRoomBackStep);
+        else onRoomChanged();
+    }
+
+    /**
+     * The keyboard went back where it came from: the panes are laid out for the room of there now, and the view
+     * has it a pass or two from now, once the Dock stands at its rest. Told by the view's new size they came a
+     * frame after it: at the height of the room they left, with the bare wallpaper between them and the Dock.
+     */
+    private void renderForRoomBack(boolean open) {
+        int more = Math.round((open ? keyboardUpRoomBottom() : keyboardDownRoomBottom()) - mRoom.bottom);
+        // The view may not have had the room of the way there yet: that one is taken off again.
+        if (more != 0) renderForRoomAhead(mRoomAheadPx + more);
     }
 
     /** The pane menu's Rename: asks for {@code paneId}'s name and gives it; an empty one takes its own title back. */
