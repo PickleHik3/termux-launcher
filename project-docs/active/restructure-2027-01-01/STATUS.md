@@ -90,6 +90,7 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 
 - [ ] 5.1 Nested classes to `shell/`, one box each below · needs 0.2, 0.3
       so far: a2b919b0f9 to 0f37e0f74b · 21 of 56, in eight branches of 167 to 238 changed lines · the compiled code of `com.termux.app` is the same before and after, 268 classes and 4,823 members compared; a second reader of the class files, by the reviewer, agrees · `contract-tests.sh --build` passes on each · boundaries 1586 and structure 2176 as before · `app-driver.sh compare 81050d658e` on the office emulator: 151 of 151 pictures are the same
+      then: f177c40f41 to 7298cb415c · 23 more, 44 of 56, in 21 branches of 82 to 225 changed lines (`SurfaceKeyboard` went inside `SurfaceLongPressHost`) · the compiled code is the same but for two methods that moved into `DesktopShell` first and a sum with its terms swapped · three rules about the activity's text read its hosts too, so that no count fell by a move · `contract-tests.sh --build` passes on each; 339 tests around the activity on the last, 0 failed · boundaries 1586 and structure 2176 as before · `app-driver.sh compare 81050d658e` on the office emulator: 151 of 151 pictures are the same · the twelve left are each over the 250 lines: `notes/5.1.md`
   - [x] 5.1 `SettingsRefreshHost`
   - [x] 5.1 `WallpaperPhotoTrip`
   - [x] 5.1 `WallpaperPanHost`
@@ -101,7 +102,7 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
   - [x] 5.1 `DepthEffectsHost`
   - [ ] 5.1 `EditModeHost`
   - [x] 5.1 `SurfaceLongPressHost`
-  - [ ] 5.1 `SurfaceKeyboard`
+  - [x] 5.1 `SurfaceKeyboard`
   - [ ] 5.1 `FloatingKeyboardActivityHost`
   - [ ] 5.1 `InAppKeyboardActivityHost`
   - [x] 5.1 `KeyThingsHost`
