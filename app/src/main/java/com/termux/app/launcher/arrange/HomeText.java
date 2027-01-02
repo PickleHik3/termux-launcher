@@ -204,7 +204,7 @@ final class HomeText {
             }
             HomeArrangement.Page stood = pageAt.containsKey(id) ? now.pages.get(pageAt.get(id)) : null;
             String name = page.has("name") ? page.optString("name").trim() : stood == null || stood.name == null ? "" : stood.name;
-            pages.add(new HomeArrangement.Page(id, name.isEmpty() || page.isNull("name") && page.has("name") ? null : name, stood != null && stood.opens, placed(at, read, now, refused)));
+            pages.add(new HomeArrangement.Page(id, name.isEmpty() || page.isNull("name") && page.has("name") ? null : name, placed(at, read, now, refused)));
         }
         return refused.isEmpty() ? new HomeArrangement(now.grid, pages) : null;
     }

@@ -21776,10 +21776,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.launcher.widget.LauncherWidgetRepository.HomePageOwner widgetPageOwner() {
         return new com.termux.app.launcher.widget.WallHomePages(this::wallPagesStore) {
-            @Override public void dressHomePage(int id, @Nullable String name, boolean opens) {
-                super.dressHomePage(id, name, opens);
+            @Override public boolean remakeHomePage(int id) {
+                boolean made = super.remakeHomePage(id);
                 // Its own look was put back before the page was.
                 mGround.refresh();
+                return made;
             }
         };
     }

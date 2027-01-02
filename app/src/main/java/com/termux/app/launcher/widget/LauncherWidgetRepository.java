@@ -99,14 +99,12 @@ public final class LauncherWidgetRepository {
         void removeHomePages(@NonNull Collection<Integer> ids);
         /** Puts the same Home pages in this order. */
         void reorderHomePages(@NonNull List<Integer> order);
-        /** Makes a page that is gone again under its id, after the last one. False where that cannot be. */
+        /** Makes a page that is gone again under its id, after the last one; Home opens on it if it did last. False where that cannot be. */
         default boolean remakeHomePage(int id) { return false; }
         /** The name the user gave page {@code id}; null for none. */
         @Nullable default String nameOf(int id) { return null; }
-        /** Whether Home opens on page {@code id}. */
-        default boolean opensOn(int id) { return false; }
-        /** Names page {@code id}, and has Home open on it if {@code opens}. */
-        default void dressHomePage(int id, @Nullable String name, boolean opens) { }
+        /** Gives page {@code id} a name, or none. */
+        default void nameHomePage(int id, @Nullable String name) { }
     }
 
     /** Hears that Home's pages are other ones or stand in another order. */
@@ -848,11 +846,8 @@ public final class LauncherWidgetRepository {
     /** The name of Home page {@code id}, or null. */
     @Nullable String pageName(int id) { return owner.nameOf(id); }
 
-    /** Whether Home opens on page {@code id}. */
-    boolean opensOn(int id) { return owner.opensOn(id); }
-
-    /** Names page {@code id}, and has Home open on it if {@code opens}. */
-    void dressPage(int id, @Nullable String name, boolean opens) { owner.dressHomePage(id, name, opens); }
+    /** Gives Home page {@code id} a name, or none. */
+    void namePage(int id, @Nullable String name) { owner.nameHomePage(id, name); }
 
     /** Makes a Home page that is gone again under its id, empty and after the last one. The next commit carries it. */
     synchronized boolean remakePage(int id) {

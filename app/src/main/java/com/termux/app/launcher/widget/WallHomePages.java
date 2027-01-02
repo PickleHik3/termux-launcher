@@ -70,13 +70,7 @@ public class WallHomePages implements LauncherWidgetRepository.HomePageOwner {
     }
 
     @Override
-    public boolean opensOn(int id) {
-        return pages().homeId() == id;
-    }
-
-    @Override
-    public void dressHomePage(int id, @Nullable String name, boolean opens) {
+    public void nameHomePage(int id, @Nullable String name) {
         if (!java.util.Objects.equals(name, nameOf(id))) store.get().edit(pages -> pages.rename(id, name));
-        if (opens && !opensOn(id)) store.get().edit(pages -> pages.setHome(id));
     }
 }

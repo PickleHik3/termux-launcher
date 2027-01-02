@@ -80,7 +80,7 @@ public class HomeGoesBackTest {
     private Object clear() {
         HomeArrangement now = HomeDesk.open().now();
         HomeArrangement.Page first = now.pages.get(0);
-        assertTrue(HomeDesk.open().put(new HomeArrangement(now.grid, Arrays.asList(new HomeArrangement.Page(first.id, first.name, first.opens, first.items.subList(0, 2)), now.pages.get(1)))));
+        assertTrue(HomeDesk.open().put(new HomeArrangement(now.grid, Arrays.asList(new HomeArrangement.Page(first.id, first.name, first.items.subList(0, 2)), now.pages.get(1)))));
         return null;
     }
 

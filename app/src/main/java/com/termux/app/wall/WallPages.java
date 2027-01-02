@@ -627,7 +627,7 @@ public final class WallPages {
     /**
      * The same pages with exactly {@code count} Home pages (at least 1): missing ones are added
      * after the last Home page, extra ones dropped from the end. A dropped home page hands home to
-     * the first page. Pure; what the start-up guard and the repository's page changes apply.
+     * the first Home page. Pure; what the start-up guard and the repository's page changes apply.
      */
     @NonNull
     public WallPages withHomeCount(int count) {
@@ -667,7 +667,8 @@ public final class WallPages {
 
     /**
      * The same pages with the Home page {@code id} that is gone made again under its id, after the last one. As it is where
-     * a page has that id, also one whose removal can still be undone, or none ever had.
+     * a page has that id, also one whose removal can still be undone, or none ever had. The launcher opens on it again if it
+     * did when it went and no other page was chosen since.
      */
     @NonNull
     public WallPages withHomePageAgain(int id) {
@@ -678,7 +679,9 @@ public final class WallPages {
         for (List<Page> in : java.util.Arrays.asList(list, kept)) {
             in.replaceAll(p -> p.id == nextId ? new Page(id, PageKind.HOME, null, null) : p);
         }
-        return copy(list, pending, kept, homeId, nextId, homeIsDisplayWindow);
+        Page home = home();
+        boolean opens = lastHomePageId == id && home != null && home.kind == PageKind.HOME;
+        return copy(list, pending, kept, opens ? id : homeId, nextId, homeIsDisplayWindow);
     }
 
     /**
@@ -720,12 +723,14 @@ public final class WallPages {
 
     private WallPages afterDrop(List<Page> list, List<Page> kept, List<Page> dropped) {
         List<Integer> marked = new ArrayList<>(pending);
-        int home = homeId;
+        int home = homeId, last = lastHomePageId;
         for (Page d : dropped) if (d.id == homeId && !homeIsDisplayWindow) {
             home = firstVisible(list, marked);
+            for (Page p : list) if (p.kind == PageKind.HOME && !marked.contains(p.id)) { home = p.id; break; }
+            last = d.id;
         }
         return new WallPages(list, marked, kept, home, nextId,
-            homeIsDisplayWindow, lastHomePageId, homeParked);
+            homeIsDisplayWindow, last, homeParked);
     }
 
     private static int firstVisible(List<Page> list, List<Integer> marked) {

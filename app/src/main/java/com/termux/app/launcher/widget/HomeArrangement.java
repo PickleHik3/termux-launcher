@@ -35,14 +35,11 @@ public final class HomeArrangement {
         public final int id;
         /** What the user calls it, or null. */
         @Nullable public final String name;
-        /** Whether Home opens on it. */
-        public final boolean opens;
         @NonNull public final List<LauncherWidgetRecord> items;
 
-        public Page(int id, @Nullable String name, boolean opens, @NonNull List<LauncherWidgetRecord> items) {
+        public Page(int id, @Nullable String name, @NonNull List<LauncherWidgetRecord> items) {
             this.id = id;
             this.name = name;
-            this.opens = opens;
             List<LauncherWidgetRecord> sorted = new ArrayList<>(items);
             sorted.sort(Comparator.comparingInt((LauncherWidgetRecord item) -> item.cell.top).thenComparingInt(item -> item.cell.left));
             this.items = java.util.Collections.unmodifiableList(sorted);
@@ -74,7 +71,7 @@ public final class HomeArrangement {
     private static HomeArrangement standing(@NonNull LauncherWidgetRepository home, @NonNull LauncherWidgetRepository known, @NonNull WidgetGridDefinition grid) {
         List<Page> pages = new ArrayList<>();
         List<Integer> ids = home.pageIds();
-        for (int i = 0; i < ids.size(); i++) pages.add(new Page(ids.get(i), known.pageName(ids.get(i)), known.opensOn(ids.get(i)), home.recordsOnPage(i)));
+        for (int i = 0; i < ids.size(); i++) pages.add(new Page(ids.get(i), known.pageName(ids.get(i)), home.recordsOnPage(i)));
         return new HomeArrangement(grid, pages);
     }
 
@@ -134,7 +131,7 @@ public final class HomeArrangement {
         List<Integer> stand = home.pageIds();
         home.trimEmptyPageIds();
         for (int i = 0; i < pages.size(); i++) {
-            if (home.pageIds().contains(stand.get(i))) home.dressPage(stand.get(i), pages.get(i).name, pages.get(i).opens);
+            if (home.pageIds().contains(stand.get(i))) home.namePage(stand.get(i), pages.get(i).name);
         }
         return true;
     }
@@ -175,7 +172,6 @@ public final class HomeArrangement {
                 for (LauncherWidgetRecord item : page.items) items.put(LauncherWidgetRepository.encodeRecord(plain(item), true));
                 JSONObject each = new JSONObject().put("id", page.id);
                 if (page.name != null) each.put("name", page.name);
-                if (page.opens) each.put("opens", true);
                 on.put(each.put("items", items));
             }
             return new JSONObject().put("columns", grid.columns).put("rows", grid.rows).put("pages", on).toString();
@@ -207,7 +203,7 @@ public final class HomeArrangement {
                     LauncherWidgetRecord item = LauncherWidgetRepository.decodeRecord(each.getJSONObject(j), true, 0, 0);
                     if (item != null) items.add(item);
                 }
-                pages.add(new Page(page.getInt("id"), page.has("name") ? page.getString("name") : null, page.optBoolean("opens"), items));
+                pages.add(new Page(page.getInt("id"), page.has("name") ? page.getString("name") : null, items));
             }
             if (pages.isEmpty()) throw new JSONException("Home has a page at least");
             return new HomeArrangement(new WidgetGridDefinition(said.getInt("rows"), said.getInt("columns")), pages);

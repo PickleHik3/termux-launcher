@@ -281,6 +281,13 @@ public class HomeCommandTest {
         assertTrue(HomeDesk.open().put(HomeArrangement.read(was)));
         assertEquals(was, HomeDesk.open().now().text());
         assertEquals("P2 " + named, home.pages.current().homePage(named).name + " " + home.pages.current().homeId());
+        // Once the user has chosen another page to open on, that stays.
+        set("{\"pages\":[{\"items\":[{\"app\":\"com.app9\"}]}]}");
+        assertEquals(1, home.pages.current().homeCount());
+        home.pages.edit(pages -> pages.chooseStartIn("workspace"));
+        assertTrue(HomeDesk.open().put(HomeArrangement.read(was)));
+        assertEquals("workspace", home.pages.current().startIn());
+        assertEquals(was, HomeDesk.open().now().text());
         // A new page has the name it was given.
         now = get();
         now.getJSONArray("pages").put(new JSONObject("{\"name\":\"Play\",\"items\":[{\"app\":\"com.app9\"}]}"));
