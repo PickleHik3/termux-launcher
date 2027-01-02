@@ -172,6 +172,81 @@ public class LauncherStatesTest {
         assertEquals("row", held.get("dock/home"));
     }
 
+    /** A launcher that does not answer would read as one that holds nothing, and its Undo would take every setting away. */
+    @Test
+    public void withoutALookNothingIsChanged() throws Exception {
+        Map<String, String> was = new TreeMap<>(held);
+        launcher.answers = 0;
+        try {
+            states.by(7, 70, false, () -> {
+                set("main/size", "2");
+                return null;
+            });
+            throw new AssertionError("it was to throw");
+        } catch (LauncherStates.Unread e) {
+            assertEquals(was, held);
+        }
+        try {
+            states.save("Mine");
+            throw new AssertionError("it was to throw");
+        } catch (LauncherStates.Unread e) {
+            assertTrue(states.saved().list().isEmpty());
+        }
+        // The user's own settings file applies all the same, and is nobody's doing.
+        states.byConf(folder.newFile("terl.conf"), () -> set("main/size", "5"));
+        assertEquals("5", held.get("main/size"));
+        // The look after it fails: what was changed stays and is not taken for anything else.
+        launcher.answers = 1;
+        changes(7, 70, "main/size", "2");
+        assertNull(states.saved().ofChat(7));
+        launcher.answers = Integer.MAX_VALUE;
+        changes(7, 71, "dock/home", "other");
+        everything(7);
+        assertEquals("2", held.get("main/size"));
+        assertEquals("row", held.get("dock/home"));
+    }
+
+    @Test
+    public void withoutALookNothingGoesBack_andItCanBeTriedAgain() throws Exception {
+        SavedStates.State mine = states.save("Mine");
+        Map<String, String> was = new TreeMap<>(held);
+        held.put("wallpaper/home", "A");
+        changes(7, 70, "main/size", "2");
+        changes(7, 71, "wallpaper/home", "B");
+        Map<String, String> changed = new TreeMap<>(held);
+        launcher.answers = 0;
+        for (LauncherStates.Back back : Arrays.asList(states.undo(7, 70), states.backTo(states.saved().ofChat(7), "Before"), states.backTo(mine, "Before"))) {
+            assertTrue(back.unread);
+            assertTrue(back.back.isEmpty());
+        }
+        assertEquals(changed, held);
+        assertEquals("no state of nothing was saved", 2, states.saved().list().size());
+        // It goes back, and how it reads then is not known: the answers before hold what they held.
+        launcher.answers = 1;
+        states.undo(7, 71);
+        assertEquals("A", held.get("wallpaper/home"));
+        launcher.answers = Integer.MAX_VALUE;
+        everything(7);
+        was.put("wallpaper/home", "A");
+        assertEquals(was, held);
+    }
+
+    /** What could not be written of all a chat changed is still there to go back. */
+    @Test
+    public void whatOfAChatDidNotGoBackCanBeTriedAgain() {
+        changes(7, 70, "main/size", "2");
+        changes(7, 71, "dock/home", "other");
+        stuck.add("dock/home");
+        assertEquals(new TreeSet<>(Arrays.asList("dock/home")), everything(7).failed);
+        assertEquals("1", held.get("main/size"));
+        stuck.clear();
+        set("main/size", "user's");
+        everything(7);
+        assertEquals("row", held.get("dock/home"));
+        assertEquals("user's", held.get("main/size"));
+        assertNull(states.saved().ofChat(7));
+    }
+
     /** A picture put back is packed anew and has another name: it is the same one to the answers before. */
     @Test
     public void whatReadsOtherwiseOnceItIsBackIsStillTheSame() {
@@ -186,7 +261,7 @@ public class LauncherStatesTest {
     }
 
     @Test
-    public void aStateSavedByNameIsAllThereWas_andThereIsAWayBackFromIt() {
+    public void aStateSavedByNameIsAllThereWas_andThereIsAWayBackFromIt() throws Exception {
         SavedStates.State mine = states.save("Mine");
         Map<String, String> then = new TreeMap<>(held);
         set("main/size", "4");
@@ -278,7 +353,24 @@ public class LauncherStatesTest {
             long answer = 1;
             for (int step = 0; step < 14; step++) {
                 String entry = entries[random.nextInt(3)], value = random.nextInt(4) == 0 ? null : "v" + step;
-                switch (random.nextInt(6)) {
+                switch (random.nextInt(7)) {
+                    case 6:
+                        // The launcher does not answer: nothing is changed, and nothing goes back.
+                        launcher.answers = 0;
+                        try {
+                            long silent = answer;
+                            states.by(7, silent, false, () -> {
+                                set(entry, "lost");
+                                return null;
+                            });
+                            throw new AssertionError("it was to throw");
+                        } catch (Exception e) {
+                            assertTrue(e instanceof LauncherStates.Unread);
+                        }
+                        states.undo(7, answer);
+                        launcher.answers = Integer.MAX_VALUE;
+                        did.append("; silent");
+                        break;
                     case 0:
                         // By hand; to what it holds is no change.
                         value = "u" + step;

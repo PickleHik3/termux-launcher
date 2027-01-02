@@ -381,6 +381,7 @@
     <string name="launcher_state_deleted_chat">Un chat eliminado</string>
     <string name="launcher_state_not_back">No se pudo restablecer: %1$s</string>
     <string name="launcher_state_gone">Esto ya no se puede deshacer. El launcher guarda los diez estados más recientes.</string>
+    <string name="launcher_state_not_now">El launcher está ocupado y no se cambió nada. Inténtalo de nuevo en un momento.</string>
     <string name="launcher_state_category">Estados anteriores</string>
     <string name="launcher_state_category_summary">El launcher se guarda antes de que un chat del Asistente lo cambie.</string>
     <string name="launcher_state_confirm_title">¿Volver a este estado?</string>

@@ -382,6 +382,7 @@
     <string name="launcher_state_deleted_chat">A deleted chat</string>
     <string name="launcher_state_not_back">Could not be put back: %1$s</string>
     <string name="launcher_state_gone">This can no longer be undone. The launcher keeps the ten newest states.</string>
+    <string name="launcher_state_not_now">The launcher is busy, so nothing was changed. Try again in a moment.</string>
     <string name="launcher_state_category">Earlier states</string>
     <string name="launcher_state_category_summary">The launcher saves itself before a chat of the Assistant’s changes it.</string>
     <string name="launcher_state_confirm_title">Go back to this state?</string>

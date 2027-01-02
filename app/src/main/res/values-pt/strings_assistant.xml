@@ -381,6 +381,7 @@
     <string name="launcher_state_deleted_chat">Um chat excluído</string>
     <string name="launcher_state_not_back">Não foi possível restaurar: %1$s</string>
     <string name="launcher_state_gone">Isto não pode mais ser desfeito. O launcher guarda os dez estados mais recentes.</string>
+    <string name="launcher_state_not_now">O launcher está ocupado e nada foi alterado. Tente novamente em instantes.</string>
     <string name="launcher_state_category">Estados anteriores</string>
     <string name="launcher_state_category_summary">O launcher se salva antes que um chat do Assistente o altere.</string>
     <string name="launcher_state_confirm_title">Voltar a este estado?</string>

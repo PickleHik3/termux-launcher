@@ -50,7 +50,10 @@ public final class AssistantCards {
         if (s != null) s.setCard(messageId, null);
     }
 
-    /** Drops every card held here; the chat store keeps them, and {@link #get} reads them back. */
+    /**
+     * Drops every card held here, with their chats. Never for a page that goes: the next one may stand already, and the one that
+     * goes would bring its cards back as they were when it read the chat ({@link #adopt}).
+     */
     void clear() {
         cards.clear();
     }

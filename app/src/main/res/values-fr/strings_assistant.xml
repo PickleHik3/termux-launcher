@@ -381,6 +381,7 @@
     <string name="launcher_state_deleted_chat">Un chat supprimé</string>
     <string name="launcher_state_not_back">Impossible de rétablir : %1$s</string>
     <string name="launcher_state_gone">Ce n’est plus annulable. Le launcher garde les dix états les plus récents.</string>
+    <string name="launcher_state_not_now">Le launcher est occupé, rien n’a été modifié. Réessayez dans un instant.</string>
     <string name="launcher_state_category">États précédents</string>
     <string name="launcher_state_category_summary">Le launcher s’enregistre avant qu’un chat de l’Assistant ne le modifie.</string>
     <string name="launcher_state_confirm_title">Revenir à cet état ?</string>

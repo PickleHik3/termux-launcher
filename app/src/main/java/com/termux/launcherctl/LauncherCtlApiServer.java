@@ -501,8 +501,13 @@ public class LauncherCtlApiServer {
             }
 
             // What a chat has launcherctl change is known for its doing, and can go back (ADR 0107).
-            HttpResponse response = StateRoutes.around(context, request.method, request.path, request.body, request.headers.get(StateRoutes.CALLER),
-                () -> routeRequest(context, request));
+            HttpResponse response;
+            try {
+                response = StateRoutes.around(context, request.method, request.path, request.body, request.headers.get(StateRoutes.CALLER),
+                    () -> routeRequest(context, request));
+            } catch (StateRoutes.NotNow e) {
+                response = launcherResponse(new JSONObject().put("ok", false).put("error", "not_ready").put("message", e.getMessage()).put("_statusCode", 503));
+            }
             writeResponse(output, response, origin);
 
         } catch (Exception e) {

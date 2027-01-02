@@ -69,6 +69,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     }
 
     private static final long LOOK_MS = CommandShell.LOOK_MS;
+    /** A chat that sets the theme has the whole launcher drawn anew, and goes on with its next command meanwhile. */
+    private static final long BEHIND_MOST_MS = 30_000L;
     /** How long a new shell gets for its start-up files, which may be slow, and the first line after them. */
     private static final long READY_MS = 20_000L;
     /** From one pane of a new Workspace to the next, so that each is seen to come, and has its size before its command. */
@@ -934,10 +936,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         }
     }
 
-    /** Who stands behind what runs in the shell {@code handle}; null when that could not be seen now. */
+    /** Who stands behind what runs in the shell {@code handle}; null when that could not be seen now. Waits while the launcher draws itself anew. */
     @Nullable
     Behind behind(@NonNull String handle) {
-        return onMain(() -> {
+        return calls.call(BEHIND_MOST_MS, () -> {
             Map<Shell, Long> all = new HashMap<>();
             for (Map.Entry<Long, Shell> each : shells.entrySet()) all.put(each.getValue(), each.getKey());
             for (Map.Entry<Long, List<Shell>> each : panes.entrySet()) {

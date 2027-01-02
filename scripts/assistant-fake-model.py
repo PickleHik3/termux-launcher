@@ -38,6 +38,34 @@ SCRIPTS = {
         call("bash", command="launcherctl screenshot home home.png; launcherctl screenshot workspace:99 no.png; ls -l *.png"),
         "I looked at Home, your Workspace and this chat.",
     ],
+    # What changes the launcher (ADR 0107): one yes for the chat, a card under each answer, Undo and Put everything back.
+    "one": [
+        call("launcher", action="settings_set", id="home.label_size", value="large"),
+        "The names are larger now.",
+    ],
+    "makeover": [
+        call("bash", command="launcherctl config set theme.mode dark; launcherctl config set look.margin 16; launcherctl look set corners 30; "
+             "launcherctl config set bar.home.row.1 'search*50% assistant:status*50%'"),
+        call("bash", command="launcherctl layout get home | sed 's/^.*\"layout\"://; s/}$//; s/\"dress.status_bar\":false/\"dress.status_bar\":true/g' > new.json; "
+             "launcherctl layout set home new.json"),
+        call("write", path="~/.termux/colors.properties", content="background=#102030\nforeground=#e0e0ff\n"),
+        call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | head -1) --home"),
+        "All of it is darker now.",
+    ],
+    "conf": [
+        call("bash", command="mkdir -p ~/.config/terl; echo 'keyboard.haptics = false' > ~/.config/terl/terl.conf; sleep 2; launcherctl config get keyboard.haptics"),
+        "It is in the settings file.",
+    ],
+    "states": [
+        call("bash", command="launcherctl state list; launcherctl state save mine; launcherctl config set theme.mode light; "
+             "launcherctl state restore mine; launcherctl config get theme.mode; launcherctl state list"),
+        "It is as you had it.",
+    ],
+    "besides": [
+        call("bash", command="launcherctl config set theme.mode light; rm -rf ~/gone"),
+        call("bash", command="launcherctl config set assistant.ask_before deleting_only"),
+        "Done.",
+    ],
     # launcherctl from the page (ADR 0083): both panes in one new Workspace, the user staying in the chat.
     "panes": [
         call("bash", command="launcherctl workspace list; echo \"caller=$LAUNCHERCTL_CALLER\"; "

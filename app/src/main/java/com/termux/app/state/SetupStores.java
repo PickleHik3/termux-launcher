@@ -63,7 +63,11 @@ final class SetupStores implements LauncherStates.Stores {
     /** Steps an update takes once: putting one back would have it taken again. */
     private static final List<String> ONCE = Arrays.asList("migrat", "_dropped", "dock_sets", "_cues_shown", "_tips_done", "_nudged");
 
+    /** A folder of more is not copied. */
     private static final int FILES_MOST = 200;
+    /** What a file holds that is there and was not copied: its length and time. It cannot be put back, and is never taken for one that is gone. */
+    private static final String NOT_KEPT = "?";
+    private static final long MAIN_MOST_SECONDS = 60;
 
     @NonNull private final Context app;
     @NonNull private final KeptFiles kept;
@@ -71,7 +75,7 @@ final class SetupStores implements LauncherStates.Stores {
     @NonNull private final LayoutSettingsAdapter.Main main;
 
     SetupStores(@NonNull Context context, @NonNull KeptFiles kept) {
-        this(context, kept, TermuxConstants.TERMUX_HOME_DIR, LayoutSettingsAdapter.DEVICE);
+        this(context, kept, TermuxConstants.TERMUX_HOME_DIR, LayoutSettingsAdapter.patient(MAIN_MOST_SECONDS));
     }
 
     SetupStores(@NonNull Context context, @NonNull KeptFiles kept, @NonNull File home, @NonNull LayoutSettingsAdapter.Main main) {
@@ -84,16 +88,17 @@ final class SetupStores implements LauncherStates.Stores {
     // ---- reading ----
 
     @WorkerThread @NonNull @Override
-    public LauncherStates.Look read(boolean pictures) {
+    public LauncherStates.Look read(boolean pictures) throws LauncherStates.Unread {
         Map<String, String> entries = files();
         if (pictures) entries.putAll(SetupWallpaper.read(app, kept));
-        Map<String, LauncherStates.Value> settings = new LinkedHashMap<>();
-        onMain(() -> {
-            entries.putAll(stored());
-            settings.putAll(settings());
-            return null;
-        });
-        return new LauncherStates.Look(new Setup(entries), settings);
+        LauncherStates.Look held;
+        try {
+            held = main.call(() -> new LauncherStates.Look(new Setup(stored()), settings()));
+        } catch (Exception e) {
+            throw new LauncherStates.Unread(e);
+        }
+        entries.putAll(held.setup.entries);
+        return new LauncherStates.Look(new Setup(entries), held.settings);
     }
 
     @WorkerThread @NonNull @Override
@@ -111,19 +116,21 @@ final class SetupStores implements LauncherStates.Stores {
     @NonNull
     private Map<String, String> files() {
         Map<String, String> entries = new TreeMap<>();
-        for (String path : paths()) {
-            String held = kept.keep(new File(home, path));
-            if (held != null) entries.put(Setup.FILE + "/" + path, held);
+        for (String path : LauncherFiles.single()) file(path, true, entries);
+        for (String folder : LauncherFiles.FOLDERS) {
+            List<String> paths = new ArrayList<>();
+            walk(folder, paths);
+            paths.remove(LauncherFiles.OWN_FONTS);
+            for (String path : paths) file(path, paths.size() <= FILES_MOST, entries);
         }
         return entries;
     }
 
-    @NonNull
-    private List<String> paths() {
-        List<String> paths = LauncherFiles.single();
-        for (String folder : LauncherFiles.FOLDERS) walk(folder, paths);
-        paths.remove(LauncherFiles.OWN_FONTS);
-        return paths;
+    private void file(@NonNull String path, boolean copied, @NonNull Map<String, String> into) {
+        File file = new File(home, path);
+        String held = copied ? kept.keep(file) : null;
+        if (held == null && file.isFile()) held = NOT_KEPT + file.length() + ":" + file.lastModified();
+        if (held != null) into.put(Setup.FILE + "/" + path, held);
     }
 
     private void walk(@NonNull String folder, @NonNull List<String> into) {
@@ -131,7 +138,6 @@ final class SetupStores implements LauncherStates.Stores {
         if (children == null) return;
         Arrays.sort(children);
         for (File child : children) {
-            if (into.size() >= FILES_MOST) return;
             String path = folder + "/" + child.getName();
             if (child.isFile()) into.add(path);
             else if (path.split("/").length < 6) walk(path, into);
@@ -264,6 +270,7 @@ final class SetupStores implements LauncherStates.Stores {
         File file = new File(home, path);
         try {
             if (held == null) return !file.exists() || file.delete();
+            if (held.startsWith(NOT_KEPT)) return false;
             if (path.equals(LauncherFiles.CONF)) TrmxConfWatcher.takeAsApplied(app, kept.text(held));
             kept.putBack(held, file);
             return true;

@@ -27,7 +27,11 @@ public final class LauncherctlStates implements StateRoutes.Answers {
 
     @Override
     public <T> T changes(@NonNull Context context, @Nullable String caller, boolean pictures, @NonNull Callable<T> work) throws Exception {
-        return AssistantChanges.byCommand(context, caller, pictures, work);
+        try {
+            return AssistantChanges.byCommand(context, caller, pictures, work);
+        } catch (LauncherStates.Unread e) {
+            throw new StateRoutes.NotNow(e);
+        }
     }
 
     @WorkerThread
@@ -61,12 +65,17 @@ public final class LauncherctlStates implements StateRoutes.Answers {
             String name = asked.optString("name").trim().replaceAll("\\s+", " ");
             if (name.isEmpty()) return refused(400, "invalid_name", "A state needs a name.");
             if (name.length() > NAME_MOST) return refused(400, "invalid_name", "A name has at most " + NAME_MOST + " characters.");
-            return new JSONObject().put("ok", true).put("state", json(context, changes.save(name)));
+            try {
+                return new JSONObject().put("ok", true).put("state", json(context, changes.save(name)));
+            } catch (LauncherStates.Unread e) {
+                return refused(503, "not_ready", "Nothing was saved: the launcher is busy. Try again in a moment.");
+            }
         }
         String wanted = asked.optString("state").trim();
         SavedStates.State state = find(changes.saved(), wanted);
         if (state == null) return refused(404, "not_found", "No saved state is called " + wanted + ". launcherctl state list prints them.");
         LauncherStates.Back back = changes.backTo(state, context.getString(R.string.launcher_state_before_back, LauncherStateWords.name(context, state)));
+        if (back.unread) return refused(503, "not_ready", StateRoutes.NOT_NOW);
         return new JSONObject().put("ok", true).put("put_back", back.back.size()).put("changed_since", new JSONArray(back.kept)).put("failed", new JSONArray(back.failed));
     }
 

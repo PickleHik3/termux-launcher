@@ -49,7 +49,7 @@ public class SetupStoresTest {
     private SetupStores stores;
 
     @Before
-    public void setUp() throws IOException {
+    public void setUp() throws Exception {
         home = folder.newFolder("home");
         stores = new SetupStores(app, new KeptFiles(new File(folder.getRoot(), "kept")), home, new com.termux.app.settings.LayoutSettingsAdapter.Main() {
             @Override public <T> T call(Callable<T> work) throws Exception {
@@ -76,7 +76,7 @@ public class SetupStoresTest {
 
     /** Whatever an agent may set by command is found between the two looks, and reads as before once it is put back. */
     @Test
-    public void everySettingGoesBack() {
+    public void everySettingGoesBack() throws Exception {
         List<String> unseen = new ArrayList<>(), notBack = new ArrayList<>(), unwritten = new ArrayList<>();
         for (SettingsRegistry.Entry entry : registry().list()) {
             SettingDeclaration each = entry.declaration;
@@ -103,7 +103,7 @@ public class SetupStoresTest {
 
     /** All of them at once, as an agent that makes the launcher over does. */
     @Test
-    public void allSettingsGoBackTogether() {
+    public void allSettingsGoBackTogether() throws Exception {
         Map<String, String> was = read();
         Setup before = stores.read(false).setup;
         for (SettingsRegistry.Entry entry : registry().list()) {
@@ -132,7 +132,7 @@ public class SetupStoresTest {
 
     /** What the Assistant may do, and what programs may, is the user's alone. */
     @Test
-    public void whatIsTheUsersAloneIsInNoState() {
+    public void whatIsTheUsersAloneIsInNoState() throws Exception {
         for (String key : Arrays.asList("assistant_agent_mode", "launcherctl_root_reboot_enabled", "terminal_osc52_clipboard_read_enabled",
                 TERMUX_APP.KEY_WALLPAPER_MOTION, TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ITEMS_V2)) {
             assertFalse(key, SetupStores.carries(key));
@@ -147,7 +147,7 @@ public class SetupStoresTest {
     }
 
     @Test
-    public void filesGoBack_intoTheFileALinkLeadsTo() throws IOException {
+    public void filesGoBack_intoTheFileALinkLeadsTo() throws Exception {
         File colours = file(".termux/colors.properties", "background=#000000\n");
         File dotfiles = new File(folder.newFolder("dotfiles"), "trmx.conf");
         Files.write(dotfiles.toPath(), "theme.mode = dark\n".getBytes(StandardCharsets.UTF_8));
@@ -172,9 +172,46 @@ public class SetupStoresTest {
             stores.write(Collections.singletonMap("file/../evil", changes.get("file/.termux/colors.properties").before)));
     }
 
+    /** Of a file that is not copied it is known that it is there: Undo may not take it for a new one and delete it. */
+    @Test
+    public void aFileThatIsNotCopiedIsNeverTakenForOneThatIsGone() throws Exception {
+        for (int i = 0; i <= 200; i++) file(".termux/fonts.d/" + i + ".ttf", "font " + i);
+        File large = file(".termux/font.ttf", "");
+        try (java.io.RandomAccessFile grown = new java.io.RandomAccessFile(large, "rw")) {
+            grown.setLength(65L * 1024 * 1024);
+        }
+        Setup before = stores.read(false).setup;
+        assertEquals("each is there", 202, before.entries.keySet().stream().filter(each -> each.startsWith("file/")).count());
+        assertTrue(new File(home, ".termux/fonts.d/7.ttf").delete());
+        file(".termux/font.ttf", "small");
+        Setup after = stores.read(false).setup;
+        java.util.Collection<String> failed = stores.write(after.back(before.to(after)).writes);
+        assertTrue(failed.containsAll(Arrays.asList("file/.termux/font.ttf", "file/.termux/fonts.d/7.ttf")));
+        for (int i = 0; i <= 200; i++) assertEquals("" + i, i != 7, new File(home, ".termux/fonts.d/" + i + ".ttf").isFile());
+        assertEquals("small", text(large));
+        // And back: the font that was not copied has come since.
+        assertEquals(Collections.singleton("file/.termux/font.ttf"), stores.write(Collections.singletonMap("file/.termux/font.ttf", before.entries.get("file/.termux/font.ttf"))));
+    }
+
+    @Test
+    public void aLauncherThatDoesNotAnswerIsNotReadAsAnEmptyOne() throws Exception {
+        SetupStores silent = new SetupStores(app, new KeptFiles(new File(folder.getRoot(), "kept")), home, new com.termux.app.settings.LayoutSettingsAdapter.Main() {
+            @Override public <T> T call(Callable<T> work) throws Exception {
+                throw new java.util.concurrent.TimeoutException();
+            }
+        });
+        try {
+            silent.read(false);
+            throw new AssertionError("it was to throw");
+        } catch (LauncherStates.Unread e) {
+            assertTrue(e.getCause() instanceof java.util.concurrent.TimeoutException);
+        }
+        assertEquals(Collections.singleton("main/x"), silent.write(Collections.singletonMap("main/x", "1")));
+    }
+
     /** One layout of the Dock that does not read any more is said, and the others go back. */
     @Test
-    public void aDockLayoutThatCannotGoBackLeavesTheOthersTheirs() {
+    public void aDockLayoutThatCannotGoBackLeavesTheOthersTheirs() throws Exception {
         DockLayoutStore dock = DockLayoutStore.shared(app);
         Map<String, String> lines = new TreeMap<>(dock.storedLines());
         Map<String, String> writes = new TreeMap<>();

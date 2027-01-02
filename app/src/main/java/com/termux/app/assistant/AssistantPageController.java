@@ -303,7 +303,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         page.removeCallbacks(steps);
         screen.setDictating(false);
         engine.releaseSettingsLookup();
-        AssistantCards.shared().clear();
         // A question held for a model on its way (downloading, loading) is sent when it is ready,
         // shown or not; otherwise the page stops watching the model.
         if (!watchesModelAway(conversation.awaitingModel(), snapshot)) status.removeObserver(this);
@@ -1425,7 +1424,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 // The page is told of the card that has what was changed.
                 changes.by(chat, messageId, () -> AssistantCards.shared().apply(messageId, registry(), LauncherSettings.applier()));
             } catch (Exception e) {
-                throw new IllegalStateException(e);
+                android.util.Log.w("AssistantPage", "Not applied: " + e);
+                main.post(() -> AppNotice.show(context, context.getString(R.string.launcher_state_not_now)));
             }
         });
     }

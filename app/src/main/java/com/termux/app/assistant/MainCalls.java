@@ -26,11 +26,17 @@ final class MainCalls {
     /** {@code work}'s answer from the main thread; null when it failed or the thread was too busy. */
     @Nullable
     <T> T call(@NonNull Callable<T> work) {
+        return call(MOST_MS, work);
+    }
+
+    /** As {@link #call(Callable)}, after {@code most} at the latest. */
+    @Nullable
+    <T> T call(long most, @NonNull Callable<T> work) {
         FutureTask<T> task = new FutureTask<>(work);
         if (Looper.myLooper() == main.getLooper()) task.run();
         else main.post(task);
         try {
-            return task.get(MOST_MS, TimeUnit.MILLISECONDS);
+            return task.get(most, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return null;

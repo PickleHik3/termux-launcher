@@ -365,6 +365,7 @@
     <string name="launcher_state_deleted_chat">Ein gelöschter Chat</string>
     <string name="launcher_state_not_back">Konnte nicht zurückgesetzt werden: %1$s</string>
     <string name="launcher_state_gone">Das lässt sich nicht mehr rückgängig machen. Der Launcher behält die zehn neuesten Stände.</string>
+    <string name="launcher_state_not_now">Der Launcher ist beschäftigt, es wurde nichts geändert. Versuche es gleich noch einmal.</string>
     <string name="launcher_state_category">Frühere Stände</string>
     <string name="launcher_state_category_summary">Der Launcher sichert sich, bevor ein Chat des Assistenten ihn ändert.</string>
     <string name="launcher_state_confirm_title">Zu diesem Stand zurückkehren?</string>

@@ -17,6 +17,7 @@ import com.termux.app.fragments.settings.trmx.TrmxSettings;
 import com.termux.app.state.LauncherStates;
 import com.termux.app.state.SavedStates;
 import com.termux.app.state.Setup;
+import com.termux.shared.termux.settings.preferences.LookGrid;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
@@ -98,6 +99,8 @@ public final class AssistantChanges implements LauncherStates.Heard {
     @WorkerThread
     static <T> T byCommand(@NonNull Context context, @Nullable String caller, boolean pictures, @NonNull Callable<T> work) throws Exception {
         AssistantShells.Behind behind = caller == null || caller.isEmpty() ? null : AssistantShells.shared().behind(caller);
+        // It may be a chat's: then the launcher is saved first.
+        if (behind == null && caller != null && !caller.isEmpty()) throw new LauncherStates.Unread(null);
         long chat = behind == null || behind.usersOwn ? 0L : LauncherctlCheck.chat(behind, caller);
         if (chat <= 0L) return work.call();
         AssistantChanges changes = of(context);
@@ -178,8 +181,8 @@ public final class AssistantChanges implements LauncherStates.Heard {
             next.before = old;
             next.written = now;
             int at = -1;
-            for (int i = 0; i < items.size(); i++) if (items.get(i).id.equals(setting.id)) at = i;
-            // The launcher tool has it on the card already, with what moved along.
+            for (int i = 0; i < items.size(); i++) if (stored(items.get(i).id).equals(stored(setting.id))) at = i;
+            // The launcher tool has it on the card already, with what moved along; or it is the same one by its other id.
             if (at >= 0 && items.get(at).newValue.equals(now)) continue;
             if (at < 0) items.add(next);
             else items.set(at, AssistantCards.joined(Collections.singletonList(items.get(at)), Collections.singletonList(next)).get(0));
@@ -197,6 +200,15 @@ public final class AssistantChanges implements LauncherStates.Heard {
             items.add(part);
         }
         return items;
+    }
+
+    /** The setting that {@code id} is a second name of: the look's margin is the windows' gap. */
+    @NonNull
+    private static String stored(@NonNull String id) {
+        LookGrid.Property property = id.startsWith("look.") ? LookGrid.Property.forKey(id.substring("look.".length())) : null;
+        String key = property == null ? null : LookGrid.oneStoreKey(property);
+        SettingDeclaration setting = key == null ? null : SettingDeclarations.forPreferenceKey(key);
+        return setting == null ? id : setting.id;
     }
 
     /** The line of the card that {@code entry} of a state is listed as; null where no name is known for it. */
@@ -268,7 +280,7 @@ public final class AssistantChanges implements LauncherStates.Heard {
     /** Saves the launcher as it is as {@code name}. */
     @WorkerThread
     @NonNull
-    public SavedStates.State save(@NonNull String name) {
+    public SavedStates.State save(@NonNull String name) throws LauncherStates.Unread {
         return states.save(name);
     }
 
@@ -304,6 +316,8 @@ public final class AssistantChanges implements LauncherStates.Heard {
     private LauncherStates.Back backTo(@NonNull SavedStates.State state, @NonNull String before, long tapped) {
         List<Long> answers = new ArrayList<>(state.answers());
         LauncherStates.Back back = states.backTo(state, before);
+        // Nothing went back: the cards still can.
+        if (back.unread || back.back.isEmpty() && !back.failed.isEmpty()) return back;
         // What stayed is said once: where the user tapped, else on the newest card.
         long says = answers.contains(tapped) || answers.isEmpty() ? tapped : answers.get(answers.size() - 1);
         for (long answer : answers) {
@@ -323,7 +337,7 @@ public final class AssistantChanges implements LauncherStates.Heard {
 
     private void put(long answer, @NonNull LauncherStates.Back back) {
         SettingsCard card = cards.get(answer);
-        if (card == null || card.kind != SettingsCard.Kind.CHANGES) return;
+        if (card == null || card.kind != SettingsCard.Kind.CHANGES || back.unread) return;
         // All of it was changed again since, or nothing is saved of it any more: there is nothing left to undo.
         boolean none = back.back.isEmpty() && back.failed.isEmpty();
         if (!none && back.back.isEmpty()) return;
@@ -344,6 +358,7 @@ public final class AssistantChanges implements LauncherStates.Heard {
     /** What a whole state that was put back came to, in a sentence. */
     @NonNull
     public static String cameTo(@NonNull Context context, @NonNull LauncherStates.Back back) {
+        if (back.unread) return context.getString(R.string.launcher_state_not_now);
         if (!back.failed.isEmpty()) return context.getString(R.string.launcher_state_not_back, names(context, back.failed));
         return context.getString(R.string.launcher_state_done) + (back.kept.isEmpty() ? "" : "\n" + context.getString(R.string.assistant_card_left, names(context, back.kept)));
     }
@@ -362,6 +377,7 @@ public final class AssistantChanges implements LauncherStates.Heard {
     /** What to tell the user where something did not go back that should have; null where all did, or stayed for what was changed since. */
     @Nullable
     public static String failed(@NonNull Context context, @NonNull LauncherStates.Back back) {
+        if (back.unread) return context.getString(R.string.launcher_state_not_now);
         if (!back.failed.isEmpty()) return context.getString(R.string.launcher_state_not_back, names(context, back.failed));
         return back.back.isEmpty() && back.kept.isEmpty() ? context.getString(R.string.launcher_state_gone) : null;
     }

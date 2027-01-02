@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
+import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 
 import java.io.File;
@@ -26,6 +27,7 @@ import java.util.concurrent.Callable;
  * for another's. Nothing here may be called on the main thread: a look asks it for the stores.
  */
 public final class LauncherStates {
+    private static final String LOG_TAG = "LauncherStates";
     private static final String CONF = Setup.FILE + "/" + LauncherFiles.CONF;
 
     /** How a setting reads in Settings, for the words of a change. */
@@ -53,10 +55,17 @@ public final class LauncherStates {
         }
     }
 
+    /** The launcher did not say how it is set up. What it did say would read as if all the rest were gone. */
+    public static final class Unread extends Exception {
+        public Unread(@Nullable Throwable cause) {
+            super("The launcher did not answer", cause);
+        }
+    }
+
     /** Where the launcher's setup is read and written: {@link SetupStores}, or a map in a test. */
     interface Stores {
-        /** Everything as it is now. {@code pictures}: with the wallpapers, which takes longer. */
-        @NonNull Look read(boolean pictures);
+        /** Everything as it is now, or nothing. {@code pictures}: with the wallpapers, which takes longer. */
+        @NonNull Look read(boolean pictures) throws Unread;
         /** What the user's own files hold, and nothing else. */
         @NonNull Setup readFiles();
         /** Keeps what {@code file} holds and gives the value its entry has; null where it cannot be. */
@@ -90,6 +99,16 @@ public final class LauncherStates {
         @NonNull public final Collection<String> kept = new TreeSet<>();
         /** They could not be written. */
         @NonNull public final Collection<String> failed = new TreeSet<>();
+        /** Nothing was touched, as the launcher did not say how it is set up now. */
+        public boolean unread;
+
+        @NonNull
+        private static Back unread(@NonNull Unread why) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Nothing was put back", why);
+            Back back = new Back();
+            back.unread = true;
+            return back;
+        }
     }
 
     @SuppressLint("StaticFieldLeak") @Nullable private static LauncherStates shared;
@@ -132,7 +151,7 @@ public final class LauncherStates {
 
     /**
      * Does {@code work} for {@code answer} of {@code chat} and keeps what it changed. {@code pictures}: it may set a
-     * wallpaper.
+     * wallpaper. Where the launcher cannot be saved first, {@code work} is not done and this throws {@link Unread}.
      */
     @WorkerThread
     public <T> T by(long chat, long answer, boolean pictures, @NonNull Callable<T> work) throws Exception {
@@ -141,8 +160,12 @@ public final class LauncherStates {
             try {
                 return work.call();
             } finally {
-                Look after = stores.read(pictures);
-                keep(chat, answer, new Changed(before.setup.to(after.setup), before.settings, after.settings));
+                try {
+                    Look after = stores.read(pictures);
+                    keep(chat, answer, new Changed(before.setup.to(after.setup), before.settings, after.settings));
+                } catch (Unread e) {
+                    Logger.logStackTraceWithMessage(LOG_TAG, "What a chat changed is not known", e);
+                }
             }
         }
     }
@@ -186,9 +209,22 @@ public final class LauncherStates {
     @WorkerThread
     public void byConf(@NonNull File file, @NonNull Runnable work) {
         synchronized (oneAtATime) {
-            Look before = stores.read(false);
+            Look before, after;
+            try {
+                before = stores.read(false);
+            } catch (Unread e) {
+                // The file is the user's: it applies all the same.
+                Logger.logStackTraceWithMessage(LOG_TAG, "What the settings file changed is not known", e);
+                work.run();
+                return;
+            }
             work.run();
-            Look after = stores.read(false);
+            try {
+                after = stores.read(false);
+            } catch (Unread e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "What the settings file changed is not known", e);
+                return;
+            }
             Map<String, Setup.Change> changes = before.setup.to(after.setup);
             String held = stores.keep(file);
             changes.remove(CONF);
@@ -215,7 +251,12 @@ public final class LauncherStates {
             SavedStates.State state = saved.ofChat(chat);
             if (state == null) return new Back();
             Map<String, Setup.Change> last = state.changes(answer);
-            Back back = back(last);
+            Back back;
+            try {
+                back = back(last);
+            } catch (Unread e) {
+                return Back.unread(e);
+            }
             saved.undone(chat, answer, back.back);
             // A later answer changed them again: its Undo leads back to what this one left.
             for (String entry : state.touched(answer)) if (!last.containsKey(entry)) back.kept.add(entry);
@@ -231,28 +272,37 @@ public final class LauncherStates {
     @NonNull
     public Back backTo(@NonNull SavedStates.State state, @Nullable String before) {
         synchronized (oneAtATime) {
-            if (before != null) saved.save(before, stores.read(true).setup);
-            if (state.whole == null) {
+            try {
+                Setup now = stores.read(true).setup;
+                if (before != null) saved.save(before, now);
+                if (state.whole != null) return write(now.backTo(state.whole));
                 Back back = back(state.changes());
-                saved.remove(state.id);
+                if (back.failed.isEmpty()) {
+                    saved.remove(state.id);
+                } else {
+                    // What could not be written can be tried again.
+                    Collection<String> done = new TreeSet<>(back.back);
+                    done.addAll(back.kept);
+                    for (long answer : state.answers()) saved.undone(state.chat, answer, done);
+                }
                 return back;
+            } catch (Unread e) {
+                return Back.unread(e);
             }
-            Setup now = stores.read(true).setup;
-            return write(now.backTo(state.whole));
         }
     }
 
     /** Saves the launcher as it is now as {@code name}. */
     @WorkerThread
     @NonNull
-    public SavedStates.State save(@NonNull String name) {
+    public SavedStates.State save(@NonNull String name) throws Unread {
         synchronized (oneAtATime) {
             return saved.save(name, stores.read(true).setup);
         }
     }
 
     @NonNull
-    private Back back(@NonNull Map<String, Setup.Change> changes) {
+    private Back back(@NonNull Map<String, Setup.Change> changes) throws Unread {
         boolean pictures = false;
         for (String entry : changes.keySet()) pictures |= Setup.part(entry).equals(Setup.WALLPAPER);
         Setup.Way way = stores.read(pictures).setup.back(changes);
@@ -269,12 +319,13 @@ public final class LauncherStates {
         back.failed.addAll(stores.write(new TreeMap<>(way.writes)));
         boolean pictures = false;
         for (String entry : way.writes.keySet()) pictures |= Setup.part(entry).equals(Setup.WALLPAPER);
-        Map<String, String> now = stores.read(pictures).setup.entries;
-        for (Map.Entry<String, String> each : way.writes.entrySet()) {
-            if (back.failed.contains(each.getKey())) continue;
-            back.back.add(each.getKey());
+        for (String entry : way.writes.keySet()) if (!back.failed.contains(entry)) back.back.add(entry);
+        try {
+            Map<String, String> now = stores.read(pictures).setup.entries;
             // Put back, and it reads otherwise than it was kept: a picture is packed anew. It is the same to every state.
-            saved.reads(each.getKey(), each.getValue(), now.get(each.getKey()));
+            for (String entry : back.back) saved.reads(entry, way.writes.get(entry), now.get(entry));
+        } catch (Unread e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "How it reads now is not known", e);
         }
         return back;
     }

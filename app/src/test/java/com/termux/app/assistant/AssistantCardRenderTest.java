@@ -80,8 +80,8 @@ public class AssistantCardRenderTest {
     private AssistantChatView makeover(String mode, float fontScale, SettingsCard.State before, int settings) {
         earlier = before;
         SettingsCard.Item[] all = {value("theme.mode", "Theme", "System", "Dark"), value("look.margin", "Margin", "8", "12"),
-            value("windows.corners", "Corners", "16", "24"), value("windows.rim", "Rim", "On", "Off"), value("keyboard.key_corners", "Key corners", "6", "12"),
-            value("bar.app_gap", "Space between apps", "4", "8"), value("rail", "Rail", "On", "Off")};
+            value("windows.corners", "Corners", "16", "24"), item("windows.rim", "Rim", false, false), value("keyboard.key_corners", "Key corners", "6", "12"),
+            value("bar.app_gap", "Space between apps", "4", "8"), item("rail", "Rail", false, false)};
         List<SettingsCard.Item> items = new ArrayList<>(Arrays.asList(all).subList(0, settings));
         items.add(part("dock/all", "The Dock's buttons"));
         items.add(part("wallpaper/home", "The wallpaper"));

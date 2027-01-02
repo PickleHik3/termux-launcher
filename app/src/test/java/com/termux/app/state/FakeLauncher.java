@@ -19,6 +19,8 @@ public final class FakeLauncher implements LauncherStates.Stores {
     public final Collection<String> stuck = new TreeSet<>();
     /** What a value written reads as, where that is another. */
     public final Map<String, String> repacked = new TreeMap<>();
+    /** So many more looks are answered; the ones after are not, as while the launcher is drawn anew. */
+    public int answers = Integer.MAX_VALUE;
     private final File folder;
     private final KeptFiles kept;
 
@@ -45,7 +47,9 @@ public final class FakeLauncher implements LauncherStates.Stores {
         throw new AssertionError(id);
     }
 
-    @NonNull @Override public LauncherStates.Look read(boolean pictures) {
+    @NonNull @Override public LauncherStates.Look read(boolean pictures) throws LauncherStates.Unread {
+        if (answers <= 0) throw new LauncherStates.Unread(null);
+        answers--;
         Map<String, String> seen = new TreeMap<>(held);
         if (!pictures) seen.keySet().removeIf(each -> each.startsWith("wallpaper/"));
         Map<String, LauncherStates.Value> settings = new TreeMap<>();

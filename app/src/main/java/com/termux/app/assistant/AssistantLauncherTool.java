@@ -7,6 +7,7 @@ import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
+import com.termux.launcherctl.StateRoutes;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingsApplier;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
@@ -122,8 +123,12 @@ public final class AssistantLauncherTool implements AgentTool {
             case GET:
                 return get(settings, args.optString("id").trim());
             case SET:
-                return changes == null ? set(settings, asked(args), context.answerId)
-                    : changes.by(context.chatId, context.answerId, () -> set(settings, asked(args), context.answerId));
+                if (changes == null) return set(settings, asked(args), context.answerId);
+                try {
+                    return changes.by(context.chatId, context.answerId, () -> set(settings, asked(args), context.answerId));
+                } catch (com.termux.app.state.LauncherStates.Unread e) {
+                    return ToolResult.error(StateRoutes.NOT_NOW);
+                }
             default:
                 return ToolResult.error("action must be one of " + SEARCH + ", " + GET + ", " + SET + ".");
         }

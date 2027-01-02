@@ -23,9 +23,21 @@ public final class StateRoutes {
     /** What only reads, as launcherctl writes it. */
     private static final Pattern READS = Pattern.compile("^\\s*\\{\\s*\"op\"\\s*:\\s*\"(get|list|find|export)\"");
 
+    public static final String NOT_NOW = "Nothing was changed: the launcher is busy and could not be saved first. Try again in a moment.";
+
+    /** The launcher could not be saved, so what would have changed it was not done. */
+    public static final class NotNow extends Exception {
+        public NotNow(@NonNull Throwable cause) {
+            super(NOT_NOW, cause);
+        }
+    }
+
     /** Who keeps the states: the Assistant, as it knows which chat a caller works for. */
     public interface Answers {
-        /** Does {@code work}, which may change the launcher, for {@code caller}. {@code pictures}: it may set a wallpaper. */
+        /**
+         * Does {@code work}, which may change the launcher, for {@code caller}; throws {@link NotNow} where the launcher could not be
+         * saved before. {@code pictures}: it may set a wallpaper.
+         */
         @WorkerThread <T> T changes(@NonNull Context context, @Nullable String caller, boolean pictures, @NonNull Callable<T> work) throws Exception;
         /** The states as lines: an id, when, and what it is, tab separated. */
         @WorkerThread @NonNull String text(@NonNull Context context);

@@ -470,7 +470,7 @@ public final class LookGrid {
      * Corners and the one Margin edit mode writes, outside the grid; null for every other property.
      */
     @Nullable
-    static String oneStoreKey(@NonNull Property property) {
+    public static String oneStoreKey(@NonNull Property property) {
         switch (property) {
             case CORNERS: return TermuxPreferenceConstants.TERMUX_APP.KEY_LOOK_CORNERS;
             case MARGIN: return TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_GAP;

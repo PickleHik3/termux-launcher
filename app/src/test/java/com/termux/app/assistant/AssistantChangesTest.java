@@ -103,6 +103,22 @@ public class AssistantChangesTest {
         assertEquals(lines(card), lines(read));
     }
 
+    /** The look's margin and the windows' gap are one number. */
+    @Test
+    public void aValueWithTwoNamesIsListedOnce() {
+        java.util.Map<String, LauncherStates.Value> before = new java.util.TreeMap<>(), after = new java.util.TreeMap<>();
+        for (com.termux.shared.termux.settings.registry.SettingsRegistry.Entry each : com.termux.app.settings.LauncherSettings.registry(app, com.termux.app.settings.LauncherSettingsAdapters::forDevice).list()) {
+            if (!each.declaration.id.equals("look.margin") && !each.declaration.id.equals("windows.gap")) continue;
+            before.put(each.declaration.id, new LauncherStates.Value(each.declaration, "8", "8"));
+            after.put(each.declaration.id, new LauncherStates.Value(each.declaration, "16", "16"));
+        }
+        assertEquals(2, after.size());
+        LauncherStates.Changed changed = new LauncherStates.Changed(java.util.Collections.emptyMap(), before, after);
+        List<SettingsCard.Item> items = AssistantChanges.items(java.util.Collections.emptyList(), changed, Arrays.asList(GAP));
+        assertEquals(1, items.size());
+        assertEquals(1, AssistantChanges.items(items, changed, Arrays.asList(GAP)).size());
+    }
+
     @Test
     public void anAnswerThatTakesItBackItselfHasNoCard() throws Exception {
         does(70, GAP, "9");
@@ -111,6 +127,24 @@ public class AssistantChangesTest {
         assertNull("and nothing is left to undo", states.saved().ofChat(CHAT));
         does(71, GAP, "4");
         assertNull("what reads as before is no change", cards.get(71));
+    }
+
+    /** While the launcher is drawn anew the cards keep their Undo, and the user is told. */
+    @Test
+    public void whatCannotGoBackNowKeepsItsCard() throws Exception {
+        does(70, GAP, "9");
+        does(71, MODE, "dark");
+        launcher.answers = 0;
+        String says = AssistantChanges.failed(app, waits(after -> changes.undo(CHAT, 70, after)));
+        assertEquals(app.getString(com.termux.R.string.launcher_state_not_now), says);
+        LauncherStates.Back back = waits(after -> changes.backAll(CHAT, 71, "Before", after));
+        assertEquals(says, AssistantChanges.failed(app, back));
+        assertEquals(says, AssistantChanges.cameTo(app, back));
+        for (long answer : new long[] {70, 71}) assertEquals(SettingsCard.State.APPLIED, cards.get(answer).state());
+        launcher.answers = Integer.MAX_VALUE;
+        waits(after -> changes.backAll(CHAT, 71, "Before", after));
+        for (long answer : new long[] {70, 71}) assertEquals(SettingsCard.State.UNDONE, cards.get(answer).state());
+        assertEquals("4", launcher.held.get(GAP));
     }
 
     @Test
