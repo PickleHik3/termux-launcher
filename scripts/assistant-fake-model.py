@@ -49,7 +49,7 @@ SCRIPTS = {
         call("bash", command="launcherctl layout get home | sed 's/^.*\"layout\"://; s/}$//; s/\"dress.status_bar\":false/\"dress.status_bar\":true/g' > new.json; "
              "launcherctl layout set home new.json"),
         call("write", path="~/.termux/colors.properties", content="background=#102030\nforeground=#e0e0ff\n"),
-        call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | head -1) --home"),
+        call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | head -1)"),
         "All of it is darker now.",
     ],
     "conf": [

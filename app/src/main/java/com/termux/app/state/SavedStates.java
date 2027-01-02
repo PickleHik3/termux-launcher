@@ -184,7 +184,7 @@ public final class SavedStates {
                 Map<String, String> entries = new TreeMap<>(whole.entries);
                 if (now == null) entries.remove(entry);
                 else entries.put(entry, now);
-                whole = new Setup(entries);
+                whole = new Setup(entries, whole.unread);
                 met[0] = true;
             }
             if (met[0]) put(new State(each.id, each.atMs, each.chat, each.name, steps, whole));
@@ -289,7 +289,7 @@ public final class SavedStates {
     @NonNull
     private static JSONObject json(@NonNull State state) throws JSONException {
         JSONObject out = new JSONObject().put("v", 1).put("id", state.id).put("at", state.atMs).put("chat", state.chat).put("name", state.name);
-        if (state.whole != null) out.put("whole", new JSONObject(state.whole.entries));
+        if (state.whole != null) out.put("whole", new JSONObject(state.whole.entries)).put("unread", new JSONArray(state.whole.unread));
         JSONArray steps = new JSONArray();
         for (Step step : state.steps) {
             JSONObject changes = new JSONObject();
@@ -327,7 +327,10 @@ public final class SavedStates {
                 String entry = each.next();
                 entries.put(entry, held.getString(entry));
             }
-            whole = new Setup(entries);
+            Collection<String> unread = new TreeSet<>();
+            JSONArray parts = from.optJSONArray("unread");
+            for (int i = 0; parts != null && i < parts.length(); i++) unread.add(parts.getString(i));
+            whole = new Setup(entries, unread);
         }
         return new State(from.getString("id"), from.getLong("at"), from.getLong("chat"), from.getString("name"), steps, whole);
     }

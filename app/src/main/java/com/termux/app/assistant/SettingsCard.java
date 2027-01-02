@@ -124,17 +124,21 @@ public final class SettingsCard {
     public final boolean recorded;
     /** What was not put back, by id: it was changed again since. */
     @NonNull public final List<String> left;
+    /** What could not be put back, by id. */
+    @NonNull public final List<String> failed;
 
     private SettingsCard(@NonNull Kind kind, @NonNull List<Item> items, @NonNull List<Link> links) {
-        this(kind, items, links, false, Collections.emptyList());
+        this(kind, items, links, false, Collections.emptyList(), Collections.emptyList());
     }
 
-    private SettingsCard(@NonNull Kind kind, @NonNull List<Item> items, @NonNull List<Link> links, boolean recorded, @NonNull List<String> left) {
+    private SettingsCard(@NonNull Kind kind, @NonNull List<Item> items, @NonNull List<Link> links, boolean recorded, @NonNull List<String> left,
+                         @NonNull List<String> failed) {
         this.kind = kind;
         this.items = Collections.unmodifiableList(items);
         this.links = Collections.unmodifiableList(links);
         this.recorded = recorded;
         this.left = Collections.unmodifiableList(left);
+        this.failed = Collections.unmodifiableList(failed);
     }
 
     @NonNull
@@ -163,10 +167,16 @@ public final class SettingsCard {
         return card;
     }
 
-    /** What an answer changed of the launcher, which was saved before; {@code left} is what stayed when it was put back. */
+    /** What an answer changed of the launcher, which was saved before. */
     @NonNull
-    static SettingsCard recorded(@NonNull State state, @NonNull List<Item> items, @NonNull List<Link> links, @NonNull List<String> left) {
-        SettingsCard card = new SettingsCard(Kind.CHANGES, new ArrayList<>(items), new ArrayList<>(links), true, new ArrayList<>(left));
+    static SettingsCard recorded(@NonNull State state, @NonNull List<Item> items, @NonNull List<Link> links) {
+        return recorded(state, items, links, Collections.emptyList(), Collections.emptyList());
+    }
+
+    /** As {@link #recorded(State, List, List)}; {@code left} is what stayed when it was put back, {@code failed} what could not be. */
+    @NonNull
+    static SettingsCard recorded(@NonNull State state, @NonNull List<Item> items, @NonNull List<Link> links, @NonNull List<String> left, @NonNull List<String> failed) {
+        SettingsCard card = new SettingsCard(Kind.CHANGES, new ArrayList<>(items), new ArrayList<>(links), true, new ArrayList<>(left), new ArrayList<>(failed));
         card.state = state;
         return card;
     }
@@ -192,7 +202,7 @@ public final class SettingsCard {
                 linkArray.put(new JSONObject().put("id", link.id).put("title", link.title).put("query", link.query));
             }
             return new JSONObject().put("v", 1).put("kind", kind.name()).put("state", state.name())
-                .put("items", itemArray).put("links", linkArray).put("recorded", recorded).put("left", new JSONArray(left)).toString();
+                .put("items", itemArray).put("links", linkArray).put("recorded", recorded).put("left", new JSONArray(left)).put("failed", new JSONArray(failed)).toString();
         } catch (JSONException e) {
             return "";
         }
@@ -223,10 +233,7 @@ public final class SettingsCard {
                 links.add(new Link(e.optString("id"), e.getString("title"), e.getString("query")));
             }
             if (!o.optBoolean("recorded")) return restore(kind, state, items, links);
-            List<String> left = new ArrayList<>();
-            JSONArray leftArray = o.optJSONArray("left");
-            for (int i = 0; leftArray != null && i < leftArray.length(); i++) left.add(leftArray.getString(i));
-            return recorded(state, items, links, left);
+            return recorded(state, items, links, strings(o.optJSONArray("left")), strings(o.optJSONArray("failed")));
         } catch (JSONException | IllegalArgumentException e) {
             return null;
         }
@@ -261,6 +268,13 @@ public final class SettingsCard {
         return state;
     }
 
+    @NonNull
+    private static List<String> strings(@Nullable JSONArray array) throws JSONException {
+        List<String> strings = new ArrayList<>();
+        for (int i = 0; array != null && i < array.length(); i++) strings.add(array.getString(i));
+        return strings;
+    }
+
     void setState(@NonNull State next) {
         state = next;
     }
@@ -268,7 +282,7 @@ public final class SettingsCard {
     /** What makes the row draw differently: kind, state, size, and what is missing. */
     @NonNull
     public String signature() {
-        StringBuilder out = new StringBuilder(kind + "/" + state + "/" + items.size() + "/" + links.size() + "/" + left.size());
+        StringBuilder out = new StringBuilder(kind + "/" + state + "/" + items.size() + "/" + links.size() + "/" + left.size() + "/" + failed.size());
         for (Item item : items) if (isMissing(item)) out.append("/").append(item.id);
         return out.toString();
     }

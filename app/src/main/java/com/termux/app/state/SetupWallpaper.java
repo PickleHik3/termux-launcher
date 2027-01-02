@@ -67,8 +67,20 @@ final class SetupWallpaper {
     static Set<String> write(@NonNull Context app, @NonNull KeptFiles kept, @NonNull Map<String, String> pictures) {
         Set<String> failed = new TreeSet<>();
         String home = pictures.get(HOME), lock = pictures.get(LOCK);
-        if (pictures.containsKey(HOME) && !home(app, kept, home, SAME.equals(lock))) failed.add(HOME);
-        if (pictures.containsKey(LOCK) && !lock(app, kept, lock, home != null && !failed.contains(HOME))) failed.add(LOCK);
+        boolean written = pictures.containsKey(LOCK);
+        WallpaperSlots.State now = WallpaperSlots.read(app);
+        // A lock screen that shows Home's picture, and did all along, is not written, and its picture changes all the same.
+        boolean along = written ? SAME.equals(lock) : now.lock.sameAsHome;
+        if (pictures.containsKey(HOME) && !home(app, kept, home, along)) failed.add(HOME);
+        boolean lockToo = along && home != null && !failed.contains(HOME), done = true;
+        if (lockToo && home.contains(":" + NONE)) {
+            // Nobody knows which picture that was. Both screens still show it where none was set since.
+            done = !written && now.home.photoFile == null;
+        } else if (lockToo ? home.startsWith(LAYERED + ":") : written) {
+            // One with Depth effects is set for Home alone.
+            done = lock(app, kept, lockToo ? SAME : lock);
+        }
+        if (!done) failed.add(LOCK);
         return failed;
     }
 
@@ -102,13 +114,11 @@ final class SetupWallpaper {
         }
     }
 
-    /** {@code homeSet}: Home was put back just now, and took the lock screen along where that is the same. */
-    private static boolean lock(@NonNull Context app, @NonNull KeptFiles kept, @Nullable String as, boolean homeSet) {
+    private static boolean lock(@NonNull Context app, @NonNull KeptFiles kept, @Nullable String as) {
         if (as == null || as.startsWith(ELSEWHERE)) return false;
         File picture = null;
         try {
             if (as.equals(SAME)) {
-                if (homeSet) return true;
                 File home = WallpaperSlots.homePhoto(app);
                 return home != null && WallpaperSlots.applyPhotoNow(app, home, WallpaperManager.FLAG_LOCK, false,
                     TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME, HomeWallpaper.SetKind.RETIRED_REAPPLY) == null;

@@ -155,7 +155,7 @@ public final class AssistantChanges implements LauncherStates.Heard {
         Collection<String> touched = state == null ? Collections.emptyList() : state.touched(answer);
         List<SettingsCard.Item> items = items(goesOn ? held.items : Collections.emptyList(), what, touched);
         if (!items.isEmpty()) {
-            cards.put(answer, SettingsCard.recorded(SettingsCard.State.APPLIED, items, goesOn ? held.links : Collections.emptyList(), Collections.emptyList()));
+            cards.put(answer, SettingsCard.recorded(SettingsCard.State.APPLIED, items, goesOn ? held.links : Collections.emptyList()));
         } else if (goesOn) {
             cards.remove(answer);
         } else {
@@ -323,7 +323,8 @@ public final class AssistantChanges implements LauncherStates.Heard {
         for (long answer : answers) {
             SettingsCard card = cards.get(answer);
             if (card == null || card.kind != SettingsCard.Kind.CHANGES || card.state() != SettingsCard.State.APPLIED) continue;
-            cards.put(answer, SettingsCard.recorded(SettingsCard.State.UNDONE, card.items, card.links, answer == says ? left(back) : Collections.emptyList()));
+            cards.put(answer, answer == says ? SettingsCard.recorded(SettingsCard.State.UNDONE, card.items, card.links, idsOf(back.kept), idsOf(back.failed))
+                : SettingsCard.recorded(SettingsCard.State.UNDONE, card.items, card.links));
             onCard.accept(state.chat, answer);
         }
         return back;
@@ -341,14 +342,15 @@ public final class AssistantChanges implements LauncherStates.Heard {
         // All of it was changed again since, or nothing is saved of it any more: there is nothing left to undo.
         boolean none = back.back.isEmpty() && back.failed.isEmpty();
         if (!none && back.back.isEmpty()) return;
-        cards.put(answer, SettingsCard.recorded(none ? SettingsCard.State.CHANGED_SINCE : SettingsCard.State.UNDONE, card.items, card.links, none ? Collections.emptyList() : left(back)));
+        cards.put(answer, SettingsCard.recorded(none ? SettingsCard.State.CHANGED_SINCE : SettingsCard.State.UNDONE, card.items, card.links,
+            none ? Collections.emptyList() : idsOf(back.kept), idsOf(back.failed)));
     }
 
-    /** The card's names for what stayed as it was. */
+    /** The card's names for {@code entries} of a state. */
     @NonNull
-    private static List<String> left(@NonNull LauncherStates.Back back) {
+    private static List<String> idsOf(@NonNull Collection<String> entries) {
         Collection<String> ids = new LinkedHashSet<>();
-        for (String entry : back.kept) {
+        for (String entry : entries) {
             String id = idOf(entry);
             ids.add(id == null ? OTHER : id);
         }

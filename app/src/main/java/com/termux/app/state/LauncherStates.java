@@ -322,15 +322,16 @@ public final class LauncherStates {
     private Back write(@NonNull Setup.Way way) {
         Back back = new Back();
         back.kept.addAll(way.kept);
+        back.failed.addAll(way.unread);
         if (way.writes.isEmpty()) return back;
         back.failed.addAll(stores.write(new TreeMap<>(way.writes)));
         boolean pictures = false;
         for (String entry : way.writes.keySet()) pictures |= Setup.part(entry).equals(Setup.WALLPAPER);
         for (String entry : way.writes.keySet()) if (!back.failed.contains(entry)) back.back.add(entry);
         try {
-            Map<String, String> now = stores.read(pictures).setup.entries;
+            Setup now = stores.read(pictures).setup;
             // Put back, and it reads otherwise than it was kept: a picture is packed anew. It is the same to every state.
-            for (String entry : back.back) saved.reads(entry, way.writes.get(entry), now.get(entry));
+            for (String entry : back.back) if (now.knows(entry)) saved.reads(entry, way.writes.get(entry), now.entries.get(entry));
         } catch (Unread e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "How it reads now is not known", e);
         }

@@ -304,6 +304,16 @@ public class LastingFilesTest {
         assertEquals(Risk.ALWAYS, edit.risk(args("path", conf).put("edits", new org.json.JSONArray().put(args("oldText", "a = b").put("newText", loosens))), context));
         assertEquals(Risk.OVERWRITE, edit.risk(args("path", conf).put("oldText", "a = b").put("newText", "a = c"), context));
         assertEquals(Risk.ALWAYS, risk("echo 'assistant.web = true' >> " + conf));
+        // Half a line, and by the name the link leads to.
+        File dotfiles = file(work, "dotfiles.conf", "assistant.web = false\nwindows.gap = 4\n");
+        File link = new File(home, ".config/terl/terl.conf");
+        Files.createDirectories(link.getParentFile().toPath());
+        Files.createSymbolicLink(link.toPath(), dotfiles.toPath());
+        for (String path : new String[] {conf, dotfiles.getPath()}) {
+            assertEquals(path, Risk.ALWAYS, edit.risk(args("path", path).put("oldText", "false").put("newText", "true"), context));
+            assertTrue(path, edit.risk(args("path", path).put("oldText", "= 4").put("newText", "= 9"), context) != Risk.ALWAYS);
+            assertEquals(path, Risk.ALWAYS, write.risk(args("path", path).put("content", loosens), context));
+        }
         assertEquals(Risk.READ, risk("grep assistant.web " + conf));
     }
 }

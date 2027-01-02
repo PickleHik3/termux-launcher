@@ -48,6 +48,18 @@ final class OwnTerms {
         return holds(file) || LauncherFiles.isConf(context.home, file) && text.contains(SETTINGS);
     }
 
+    /** Whether {@code now} in place of {@code was} changes a line of {@code file} that sets one of them. */
+    static boolean changes(@NonNull File file, @NonNull String was, @NonNull String now, @NonNull ToolContext context) {
+        return holds(file) || LauncherFiles.isConf(context.home, file) && !lines(was).equals(lines(now));
+    }
+
+    @NonNull
+    private static java.util.List<String> lines(@NonNull String text) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        for (String line : text.split("\n")) if (line.contains(SETTINGS)) lines.add(line.trim());
+        return lines;
+    }
+
     static boolean holds(@NonNull File file) {
         return file.getPath().contains(File.separator + STORE + File.separator);
     }

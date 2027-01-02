@@ -1108,7 +1108,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final LinearLayout result;
         private final TextView caption;
         private final MaterialButton undo;
-        /** What stayed as it was when the rest went back. */
+        /** What stayed as it was when the rest went back, and what could not go back. */
         private final TextView left;
         private final MaterialButton undoChat;
         private final LinearLayout links;
@@ -1184,6 +1184,18 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             return lp;
         }
 
+        /** The card's names for the lines {@code ids}. */
+        @NonNull
+        private static String names(@NonNull Context context, @NonNull SettingsCard c, @NonNull List<String> ids) {
+            List<String> names = new ArrayList<>();
+            for (String id : ids) {
+                String title = id;
+                for (SettingsCard.Item item : c.items) if (item.id.equals(id)) title = item.title;
+                names.add(AssistantChanges.nameOf(context, id, title));
+            }
+            return String.join(", ", names);
+        }
+
         @Override
         void bind(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
             row = r;
@@ -1246,17 +1258,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 AssistantUi.setVisible(undo, showUndo);
                 undo.setEnabled(state == SettingsCard.State.APPLIED);
             }
-            AssistantUi.setVisible(left, !c.left.isEmpty());
-            if (!c.left.isEmpty()) {
-                StringBuilder names = new StringBuilder();
-                for (String id : c.left) {
-                    String title = id;
-                    for (SettingsCard.Item item : c.items) if (item.id.equals(id)) title = item.title;
-                    names.append(names.length() == 0 ? "" : ", ").append(AssistantChanges.nameOf(context, id, title));
-                }
-                AssistantUi.type(left, 13f, 18f, false, p.onSurfaceVariant);
-                left.setText(context.getString(R.string.assistant_card_left, names));
-            }
+            String stays = (c.left.isEmpty() ? "" : context.getString(R.string.assistant_card_left, names(context, c, c.left)))
+                + (c.left.isEmpty() || c.failed.isEmpty() ? "" : "\n")
+                + (c.failed.isEmpty() ? "" : context.getString(R.string.launcher_state_not_back, names(context, c, c.failed)));
+            AssistantUi.setVisible(left, !stays.isEmpty());
+            AssistantUi.type(left, 13f, 18f, false, p.onSurfaceVariant);
+            left.setText(stays);
             AssistantUi.setVisible(undoChat, r.putsAllBack);
             if (r.putsAllBack) AssistantUi.outline(undoChat, p);
             for (SettingsCard.Link link : c.links) {

@@ -194,6 +194,50 @@ public class SetupStoresTest {
         assertEquals(Collections.singleton("file/.termux/font.ttf"), stores.write(Collections.singletonMap("file/.termux/font.ttf", before.entries.get("file/.termux/font.ttf"))));
     }
 
+    /** Going back to a state saved before it came would take it away, and no state has a copy of it. */
+    @Test
+    public void aFileThatIsNotCopiedIsNeverTakenAway() throws Exception {
+        File large = file(".termux/font.ttf", "");
+        try (java.io.RandomAccessFile grown = new java.io.RandomAccessFile(large, "rw")) {
+            grown.setLength(65L * 1024 * 1024);
+        }
+        File mine = file(".termux/colors.properties", "background=#000000\n");
+        Map<String, String> writes = new TreeMap<>();
+        writes.put("file/.termux/font.ttf", null);
+        writes.put("file/.termux/colors.properties", null);
+        assertEquals(Collections.singleton("file/.termux/font.ttf"), stores.write(writes));
+        assertTrue(large.isFile());
+        assertFalse(mine.exists());
+    }
+
+    @Test
+    public void aFolderThatCannotBeListedIsNotAnEmptyOne() throws Exception {
+        file(".termux/fonts.d/90-mine.conf", "font_size 12\n");
+        File folder = new File(home, ".termux/fonts.d");
+        Setup before = stores.read(false).setup;
+        assertTrue(folder.setReadable(false));
+        try {
+            org.junit.Assume.assumeTrue(folder.listFiles() == null);
+            Setup now = stores.read(false).setup;
+            assertEquals(Collections.emptyMap(), before.to(now));
+            assertEquals(Collections.singleton("file/.termux/fonts.d/90-mine.conf"), now.backTo(before).unread);
+        } finally {
+            folder.setReadable(true);
+        }
+    }
+
+    /** The settings file is taken away and written again with the same text: that is a new wish, and is not passed over. */
+    @Test
+    public void aSettingsFileThatWentIsNewWhenItComesAgain() throws Exception {
+        File conf = file(".config/terl/terl.conf", "theme.mode = dark\n");
+        com.termux.app.settings.TrmxConfWatcher.takeAsApplied(app, text(conf));
+        SharedPreferences applied = app.getSharedPreferences("terl_conf", Context.MODE_PRIVATE);
+        assertEquals(1, applied.getAll().size());
+        assertEquals(Collections.emptySet(), stores.write(Collections.singletonMap("file/.config/terl/terl.conf", null)));
+        assertFalse(conf.exists());
+        assertEquals(0, applied.getAll().size());
+    }
+
     @Test
     public void aLauncherThatDoesNotAnswerIsNotReadAsAnEmptyOne() throws Exception {
         SetupStores silent = new SetupStores(app, new KeptFiles(new File(folder.getRoot(), "kept")), home, new com.termux.app.settings.LayoutSettingsAdapter.Main() {

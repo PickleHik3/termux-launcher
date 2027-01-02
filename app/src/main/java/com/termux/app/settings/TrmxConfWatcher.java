@@ -136,6 +136,11 @@ public final class TrmxConfWatcher {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_APPLIED, TrmxConf.fingerprint(text)).commit();
     }
 
+    /** The launcher takes the file away: one that comes again is applied, whatever it says. */
+    public static void forget(@NonNull Context context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_APPLIED).commit();
+    }
+
     /** On the work thread: re-arm, read, check and apply; only the notice and refreshes touch the UI. */
     private void sync() {
         arm(); // a folder may have appeared or gone; the watch moves to the deepest that exists

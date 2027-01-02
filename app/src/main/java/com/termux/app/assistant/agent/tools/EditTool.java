@@ -107,7 +107,20 @@ public final class EditTool implements AgentTool {
         Object path = args.opt("path");
         if (!(path instanceof String)) return Risk.CHANGE;
         File file = context.resolve((String) path);
-        return OwnTerms.sets(file, String.valueOf(edits(args)), context) || LastingFiles.changes((String) path, context) ? Risk.ALWAYS : context.inOwnDir(file) ? Risk.CHANGE : Risk.OVERWRITE;
+        return setsOwnTerms(file, edits(args), context) || LastingFiles.changes((String) path, context) ? Risk.ALWAYS : context.inOwnDir(file) ? Risk.CHANGE : Risk.OVERWRITE;
+    }
+
+    /** Judged by the lines as they would stand: an edit may name half of one. */
+    private static boolean setsOwnTerms(@NonNull File file, @Nullable JSONArray edits, @NonNull ToolContext context) {
+        if (OwnTerms.sets(file, String.valueOf(edits), context)) return true;
+        if (edits == null || !file.isFile()) return false;
+        try {
+            String was = Files.text(file, Files.MOST_EDIT_BYTES);
+            Made made = new Made(was, edits);
+            return made.problem == null && OwnTerms.changes(file, was, made.text(), context);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {

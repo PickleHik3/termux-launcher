@@ -99,6 +99,39 @@ public class LauncherStatesTest {
         assertEquals(new TreeSet<>(Arrays.asList("main/size")), back.kept);
     }
 
+    /** A damaged termux.properties reads as no properties: they are not gone, and nothing takes them away. */
+    @Test
+    public void whatCannotBeReadIsNotTakenForGone() throws Exception {
+        set("property/a", "1");
+        set("property/b", "1");
+        states.save("mine");
+        changes(7, 70, "property/a", "2");
+        changes(7, 70, "main/size", "2");
+        Map<String, String> then = new TreeMap<>(held);
+        launcher.unread.add("property");
+        changes(8, 80, "main/size", "9");
+        assertEquals(Collections.singleton("main/size"), states.saved().ofChat(8).changes().keySet());
+        everything(8);
+        assertEquals(then, held);
+        LauncherStates.Back back = everything(7);
+        assertEquals("it cannot be told, and is said", Collections.singleton("property/a"), back.failed);
+        assertEquals("2", held.get("property/a"));
+        states.save("half");
+        assertEquals(new TreeSet<>(Arrays.asList("property/a", "property/b")), states.backTo(named("mine"), null).failed);
+        launcher.unread.clear();
+        // What was not read when it was saved is not taken away either, also after a start.
+        states = launcher.states();
+        states.backTo(named("half"), null);
+        assertEquals("2", held.get("property/a"));
+        everything(7);
+        assertEquals("it can be tried again", "1", held.get("property/a"));
+    }
+
+    private SavedStates.State named(String name) {
+        for (SavedStates.State each : states.saved().list()) if (each.name.equals(name)) return each;
+        throw new AssertionError(name);
+    }
+
     /** Between two answers the user set it to 5: that is theirs, and where it goes back to. */
     @Test
     public void whatTheUserSetBetweenTwoAnswersIsWhatItGoesBackTo() {
