@@ -52,7 +52,7 @@ public enum DockLayoutKind {
      * The layout for what is in front: the Assistant's page, a page of Home, gives its own; any other
      * Home page always gives Home (a floating terminal on it included); otherwise a Linux app, the Display or a desktop gives Linux apps, and a terminal or
      * an Assistant pane gives Terminal. Linux apps' own arrangement may be linked to Terminal's:
-     * ask {@link DockLayouts#of(DockLayoutKind)} for the arrangement itself.
+     * ask {@code DockLayouts.of(DockLayoutKind)} for the arrangement itself.
      */
     @NonNull
     public static DockLayoutKind of(boolean homePageInFront, boolean assistantInFront, boolean linuxWindowInFront) {

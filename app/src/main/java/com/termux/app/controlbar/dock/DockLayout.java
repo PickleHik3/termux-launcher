@@ -14,7 +14,7 @@ import java.util.Objects;
  * item stands at a first unit and a width in units, so it can be any width
  * ({@code docs/architecture/dock.md}); a line's height comes from its items
  * ({@code DockBands}). What is allowed (the row limits, whether the items fit) is
- * {@link DockLimits}'s answer; this class holds what is stored.
+ * {@code DockLimits}'s answer; this class holds what is stored.
  */
 public final class DockLayout {
 

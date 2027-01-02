@@ -7,9 +7,9 @@ import java.util.Objects;
 
 /**
  * A button or a block, placed in a row: its first unit (0-based, of {@link DockLayout#UNITS} across a
- * line), its width in units (at least 1; {@link DockLimits} holds each kind to its least width),
+ * line), its width in units (at least 1; {@code DockLimits} holds each kind to its least width),
  * its line inside the row (0-based; a row is a band of {@link DockRow#lines()}) and its height in
- * lines (at least 1). Immutable; whether it lies inside the row is {@link DockLimits}'s answer.
+ * lines (at least 1). Immutable; whether it lies inside the row is {@code DockLimits}'s answer.
  * Groups are the row's ({@link DockTrim}), not the item's.
  */
 public final class DockItem {

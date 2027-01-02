@@ -33,7 +33,7 @@ public final class DockRow {
         TYPING,
         /**
          * Never in the Dock: this is the top row, drawn at the top of the screen. It is up to
-         * {@link StatusItems#MAX_TOP_LINES} lines on one page, and a layout has at most one ({@link StatusItems}).
+         * {@code StatusItems.MAX_TOP_LINES} lines on one page, and a layout has at most one ({@code StatusItems}).
          */
         TOP,
         /**

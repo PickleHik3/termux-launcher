@@ -42,7 +42,7 @@ public class DockStoredAzWidthTest {
         // A-Z alone on a line of ten cells, stored one cell wide: widened to the fold's least.
         DockLayouts loaded = loadOld(10, "az*1");
         // Widened by whole cells of the line it was stored on: the fold's three of ten.
-        assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS * DockCellLayouts.SHIPPED_KEY_WIDTH,
+        assertEquals(3 * DockCellLayouts.SHIPPED_KEY_WIDTH,
             azIn(loaded.of(DockLayoutKind.HOME)).width());
     }
 

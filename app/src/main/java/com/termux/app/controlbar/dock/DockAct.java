@@ -206,7 +206,7 @@ public final class DockAct {
         return true;
     }
 
-    /** Whether this act can be stored and read back: see {@link DockLimits.Reason#BAD_ACT}. */
+    /** Whether this act can be stored and read back: see {@code DockLimits.Reason.BAD_ACT}. */
     public boolean isValid() {
         switch (mKind) {
             case KEY:
