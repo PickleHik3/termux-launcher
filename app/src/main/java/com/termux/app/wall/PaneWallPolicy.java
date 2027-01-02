@@ -65,24 +65,6 @@ public final class PaneWallPolicy {
     }
 
     /**
-     * The wall's row, by the kind of page that stands in each stretch of it: the Home
-     * pages first, always there; then the Terminal's windows, only while the current session's
-     * row has one — a terminal window, or the display window (before ADR 0015 A3b). A Home page and
-     * a window are each one entry here however many of them there are: the Home pages page inside
-     * the widget grid and the windows inside the Terminal's view ({@link WallRow}), and the wall
-     * only slides between the stretches.
-     *
-     * @param hasWindow the current session's row has at least one window, the display's included
-     */
-    @NonNull
-    public static List<PageKind> rowPages(boolean hasWindow) {
-        List<PageKind> pages = new ArrayList<>(2);
-        pages.add(PageKind.HOME);
-        if (hasWindow) pages.add(PageKind.TERMINAL);
-        return Collections.unmodifiableList(pages);
-    }
-
-    /**
      * Whether {@code page} is a place of the Terminal: a terminal window, the display window in
      * front, or the Assistant page. The three are one Terminal: one layout, one look,
      * one dress, and a slide between two of them is no crossing of the seam. The one test every

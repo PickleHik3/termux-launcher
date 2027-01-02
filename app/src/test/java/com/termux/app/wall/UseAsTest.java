@@ -63,7 +63,7 @@ public class UseAsTest {
 
     @Test public void terminalOnlyRowIsTheTerminalAloneWindowOrNot() {
         assertEquals(Collections.singletonList(PageKind.TERMINAL), UseAs.TERMINAL.rowPages());
-        assertEquals(PaneWallPolicy.rowPages(true), UseAs.HOME.rowPages());
+        assertEquals(Arrays.asList(PageKind.HOME, PageKind.TERMINAL), UseAs.HOME.rowPages());
     }
 
     @Test public void terminalOnlyReadsStartInHomeAsTheTerminal() {
