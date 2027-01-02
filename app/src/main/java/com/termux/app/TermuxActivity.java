@@ -188,7 +188,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import java.io.File;
@@ -631,11 +630,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private PlaceLayout mAppliedPlaceLayout;
     /** What the prefix's desktop files looked like when the drawer last listed them. */
     private long mLinuxAppsSignature;
-    @Nullable private com.termux.app.launcher.widget.LauncherWidgetHostController mWidgetHostController;
+    @Nullable com.termux.app.launcher.widget.LauncherWidgetHostController mWidgetHostController;
     @Nullable com.termux.app.launcher.widget.WidgetPaneController mWidgetPaneController;
     /** The Terminal widgets' shells: shown in their widgets, kept, restarted and ended with them. */
     private final com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator mTerminalWidgets =
-        new com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator(new TerminalWidgetHost());
+        new com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator(new TerminalWidgetHost(this));
     private static final int REQUEST_CODE_VOICE_TYPING = 4712;
     private static final int REQUEST_CODE_WALLPAPER_READ_PERMISSION = 4713;
     private static final int REQUEST_CODE_WIDGET_BIND = 4714;
@@ -1322,7 +1321,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return thread;
         });
     /** Set once this activity has settled what its start does; see armArrangementAutosave. */
-    private boolean mArrangementAutosaveArmed;
+    boolean mArrangementAutosaveArmed;
     final android.os.Handler mArrangementAutosaveHandler =
         new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable mArrangementAutosave = this::autosaveArrangementNow;
@@ -21318,7 +21317,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The float layer Home floats are drawn in, pinned to the Home pages; built once the pane
      * controller and the Home view both exist.
      */
-    private void attachHomeFloatLayer() {
+    void attachHomeFloatLayer() {
         if (mPaneController == null || mPaneController.homeFloatLayer() != null) return;
         View view = findViewById(R.id.widget_pane);
         if (!(view instanceof com.termux.app.launcher.widget.WidgetPaneView)) return;
@@ -23680,63 +23679,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         openTrmxTerminal();
     }
 
-    /** What the Terminal widgets' coordinator reads and does through the activity. */
-    private final class TerminalWidgetHost
-            implements com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator.Host {
-
-        @Override @Nullable public com.termux.app.terminal.TerminalPaneController panes() {
-            return mPaneController;
-        }
-
-        @Override public boolean shellsReady() {
-            // Before the start is settled an empty service is still deciding what to rebuild, and
-            // a widget's shell would make it look busy.
-            return mTermuxService != null
-                && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty());
-        }
-
-        @Override @Nullable public TerminalSession liveShell(@NonNull String handle) {
-            return mTermuxService == null ? null : mTermuxService.getTerminalSessionForHandle(handle);
-        }
-
-        @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
-            return createShellForCwd(cwd, null);
-        }
-
-        @Override public void killShell(@NonNull TerminalSession shell) {
-            if (mTermuxService != null) mTermuxService.killTermuxSession(shell);
-        }
-
-        @Override public boolean claimedElsewhere(@NonNull TerminalSession shell) {
-            return mTilingDesktop != null && mTilingDesktop.claimsShell(shell);
-        }
-
-        @Override @Nullable public Bundle widgetConfig(int widgetId) {
-            return com.termux.app.launcher.widget.builtin.TerminalWidgetRecords.config(mWidgetHostController, widgetId);
-        }
-
-        @Override public void writeWidgetConfig(int widgetId, @NonNull Bundle config) {
-            if (mWidgetHostController != null)
-                mWidgetHostController.updateBuiltinConfig(widgetId, config);
-        }
-
-        @Override @NonNull public java.util.Map<Integer, Bundle> terminalWidgets() {
-            return com.termux.app.launcher.widget.builtin.TerminalWidgetRecords.all(mWidgetHostController);
-        }
-
-        @Override public void ensureFloatRoom() {
-            attachHomeFloatLayer();
-        }
-
-        @Override @Nullable public Boolean isShellIdle(@NonNull TerminalSession shell) {
-            int pid = shell.getPid();
-            return pid < 1 ? null : com.termux.app.terminal.ShellForeground.isIdle(pid);
-        }
-    }
-
     /** The shells the Assistant runs commands in. */
     private final com.termux.app.assistant.AssistantShellRoom mAssistantShells = new com.termux.app.assistant.AssistantShellRoom(
-            new TerminalWidgetHost(), new com.termux.app.assistant.AssistantShellRoom.Host() {
+            new TerminalWidgetHost(this), new com.termux.app.assistant.AssistantShellRoom.Host() {
         @Override public boolean sizeLikeATerminal(@NonNull TerminalSession shell) { return seedTrmxPaneSize(shell); }
         @Override public com.termux.app.tiling.desktop.TilingDesktop desktop() { return mTilingDesktop; }
         @Override public TerminalSession createTerminal(@NonNull String program, @NonNull String[] arguments,
