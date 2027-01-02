@@ -1086,7 +1086,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * If between onResume() and onStop(). Note that only one session is in the foreground of the terminal view at the
      * time, so if the session causing a change is not in the foreground it should probably be treated as background.
      */
-    private boolean mIsVisible;
+    boolean mIsVisible;
 
     /**
      * If onResume() was called after onCreate().
@@ -22753,7 +22753,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.terminal.shellwatch.ShellWatch newShellWatch() {
         final android.os.Handler main = new android.os.Handler(Looper.getMainLooper());
         com.termux.app.terminal.shellwatch.ShellWatch watch = new com.termux.app.terminal.shellwatch.ShellWatch(
-            new DesktopShells(),
+            new DesktopShells(this),
             new com.termux.app.terminal.shellwatch.WindowForegroundResolver(() -> {
                 if (mShellWatch != null) mShellWatch.onForegroundRead();
             }),
@@ -22789,81 +22789,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return watch;
     }
 
-    /** The desktop's shells for Shell watch: every window's, held on screen or parked. */
-    private final class DesktopShells implements com.termux.app.terminal.shellwatch.ShellWatch.Source {
-        @NonNull @Override
-        public java.util.List<com.termux.app.terminal.shellwatch.ShellWatch.Shell> shells() {
-            java.util.List<com.termux.app.terminal.shellwatch.ShellWatch.Shell> shells =
-                new java.util.ArrayList<>();
-            if (mTilingDesktop == null) return shells;
-            for (TerminalSession shell : mTilingDesktop.liveShells()) shells.add(new DesktopShell(shell));
-            return shells;
-        }
-
-        @Override public int onScreenPid() {
-            TerminalSession seen = seenTrmxShell();
-            if (seen == null) seen = typedHomeFloat();
-            return seen == null ? 0 : seen.getPid();
-        }
-
-        /**
-         * A desktop window floating on Home that has the keyboard and shows: the shell the user
-         * types in there is on screen too, though no Workspace is in front.
-         */
-        @Nullable
-        private TerminalSession typedHomeFloat() {
-            if (mTilingDesktop == null || !mIsVisible || mPaneController == null) return null;
-            TerminalSession active = mPaneController.getActiveSession();
-            if (!mTilingDesktop.claimsShell(active)) return null;
-            View view = mPaneController.getViewForSession(active);
-            return view != null && view.isShown() ? active : null;
-        }
-    }
-
-    /** One desktop pane as Shell watch reads it. */
-    private static final class DesktopShell implements com.termux.app.terminal.shellwatch.ShellWatch.Shell {
-        @NonNull private final TerminalSession mShell;
-
-        DesktopShell(@NonNull TerminalSession shell) {
-            mShell = shell;
-        }
-
-        @Override public int pid() { return mShell.getPid(); }
-        @Override public long lastInputMs() { return mShell.getLastWriteUptimeMs(); }
-        @Nullable @Override public String title() { return mShell.getTitle(); }
-        @Override public boolean fullScreen() { return isFullScreenApplication(mShell); }
-
-        @Override public boolean progressError() {
-            com.termux.terminal.TerminalEmulator emulator = mShell.getEmulator();
-            return emulator != null && emulator.getProgressState()
-                == com.termux.terminal.TerminalEmulator.PROGRESS_STATE_ERROR;
-        }
-
-        @Nullable @Override public String screen() {
-            com.termux.terminal.TerminalEmulator emulator = mShell.getEmulator();
-            return emulator == null ? null : emulator.getContent().text(0, 0, emulator.mColumns,
-                emulator.mRows - 1, true, false);
-        }
-
-        @Nullable @Override public String screenTail() { return agentScreenTail(mShell); }
-
-        /** The bottom rows of a pane, which is all a screen rule ever looks at. */
-        @Nullable
-        private static String agentScreenTail(@NonNull TerminalSession shell) {
-            com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
-            if (emulator == null) return null;
-            int top = Math.max(0, emulator.mRows - com.termux.app.terminal.AgentScreenRules.TAIL_ROWS);
-            return emulator.getContent().text(0, top, emulator.mColumns,
-                emulator.mRows - 1, true, false);
-        }
-
-        /** Whether {@code shell} has a full-screen application on the alternate screen buffer. */
-        private static boolean isFullScreenApplication(@NonNull TerminalSession shell) {
-            com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
-            return emulator != null && emulator.isAlternateBufferActive();
-        }
-    }
-
     private boolean mTrmxMarksPending;
     private final Runnable mTrmxMarksRefresh = () -> {
         mTrmxMarksPending = false;
@@ -22893,7 +22818,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The Trmx shell the user is looking at: the launcher is in front and its pane focused; or null. */
     @Nullable
-    private TerminalSession seenTrmxShell() {
+    TerminalSession seenTrmxShell() {
         return mTilingDesktop == null || !mIsVisible ? null : mTilingDesktop.seenShell();
     }
 
