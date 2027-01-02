@@ -1498,7 +1498,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The page registry and the recorded front; its on-front and off-front work is the frame
      * table's PAGE_FRONT step. Declared after {@link #mFrames}, which its request reads.
      */
-    private final com.termux.app.page.Pages mPages = new com.termux.app.page.Pages(mPageHost,
+    final com.termux.app.page.Pages mPages = new com.termux.app.page.Pages(mPageHost,
         () -> mFrames.requestFrame(com.termux.app.window.FrameStep.PAGE_FRONT));
     /** Home's widgets and floats wear their glass through the Home page. */
     private final com.termux.app.launcher.home.HomeGlass mHomeGlass =
@@ -20121,7 +20121,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@link #shellInFront}. Before the wall is built the terminal is what a cold start shows.
      */
     @NonNull
-    private com.termux.app.page.PageKind currentWallPage() {
+    com.termux.app.page.PageKind currentWallPage() {
         return mPaneWallController == null
             ? com.termux.app.page.PageKind.TERMINAL : mPaneWallController.currentPage();
     }
@@ -20242,7 +20242,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Whether the window in front is the Display's: what mouse mode's touchpad, the keyboard's
      * route, the typing claim, Back and the focus hand-back read as "the display is in front".
      */
-    private boolean isDisplayWindowInFront() {
+    boolean isDisplayWindowInFront() {
         return mTilingDesktop != null
             && mTilingDesktop.frontKind() == PaneKind.DISPLAY;
     }
@@ -20670,13 +20670,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** Whether one of Home's own pages is in front: no Workspace over it, and not the AI page. */
-    private boolean homePageInFront() {
+    boolean homePageInFront() {
         return mTilingDesktop != null && mInFront.homePage();
     }
 
     /** The place in front: a Workspace's by the pane in front of it, else the page the wall is on. */
     @NonNull
-    private com.termux.app.page.PageKind placeInFront() {
+    com.termux.app.page.PageKind placeInFront() {
         if (mTilingDesktop == null || homeInFrontNow()) return currentWallPage();
         PaneKind pane = mTilingDesktop.frontKind();
         // A Linux window takes the display's help place (HelpTopics).
@@ -21159,7 +21159,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The wall's pages and its home (ADR 0015): the one source of Start in and the Home page. */
     private com.termux.app.wall.WallPagesStore mWallPagesStore;
     /** The wall's way into Home; it also keeps the Home run the wall last bound (ADR 0015, A2a). */
-    private final com.termux.app.launcher.home.HomeWallSeam mHomeSeam =
+    final com.termux.app.launcher.home.HomeWallSeam mHomeSeam =
         new com.termux.app.launcher.home.HomeWallSeam(() -> mWidgetPaneController,
             () -> TermuxActivity.this.wallPages(),
             () -> { refreshShownPageIds(); return mShownHomePageIds; });
@@ -22518,7 +22518,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The shell of the pane in front, whether or not the launcher itself is; or null. */
     @Nullable
-    private TerminalSession shellOnScreen() {
+    TerminalSession shellOnScreen() {
         if (mTilingDesktop == null) return null;
         // The AI page holds none of Home's Floats.
         if (!mTilingDesktop.isWorkspaceInFront()
@@ -23582,7 +23582,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             return mHomePagesDrag;
         });
-        com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
+        com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces(this));
         mSight = new com.termux.app.sight.LauncherSight(() -> isDestroyed() ? null : getWindow().peekDecorView(), mTilingDesktop,
             mPaneWallController, mFrames, this::coversPlace, java.util.Arrays.asList(
                 () -> mInAppKeyboard == null ? null : mInAppKeyboard.standAside(), () -> mControlBar == null ? null : mControlBar.standLineAside()), () -> mKeyboardMoving || mOverview != null && !mOverview.isOpen() && mOverview.isOnScreen(), this::isComing, mGlass::startLiveOver);
@@ -27906,87 +27906,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Only Android can take its own keyboard away, and no launcher under one is laid out as it is without it.
         return mLastDispatchedImeBottomPx > 0 && (mInAppKeyboard == null || !mInAppKeyboard.isVisible())
             ? "The user types on Android's keyboard, which takes a part of every place. Ask for the place \"front\" to see it, or wait until it is closed." : null;
-    }
-
-    /**
-     * The stack as the test harness reads and moves it ({@code launcherctl motion-log places} and
-     * {@code go}): debugging only, main thread.
-     */
-    private final class MotionPlaces implements com.termux.app.chrome.MotionLog.Places {
-        @NonNull TermuxActivity owner() {
-            return TermuxActivity.this;
-        }
-
-        @NonNull @Override
-        public org.json.JSONObject describe() throws org.json.JSONException {
-            org.json.JSONObject out = new org.json.JSONObject();
-            com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
-            out.put("homePages", mWidgetPaneController == null ? 1
-                : mWidgetPaneController.homePageCount());
-            if (desktop == null) return out.put("front", "none");
-            out.put("front", desktop.front().toString());
-            out.put("display", desktop.displayPlaceNumber());
-            out.put("answers", answers(desktop));
-            org.json.JSONArray workspaces = new org.json.JSONArray();
-            for (int number = 1; number <= desktop.workspaceCount(); number++) {
-                org.json.JSONArray panes = new org.json.JSONArray();
-                for (com.termux.app.tiling.TilingPane pane : desktop.workspacePanes(number)) {
-                    panes.put(new org.json.JSONObject().put("id", pane.id())
-                        .put("kind", pane.kind().name().toLowerCase(java.util.Locale.ROOT))
-                        .put("app", pane.appId() == null ? "" : pane.appId())
-                        .put("name", pane.name() == null ? "" : pane.name()));
-                }
-                workspaces.put(new org.json.JSONObject().put("number", number).put("panes", panes));
-            }
-            return out.put("workspaces", workspaces);
-        }
-
-        /** What each holder of the place in front says now, for a script that holds them against each other (issue 564). */
-        @NonNull
-        private org.json.JSONObject answers(@NonNull com.termux.app.tiling.desktop.TilingDesktop desktop)
-                throws org.json.JSONException {
-            org.json.JSONObject out = new org.json.JSONObject();
-            out.put("moving", desktop.pagesAreMoving()
-                || mPaneWallController != null && mPaneWallController.wall().isMoving());
-            out.put("place", placeInFront().name());
-            out.put("wall", currentWallPage().name());
-            out.put("wallCommitted", String.valueOf(mPages.committedKind()));
-            out.put("wallRests", mResting.kind().name());
-            out.put("homePageInFront", homePageInFront());
-            out.put("assistantInFront", aiPagePlace().inFront());
-            out.put("displayInFront", isDisplayWindowInFront());
-            out.put("lastWorkspace", desktop.lastWorkspace());
-            out.put("homePageOfStack", desktop.front().homePage());
-            out.put("homePageOfWall", mHomeSeam.pageInFront());
-            out.put("homePageOfKeyboard", mResting.homePage());
-            out.put("shell", shellOnScreen() != null);
-            return out;
-        }
-
-        @Override
-        public boolean go(@NonNull String place) {
-            com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
-            if (desktop == null) return false;
-            String[] parts = place.trim().toLowerCase(java.util.Locale.ROOT).split(":", 2);
-            int number;
-            try {
-                number = parts.length == 2 ? Integer.parseInt(parts[1]) : -1;
-            } catch (NumberFormatException e) {
-                return false;
-            }
-            if (number < 1) return false;
-            if ("home".equals(parts[0])) {
-                if (!desktop.goTo(com.termux.app.tiling.Place.home(number - 1))) return false;
-                // Home already in front keeps the page it shows: turn to the one asked for, at once.
-                com.termux.app.wall.PaneWallController wall = mPaneWallController;
-                if (wall != null) wall.goToHomePageAt(number - 1, false);
-                return true;
-            }
-            if ("workspace".equals(parts[0])) {
-                return desktop.goTo(com.termux.app.tiling.Place.workspace(number));
-            }
-            return false;
-        }
     }
 
 }
