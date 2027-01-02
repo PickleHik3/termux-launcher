@@ -90,7 +90,7 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 
 - [ ] 5.1 Nested classes to `shell/`, one box each below · needs 0.2, 0.3
   - [ ] 5.1 `SettingsRefreshHost`
-  - [ ] 5.1 `WallpaperPhotoTrip`
+  - [x] 5.1 `WallpaperPhotoTrip`
   - [ ] 5.1 `WallpaperPanHost`
   - [ ] 5.1 `GroundGlass`
   - [ ] 5.1 `GroundHost`
@@ -129,7 +129,7 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
   - [ ] 5.1 `AddSheetHost`
   - [ ] 5.1 `TerminalWidgetHost`
   - [ ] 5.1 `PagesHost`
-  - [ ] 5.1 `KeptHomePage`
+  - [x] 5.1 `KeptHomePage`
   - [ ] 5.1 `ControlBarLayoutHost`
   - [ ] 5.1 `ControlBarReadingHost`
   - [ ] 5.1 `TrmxHintCardHost`
@@ -143,7 +143,7 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
   - [ ] 5.1 `TrmxPrefixSearchHost`
   - [ ] 5.1 `PackageChangeReceiver`
   - [ ] 5.1 `TermuxActivityBroadcastReceiver`
-  - [ ] 5.1 `LayoutNeutralDrawable`
+  - [x] 5.1 `LayoutNeutralDrawable`
   - [ ] 5.1 `MotionPlaces`
 - [ ] 5.2 `ShellScope`; no host holds the activity · needs 5.1
 - [ ] 5.3 Nothing outside `shell/` names the activity · needs 5.2
