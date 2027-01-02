@@ -92,60 +92,60 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
       so far: a2b919b0f9 to 0f37e0f74b · 21 of 56, in eight branches of 167 to 238 changed lines · the compiled code of `com.termux.app` is the same before and after, 268 classes and 4,823 members compared; a second reader of the class files, by the reviewer, agrees · `contract-tests.sh --build` passes on each · boundaries 1586 and structure 2176 as before · `app-driver.sh compare 81050d658e` on the office emulator: 151 of 151 pictures are the same
   - [x] 5.1 `SettingsRefreshHost`
   - [x] 5.1 `WallpaperPhotoTrip`
-  - [ ] 5.1 `WallpaperPanHost`
+  - [x] 5.1 `WallpaperPanHost`
   - [x] 5.1 `GroundGlass`
-  - [ ] 5.1 `GroundHost`
+  - [x] 5.1 `GroundHost`
   - [x] 5.1 `AiPagePlaceHost`
-  - [ ] 5.1 `GeometryHost`
-  - [ ] 5.1 `AzEngineHost`
-  - [ ] 5.1 `DepthEffectsHost`
+  - [x] 5.1 `GeometryHost`
+  - [x] 5.1 `AzEngineHost`
+  - [x] 5.1 `DepthEffectsHost`
   - [ ] 5.1 `EditModeHost`
-  - [ ] 5.1 `SurfaceLongPressHost`
+  - [x] 5.1 `SurfaceLongPressHost`
   - [ ] 5.1 `SurfaceKeyboard`
   - [ ] 5.1 `FloatingKeyboardActivityHost`
   - [ ] 5.1 `InAppKeyboardActivityHost`
   - [x] 5.1 `KeyThingsHost`
   - [x] 5.1 `AssistantRideBar`
   - [ ] 5.1 `CommandPaletteActivityHost`
-  - [ ] 5.1 `TerminalSheetHost`
+  - [x] 5.1 `TerminalSheetHost`
   - [ ] 5.1 `AppDrawerHost`
-  - [ ] 5.1 `TerminalFindHost`
+  - [x] 5.1 `TerminalFindHost`
   - [ ] 5.1 `TerminalRenameHost`
-  - [ ] 5.1 `VoiceCardEditHost`
+  - [x] 5.1 `VoiceCardEditHost`
   - [x] 5.1 `WallpaperCardHost`
   - [x] 5.1 `PickerSurfaceHost`
-  - [ ] 5.1 `SheetsControllerHost`
+  - [x] 5.1 `SheetsControllerHost`
   - [x] 5.1 `KeyboardMover`
   - [x] 5.1 `PageSlideHost`
   - [x] 5.1 `HomePagesKeyboardHost`
   - [x] 5.1 `RestRoomHost`
   - [x] 5.1 `DisplayServerHost`
   - [x] 5.1 `TrmxMarks`
-  - [ ] 5.1 `DesktopShells`
-  - [ ] 5.1 `DesktopShell`
+  - [x] 5.1 `DesktopShells`
+  - [x] 5.1 `DesktopShell`
   - [x] 5.1 `SwitcherHost`
-  - [ ] 5.1 `QuickReplyHost`
-  - [ ] 5.1 `AzRailHost`
+  - [x] 5.1 `QuickReplyHost`
+  - [x] 5.1 `AzRailHost`
   - [ ] 5.1 `StackOverviewHost`
-  - [ ] 5.1 `AddSheetHost`
-  - [ ] 5.1 `TerminalWidgetHost`
-  - [ ] 5.1 `PagesHost`
+  - [x] 5.1 `AddSheetHost`
+  - [x] 5.1 `TerminalWidgetHost`
+  - [x] 5.1 `PagesHost`
   - [x] 5.1 `KeptHomePage`
   - [ ] 5.1 `ControlBarLayoutHost`
   - [x] 5.1 `ControlBarReadingHost`
-  - [ ] 5.1 `TrmxHintCardHost`
+  - [x] 5.1 `TrmxHintCardHost`
   - [ ] 5.1 `PalettePlaceHost`
   - [x] 5.1 `FrequentAppsHost`
   - [ ] 5.1 `ControlBarHost`
-  - [ ] 5.1 `TilingHost`
+  - [x] 5.1 `TilingHost`
   - [x] 5.1 `SavedLinuxAppsHost`
   - [ ] 5.1 `PaneHost`
   - [ ] 5.1 `ActivityTerminalHost`
-  - [ ] 5.1 `TrmxPrefixSearchHost`
+  - [x] 5.1 `TrmxPrefixSearchHost`
   - [x] 5.1 `PackageChangeReceiver`
-  - [ ] 5.1 `TermuxActivityBroadcastReceiver`
+  - [x] 5.1 `TermuxActivityBroadcastReceiver`
   - [x] 5.1 `LayoutNeutralDrawable`
-  - [ ] 5.1 `MotionPlaces`
+  - [x] 5.1 `MotionPlaces`
 - [ ] 5.2 `ShellScope`; no host holds the activity · needs 5.1
 - [ ] 5.3 Nothing outside `shell/` names the activity · needs 5.2
 - [ ] 5.4 Only lifecycle, intents and result launchers are left · needs 5.3
