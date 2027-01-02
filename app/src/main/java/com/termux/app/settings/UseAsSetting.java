@@ -37,8 +37,16 @@ public final class UseAsSetting {
             prefs.setLauncherStartIn(TERMUX_APP.LAUNCHER_START_IN_HOME);
         }
         prefs.setUseAs(useAs.value);
-        // Terminal only sets the Home pages aside, Home screen brings them back: the pages and
-        // their ids stay, so nothing a page holds is lost. The launcher's store hears the write.
+        takePages(context);
+    }
+
+    /**
+     * Has the Home pages stand as the stored Use as says: Terminal only sets them aside, Home screen brings them
+     * back. The pages and their ids stay, so nothing a page holds is lost, and the launcher's store hears the
+     * write. For a writer of the preference itself, as a saved state of the launcher is.
+     */
+    public static void takePages(@NonNull Context context) {
+        UseAs useAs = read(context);
         WallPagesStore.open(context).edit(pages ->
             useAs.showsHomePage() ? pages.attachDetached() : pages.detachHomes());
     }
