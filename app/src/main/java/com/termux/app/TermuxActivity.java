@@ -1163,7 +1163,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The unblurred wallpaper frame the display window's corner mask paints; held so no eviction recycles it under a draw. */
     @Nullable private Bitmap mWallBehindFrame;
     /** The self-drawn wallpaper behind everything; see {@link WallpaperBackdropPolicy}. */
-    @Nullable private WallpaperBackdropView mWallpaperBackdropView;
+    @Nullable WallpaperBackdropView mWallpaperBackdropView;
     /**
      * The launcher draws the wallpaper itself, as the last wallpaper pass found: only then can a
      * Layered photo's clock be on screen. Held here so the empty Home page's hint, asked each
@@ -1327,7 +1327,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final Runnable mArrangementAutosave = this::autosaveArrangementNow;
 
     private boolean mSeamlessStatusBackgroundActive;
-    private int mLastStatusBarInsetTop;
+    int mLastStatusBarInsetTop;
     private long mLastEmptySessionRecoveryElapsedMs;
     private boolean mEmptySessionRecoveryInProgress;
     @Nullable private ViewTreeObserver.OnGlobalLayoutListener mAccessoryKeyboardLayoutListener;
@@ -1980,7 +1980,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // Depth effects and the widget behind the subject: after the wallpaper, so Done sets it after the photo.
         mDepthEffects = new com.termux.app.chrome.wallpaper.DepthEffects(this,
-            new DepthEffectsHost(), mEditWallpaper);
+            new DepthEffectsHost(this), mEditWallpaper);
         mEditMode.registerProvider(mDepthEffects);
         // The keyboard's keys: with the keyboard selected, a tap on a key opens its card.
         mEditMode.registerProvider(new com.termux.app.controlbar.dock.editor.keys.KeyThings(new KeyThingsHost(this)));
@@ -4901,7 +4901,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@link com.termux.app.chrome.BackdropCarry}); {@code onBlurFrameReady} brings this pass round
      * again when the new one lands.</p>
      */
-    private void updateWallpaperBackdrop() {
+    void updateWallpaperBackdrop() {
         WallpaperBackdropView backdrop = mWallpaperBackdropView;
         if (backdrop == null) return;
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
@@ -7515,7 +7515,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** The active Layered photo and its pictures; made on first use, released with the activity. */
-    @Nullable private com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper mLayeredPhoto;
+    @Nullable com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper mLayeredPhoto;
 
     /** What stands behind a Layered photo's subject (ADR 0064); made on first use, released with the activity. */
     @Nullable private com.termux.app.launcher.widget.DepthWidgetHost mDepthWidgets;
@@ -11486,74 +11486,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.wallpaper.DepthEffects mDepthEffects;
     /** Edit mode's Wallpaper card: it hosts the picker and the framing. */
     private com.termux.app.chrome.wallpaper.WallpaperCard mWallpaperCard;
-
-    /** What Depth effects reads and asks of the launcher in edit mode. */
-    private final class DepthEffectsHost implements com.termux.app.chrome.wallpaper.DepthEffects.Host {
-        @Nullable @Override public com.termux.app.chrome.WallpaperBackdropView backdrop() {
-            return mWallpaperBackdropView;
-        }
-
-        @Nullable @Override public com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper layered() {
-            return mLayeredPhoto;
-        }
-
-        @Nullable @Override public android.content.SharedPreferences prefs() {
-            return mPreferences == null ? null : mPreferences.getSharedPreferences();
-        }
-
-        @Override public void select(@NonNull String thingId) {
-            if (mEditMode.isOpen()) mEditMode.select(thingId);
-        }
-
-        @Override public void landed() {
-            onHomeWallpaperApplied(getApplicationContext(), true);
-        }
-
-        @Override public void syncLayered() {
-            if (!isFinishing() && !isDestroyed()) updateWallpaperBackdrop();
-        }
-        @Override public float miniatureScale() {
-            return mEditMode.miniatureScale();
-        }
-        @Override public int topBarsBottomOnScreen() {
-            // The status bar and Home's top bar are in the window's terms: the window's place on
-            // the screen is added, for a window that does not start at the screen's top.
-            View root = findViewById(R.id.activity_termux_root_view);
-            int[] at = new int[2];
-            int windowTop = 0;
-            if (root != null) {
-                root.getRootView().getLocationOnScreen(at);
-                windowTop = at[1];
-            }
-            int bottom = mLastStatusBarInsetTop + windowTop;
-            // The widget behind the subject is Home's: Home's top bar, by the band its own placement gives it.
-            boolean homeBar = mControlBar != null && mControlBar.topHeld();
-            if (root != null) bottom = Math.max(bottom, windowTop + topBarBandPx(root, homeBar, true));
-            return bottom;
-        }
-
-        @Override @NonNull public com.termux.app.chrome.wallpaper.CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
-
-        @Override public void openAddAimedAt(@NonNull String thingId) {
-            if (mEditMode.isOpen()) mEditMode.openAddAimedAt(thingId);
-        }
-
-        @Override public void openAddReplacing(@NonNull String thingId) {
-            if (mEditMode.isOpen()) mEditMode.openAddReplacing(thingId);
-        }
-
-        @Nullable @Override public com.termux.app.chrome.wallpaper.BehindApps behindApps() {
-            return TermuxActivity.this.depthWidgets();
-        }
-
-        @Nullable @Override public com.termux.app.launcher.widget.builtin.BuiltinWidgetHost builtins() {
-            return mWidgetPaneController == null ? null : mWidgetPaneController.builtins();
-        }
-
-        @Nullable @Override public com.termux.app.launcher.widget.WidgetGridMetrics gridMetrics() {
-            return mWidgetPaneController == null ? null : mWidgetPaneController.gridMetrics();
-        }
-    }
 
     /** The exact copy changed under edit mode (a preview, its undo, Done): re-read it as a landed file. */
     private void onEditWallpaperChanged() {
@@ -25027,7 +24959,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * no insets yet. Home's pages and a Workspace's windows start under it, and a dragged wallpaper
      * clock stops under Home's.
      */
-    private int topBarBandPx(@NonNull View anyView, boolean held, boolean home) {
+    int topBarBandPx(@NonNull View anyView, boolean held, boolean home) {
         android.view.WindowInsets insets = anyView.getRootWindowInsets();
         if (!held || insets == null) return 0;
         int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
