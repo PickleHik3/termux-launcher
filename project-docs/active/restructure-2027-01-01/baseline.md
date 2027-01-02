@@ -16,7 +16,8 @@ The two measured builds of 9db9d417e8 are kept in `BASE/apks/`, since `apk-store
 `9db9d417e8-arm64-v8a.apk` (md5 7d3e40fc858d7109dd52b04a7a229be4, the phone) and
 `9db9d417e8-x86_64.apk` (md5 007992f81ad568b4596e8ac244d56bf9, the emulator).
 
-Every command below starts from a checkout of the measured commit, with:
+Every command below starts from a checkout of the measured commit, and those for the phone from a later
+one, which has `baseline/`, with:
 
 ```bash
 export APK_STORE=$HOME/tl-restructure/apk-store ANDROID_HOME=$HOME/Android/Sdk
@@ -95,7 +96,7 @@ Settings, every page of edit mode; light, dark, large text, turned), twice, each
 this tour, on this device and this day, is none: a pair that differs in 1.8 or 7.6 is a difference.
 A tour took 14 minutes with the install.
 
-Kept in `RAW/pictures/run1` and `run2` (151 PNG each, about 170 MB together); `RAW/pictures/tour.log`.
+Kept in `BASE/pictures/run1` and `run2` (151 PNG each, about 170 MB together); `RAW/pictures/tour.log`.
 
 ```bash
 APK=$BASE/apks/9db9d417e8-x86_64.apk
