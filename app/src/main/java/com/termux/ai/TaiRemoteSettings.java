@@ -249,6 +249,12 @@ public final class TaiRemoteSettings {
             this.format = format;
         }
 
+        /** {@code service} with a key that is only tried, and not kept. */
+        @NonNull
+        public static Connection trying(@NonNull TaiRemotePresets.Preset service, @NonNull String key) {
+            return new Connection(service.baseUrl, key, service.model, null);
+        }
+
         @Override
         public boolean equals(@Nullable Object other) {
             if (!(other instanceof Connection)) return false;

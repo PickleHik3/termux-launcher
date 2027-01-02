@@ -204,7 +204,7 @@ public class AssistantAgentLoopTest {
         AssistantMessage answer = answer();
         assertEquals(AssistantMessage.STATE_COMPLETE, answer.state);
         assertEquals("I'll write it.\n\nIt prints a greeting.", answer.text);
-        assertEquals("echo hi from script\n", text(new File(home, ".assistant/chats/" + chat + "/hello.sh")));
+        assertEquals("echo hi from script\n", text(new File(home, "chats/" + chat + "/hello.sh")));
         AssistantJob job = AssistantJob.fromJson(answer.job);
         assertEquals(2, job.steps.size());
         assertEquals("write hello.sh\n+ echo hi from script", job.steps.get(0).command);
@@ -218,7 +218,7 @@ public class AssistantAgentLoopTest {
         // The model's own window, its plain tools, and a prompt that says where it is.
         assertEquals(4, bodies.get(0).getJSONArray("tools").length());
         String system = bodies.get(0).getJSONArray("messages").getJSONObject(0).getString("content");
-        assertTrue(system.contains(".assistant/chats/" + chat));
+        assertTrue(system.contains("chats/" + chat));
         assertTrue(system.contains("claude-sonnet"));
 
         // The next question is sent with what the tools returned, read back from the store.

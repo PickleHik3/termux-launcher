@@ -116,6 +116,7 @@ final class AssistantTerminalStage {
         String stands = shell == null || step.kind != AssistantJob.Kind.COMMAND ? null : shell.getCwd();
         if (stands == null || stands.contains("/.assistant/")) return null;
         String home = com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH;
+        if (stands.matches(java.util.regex.Pattern.quote(home + "/" + AssistantChatStore.CHATS) + "/[0-9]+")) return null;
         return stands.equals(home) ? "~" : stands.startsWith(home + "/") ? "~" + stands.substring(home.length()) : stands;
     }
 

@@ -11,9 +11,10 @@ date: 2026-12-31
    lists no chats. Search and New chat are also actions for the user's own Dock and
    keys. Attach's action is called `assistant.share_terminal`, because that name stands in people's Docks.
 2. **The folder a chat works in stands over its field, as a path, in every chat and for every model.** A chat without a
-   folder of the user's has one of its own, and that is said the same way, `~/.assistant/chats/42`: never a word in a
+   folder of the user's has one of its own, and that is said the same way, `~/chats/42`: never a word in a
    path's place, and never nothing. For that a new chat's number is kept before its first question (`next_chat`); no other
-   chat gets it. A coding agent keeps the folder it began in, so there the path is only read.
+   chat gets it. `~/chats` may be the user's too: a number whose place is taken there gets `~/.assistant/chats/42`, where older
+   chats have theirs, and only folders the store noted as a chat's (`chat_folders`) are counted or deleted. A coding agent keeps the folder it began in, so there the path is only read.
 3. **A tap opens the folders at once**: the chat's own, those used, those of open terminals, then what is in the home
    folder, with an arrow that looks inside. The search at the top finds any folder in home by name, or by path with a `/`;
    hidden folders, `node_modules` and what lies behind a link seen already are left out. The launcher's own keyboard types into it, so a press

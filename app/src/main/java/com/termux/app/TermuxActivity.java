@@ -5504,6 +5504,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean settingOn() {
             return mPreferences != null && mPreferences.isTrmxAiPageEnabled();
         }
+        @Override public boolean opensFirst() {
+            return com.termux.app.assistant.AssistantFirstStart.isFirst(TermuxActivity.this);
+        }
         @Override public void turnSettingOn() {
             if (mPreferences != null) mPreferences.setTrmxAiPageEnabled(true);
         }

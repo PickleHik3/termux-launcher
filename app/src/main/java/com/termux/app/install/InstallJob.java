@@ -38,7 +38,9 @@ public final class InstallJob {
         /** The Linux folder the Assistant's chats can work in. */
         SANDBOX(R.string.assistant_sandbox_title),
         /** The browser the Assistant opens pages in. */
-        BROWSER(R.string.assistant_web_title);
+        BROWSER(R.string.assistant_web_title),
+        /** A coding agent from the launcher's store; {@link #label} is its name. */
+        AGENT(R.string.install_title_desktop);
 
         /** The screen's title; a desktop's takes its name as {@code %1$s}. */
         @StringRes public final int title;
