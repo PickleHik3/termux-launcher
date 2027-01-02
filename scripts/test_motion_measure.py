@@ -109,6 +109,15 @@ class MissedTest(unittest.TestCase):
         self.assertEqual((n, idle), (8, 0))
 
 
+class RestTest(unittest.TestCase):
+    def test_a_flow_that_ends_still_drawing_is_named(self):
+        found = [("ends", 1, 0, 1000), ("goes-on", 1, 1000, 2000), ("cursor", 1, 2000, 3000)]
+        drawn = [x * PERIOD for x in range(int(600 / PERIOD))] + [1000 + x * PERIOD for x in range(int(1000 / PERIOD))] + [2100, 2750, 2850]
+        out = measure.drawing_at_rest(found, drawn)
+        self.assertEqual(list(out), ["goes-on"])
+        self.assertAlmostEqual(out["goes-on"], 300 / PERIOD, delta=2)
+
+
 class FilmTest(unittest.TestCase):
     def setUp(self):
         try:

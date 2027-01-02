@@ -409,6 +409,46 @@ public class TermuxTerminalViewClientTest {
         return pane;
     }
 
+    // ---- Android's keyboard waits for the place that stays --------------------------------------
+
+    /** Motion pass of 01-02: Home to a Workspace and straight back had Android's keyboard come up over Home and go. */
+    @Test
+    public void androidsKeyboardWaitsWhileThePlacesMove() throws Exception {
+        for (boolean backToHome : new boolean[] {true, false}) {
+            FakeTerminalHost host = host();
+            TermuxTerminalViewClient client = client(host);
+            android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+            TerminalView pane = paneWithEmulator();
+            android.widget.EditText home = new android.widget.EditText(activity);
+            android.widget.LinearLayout root = new android.widget.LinearLayout(activity);
+            root.addView(pane, 100, 100);
+            root.addView(home, 100, 100);
+            activity.setContentView(root);
+            pane.setFocusableInTouchMode(true);
+            pane.requestFocus();
+            host.focusedView = pane;
+            ReflectionHelpers.callInstanceMethod(client, "onTerminalFocusChanged",
+                ReflectionHelpers.ClassParameter.from(android.view.View.class, pane),
+                ReflectionHelpers.ClassParameter.from(boolean.class, true));
+
+            host.placesMove = true;
+            idleFor(900);
+            assertEquals("on the way", 0, shows(host));
+            host.placesMove = false;
+            if (backToHome) assertTrue(home.requestFocus());
+            idleFor(200);
+            assertEquals("back to Home " + backToHome, backToHome ? 0 : 1, shows(host));
+        }
+    }
+
+    private static void idleFor(long ms) {
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));
+    }
+
+    private static int shows(@NonNull FakeTerminalHost host) {
+        return java.util.Collections.frequency(host.calls, "onSystemImeRequested");
+    }
+
     // ---- A tap on a terminal raises the in-app keyboard ----------------------------------------
 
     /**

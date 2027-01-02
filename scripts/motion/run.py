@@ -441,6 +441,9 @@ class Pass:
 
     def prepare(self, batch, state, probe):
         """Goes to the batch's place, with a terminal of the pass's own in front on a Workspace."""
+        # With its page off the launcher asks whether to turn it on, and the question stays over every batch after this one.
+        if {**self.settings(), **self.changed}.get(batch.get("on")) == "false":
+            raise Skip(f"{batch['on']} is off")
         text = {"long text": "seq -f 'line %g of the motion pass, long enough to cross the whole screen' 1 2500; exec sh",
                 "reader": "stty -echo; cat > /dev/null",
                 "busy": "while :; do seq 1 120; sleep 0.05; done"}.get(state, "exec sh")
@@ -871,6 +874,8 @@ def main():
     allow = [a for a in o.allow.split(",") if a]
     looks = [x for x in o.look.split(",") if x]
     runs = [r for r in flows.plan(o.quick, allow, looks) if re.search(o.only, r[0]) and r[3] in o.kind.split(",")]
+    if not runs and not o.restore and not o.check:
+        sys.exit(f"nothing to play: no batch matches --only {o.only!r} with --kind {o.kind} and --look {o.look or 'as planned'}")
     phone = Phone(o.device)
     it = Pass(phone, o.out)
     if o.restore:
