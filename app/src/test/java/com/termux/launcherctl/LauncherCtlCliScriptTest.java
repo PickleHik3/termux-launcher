@@ -709,6 +709,10 @@ public class LauncherCtlCliScriptTest {
         assertEquals(0, runReading(piped, null, "config", "apply", "-").code);
         assertEquals("config\0apply\0-\0look = prism\nbar.home.row.1 = \"a\" search\0", server.asked.poll().body);
         assertEquals("look = prism\nbar.home.row.1 = \"a\" search", new org.json.JSONObject(server.requests.poll().body).getString("text").trim());
+        server.answer(200, "application/json", "{\"ok\":true}");
+        runReading(piped, null, "config", "apply", "--json", "-");
+        assertTrue(server.asked.poll().body.endsWith("search\0"));
+        server.requests.clear();
 
         server.answer(200, "text/plain; charset=utf-8", "In front: Home 1\n0 \n");
         assertEquals(0, run(null, "status").code);

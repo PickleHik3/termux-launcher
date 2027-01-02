@@ -216,6 +216,15 @@ public class BashRiskTest {
         }
         assertEquals(Risk.OVERWRITE, BashRisk.of("launcherctl config apply - 'look = prism\nbar.home.row.1 = apps'", true, here));
         assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config apply - 'look = prism\nassistant.temperature = 2'", true, here));
+        // All of an export, with its first line, which names the settings file.
+        String export = com.termux.shared.termux.settings.registry.SettingsFile.TITLE + "\nlook = prism\nassistant.temperature = ";
+        here.settled = "assistant.temperature = default"::equals;
+        assertEquals(Risk.OVERWRITE, BashRisk.of("launcherctl config apply - '" + export + "default'", true, here));
+        assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config apply - '" + export + "2'", true, here));
+        assertEquals(Risk.ALWAYS, BashRisk.of("echo \"\n# $(cat x > ~/.config/terl/terl.conf) assistant.temperature = 2\"", true, here));
+        here.settled = line -> false;
+        java.nio.file.Files.write(new java.io.File(work, "sets.sh").toPath(), "#!/usr/bin/env bash\nlauncherctl config apply dock.conf\n".getBytes());
+        assertEquals("env only finds the shell", Risk.OVERWRITE, BashRisk.ahead("sh sets.sh", here));
         // All settings as config export writes them hold the Assistant's too. As they are they change nothing of it.
         here.settled = "assistant.ask_before = deleting_only"::equals;
         assertEquals(Risk.OVERWRITE, BashRisk.of("launcherctl config apply own.conf", true, here));

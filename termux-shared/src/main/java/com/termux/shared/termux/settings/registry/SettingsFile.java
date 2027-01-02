@@ -81,11 +81,13 @@ public final class SettingsFile {
         }
     }
 
+    /** The first line of an export. */
+    public static final String TITLE = "# terl.conf: one id = value per line; follow puts a surface back on Global, default resets";
+
     /** Every exported setting as a file, without a trailing newline. */
     @NonNull
     public static String export(@NonNull SettingsRegistry registry) {
-        StringBuilder text = new StringBuilder(
-            "# terl.conf: one id = value per line; follow puts a surface back on Global, default resets");
+        StringBuilder text = new StringBuilder(TITLE);
         for (SettingsRegistry.Entry entry : registry.exportedForFile()) {
             text.append('\n').append(line(entry));
         }

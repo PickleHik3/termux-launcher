@@ -1754,8 +1754,11 @@ esac
 case "${1:-}" in
   -h|--help) if group_help "$GROUP"; then exit 0; fi ;;
 esac
-piped=
-if [ -n "${LAUNCHERCTL_CALLER:-}" ] && [ "$#" -eq 2 ] && [ "$GROUP $1 $2" = 'config apply -' ]; then
+piped= held=
+if [ -n "${LAUNCHERCTL_CALLER:-}" ] && [ "$GROUP ${1:-}" = 'config apply' ]; then
+  for word in "$@"; do [ "$word" != - ] || held=1; done
+fi
+if [ -n "$held" ]; then
   # What the person is asked about is what is set: it is read once.
   piped=$(cat)
   may_go "$GROUP" "$@" "$piped"

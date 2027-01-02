@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.state.LauncherFiles;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
+import com.termux.shared.termux.settings.registry.SettingsFile;
 
 import java.io.File;
 
@@ -28,7 +29,8 @@ final class OwnTerms {
     static boolean named(@NonNull String command) {
         String text = command.replaceAll("[\"'\\\\]", "");
         return text.contains(SettingDeclarations.ASSISTANT_ASK_BEFORE.id) || text.contains(STORE)
-            || text.contains(CONF) && text.contains(SETTINGS);
+            // What config export prints begins with the file's name.
+            || text.contains(SETTINGS) && text.replace(SettingsFile.TITLE, "").contains(CONF);
     }
 
     /** Whether {@code launcherctl config set} with these words may change them: it names one, or hides what it sets. */

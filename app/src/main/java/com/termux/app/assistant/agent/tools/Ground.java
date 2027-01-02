@@ -231,7 +231,8 @@ final class Ground {
         there.stays |= at == null && sure && !fed && !away && look.startsInOwn();
         if (askedAgain) {
             String text = text(named);
-            there.askedAgain = text != null && !BashRisk.HIDES_CALLER.matcher(text).find();
+            // Its first line may name env, to find the shell.
+            there.askedAgain = text != null && !BashRisk.HIDES_CALLER.matcher(text.replaceFirst("^#![^\\n]*", "")).find();
         }
         if (at == null) there.at = "";
         return there;
