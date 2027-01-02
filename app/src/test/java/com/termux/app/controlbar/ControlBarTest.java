@@ -13,6 +13,11 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
@@ -60,8 +65,8 @@ public class ControlBarTest {
         });
         // One with apps in it: with buttons alone the field stands free and carries them (FreeField).
         com.termux.app.controlbar.dock.DockLayouts shipped = com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false);
-        bar.setDockLayouts(shipped.with(com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT,
-            shipped.of(com.termux.app.controlbar.dock.DockLayoutKind.HOME)));
+        bar.setDockLayouts(shipped.with(DockLayoutKind.ASSISTANT,
+            shipped.of(DockLayoutKind.HOME)));
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         DockFieldHolder field = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
         field.addView(new android.view.View(activity));
@@ -71,7 +76,7 @@ public class ControlBarTest {
         field.layout(0, 0, 400, 48);
         bar.fieldSized();
         DockButtonRows whole = bar.barView().buttonRows();
-        assertEquals(com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT, bar.dockKind());
+        assertEquals(DockLayoutKind.ASSISTANT, bar.dockKind());
         assertFalse(whole.gridRows(false).isEmpty());
         bar.foldField(true);
         assertTrue(bar.barView().buttonRows().gridRows(false).isEmpty());
@@ -86,7 +91,7 @@ public class ControlBarTest {
      * that its free field takes the place of, its chat stood a row too high on the way in and dropped as it landed.
      */
     @Test public void theAssistantsDockIsAsTallFromAnotherPlaceAsInFront() {
-        com.termux.app.controlbar.dock.DockLayoutKind assistant = com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT;
+        DockLayoutKind assistant = DockLayoutKind.ASSISTANT;
         boolean[] onPage = {false};
         bar.setAiPage(new com.termux.app.page.AiPageReach() {
             @Override public boolean shows() { return true; }
@@ -101,7 +106,7 @@ public class ControlBarTest {
         field.layout(0, 0, 400, 96);
         com.termux.app.controlbar.dock.DockLayouts shipped = com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false);
         for (boolean apps : new boolean[] {false, true}) {
-            bar.setDockLayouts(!apps ? shipped : shipped.with(assistant, shipped.of(com.termux.app.controlbar.dock.DockLayoutKind.HOME)));
+            bar.setDockLayouts(!apps ? shipped : shipped.with(assistant, shipped.of(DockLayoutKind.HOME)));
             bar.fieldSized();
             for (boolean reads : new boolean[] {false, true}) {
                 bar.foldField(reads);
@@ -186,7 +191,7 @@ public class ControlBarTest {
         bar.setPlaceLine(line, () -> { });
         front = Place.home(0);
         bar.onFrontChanged();
-        com.termux.app.controlbar.dock.DockLayoutKind home = com.termux.app.controlbar.dock.DockLayoutKind.HOME;
+        DockLayoutKind home = DockLayoutKind.HOME;
         float rest = bar.restDp(home, false, false);
         for (boolean says : new boolean[] {true, false}) {
             line.removeAllViews();
@@ -568,14 +573,14 @@ public class ControlBarTest {
 
     /** A Dock of one row holding the processor's reading {@code tenths} of the line wide, {@code lines} tall, beside the pins. */
     private static com.termux.app.controlbar.dock.DockLayouts readingDock(int tenths, int lines) {
-        int unit = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
-        List<com.termux.app.controlbar.dock.DockItem> items = new ArrayList<>();
-        items.add(com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0,
+        int unit = DockLayout.UNITS / 10;
+        List<DockItem> items = new ArrayList<>();
+        items.add(DockItem.block(DockBlock.CPU, 0,
             tenths * unit).withHeight(lines));
-        List<com.termux.app.controlbar.dock.DockRow> rows = new ArrayList<>();
-        rows.add(new com.termux.app.controlbar.dock.DockRow(Collections.singletonList(items),
-            com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, true, lines));
-        return com.termux.app.controlbar.dock.DockLayouts.linked(com.termux.app.controlbar.dock.DockLayout.of(rows),
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(new DockRow(Collections.singletonList(items),
+            DockRow.Show.KEYBOARD_DOWN, true, lines));
+        return com.termux.app.controlbar.dock.DockLayouts.linked(DockLayout.of(rows),
             com.termux.app.controlbar.dock.DockLayoutDefaults.terminal());
     }
 
@@ -610,10 +615,10 @@ public class ControlBarTest {
         bar.setDockLayouts(readingDock(5, 1));
         org.junit.Assert.assertTrue("a row: 400 dp wide, the History size", bar.wantsHistoryForTest());
         bar.setForm(ControlBarForm.RAIL);
-        float column = DockBands.bandDp(readingDock(5, 1).of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows().get(0),
-            readingDock(5, 1).of(com.termux.app.controlbar.dock.DockLayoutKind.HOME), ControlBarPlacement.Place.of(true));
+        float column = DockBands.bandDp(readingDock(5, 1).of(DockLayoutKind.HOME).rows().get(0),
+            readingDock(5, 1).of(DockLayoutKind.HOME), ControlBarPlacement.Place.of(true));
         org.junit.Assert.assertEquals("the rail draws the form of its column's thickness, and the bar starts that form's sources",
-            DockItemForm.readsHistory(com.termux.app.controlbar.dock.DockBlock.CPU, column, 1),
+            DockItemForm.readsHistory(DockBlock.CPU, column, 1),
             bar.wantsHistoryForTest());
         org.junit.Assert.assertFalse("a one-line column is no History", bar.wantsHistoryForTest());
         bar.setForm(ControlBarForm.TWO_ROWS);

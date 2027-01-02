@@ -61,6 +61,11 @@ import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.termux.app.controlbar.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.FrequentShow;
 import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.notice.AppNotice;
@@ -11605,7 +11610,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new com.termux.app.controlbar.dock.editor.LauncherDockEditorHost(this,
                 bar.editorStage(),
                 () -> mControlBar != null ? mControlBar.frontLayoutKind()
-                    : com.termux.app.controlbar.dock.DockLayoutKind.HOME,
+                    : DockLayoutKind.HOME,
                 () -> mControlBar != null && mControlBar.typing(),
                 this::shouldAcceptSystemImeLayout,
                 () -> mControlBar != null && mControlBar.form().isRail(),
@@ -12428,7 +12433,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The preference key that stores the tools {@code place} holds. */
     @NonNull
     private static String controlBarToolsKey(
-            @NonNull com.termux.app.controlbar.ControlBarToolOrder.Place place) {
+            @NonNull ControlBarToolOrder.Place place) {
         switch (place) {
             case HOME: return TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_TOOLS_HOME;
             case TERMINAL: return TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_TOOLS_TERMINAL;
@@ -12516,25 +12521,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @NonNull @Override public String tools(@NonNull String place) {
-                com.termux.app.controlbar.ControlBarToolOrder.Place which =
-                    com.termux.app.controlbar.ControlBarToolOrder.Place.ofId(place);
+                ControlBarToolOrder.Place which =
+                    ControlBarToolOrder.Place.ofId(place);
                 if (which == null || mPreferences == null) return "-";
-                return com.termux.app.controlbar.ControlBarToolOrder.format(
-                    com.termux.app.controlbar.ControlBarToolOrder.resolve(which,
+                return ControlBarToolOrder.format(
+                    ControlBarToolOrder.resolve(which,
                         mPreferences.getTrmxBarTools(controlBarToolsKey(which)),
                         mPreferences.isTrmxDrawerToolShown()));
             }
 
             @Override public void setTools(@NonNull String place, @NonNull String tools) {
-                com.termux.app.controlbar.ControlBarToolOrder.Place which =
-                    com.termux.app.controlbar.ControlBarToolOrder.Place.ofId(place);
+                ControlBarToolOrder.Place which =
+                    ControlBarToolOrder.Place.ofId(place);
                 if (which == null || mPreferences == null) return;
-                String stored = com.termux.app.controlbar.ControlBarToolOrder.normalise(which, tools);
+                String stored = ControlBarToolOrder.normalise(which, tools);
                 mPreferences.setTrmxBarTools(controlBarToolsKey(which), stored);
                 // Home's Drawer item is its own setting: on while the order holds it.
-                if (which == com.termux.app.controlbar.ControlBarToolOrder.Place.HOME) {
+                if (which == ControlBarToolOrder.Place.HOME) {
                     mPreferences.setTrmxDrawerToolShown(
-                        com.termux.app.controlbar.ControlBarToolOrder.holdsDrawer(stored));
+                        ControlBarToolOrder.holdsDrawer(stored));
                 }
             }
         };
@@ -13638,8 +13643,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         public void runLauncherTool(String toolId) {
             // A Dock tool a key holds (Search, Drawer, Window menu…) runs as its Dock button does.
             if (mControlBar != null && toolId != null && toolId.indexOf('?') < 0
-                && com.termux.app.controlbar.ControlBarToolOrder.tool(toolId) != null) {
-                mControlBar.onDockAct(com.termux.app.controlbar.dock.DockAct.action(toolId), false);
+                && ControlBarToolOrder.tool(toolId) != null) {
+                mControlBar.onDockAct(DockAct.action(toolId), false);
                 return;
             }
             // Close pane asks first while a program runs, as the Dock's Close pane does.
@@ -14026,7 +14031,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private String azPlace() {
         return com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(
             com.termux.app.controlbar.dock.DockLayoutStore.shared(this).current()
-                .of(com.termux.app.controlbar.dock.DockLayoutKind.HOME));
+                .of(DockLayoutKind.HOME));
     }
 
     /** The side column's edge for a layout place ({@code left} or {@code right}); null for any other. */
@@ -14044,17 +14049,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * (installAzJoinedRow); the bar draws it over the item's cells.
      */
     private boolean trmxAzJoinsBar() {
-        com.termux.app.controlbar.dock.DockLayoutKind front = mControlBar == null
-            ? com.termux.app.controlbar.dock.DockLayoutKind.HOME : mControlBar.frontLayoutKind();
+        DockLayoutKind front = mControlBar == null
+            ? DockLayoutKind.HOME : mControlBar.frontLayoutKind();
         return azJoinsBarIn(front);
     }
 
     /** Whether Home's A–Z is an item of the bar's card, whatever is in front: Home's arrangement reads it. */
     private boolean homeAzJoinsBar() {
-        return azJoinsBarIn(com.termux.app.controlbar.dock.DockLayoutKind.HOME);
+        return azJoinsBarIn(DockLayoutKind.HOME);
     }
 
-    private boolean azJoinsBarIn(@NonNull com.termux.app.controlbar.dock.DockLayoutKind kind) {
+    private boolean azJoinsBarIn(@NonNull DockLayoutKind kind) {
         return mPreferences != null && mAzJoinedRowView != null
             && com.termux.app.controlbar.dock.AzEdgeMigration.BOTTOM.equals(
                 com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(
@@ -14652,7 +14657,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private int assistantDockTopInsetPx(int stackPx, boolean keyboardUp) {
         return mControlBarLayout == null ? controlBarTopInsetPx(stackPx, keyboardUp) : mControlBarLayout.pageTopInsetPx(stackPx,
-            keyboardUp, com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT);
+            keyboardUp, DockLayoutKind.ASSISTANT);
     }
 
     /** {@code place}'s wall inset at its own rest, under the bar where it stands under one. */
@@ -23864,7 +23869,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (staged != null) return staged;
             com.termux.app.controlbar.ControlBar bar = mControlBar;
             return com.termux.app.controlbar.dock.editor.DockAddEntries.shelf(TermuxActivity.this, null,
-                bar != null ? bar.frontLayoutKind() : com.termux.app.controlbar.dock.DockLayoutKind.HOME);
+                bar != null ? bar.frontLayoutKind() : DockLayoutKind.HOME);
         }
 
         @NonNull @Override public java.util.List<com.termux.app.things.AddItem> apps() {
@@ -23881,9 +23886,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @NonNull com.termux.app.things.AddItem item) {
             if (item.payload instanceof com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry) {
                 // A Dock action shows its glyph on its cap; keys and the rest show their name.
-                com.termux.app.controlbar.dock.DockButton button =
+                DockButton button =
                     ((com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry) item.payload).button;
-                if (button == null || button.tap().kind() != com.termux.app.controlbar.dock.DockAct.Kind.ACTION) return null;
+                if (button == null || button.tap().kind() != DockAct.Kind.ACTION) return null;
                 return com.termux.app.controlbar.ControlBar.toolGlyph(TermuxActivity.this, button.tap());
             }
             if (!(item.payload instanceof com.termux.app.launcher.model.LauncherAppEntry)) return null;
@@ -26593,7 +26598,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> apps(
-                @NonNull com.termux.app.controlbar.dock.FrequentShow show, boolean besidePins) {
+                @NonNull FrequentShow show, boolean besidePins) {
             // The stores outlive the activity: nothing listens again once it is gone.
             return isDestroyed() ? Collections.emptyList() : source().ranked(show, besidePins);
         }

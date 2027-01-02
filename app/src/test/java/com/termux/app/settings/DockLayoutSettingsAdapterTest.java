@@ -10,7 +10,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -35,7 +38,7 @@ import java.util.Map;
 public class DockLayoutSettingsAdapterTest {
 
     /** One cell of the shipped ten-cell grid, in units. */
-    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    private static final int C = DockLayout.UNITS / 10;
 
     private final Map<String, String> file = new LinkedHashMap<>();
     private final DockLayoutStore store = new DockLayoutStore(new DockLayoutStore.Storage() {
@@ -67,13 +70,13 @@ public class DockLayoutSettingsAdapterTest {
 
     /** The Dock's own rows: every row but the top row. */
     /** The width of the first item of Dock row {@code row}: an old file counted cells, read onto units. */
-    private static int firstWidth(com.termux.app.controlbar.dock.DockLayout layout, int row) {
+    private static int firstWidth(DockLayout layout, int row) {
         return dockRows(layout).get(row).itemsOf(0).get(0).width();
     }
 
-    private static java.util.List<com.termux.app.controlbar.dock.DockRow> dockRows(com.termux.app.controlbar.dock.DockLayout layout) {
-        java.util.List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>();
-        for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) if (!row.isTop()) rows.add(row);
+    private static java.util.List<DockRow> dockRows(DockLayout layout) {
+        java.util.List<DockRow> rows = new java.util.ArrayList<>();
+        for (DockRow row : layout.rows()) if (!row.isTop()) rows.add(row);
         return rows;
     }
 
@@ -88,16 +91,16 @@ public class DockLayoutSettingsAdapterTest {
      * The adapter is the subject here, not the shipped sets.
      */
     private static DockLayouts shipped(boolean statusInDock) {
-        java.util.List<com.termux.app.controlbar.dock.DockItem> items = java.util.Arrays.asList(
-            com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PLACE, 0, 2 * C),
+        java.util.List<DockItem> items = java.util.Arrays.asList(
+            DockItem.block(DockBlock.PLACE, 0, 2 * C),
             tool("new_terminal", 2), tool("mouse_mode", 3), tool("navigation", 8), tool("search", 9));
         return DockLayouts.linked(DockTestHomes.home(statusInDock, false, false),
-            com.termux.app.controlbar.dock.DockLayout.of(Collections.singletonList(
-                com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, items))));
+            DockLayout.of(Collections.singletonList(
+                DockRow.of(DockRow.Show.ALWAYS, true, items))));
     }
 
-    private static com.termux.app.controlbar.dock.DockItem tool(String id, int first) {
-        return com.termux.app.controlbar.dock.DockItem.button(DockButton.of(DockAct.action(id)), first * DockLayout.UNITS / 10, DockLayout.UNITS / 10);
+    private static DockItem tool(String id, int first) {
+        return DockItem.button(DockButton.of(DockAct.action(id)), first * DockLayout.UNITS / 10, DockLayout.UNITS / 10);
     }
 
     @Test
@@ -122,15 +125,15 @@ public class DockLayoutSettingsAdapterTest {
 
     @Test
     public void aFullLayoutStillListsTheAzRowsNumberAsRemoved() {
-        java.util.List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>();
+        java.util.List<DockRow> rows = new java.util.ArrayList<>();
         for (int i = 0; i < com.termux.app.controlbar.dock.DockLimits.MAX_ROWS_KEYBOARD_DOWN; i++) {
-            rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN,
-                false, Collections.singletonList(com.termux.app.controlbar.dock.DockItem.button(
+            rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN,
+                false, Collections.singletonList(DockItem.button(
                     DockButton.of(DockAct.key("esc")), 0, C))));
         }
         for (int i = 0; i < com.termux.app.controlbar.dock.DockLimits.MAX_ROWS_TYPING; i++) {
-            rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.TYPING,
-                false, Collections.singletonList(com.termux.app.controlbar.dock.DockItem.button(
+            rows.add(DockRow.of(DockRow.Show.TYPING,
+                false, Collections.singletonList(DockItem.button(
                     DockButton.of(DockAct.key("esc")), 0, C))));
         }
         DockLayouts now = store.current();
@@ -438,11 +441,11 @@ public class DockLayoutSettingsAdapterTest {
     public void theTopRowIsItsOwnLineBesideTheNumberedRows() {
         TrmxConf.Outcome out = sync("bar.home.top = .*70% clock*20% gpu*10%\nbar.home.row.3 = esc\n");
         assertEquals(String.valueOf(out.errors), TrmxConf.Kind.APPLIED, out.kind);
-        com.termux.app.controlbar.dock.DockLayout home = store.current().of(DockLayoutKind.HOME);
+        DockLayout home = store.current().of(DockLayoutKind.HOME);
         assertEquals(3, dockRows(home).size());
-        java.util.List<com.termux.app.controlbar.dock.DockItem> top = com.termux.app.controlbar.dock.StatusItems.top(home);
+        java.util.List<DockItem> top = com.termux.app.controlbar.dock.StatusItems.top(home);
         assertEquals(2, top.size());
-        assertEquals(com.termux.app.controlbar.dock.DockBlock.CLOCK, top.get(0).block());
+        assertEquals(DockBlock.CLOCK, top.get(0).block());
         assertEquals(7 * C, top.get(0).first());
         assertEquals(".*70% clock*20% gpu*10%", registry.get("bar.home.top"));
         // An export carries it to another Dock, and a Dock without one takes it away there.

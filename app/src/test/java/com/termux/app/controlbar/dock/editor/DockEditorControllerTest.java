@@ -13,6 +13,8 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockDivider;
+import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockExtraKeysSource;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -43,7 +45,7 @@ import java.util.List;
 public class DockEditorControllerTest {
 
     /** One cell of the shipped ten-cell grid, in units. */
-    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    private static final int C = DockLayout.UNITS / 10;
 
     private static final String REFUSED = "refused";
     private static final String NOT_KEY = "\"%s\" is not a key.";
@@ -126,7 +128,7 @@ public class DockEditorControllerTest {
         controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
         controller.groupWithBeside(DockEdit.Spot.of(0, 0, 0), false, true);
         controller.select(Selection.group(DockEdit.Spot.of(0, 0, 0)));
-        assertEquals(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 2 * C),
+        assertEquals(new DockGroup(0, 0, 1, 2 * C),
             stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).groups().get(0));
         // The plate carries Esc with it and stays selected where it lands.
         assertTrue(controller.trialMoveGroup(DockEdit.Spot.of(0, 0, 0), 0, 0, 5 * C).isOk());
@@ -156,7 +158,7 @@ public class DockEditorControllerTest {
         assertTrue(controller.dividedFromBeside(tab, true));
         assertEquals(2, stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).dividers().size());
         controller.toggleDividerBeside(tab, true);
-        assertEquals(java.util.Collections.singletonList(new com.termux.app.controlbar.dock.DockDivider(0, 2 * C)),
+        assertEquals(java.util.Collections.singletonList(new DockDivider(0, 2 * C)),
             stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).dividers());
     }
 
@@ -933,7 +935,7 @@ public class DockEditorControllerTest {
         DockRow hidden = row(DockRow.Show.TYPING, false, key("esc", 0))
             .withPage(1, Collections.singletonList(key("tab", 0))).withPage(2, Collections.singletonList(key("up", 0)));
         DockRow block = DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2 * C)))
+            Collections.singletonList(DockItem.block(DockBlock.MARKS, 0, 2 * C)))
             .withPage(1, Collections.<DockItem>emptyList());
         DockRow plain = row(DockRow.Show.ALWAYS, false, key("left", 0));
         storeTerminal(hidden, block, plain);
@@ -990,7 +992,7 @@ public class DockEditorControllerTest {
         controller.select(Selection.row(1));
         DockLayouts before = stored;
         // A Workspace's Dock is no longer offered marks (the status row is Home's): the same add path.
-        controller.placeBlock(com.termux.app.controlbar.dock.DockBlock.MARKS);
+        controller.placeBlock(DockBlock.MARKS);
         assertEquals(before, stored);
         assertEquals(DockEdit.BLOCK_FIRST_PAGE, screen.notices.get(screen.notices.size() - 1));
     }
@@ -1050,7 +1052,7 @@ public class DockEditorControllerTest {
         controller.open();
         stage.geometry = laterPageGeometry();
         controller.openSheet();
-        assertTrue(controller.beginHold(null, com.termux.app.controlbar.dock.DockBlock.MARKS));
+        assertTrue(controller.beginHold(null, DockBlock.MARKS));
         DockEditorController.Placement over = controller.holdAt(100, 130);
         assertFalse(over.valid);
         DockLayouts before = stored;
@@ -1139,7 +1141,7 @@ public class DockEditorControllerTest {
     public void movingExistingBlockToLaterPageIsRefused() {
         DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
         DockRow block = DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2 * C)));
+            Collections.singletonList(DockItem.block(DockBlock.MARKS, 0, 2 * C)));
         storeTerminal(wide, block);
         controller.open();
         DockLayouts before = stored;
@@ -1152,9 +1154,9 @@ public class DockEditorControllerTest {
     public void aHiddenBlockAlreadyThereDoesNotLetAnotherHide() {
         DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
         DockRow block = DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2 * C)));
+            Collections.singletonList(DockItem.block(DockBlock.MARKS, 0, 2 * C)));
         DockRow hidden = row(DockRow.Show.ALWAYS, false, key("esc", 0))
-            .withPage(1, Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2 * C)));
+            .withPage(1, Collections.singletonList(DockItem.block(DockBlock.MARKS, 0, 2 * C)));
         storeTerminal(wide, block, hidden);
         controller.open();
         DockLayouts before = stored;
@@ -1165,7 +1167,7 @@ public class DockEditorControllerTest {
 
     private void storeBlockAndButtonRow() {
         DockRow row = DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2 * C)))
+            Collections.singletonList(DockItem.block(DockBlock.MARKS, 0, 2 * C)))
             .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("esc")), 0, 2 * C)));
         storeTerminal(row);
     }
@@ -1174,8 +1176,8 @@ public class DockEditorControllerTest {
     public void swappingLaterPageButtonWithBlockIsRefused() {
         // A full line that cannot part: only the swap is left, and it would take the block to page 2.
         storeTerminal(DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
-            DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2 * C),
-            DockItem.button(DockButton.of(DockAct.key("tab")), 2 * C, com.termux.app.controlbar.dock.DockLayout.UNITS - 2 * C)))
+            DockItem.block(DockBlock.MARKS, 0, 2 * C),
+            DockItem.button(DockButton.of(DockAct.key("tab")), 2 * C, DockLayout.UNITS - 2 * C)))
             .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("esc")), 0, 2 * C))));
         controller.open();
         DockLayouts before = stored;
@@ -1334,7 +1336,7 @@ public class DockEditorControllerTest {
         DockEdit.Spot apps = null;
         for (int r = 0; r < rows; r++) {
             for (DockItem item : home.itemsOf(r, 0)) {
-                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) apps = DockEdit.Spot.at(r, 0, item);
+                if (item.block() == DockBlock.PINNED_APPS) apps = DockEdit.Spot.at(r, 0, item);
             }
         }
         assertNotNull(apps);
@@ -1390,7 +1392,7 @@ public class DockEditorControllerTest {
     public void onEditDockATallGroupMovedUpLeavesNoEmptyRow() {
         DockRow tall = new DockRow(Collections.singletonList(Arrays.asList(key("esc", 5), key("tab", 5).withLine(1))),
             DockRow.Show.KEYBOARD_DOWN, false).withLines(2);
-        com.termux.app.controlbar.dock.DockGroup group = new com.termux.app.controlbar.dock.DockGroup(0, 5 * C, 2, C);
+        DockGroup group = new DockGroup(0, 5 * C, 2, C);
         storeTerminal(new DockRow(Collections.singletonList(Collections.singletonList(key("a", 0))), DockRow.Show.KEYBOARD_DOWN, false),
             new DockRow(Collections.singletonList(Collections.singletonList(key("b", 0))), DockRow.Show.KEYBOARD_DOWN, false),
             tall.withTrim(0, tall.trim(0).withGroups(Collections.singletonList(group))));
@@ -1517,12 +1519,12 @@ public class DockEditorControllerTest {
                 DockEditorGesturesTest.row(1, 110, 160)),
             Collections.singletonList(new DockEditorStage.NewRow(0, new DockEditorStage.Box(0, 102, 440, 108))));
         controller.openSheet();
-        assertTrue(controller.beginHold(null, com.termux.app.controlbar.dock.DockBlock.CLOCK));
+        assertTrue(controller.beginHold(null, DockBlock.CLOCK));
         // The first place takes a carry from anywhere under the top bar.
         float x = 220f, y = 70f;
         assertEquals(DockEditorGestures.Drop.NEW_ROW, controller.holdAt(x, y).drop.row);
         assertTrue(controller.holdRelease(x, y));
-        assertEquals(com.termux.app.controlbar.dock.DockBlock.CLOCK,
+        assertEquals(DockBlock.CLOCK,
             stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).block());
     }
 
@@ -1538,7 +1540,7 @@ public class DockEditorControllerTest {
         DockEdit.Spot apps = null;
         for (int r = 0; r < rows; r++) {
             for (DockItem item : home.itemsOf(r, 0)) {
-                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) apps = DockEdit.Spot.at(r, 0, item);
+                if (item.block() == DockBlock.PINNED_APPS) apps = DockEdit.Spot.at(r, 0, item);
             }
         }
         assertNotNull(apps);
@@ -1601,7 +1603,7 @@ public class DockEditorControllerTest {
     public void replaceBlockOnSplitLowerLineKeepsItsCell() {
         // A saved band of two lines nothing crosses: esc on line 1, the Marks under it on line 2.
         DockItem esc = DockItem.button(DockButton.of(DockAct.key("esc")), 2 * C, 2 * C);
-        DockItem marks = DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 2 * C, 2 * C).withLine(1);
+        DockItem marks = DockItem.block(DockBlock.MARKS, 2 * C, 2 * C).withLine(1);
         storeTerminalBand(esc, marks);
         controller.open();
         assertTrue(controller.replace(DockEdit.Spot.of(0, 0, 2 * C, 1), DockButton.of(DockAct.key("tab")), null));
@@ -1631,7 +1633,7 @@ public class DockEditorControllerTest {
         DockEdit.Spot apps = null;
         for (int r = 0; r < rows; r++) {
             for (DockItem item : home.itemsOf(r, 0)) {
-                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) apps = DockEdit.Spot.at(r, 0, item);
+                if (item.block() == DockBlock.PINNED_APPS) apps = DockEdit.Spot.at(r, 0, item);
             }
         }
         assertNotNull(apps);
@@ -1676,9 +1678,9 @@ public class DockEditorControllerTest {
         @Override public void notice(@NonNull String message) { notices.add(message); }
         @Override public void say(@NonNull Say what) { said.add(what); }
         /** The removals offered, and the Undo each carries. */
-        final List<List<com.termux.app.controlbar.dock.DockItem>> removals = new ArrayList<>();
+        final List<List<DockItem>> removals = new ArrayList<>();
         final List<Runnable> undos = new ArrayList<>();
-        @Override public void removed(@NonNull List<com.termux.app.controlbar.dock.DockItem> items,
+        @Override public void removed(@NonNull List<DockItem> items,
                                       @NonNull Runnable undo) {
             removals.add(items);
             undos.add(undo);
@@ -1695,8 +1697,8 @@ public class DockEditorControllerTest {
     /** From the list: over the middle of the apps they become the last page, over an end they go beside. */
     @Test
     public void theFrequentAppsHeldOverTheAppsGoIntoThemAndOverTheirEndBeside() {
-        com.termux.app.controlbar.dock.DockBlock pins = com.termux.app.controlbar.dock.DockBlock.PINNED_APPS;
-        com.termux.app.controlbar.dock.DockBlock frequent = com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS;
+        DockBlock pins = DockBlock.PINNED_APPS;
+        DockBlock frequent = DockBlock.FREQUENT_APPS;
         storeTerminal(row(DockRow.Show.ALWAYS, false, DockItem.block(pins, 0, 5 * C)));
         controller.open();
         stage.geometry = new DockEditorStage.Geometry(new DockEditorStage.Box(0, 90, 440, 150),
@@ -1723,8 +1725,8 @@ public class DockEditorControllerTest {
     @Test
     public void theFrequentAppsRowGoesWhenTheyMoveIntoTheApps() {
         storeTerminal(row(DockRow.Show.ALWAYS, false,
-                DockItem.block(com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS, 0, 10 * C)),
-            row(DockRow.Show.ALWAYS, false, DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 0, 10 * C)));
+                DockItem.block(DockBlock.FREQUENT_APPS, 0, 10 * C)),
+            row(DockRow.Show.ALWAYS, false, DockItem.block(DockBlock.PINNED_APPS, 0, 10 * C)));
         controller.open();
         controller.setBoard(true);
         controller.move(DockEdit.Spot.of(0, 0, 0), DockEditorGestures.Drop.into(DockEdit.Spot.of(1, 0, 0)));

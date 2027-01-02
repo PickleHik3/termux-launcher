@@ -15,6 +15,11 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.PinnedLook;
 import com.termux.app.launcher.folder.DockFolderDeck;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
@@ -112,12 +117,12 @@ public class ControlBarAnchorTest {
 
     /** Reflection and Background switched off reach the top row's apps too: its icons take the room they leave. */
     @Test public void theTopSpotsDeckFollowsReflectionAndOutline() {
-        com.termux.app.controlbar.dock.DockLayout bare = com.termux.app.controlbar.dock.DockLayout.of(
-            java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
-                com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false, java.util.Collections.singletonList(
-                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS,
-                        0, com.termux.app.controlbar.dock.DockLayout.UNITS)))))
-            .withLook(com.termux.app.controlbar.dock.PinnedLook.of(false, false));
+        DockLayout bare = DockLayout.of(
+            java.util.Collections.singletonList(DockRow.of(
+                DockRow.Show.ALWAYS, false, java.util.Collections.singletonList(
+                    DockItem.block(DockBlock.PINNED_APPS,
+                        0, DockLayout.UNITS)))))
+            .withLook(PinnedLook.of(false, false));
         bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayouts.linked(bare, bare));
 
         AppDeckLayout.Geometry top = bar.topBar().deckGeometry();
