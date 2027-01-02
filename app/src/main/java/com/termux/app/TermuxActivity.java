@@ -24417,7 +24417,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
         mSight = new com.termux.app.sight.LauncherSight(() -> isDestroyed() ? null : getWindow().peekDecorView(), mTilingDesktop,
             mPaneWallController, mFrames, this::coversPlace, java.util.Arrays.asList(
-                () -> mInAppKeyboard == null ? null : mInAppKeyboard.standAside(), () -> mControlBar == null ? null : mControlBar.standLineAside()), () -> mKeyboardMoving, mGlass::startLiveOver);
+                () -> mInAppKeyboard == null ? null : mInAppKeyboard.standAside(), () -> mControlBar == null ? null : mControlBar.standLineAside()), () -> mKeyboardMoving || mOverview != null && !mOverview.isOpen() && mOverview.isOnScreen(), mGlass::startLiveOver);
         com.termux.app.sight.PlaceSight.set(mSight);
         com.termux.app.chrome.MotionProbe.watch(mWallpaperParallax);
         mShellWatch = newShellWatch();

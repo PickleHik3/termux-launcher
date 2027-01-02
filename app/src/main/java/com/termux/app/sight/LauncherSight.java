@@ -34,20 +34,20 @@ public final class LauncherSight implements PlaceSight.Launcher {
 
     /** Each takes something out of the layout that stands over the places only for now, and gives its way back; null while it is not there. */
     @NonNull private final List<Supplier<Runnable>> mAsides;
-    @NonNull private final BooleanSupplier mKeyboardMoves;
+    @NonNull private final BooleanSupplier mLeaves;
     @NonNull private final Runnable mGlassAnew;
 
-    /** {@code covered}: what keeps a place from being seen now, in words; null for nothing. */
+    /** {@code covered}: what keeps a place from being seen now, in words; null for nothing. {@code leaves}: whether something is on its way in or out without the user's finger. */
     public LauncherSight(@NonNull Supplier<View> root, @NonNull TilingDesktop desktop, @NonNull PaneWallController wall,
                          @NonNull FramePipeline frames, @NonNull Function<SightPlace, String> covered, @NonNull List<Supplier<Runnable>> asides,
-                         @NonNull BooleanSupplier keyboardMoves, @NonNull Runnable glassAnew) {
+                         @NonNull BooleanSupplier leaves, @NonNull Runnable glassAnew) {
         mRoot = root;
         mDesktop = desktop;
         mWall = wall;
         mFrames = frames;
         mCovered = covered;
         mAsides = asides;
-        mKeyboardMoves = keyboardMoves;
+        mLeaves = leaves;
         mGlassAnew = glassAnew;
     }
 
@@ -59,7 +59,7 @@ public final class LauncherSight implements PlaceSight.Launcher {
     @Nullable @Override
     public String busy() {
         boolean moves = mDesktop.pagesAreMoving() || mWall.isTurning() || UserMotion.shared().underWay(SystemClock.uptimeMillis())
-            || mKeyboardMoves.getAsBoolean();
+            || mLeaves.getAsBoolean();
         return moves ? "The user is moving something on the screen. Try again in a moment." : null;
     }
 
