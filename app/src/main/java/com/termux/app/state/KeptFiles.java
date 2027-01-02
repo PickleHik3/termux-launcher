@@ -40,7 +40,8 @@ final class KeptFiles {
         if (!file.isFile() || length > MOST_BYTES) return null;
         String as = file.getPath() + ":" + file.lastModified() + ":" + length;
         String hash = known.get(as);
-        if (hash != null && at(hash).isFile()) return hash;
+        // One used again is not loose, however old.
+        if (hash != null && at(hash).setLastModified(System.currentTimeMillis())) return hash;
         File staged = new File(folder, "." + UUID.randomUUID());
         try {
             Files.createDirectories(folder.toPath());
@@ -54,7 +55,6 @@ final class KeptFiles {
             File at = at(hash);
             if (at.isFile()) staged.delete();
             else if (!staged.renameTo(at)) throw new IOException("It could not be kept");
-            // One used again is not loose, however old.
             at.setLastModified(System.currentTimeMillis());
             // A file written again within the same millisecond would be taken for the one before it.
             if (System.currentTimeMillis() - file.lastModified() > 2000) known.put(as, hash);

@@ -50,7 +50,7 @@ import java.util.TreeSet;
  * <p>Never a part of it: the chats, the models and the accounts, the Assistant's own settings, and what a program or a
  * coding agent may do on this phone. A state that is put back loosens nothing the user has tightened since.
  */
-public final class SetupStores {
+final class SetupStores implements LauncherStates.Stores {
     private static final String LOG_TAG = "SetupStores";
 
     /** Settings in the launcher's main store. */
@@ -85,34 +85,12 @@ public final class SetupStores {
     private static final String OWN_FONTS = ".termux/fonts.d/10-launcher.conf";
     private static final int FILES_MOST = 200;
 
-    /** How a setting reads in Settings, for the words of a change. */
-    public static final class Value {
-        @NonNull public final SettingDeclaration setting;
-        @NonNull public final String value;
-
-        Value(@NonNull SettingDeclaration setting, @NonNull String value) {
-            this.setting = setting;
-            this.value = value;
-        }
-    }
-
-    /** The launcher at one moment: what its stores hold, and what its settings read. */
-    public static final class Look {
-        @NonNull public final Setup setup;
-        @NonNull public final Map<String, Value> settings;
-
-        Look(@NonNull Setup setup, @NonNull Map<String, Value> settings) {
-            this.setup = setup;
-            this.settings = settings;
-        }
-    }
-
     @NonNull private final Context app;
     @NonNull private final KeptFiles kept;
     @NonNull private final File home;
     @NonNull private final LayoutSettingsAdapter.Main main;
 
-    public SetupStores(@NonNull Context context, @NonNull KeptFiles kept) {
+    SetupStores(@NonNull Context context, @NonNull KeptFiles kept) {
         this(context, kept, TermuxConstants.TERMUX_HOME_DIR, LayoutSettingsAdapter.DEVICE);
     }
 
@@ -125,28 +103,29 @@ public final class SetupStores {
 
     // ---- reading ----
 
-    /** Everything as it is now. {@code pictures}: with the wallpapers, which takes longer. */
-    @WorkerThread
-    @NonNull
-    public Look read(boolean pictures) {
+    @WorkerThread @NonNull @Override
+    public LauncherStates.Look read(boolean pictures) {
         Map<String, String> entries = files();
         if (pictures) entries.putAll(SetupWallpaper.read(app, kept));
-        Map<String, Value> settings = new LinkedHashMap<>();
+        Map<String, LauncherStates.Value> settings = new LinkedHashMap<>();
         onMain(() -> {
             entries.putAll(stored());
             settings.putAll(settings());
             return null;
         });
-        return new Look(new Setup(entries), settings);
+        return new LauncherStates.Look(new Setup(entries), settings);
     }
 
-    /** What the user's own files hold, and nothing else. */
-    @WorkerThread
-    @NonNull
+    @WorkerThread @NonNull @Override
     public Setup readFiles() {
         Map<String, String> entries = files();
         properties(entries);
         return new Setup(entries);
+    }
+
+    @Nullable @Override
+    public String keep(@NonNull File file) {
+        return kept.keep(file);
     }
 
     @NonNull
@@ -188,6 +167,8 @@ public final class SetupStores {
             if (value != null) entries.put(MAIN + "/" + each.getKey(), value);
         }
         for (Map.Entry<String, String> each : LayoutStore.documents(LayoutStore.shared(app).current()).entrySet()) {
+            // Kept for an older version: no page wears it, and no command sets it.
+            if (!LayoutCommand.isName(each.getKey())) continue;
             try {
                 flatten(LAYOUT + "/" + each.getKey(), new JSONObject(each.getValue()), entries);
             } catch (JSONException e) {
@@ -242,9 +223,9 @@ public final class SetupStores {
     }
 
     @NonNull
-    private Map<String, Value> settings() {
-        Map<String, Value> values = new LinkedHashMap<>();
-        for (SettingsRegistry.Entry each : registry().list()) values.put(each.declaration.id, new Value(each.declaration, each.value));
+    private Map<String, LauncherStates.Value> settings() {
+        Map<String, LauncherStates.Value> values = new LinkedHashMap<>();
+        for (SettingsRegistry.Entry each : registry().list()) values.put(each.declaration.id, new LauncherStates.Value(each.declaration, each.value));
         return values;
     }
 
@@ -259,8 +240,7 @@ public final class SetupStores {
      * Writes each entry what it is to hold, null for one that is to go, and has the screen follow. Returns the entries
      * that could not be written: a Dock that would hold a button that is gone, a picture Android refused.
      */
-    @WorkerThread
-    @NonNull
+    @WorkerThread @NonNull @Override
     public Set<String> write(@NonNull Map<String, String> writes) {
         Set<String> failed = new TreeSet<>();
         Map<String, Map<String, String>> parts = new TreeMap<>();
@@ -272,7 +252,7 @@ public final class SetupStores {
         if (!pictures.isEmpty()) for (String each : SetupWallpaper.write(app, kept, pictures)) failed.add(WALLPAPER + "/" + each);
         for (Map.Entry<String, String> each : files.entrySet()) if (!writeFile(each.getKey(), each.getValue())) failed.add(FILE + "/" + each.getKey());
         Boolean wrote = onMain(() -> {
-            Map<String, Value> before = settings();
+            Map<String, LauncherStates.Value> before = settings();
             for (Map.Entry<String, String> each : part(parts, PROPERTY).entrySet()) {
                 if (each.getValue() == null) TermuxPropertiesFile.remove(app, each.getKey());
                 else TermuxPropertiesFile.write(each.getKey(), each.getValue());
@@ -392,11 +372,11 @@ public final class SetupStores {
     }
 
     /** Has the screen show what the settings say now, as it does for a setting changed in Settings. */
-    private void refresh(@NonNull Map<String, Value> before, boolean styles) {
+    private void refresh(@NonNull Map<String, LauncherStates.Value> before, boolean styles) {
         boolean styled = false;
-        for (Map.Entry<String, Value> each : settings().entrySet()) {
-            Value old = before.get(each.getKey());
-            Value now = each.getValue();
+        for (Map.Entry<String, LauncherStates.Value> each : settings().entrySet()) {
+            LauncherStates.Value old = before.get(each.getKey());
+            LauncherStates.Value now = each.getValue();
             if (old == null || Objects.equals(old.value, now.value)) continue;
             LauncherSettings.applier().apply(new SettingsRegistry.Change(now.setting, old.value, now.value));
             styled |= now.setting.refresh == SettingRefresh.RESTYLE || now.setting.refresh == SettingRefresh.THEME;

@@ -5,7 +5,6 @@ import androidx.annotation.Nullable;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
@@ -75,13 +74,16 @@ public final class Setup {
         return changes;
     }
 
-    /** One after the other: each entry from what it held first to what it held last. */
+    /**
+     * One after the other: each entry from what it held first to what it held last. One that held something else when
+     * {@code next} began was changed by someone else meanwhile: their value is what there is to go back to.
+     */
     @NonNull
     static Map<String, Change> joined(@NonNull Map<String, Change> first, @NonNull Map<String, Change> next) {
-        Map<String, Change> all = new LinkedHashMap<>(first);
+        Map<String, Change> all = new TreeMap<>(first);
         for (Map.Entry<String, Change> each : next.entrySet()) {
-            Change held = all.get(each.getKey());
-            Change both = held == null ? each.getValue() : held.then(each.getValue());
+            Change held = all.get(each.getKey()), change = each.getValue();
+            Change both = held == null || !Objects.equals(held.after, change.before) ? change : held.then(change);
             if (both.moved()) all.put(each.getKey(), both);
             else all.remove(each.getKey());
         }
