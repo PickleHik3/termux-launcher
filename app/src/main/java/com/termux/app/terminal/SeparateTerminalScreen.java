@@ -37,6 +37,7 @@ final class SeparateTerminalScreen extends TermuxTerminalSessionClientBase
     @NonNull private final TerminalBell mBell;
     @NonNull private final TerminalFonts mFonts;
     @NonNull private final ClipboardReadConsent mConsent;
+    @NonNull private final FailedCommandNotice mFailedCommand;
     @Nullable private TerminalSession mShell;
     @Nullable private AlertDialog mQuestion;
     private boolean mVisible;
@@ -57,6 +58,8 @@ final class SeparateTerminalScreen extends TermuxTerminalSessionClientBase
             }
         });
         mConsent = ClipboardReadQuestion.consent(activity, new Question());
+        // A closing window takes no notice: it would go to the launcher, whose terminal this is not.
+        mFailedCommand = new FailedCommandNotice(activity, () -> activity.isFinishing() ? null : shellInFront());
         TerminalPalette.shared().open(this);
         TerminalPalette.shared().apply(this);
     }
@@ -263,6 +266,10 @@ final class SeparateTerminalScreen extends TermuxTerminalSessionClientBase
     @Override public void onProgramStatusChanged(@NonNull TerminalSession session, @NonNull List<ProgramStatus> raised) {
         TerminalEmulator emulator = session.getEmulator();
         if (emulator != null) mSignals.programStatus(session, raised, emulator.getProgramStatus());
+    }
+
+    @Override public void onCommandFinished(@NonNull TerminalSession session, int exitCode) {
+        mFailedCommand.onCommandFinished(session, exitCode);
     }
 
     // --- The clipboard ---

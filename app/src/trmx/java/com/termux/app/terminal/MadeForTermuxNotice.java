@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 import com.termux.app.notice.AppNotice;
@@ -32,7 +33,7 @@ final class MadeForTermuxNotice {
     private static final int ROWS_READ = 200;
     private static final int LINES_REPORTED = 40;
     private static final int SIGINT_STATUS = 130;
-    private static final File AS_TERMUX = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "as-termux");
+    @VisibleForTesting static File sAsTermux = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "as-termux");
     private static final String REPORT_URL = "https://github.com/PickleHik3/termux-launcher/issues/new"
         + "?title=as-termux:%20&body=The%20details%20were%20copied.%20Paste%20them%20here,%20and%20say%20which%20guide%20or%20script%20it%20was.";
 
@@ -49,7 +50,7 @@ final class MadeForTermuxNotice {
 
     /** Once the turn that ended the command has been drawn, prompt and all. Main thread. */
     static void onCommandFinished(@NonNull Context context, @NonNull TerminalSession session, int exitCode) {
-        if (exitCode <= 0 || !AS_TERMUX.isFile()) return;
+        if (exitCode <= 0 || !sAsTermux.isFile()) return;
         TerminalEmulator emulator = session.getEmulator();
         if (emulator == null || emulator.isShellIntegrationCommandRunning()) return;
         String shown = lastCommand(emulator);

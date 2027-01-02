@@ -90,6 +90,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * API's routes, so each signal has exactly one implementation.
      */
     @NonNull private final ShellSignals mSignals;
+    @NonNull private final FailedCommandNotice mFailedCommand;
 
     /** Which program-status records have already alerted, and when each session last did. */
     @NonNull private final ProgramStatusAlerts mProgramStatusAlerts = new ProgramStatusAlerts();
@@ -103,6 +104,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public TermuxTerminalSessionActivityClient(@NonNull Context context, @NonNull TerminalHost host) {
         this.mContext = context;
         this.mHost = host;
+        this.mFailedCommand = new FailedCommandNotice(context, () -> mResumed ? mHost.shellInFront() : null);
         this.mSignals = new ShellSignals(context, new ShellSignals.Screen() {
             @Override public boolean isVisible() {
                 return mHost.isVisible();
@@ -763,14 +765,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         mSignals.terminalMessage(session, title, body);
     }
 
-    /** Posted: the screen is read once this turn's output, the next prompt included, is on it. */
     @Override
     public void onCommandFinished(@NonNull TerminalSession session, int exitCode) {
-        if (exitCode <= 0) return;
-        mMainHandler.postDelayed(() -> {
-            if (mResumed && session == mHost.shellInFront())
-                MadeForTermuxNotice.onCommandFinished(mContext, session, exitCode);
-        }, COMMAND_SETTLE_MS);
+        mFailedCommand.onCommandFinished(session, exitCode);
     }
 
     /**
@@ -1138,8 +1135,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     /** How long after a resume the held notices wait for the return to settle. */
     private static final long KILLED_SHELL_NOTICE_DELAY_MS = 600L;
-    /** Between a command's end and its prompt being on screen. */
-    private static final long COMMAND_SETTLE_MS = 250L;
 
     private void showKilledShellNotice(@NonNull TerminalSession session) {
         // Ahead of the quiet window: the notice in Settings and the sheets is its own, and the
