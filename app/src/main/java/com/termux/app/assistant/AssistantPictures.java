@@ -18,6 +18,10 @@ import java.util.concurrent.Executor;
 /** Reads pictures from their files for the views that show them, and holds those shown last. Main thread. */
 final class AssistantPictures {
     private static final int HELD_BYTES = 12 << 20;
+    /** No side is longer: Android ends an app that draws a picture of 100 MB, which a long screenshot is. */
+    static final int LONGEST_PX = 4096;
+
+    private static final int WHOLE = 10_000;
 
     private final Executor io;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -49,6 +53,12 @@ final class AssistantPictures {
         });
     }
 
+    /** {@code view} shows none, and none that is still being read. */
+    static void letGo(@NonNull ImageView view) {
+        view.setTag(null);
+        view.setImageDrawable(null);
+    }
+
     void letGo() {
         held.evictAll();
     }
@@ -61,14 +71,15 @@ final class AssistantPictures {
         // A photo may be stored on its side: then its height here is the width it is shown with.
         int side = whole && !"image/jpeg".equals(options.outMimeType) ? options.outHeight : Math.min(options.outWidth, options.outHeight), sample = 1;
         if (side <= 0) return null;
-        while (side / (sample * 2) >= px) sample *= 2;
+        // No larger than it is shown: a row of them is held at once.
+        float scale = Math.min(1f, Math.min(px / (float) side, LONGEST_PX / (float) Math.max(options.outWidth, options.outHeight)));
+        while (scale * sample * 2 <= 1f) sample *= 2;
         options.inJustDecodeBounds = false;
         options.inSampleSize = sample;
-        if (side / sample > px) {
-            // No larger than it is shown: a row of them is held at once.
+        if (scale * sample < 1f) {
             options.inScaled = true;
-            options.inDensity = side / sample;
-            options.inTargetDensity = px;
+            options.inDensity = WHOLE;
+            options.inTargetDensity = Math.max(1, Math.round(WHOLE * scale * sample));
         }
         try {
             Bitmap read = BitmapFactory.decodeFile(path, options);

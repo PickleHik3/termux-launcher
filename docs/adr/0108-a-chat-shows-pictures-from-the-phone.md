@@ -18,6 +18,7 @@ them unless they opened a step of its work.
    answer says stays in view. A file that is not there is refused before the user is asked.
 4. **A layout is shown before it is put on** with `launcherctl layout picture`: the launcher wears it only within the one step of the main thread in which the picture is made, and the stores go on
    saying what is stored to every other thread and to every write. So it is the place itself with the user's wallpaper, apps and sizes, and not a drawing of it.
+   Another grid of Home is refused: the widgets are moved to fit one, and that is stored.
 5. **The agent is told that it can, and not when to.** Its prompt and the tools' descriptions say what there is. Whether to ask first, and how many pictures to make, is the model's.
 
 ## Rejected

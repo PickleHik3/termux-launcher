@@ -117,15 +117,21 @@ public final class AskTool implements AgentTool {
         List<String> out = new ArrayList<>();
         for (int i = 0; list != null && i < list.length(); i++) {
             JSONObject each = list.optJSONObject(i);
-            String choice = line(each == null ? list.optString(i) : each.optString("label", each.optString("title")), CHOICE_CHARS);
+            String choice = line(each == null ? list.optString(i) : said(each, each.isNull("label") ? "title" : "label"), CHOICE_CHARS);
             // Two alike are one: nobody could tell which was tapped.
             if (choice.isEmpty() || !words.add(choice)) continue;
-            String means = each == null ? "" : line(each.optString("description"), MEANS_CHARS);
-            String picture = each == null ? "" : each.optString("picture").trim();
+            String means = each == null ? "" : line(said(each, "description"), MEANS_CHARS);
+            String picture = each == null ? "" : said(each, "picture").trim();
             out.add(!picture.isEmpty() ? choice + "\t" + means + "\t" + line(context.resolve(picture).getPath(), PATH_CHARS)
                 : means.isEmpty() ? choice : choice + "\t" + means);
         }
         return out;
+    }
+
+    /** Some models send null for what they leave out. */
+    @NonNull
+    private static String said(@NonNull JSONObject choice, @NonNull String field) {
+        return choice.isNull(field) ? "" : choice.optString(field);
     }
 
     @NonNull

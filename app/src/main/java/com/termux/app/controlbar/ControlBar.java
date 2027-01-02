@@ -2547,7 +2547,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setMatchesMayGiveWay(mDockKind == DockLayoutKind.TERMINAL);
         // The kind's kept page, unless the layout no longer has it (then its first, kept so).
         int page = DockPages.pageOf(sDockPages[mDockKind.ordinal()], rows.pages());
-        if (!folds) sDockPages[mDockKind.ordinal()] = page;
+        // A Dock that is only drawn for a picture may have fewer: the user's stays on its page.
+        if (!folds && !AtOnce.on()) sDockPages[mDockKind.ordinal()] = page;
         DockLayoutKind stood = mStoodKind;
         mStoodKind = mDockKind;
         // From Home's Dock to the Assistant's and back; with a Workspace the whole place changes.

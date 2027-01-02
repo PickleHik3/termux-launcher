@@ -17,6 +17,8 @@ final class AssistantPictureView extends androidx.appcompat.widget.AppCompatImag
 
     private final int full;
     private int high, most = Integer.MAX_VALUE;
+    /** As wide as it is high; that of the picture shown last, which keeps its room while it is let go of. Until one is read it is taken for one of this screen. */
+    private float across;
 
     AssistantPictureView(@NonNull Context context, float highDp) {
         super(context);
@@ -43,6 +45,17 @@ final class AssistantPictureView extends androidx.appcompat.widget.AppCompatImag
         return true;
     }
 
+    @Override
+    public void setImageDrawable(@androidx.annotation.Nullable Drawable picture) {
+        if (picture != null && picture.getIntrinsicHeight() > 0) across = picture.getIntrinsicWidth() / (float) picture.getIntrinsicHeight();
+        super.setImageDrawable(picture);
+    }
+
+    /** Another picture comes, of another shape. */
+    void forgetShape() {
+        across = 0f;
+    }
+
     /** How wide it may be where what it stands in scrolls sideways. */
     void setMost(int px) {
         if (px == most) return;
@@ -53,11 +66,8 @@ final class AssistantPictureView extends androidx.appcompat.widget.AppCompatImag
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int room = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED ? most : Math.min(most, MeasureSpec.getSize(widthSpec));
-        Drawable picture = getDrawable();
         DisplayMetrics screen = getResources().getDisplayMetrics();
-        // Until it is read it is taken for one of this screen.
-        float across = picture == null || picture.getIntrinsicHeight() <= 0 ? screen.widthPixels / (float) screen.heightPixels
-            : picture.getIntrinsicWidth() / (float) picture.getIntrinsicHeight();
+        float across = this.across > 0f ? this.across : screen.widthPixels / (float) screen.heightPixels;
         int wide = Math.max(1, Math.min(room, Math.round(high * across)));
         setMeasuredDimension(wide, Math.max(1, Math.min(high, Math.round(wide / across))));
     }

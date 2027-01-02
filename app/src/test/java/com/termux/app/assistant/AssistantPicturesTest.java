@@ -64,6 +64,9 @@ public class AssistantPicturesTest {
     private AssistantChatView chat;
     private final List<File> opened = new ArrayList<>();
     @Nullable private String chosen;
+    /** The folder of the chat in front; null for the root. */
+    @Nullable private String in;
+    private long chatId = 1;
 
     @Before
     public void draw() throws IOException {
@@ -108,7 +111,8 @@ public class AssistantPicturesTest {
             @Override public void openFile(@NonNull File file) { opened.add(file); }
             @Override public void showPicture(@NonNull ImageView view, @NonNull String path, int highPx) { reads.show(view, path, highPx, true); }
             @Nullable @Override public File pictureNamed(@NonNull String said, @NonNull java.util.Collection<String> made) {
-                return file(said).isFile() ? file(said) : null;
+                File file = in == null ? file(said) : new File(file(in), said);
+                return file.isFile() ? file : null;
             }
         });
         chat.setBackgroundColor(palette.surface);
@@ -117,10 +121,10 @@ public class AssistantPicturesTest {
 
     private void answer(String text, boolean writing) {
         AssistantRows.Context context = new AssistantRows.Context();
-        if (writing) context.generatingId = 2;
+        if (writing) context.generatingId = 2 + chatId;
         chat.adapter().submit(AssistantRows.build(Arrays.asList(
-            new AssistantMessage(1, 1, AssistantMessage.ROLE_USER, "I am not happy with my Home", AssistantMessage.STATE_COMPLETE, null, 1),
-            new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, text, writing ? AssistantMessage.STATE_STREAMING : AssistantMessage.STATE_COMPLETE, null, 2)), -1, context));
+            new AssistantMessage(1 + chatId, chatId, AssistantMessage.ROLE_USER, "I am not happy with my Home", AssistantMessage.STATE_COMPLETE, null, 1),
+            new AssistantMessage(2 + chatId, chatId, AssistantMessage.ROLE_ASSISTANT, text, writing ? AssistantMessage.STATE_STREAMING : AssistantMessage.STATE_COMPLETE, null, 2)), -1, context));
         settle();
     }
 
@@ -248,6 +252,63 @@ public class AssistantPicturesTest {
         assertFalse("no file's name is read there", says(chat.composer(), ".png"));
         chat.composer().setQuestion(null);
         assertNull(all(chat.composer(), AssistantPicturesView.class).stream().findFirst().orElse(null));
+    }
+
+    private static android.graphics.Bitmap held(AssistantPictureView view) {
+        return view.getDrawable() == null ? null : ((android.graphics.drawable.BitmapDrawable) view.getDrawable()).getBitmap();
+    }
+
+    /** Android ends an app that draws 100 MB: a page's long screenshot is one, and a strip. */
+    @Test
+    public void aVeryLongPictureIsBounded() throws IOException {
+        open(String.format(PORTRAIT, "night"), 1f);
+        for (int[] size : new int[][] {{300, 20000}, {20000, 300}}) for (Bitmap.CompressFormat format : new Bitmap.CompressFormat[] {Bitmap.CompressFormat.JPEG, Bitmap.CompressFormat.PNG}) {
+            String name = size[0] + "." + format.name().toLowerCase(java.util.Locale.ROOT);
+            try (FileOutputStream out = new FileOutputStream(file(name))) {
+                Bitmap.createBitmap(size[0], size[1], Bitmap.Config.RGB_565).compress(format, 50, out);
+            }
+            answer("![Long](" + name + ")", false);
+            Bitmap read = held(pictures(chat).get(0));
+            assertNotNull(name, read);
+            int longer = Math.max(read.getWidth(), read.getHeight());
+            assertTrue(name + " " + longer, longer <= AssistantPictures.LONGEST_PX + 2 && longer >= 900);
+        }
+    }
+
+    /** A chat names its own files: the view that showed one of the same name does not stay on it. */
+    @Test
+    public void theSameNameInAnotherChatIsAnotherPicture() throws IOException {
+        open(String.format(PORTRAIT, "night"), 1f);
+        answer("![Home](home.png)", false);
+        assertTrue(pictures(chat).isEmpty());
+        for (String folder : new String[] {"one", "two"}) {
+            home(new File(this.folder.newFolder(folder), "home.png").getPath().substring(this.folder.getRoot().getPath().length() + 1), 540, 1170, 0xFF1B2A41, 0xFF7A9CC6, 1);
+            in = folder;
+            chatId += 10;
+            answer("![Home](home.png)", false);
+            pictures(chat).get(0).performClick();
+            assertEquals(new File(new File(this.folder.getRoot(), folder), "home.png"), opened.get(opened.size() - 1));
+        }
+    }
+
+    /** As many as an album has: only those near what is in view are held, and each comes as it is scrolled to. */
+    @Test
+    public void aLongRowHoldsWhatIsNear() {
+        open(String.format(PORTRAIT, "night"), 1f);
+        StringBuilder album = new StringBuilder();
+        for (int i = 0; i < 40; i++) album.append("![Photo ").append(i).append("](").append(i % 2 == 0 ? "calm.png" : "wide.png").append(")\n");
+        answer(album.toString(), false);
+        HorizontalScrollView row = all(chat, AssistantPicturesView.class).get(0);
+        for (int i : new int[] {0, 20, 39, 1}) {
+            View cell = (View) pictures(chat).get(i).getParent();
+            for (int j = 0; j < 3; j++) {
+                row.scrollTo(cell.getLeft(), 0);
+                settle();
+            }
+            assertNotNull("photo " + i + " in view", held(pictures(chat).get(i)));
+            long count = pictures(chat).stream().filter(each -> held(each) != null).count();
+            assertTrue(count + " held", count < 16);
+        }
     }
 
     /** As large as it is shown and no larger, so that a row of them is held at once. */
