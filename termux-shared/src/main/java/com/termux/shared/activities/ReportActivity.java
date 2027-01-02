@@ -73,6 +73,12 @@ public class ReportActivity extends AppCompatActivity {
     private static final String LOG_TAG = "ReportActivity";
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        AppCompatActivityUtils.wearAppNightModeFromTheStart(this);
+        super.attachBaseContext(base);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Logger.logVerbose(LOG_TAG, "onCreate");

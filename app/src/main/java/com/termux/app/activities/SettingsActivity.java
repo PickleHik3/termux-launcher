@@ -212,6 +212,12 @@ public class SettingsActivity extends AppCompatActivity implements
     }
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        AppCompatActivityUtils.wearAppNightModeFromTheStart(this);
+        super.attachBaseContext(base);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         TermuxThemeUtils.setAppNightMode(this);
         AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true);

@@ -1637,6 +1637,11 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         bitmap.recycle();
     }
 
+    /** Whether there are frames, and none is being made. */
+    public boolean allLanded() {
+        return mPending.isEmpty() && !mByRadius.isEmpty();
+    }
+
     /** True while a worker job is out for {@code blurRadiusDp}. */
     public boolean isPending(int blurRadiusDp) {
         return mPending.contains(blurRadiusDp);
