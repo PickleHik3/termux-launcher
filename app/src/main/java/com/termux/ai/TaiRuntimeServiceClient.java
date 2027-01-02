@@ -35,7 +35,7 @@ public final class TaiRuntimeServiceClient {
     private static final long REQUEST_TIMEOUT_MS = 120_000L;
     /** Sentinel placed on a streaming request's queue to mark the end of the stream. */
     private static final Object STREAM_END = new Object();
-    /** Placed on a generation's queue when the runtime says it waits behind another (ADR 0027 §4). */
+    /** Placed on a generation's queue when the runtime says it waits behind another (ADR 0027 §3). */
     private static final Object GENERATION_WAITING = new Object();
     /** Placed on a generation's queue when the runtime says its turn has come. */
     private static final Object GENERATION_STARTED = new Object();
@@ -159,7 +159,7 @@ public final class TaiRuntimeServiceClient {
     }
 
     /**
-     * Sends a chat or completion generation with its id and priority (ADR 0027 §4); the caller
+     * Sends a chat or completion generation with its id and priority (ADR 0027 §3); the caller
      * then waits for it with {@link #drainGeneration} (a stream) or {@link #awaitGeneration}.
      * Whether it waits behind another generation and when it starts arrive on the same queue as
      * its chunks, in the order the runtime sent them.

@@ -14,7 +14,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Which container apps (D7) need {@code --no-sandbox} to open at all. Everything built on
+ * Which container apps need {@code --no-sandbox} to open at all. Everything built on
  * Electron refuses to start under proot without it, whatever user it runs as, and there is no way
  * to tell that from a {@code .desktop} file — so it is learned the first time an app dies at once
  * without the flag, and remembered by {@link LinuxAppCatalog.LinuxApp#id} so the next tap goes

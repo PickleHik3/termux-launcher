@@ -9,7 +9,7 @@ import org.junit.Test;
 
 import java.util.Map;
 
-/** The one table of retired action ids (action-set-2026-12-08.md). */
+/** The one table of retired action ids (ADR 0054). */
 public class ToolAliasesTest {
 
     @Test

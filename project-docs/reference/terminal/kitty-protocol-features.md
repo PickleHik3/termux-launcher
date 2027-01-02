@@ -7,8 +7,8 @@ Continues the Kitty feasibility study past the command palette and binding work 
 Status: delivered through graphics Tier 2 core — stored images, placements, crop, z-index, and the
 full delete forms (slice 14), animation with terminal-driven playback (slice 16), and Unicode
 placeholders (slice 17); file/shm media remain excluded. User setup and compatibility guidance are in
-[`docs/en/Terminal_Modernization.md`](../../../docs/en/Terminal_Modernization.md); the cross-project
-status map is [`terminal-modernization-status.md`](terminal-modernization-status.md).
+[`docs/en/Terminal_Kitty_Protocols.md`](../../../docs/en/Terminal_Kitty_Protocols.md); the cross-project
+status map is `terminal-modernization-status.md`.
 
 ## Decision
 
@@ -81,9 +81,7 @@ Both are preserved by the same paths: `setChar`, `copyInterval`, reflow inside
   Linked cells are underlined when they have no underline of their own, since touch has no
   hover to reveal them on.
 
-- **Slice 4 — cursor trail (done, redesigned).** Originally a hand-rolled convex-hull streak
-  (`CursorTrail`) for an in-pane move, separate from a hand-rolled kitty-law smear
-  (`PaneMotionOverlayView.flyCursor`) for a pane switch. Replaced with a single, line-for-line
+- **Slice 4 — cursor trail (done).** A line-for-line
   port of kitty's own `kitty/cursor_trail.c`: `terminal-view`'s `KittyCursorTrail` is the
   engine — pixels and floats only, no Android types, JVM-tested in `KittyCursorTrailTest` — and
   `PaneMotionOverlayView` is its one instance for the whole terminal place. To the engine a pane
@@ -542,14 +540,6 @@ marks itself and needs no file. Workspace definitions use `~/.termux/workspaces/
 
 `project-docs/verification/test-terminal-protocols.sh` prints every rendition and protocol
 covered here into a terminal for eyeballing.
-
-Unit tests: `UnderlineStyleTest` (16), `HyperlinkTest` (19), `ShellIntegrationTest` (11),
-`KittyKeyboardProtocolTest` (29), `TerminalKeyInspectorTest` (6), `CursorTrailHullTest` (6), and
-`TermuxShellIntegrationInstallerTest` (2), `TerminalFrameMetricsMonitorTest` (3), and
-`TerminalRenderMetricsTest` (3), `EscapeSequenceLimitTest` (7),
-`EscapeSequenceFuzzTest` (1 harness test, 750 default cases), `MultipleCursorsProtocolTest` (7),
-`KittyGraphicsProtocolTest` (27, including raw-format, compression, placement, delete-form, and
-pure-helper coverage), and `KittyImageStoreTest` (6).
 The complete `terminal-emulator` (273 tests), `terminal-view` (15 tests), and `:app` (598 tests)
 suites pass with 0 failing in both debug and release variants. (The former "48 environmental
 failures" baseline was a misdiagnosis and is fixed — see `terminal-modernization-status.md`.)
@@ -593,8 +583,4 @@ Pong was behind its secure keyguard, so the Activity was resumed underneath the 
 interactive terminal session was created; the oversized-stream oracle is therefore the 228-test JVM
 suite and 5,000-case fuzz pass rather than a claimed on-device parser exercise.
 
-## Not started
-
-Everything remaining from the study, including the items this file deferred, is listed in
-`backlog.md`. It is kept there rather than here so there is one list to read and one list to
-maintain.
+What is not built is in `project-docs/backlog.md`.

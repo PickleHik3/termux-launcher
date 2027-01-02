@@ -76,7 +76,7 @@ public class PaneWallLayoutTest {
     public void aFarJumpArrivesOneWidthOffOnTheSideItsCellLies() {
         // Home, the Terminal page and the Display page are a line. From Display, Home is two
         // cells to the left: a jump straight to it stands one width to the left and slides in
-        // from there (ADR 0016 §4, W3), never the real distance; from Home, Display arrives one
+        // from there (ADR 0015), never the real distance; from Home, Display arrives one
         // width from the right. The same sides a swipe reaches them from.
         build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
         wall.setReducedMotion(false);
@@ -330,7 +330,7 @@ public class PaneWallLayoutTest {
 
         // Home -> Display: two cells to the right, but the Display page stands one width to the
         // right of Home and the two slide as neighbours; the Terminal page between is out of the
-        // slide (ADR 0016 §4, W3).
+        // slide (ADR 0015).
         wall.goTo(PageKind.DISPLAY, true);
         assertTrue(wall.isMoving());
         assertEquals(WIDTH, display.getTranslationX(), EPS);

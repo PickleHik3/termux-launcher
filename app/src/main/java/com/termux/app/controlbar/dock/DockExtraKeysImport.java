@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Moves a user's old extra keys onto the Dock (spec "Moving over from extra keys"): each row of
+ * Moves a user's old extra keys onto the Dock: each row of
  * the old strip becomes a row of the Terminal layout, shown always, after the rows it has. Rows
  * that do not fit the Dock's row limit, and keys that do not fit the cells, continue on further
  * pages of the same Dock rows. A key the Dock has no act for is left out and listed by the text the

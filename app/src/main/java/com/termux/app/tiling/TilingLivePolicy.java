@@ -38,11 +38,11 @@ public final class TilingLivePolicy {
     }
 
     /**
-     * How far v1's Home has gone up at {@code position}, 0 (at rest) to 1 (wholly away): it rides
-     * above Workspace 1 as the stack slides, so the Workspaces' see-through air never shows it.
-     * Home moves by its own height times this, so nothing of it jumps at the end of the slide
-     * (review of round 3). Below 0 it has been pulled past its rest and gives that much the other way.
-     * Without Home (Use as Terminal only) it is always away.
+     * How far Home has gone up at {@code position}, 0 (at rest) to 1 (wholly away): it rides above
+     * Workspace 1 as the stack slides, so the Workspaces' see-through air never shows it. Home
+     * moves by its own height times this, so nothing of it jumps at the end of the slide (review of
+     * round 3). Below 0 it has been pulled past its rest and gives that much the other way. Without
+     * Home (Use as Terminal only) it is always away.
      */
     public static float homeTravel(boolean hasHome, float position) {
         if (!hasHome) return 1f;

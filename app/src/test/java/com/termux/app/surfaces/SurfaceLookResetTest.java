@@ -115,7 +115,7 @@ public class SurfaceLookResetTest {
             assertEquals(slot.toString(), -1, preferences.getSurfaceGlassPosition(slot));
         }
         assertEquals(-1, preferences.getSurfaceGlassPosition(null));
-        // A Look names its cells by grid key (ADR 0017, W4b): Frost as its stop, the rest as values.
+        // A Look names its cells by grid key (ADR 0031): Frost as its stop, the rest as values.
         int page = TermuxAppSharedPreferences.terminalPageId();
         int clearStop = (Integer) clear.values.get(SurfacePresets.cellKey(null, SurfaceProperty.BLUR));
         int clearGrain = (Integer) clear.values.get(SurfacePresets.cellKey(null, SurfaceProperty.GRAIN));

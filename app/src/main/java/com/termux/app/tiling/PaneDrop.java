@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A carried pane let go (#433, ADR 0045 §2 with ADR 0048's windows): what the drop does to a stack
+ * A carried pane let go (ADR 0048 §2): what the drop does to a stack
  * and to the windows each of its Workspaces was last laid out with ({@code book}). The desktop runs it
  * on its own stack; {@link LandingPlan} runs it on a copy to show where the pane will land, so
  * the preview and the drop cannot disagree.
@@ -153,8 +153,9 @@ public final class PaneDrop {
      * A tab ({@code paneId}) or a whole pane (its group, {@code wholeGroup}) let go from a
      * header on the page of Workspace {@code level}: a tab drop goes in before tab {@code slot}
      * of the target's group (its count, or -1, appends), any other drop as {@link #dropPane}.
-     * A whole pane lands as its first tab does and its other tabs join it, in order. It focuses
-     * where the spec puts the focus. False when nothing changed.
+     * A whole pane lands as its first tab does and its other tabs join it, in order. What was
+     * carried takes the focus; after a move within its own group, the tab shown there does. False when
+     * nothing changed.
      */
     public static boolean dropFromHeader(@NonNull TilingStack stack, @NonNull Map<TilingWorkspace, Windows.State> book,
                                          @NonNull Windows.Metrics metrics, long paneId, boolean wholeGroup, int level,

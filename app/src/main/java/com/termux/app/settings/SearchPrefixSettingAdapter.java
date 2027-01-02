@@ -16,9 +16,9 @@ import java.util.List;
 
 /**
  * The character that starts app search in the terminal ({@code drawer.search_prefix}) as a text
- * setting. It keeps v1's key and its reading ({@link
- * TermuxAppSharedPreferences#normalizeAppLauncherInputChar}: a blank value is the default {@code %}),
- * so the Trmx row, terl.conf and launcherctl all save what the old row saved.
+ * setting. It keeps the preference's key and its reading ({@link
+ * TermuxAppSharedPreferences#normalizeAppLauncherInputChar}: a blank value is the default {@code
+ * %}), so the Trmx row, terl.conf and launcherctl all save the same.
  */
 public final class SearchPrefixSettingAdapter implements SettingAdapter {
 

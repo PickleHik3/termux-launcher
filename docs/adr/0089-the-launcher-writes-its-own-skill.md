@@ -5,11 +5,8 @@ date: 2026-12-30
 
 # The launcher writes the skill that tells coding agents about it
 
-The `termux-launcher` skill came with tlstore, packed by hand from this repository with a copy of the guide in it. It was
-as old as the last time the item was released, while `launcherctl`, which it describes, is written by the launcher at
-every start. An agent then read of commands that were gone, and did not read of the new ones.
-
-The developer chose on 2026-12-30 that the app writes it, and only when it finds a coding agent.
+`launcherctl`, which the `termux-launcher` skill describes, is written by the launcher at every start. A skill that is packed and released by itself
+tells an agent of commands that are gone.
 
 ## Decision
 
@@ -26,8 +23,7 @@ The developer chose on 2026-12-30 that the app writes it, and only when it finds
    The item stays for older launchers, and it is the only way to the skill for reading aloud.
 5. **`docs` in the skill is a link to the guide the app writes for the Assistant** (`~/.assistant/guide`), which is
    0.7 MB and would lie there twice.
-6. **The text says each thing once**, in the order an agent needs it. The three scripts that only called `launcherctl` with
-   the same arguments are gone, as are the retired editions' pages from its list.
+6. **The text says each thing once**, in the order an agent needs it.
 
 ## Limits
 

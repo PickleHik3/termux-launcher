@@ -26,14 +26,13 @@ import java.util.Objects;
  * every draw, at wherever the surface is on screen right then, shifted by the wallpaper's live
  * parallax offset. Nothing is ever cut out of the frame.
  *
- * <p>This replaces the per-surface crops the dock, the keyboard, the under-pill strip, the top
- * bars, the palette, the sheet and the drawer plane used to hold. A crop is a picture of where
- * the surface was when it was cut: cut while the stack travelled it landed at the translated
- * position for the rest of the slide, cut wider for the parallax it still had to be re-cut on
- * every geometry change, each one a main-thread bitmap the size of the surface, swapped in with
- * no fade. Here the frame is drawn through a {@link BitmapShader} whose matrix is re-aimed per
- * draw from the surface's {@link GlassAnchor.Origin}, which is exactly what the pane slabs
- * already did — every surface now reads the same frame the same way, so none can drift.</p>
+ * <p>A surface holds no crop of its own. A crop is a picture of where the surface was when it was
+ * cut: cut while the stack travelled it landed at the translated position for the rest of the
+ * slide, cut wider for the parallax it still had to be re-cut on every geometry change, each one a
+ * main-thread bitmap the size of the surface, swapped in with no fade. Here the frame is drawn
+ * through a {@link BitmapShader} whose matrix is re-aimed per draw from the surface's {@link
+ * GlassAnchor.Origin}, as the pane slabs do: every surface reads
+ * the same frame the same way, so none can drift.</p>
  *
  * <p>The frame is stored at the resolution it was blurred at, so the matrix scales it up to the
  * rect it was captured for; a wallpaper change's replacement fades in over the frame it

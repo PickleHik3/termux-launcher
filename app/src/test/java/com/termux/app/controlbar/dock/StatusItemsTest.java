@@ -15,7 +15,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Status as items (spec "Status", 2026-12-08): the older one-piece Status and readings cluster read
+ * Status as items: the older one-piece Status and readings cluster read
  * as items, Home holds one top row, and the one place status stood in becomes each item's own.
  */
 public class StatusItemsTest {

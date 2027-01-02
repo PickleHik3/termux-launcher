@@ -17,7 +17,7 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
- * The separate Linux folder a chat works in, as its programs see it (ADR 0088): its own {@code /}, and in it a few
+ * The separate Linux folder a chat works in, as its programs see it (ADR 0103): its own {@code /}, and in it a few
  * folders of the phone's under the path they have outside. {@link #file} says which file a path in there is, links
  * followed as those programs follow them, so that a tool of the Assistant's reads what a command there would read.
  */

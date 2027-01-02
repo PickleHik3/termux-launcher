@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Keyboard, Home and Global cards of the Appearance editor (editor-redesign §2), and the
-     Home icon size presets they share with Settings › Home (§6). -->
+<!-- The Keyboard, Home and Global cards of the Appearance editor, and the
+     Home icon size presets they share with Settings › Home. -->
 <resources>
     <!-- Keyboard card. -->
     <string name="editor_row_bottom_padding">Bottom padding</string>

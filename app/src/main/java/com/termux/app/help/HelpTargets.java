@@ -78,7 +78,7 @@ public final class HelpTargets {
             add(s, "prefix", keyRect("ctrl"), 0);
             add(s, "space", keyRect("space"), 0);
         } else if (place == PageKind.ASSISTANT) {
-            // The Assistant page has no controls of its own to point at yet (ADR 0022).
+            // The Assistant page has no controls of its own to point at yet (ADR 0043).
         } else if (place == PageKind.DISPLAY) {
             DisplayScaleRailView rail = firstOfType(root, DisplayScaleRailView.class);
             if (rail != null && rail.isRailShown()) add(s, "scale", localRect(rail, rail.helpBounds()),

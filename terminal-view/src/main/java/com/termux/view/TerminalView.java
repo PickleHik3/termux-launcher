@@ -214,11 +214,11 @@ public final class TerminalView extends View {
         new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT);
     private static final android.graphics.PorterDuffXfermode VEIL_UNDER =
         new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OVER);
-    /** How long the band takes to come or go (spec bare-single-window: Live glass starting or stopping). */
+    /** How long the band takes to come or go (Live glass starting or stopping). */
     static final long HISTORY_BAND_FADE_MS = 220L;
     /**
      * The pane wall's slide moves the keyboard over or off this view's bottom edge while the grid
-     * keeps its rows until the settle (ADR 0003). From {@link #beginTravelDisplacement} to the
+     * keeps its rows until the settle. From {@link #beginTravelDisplacement} to the
      * resize that ends it, the grid is drawn from where it stood when the travel began — the
      * view's top does not move during a slide, only its bottom — displaced toward where that
      * resize will put it, so the resize lands on rows that are already there.
@@ -4370,8 +4370,7 @@ public final class TerminalView extends View {
      * Where the padding fill may start, in the grid's draw coordinates (the view's top is
      * {@code -drawOffset}, row 0's top {@code firstRowTopPx}): the view's top with no text top
      * inset; with one, row 0's own top, so its colours never run up under the bar the inset
-     * clears, into the slack or the lines that scrolled away there (plain ground under the bar,
-     * spec bare-single-window 2026-12-16).
+     * clears, into the slack or the lines that scrolled away there (plain ground under the bar).
      */
     static float paddingFillTopPx(int textTopInsetPx, float firstRowTopPx, float drawOffset) {
         return textTopInsetPx <= 0 ? -drawOffset : firstRowTopPx;
@@ -6098,6 +6097,7 @@ public final class TerminalView extends View {
      * node at alpha 0: the renderer skips the holder whole each frame (nothing is replayed or
      * painted), and its recording keeps the rows in the tree. Shown again, the view draws them.
      */
+    @RequiresApi(Build.VERSION_CODES.Q)
     private final class RowKeeper extends android.graphics.drawable.Drawable {
         private final android.graphics.RenderNode mHolder = new android.graphics.RenderNode("TerminalRowKeeper");
 
@@ -6171,6 +6171,8 @@ public final class TerminalView extends View {
         try {
             Canvas into = scratch.beginRecording(getWidth(), getHeight());
             try {
+                // The rows alone: draw() would record the background and the scroll bar with them.
+                //noinspection WrongCall
                 onDraw(into);
             } finally {
                 scratch.endRecording();
@@ -6187,6 +6189,8 @@ public final class TerminalView extends View {
     }
 
     private void dropRowKeeper() {
+        // There is none to drop below Android 10 (updateRowKeeper).
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
         RowKeeper keeper = mRowKeeper;
         View root = mRowKeeperRoot;
         mRowKeeper = null;

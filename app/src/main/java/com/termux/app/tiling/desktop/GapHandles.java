@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 /**
- * The handles on the gaps between panes (spec "The tiling wall", Handles): one on the middle of each,
+ * The handles on the gaps between panes: one on the middle of each,
  * however many panes stand along it, as a drag moves all of the gap. That of the gap a finger is on
  * lights up where it stands, growing into the accent, and dims back when let go. One gap is lit at a
  * time. The page's strip draws them, so they slide with the panes; a gap that shows too little to

@@ -28,7 +28,7 @@ This work has a clone and a folder of its own, apart from the developer's other 
 ~/tl-restructure/
   base/             the clone, on `restructure`. Nobody edits here; it only receives merges.
   wt-rs-<step>/     one worktree per step under way, removed after its merge
-  wt-merge-check/   made and emptied by scripts/merge-gated.sh; never work there
+  wt-merge-check/   made and emptied by scripts/merge-check.sh; never work there
 ```
 
 Every path in this file is inside `~/tl-restructure/`. Nothing is made elsewhere in the home folder,
@@ -41,8 +41,9 @@ elsewhere. If the clone is made again, set it again.
 - `v2-redesign` is merged into `restructure` at least every second day, and always before a step that
   moves files starts, by the agent about to start that step. Git follows the moved files; a conflict
   is resolved towards `v2-redesign`'s behaviour in the file's new place, and reviewed like any branch.
-  What it brings that raises a count is asked first ("Stop and ask"); then `boundaries.py` and
-  `structure.py`, each with `--write --raise`, take it into their lists.
+  What it brings may raise a count without asking, and so may the merge of `trmx-edition` (1.1):
+  `boundaries.py` and `structure.py`, each with `--write --raise`, take it into their lists, and the merge's
+  message says which count rose, from what to what, and through which classes.
 - Nothing flows the other way until the developer says so. `restructure` reaches `v2-redesign` in one
   reviewed merge, after `v2.0.0` is tagged and after an audit and the full suite on its head.
 - CI does not run the full suite on `restructure` by itself. Run `scripts/full-suite.sh` in
@@ -78,8 +79,9 @@ elsewhere. If the clone is made again, set it again.
 8. **Hand over.** Review and merge follow the rules your harness already has for this repository
    (`scripts/merge-gated.sh --no-push`, run in `~/tl-restructure/base` so that it merges into
    `restructure`, with the review stamp it asks for; or "commit and stop" where the harness says so).
-   `--no-push` stays until `DECISIONS.md` says that `restructure` may be pushed. After the merge, back it
-   up: `git push origin restructure:restructure-backup`, a branch no workflow runs on. This protocol adds
+   `--no-push` stays until `DECISIONS.md` says that `restructure` may be pushed. When the merge
+   ends with a `scripts/merge-check.sh` line, run that in the background and repair what it says the merge
+   broke. Then back it up: `git push origin restructure:restructure-backup`, a branch no workflow runs on. This protocol adds
    one thing: the reviewer is not the agent that did the work. A reviewing agent that the worker
    starts for the purpose, as the `pre-merge-review` skill does, counts as another agent.
 
@@ -112,7 +114,7 @@ Write the question into the note, commit it, and stop, when:
 
 - a step cannot meet its "done when" as written, or meeting it needs a change a user would notice;
 - a stored or public name would have to change (rule 3);
-- a count would have to go up, even for a while on trunk;
+- a count would have to go up through this work's own commits, even for a while on trunk;
 - the plan is wrong about the code. Say what you found; do not work around it.
 
 The answer goes into `DECISIONS.md` by whoever receives it, before work goes on.
@@ -124,7 +126,8 @@ Besides the project's own review:
 - Each move commit is a pure move: it carries `Move: pure`, `moves.py` passes, and it names no commit
   that renames sources without the mark.
 - Edits, move commits not counted, are under 250 changed lines.
-- No count went up; the ones that fell are lowered in the counts files.
+- No count went up, but by what a merge of `v2-redesign` or `trmx-edition` brought and its message names; the
+  ones that fell are lowered in the counts files.
 - The evidence line is true: run what it names.
 - The step's "done when" is met as written, not nearly.
 

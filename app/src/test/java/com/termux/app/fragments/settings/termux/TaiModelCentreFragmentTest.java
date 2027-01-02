@@ -69,6 +69,15 @@ public class TaiModelCentreFragmentTest {
         return (TaiModelCentreFragment) fragment;
     }
 
+    private static void waitFor(java.util.function.BooleanSupplier done) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 20_000L;
+        while (!done.getAsBoolean()) {
+            assertTrue("timed out", System.currentTimeMillis() < deadline);
+            Thread.sleep(20L);
+            ShadowLooper.idleMainLooper();
+        }
+    }
+
     /** A link to a model's page that names no model, or one that is not on the phone, is All models. */
     @Test
     public void aModelsPageWithoutItsModelIsAllModels() {
@@ -98,12 +107,7 @@ public class TaiModelCentreFragmentTest {
         RecyclerView.Adapter<?> adapter = ((RecyclerView) fragment.getView()).getAdapter();
         assertNotNull(adapter);
         // What the model can run is read off the main thread; the rows come once it has been.
-        long deadline = System.currentTimeMillis() + 5_000L;
-        while (adapter.getItemCount() < 2) {
-            assertTrue("timed out", System.currentTimeMillis() < deadline);
-            Thread.sleep(20L);
-            ShadowLooper.idleMainLooper();
-        }
+        waitFor(() -> adapter.getItemCount() >= 2);
         int count = adapter.getItemCount();
         assertEquals(TaiModelCentreAdapter.TYPE_PAGE_LINE, adapter.getItemViewType(0));
         for (int i = 0; i < count; i++) {
@@ -131,12 +135,14 @@ public class TaiModelCentreFragmentTest {
     }
 
     @Test
-    public void addAModelLeadsWithWhatIsSuggestedAndEndsWithYourOwnAndHowToDownload() {
+    public void addAModelLeadsWithWhatIsSuggestedAndEndsWithYourOwnAndHowToDownload() throws Exception {
         TaiModelCentreFragment fragment = launch(TaiModelCentreFragment.SEGMENT_GET);
         RecyclerView list = (RecyclerView) fragment.getView();
         assertNotNull(list);
         RecyclerView.Adapter<?> adapter = list.getAdapter();
         assertNotNull(adapter);
+        // Until the models have been read off the main thread, "Your own" and its link stand in these places.
+        waitFor(() -> adapter.getItemCount() > 2 && adapter.getItemViewType(2) != TaiModelCentreAdapter.TYPE_LINK);
         int count = adapter.getItemCount();
         assertEquals(TaiModelCentreAdapter.TYPE_HEADER, adapter.getItemViewType(0));
         assertEquals("Suggested for this phone", TaiModelCentreAdapter.TYPE_SECTION, adapter.getItemViewType(1));

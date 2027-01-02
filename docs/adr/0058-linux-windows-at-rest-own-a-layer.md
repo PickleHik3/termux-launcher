@@ -1,13 +1,16 @@
+---
+status: accepted
+date: 2026-12-17
+---
+
 # 0058. A Linux window at rest stands on its own layer
 
-Date: 2026-12-17. Status: accepted (the developer, 2026-12-17). Replaces the debug-only "promote
-at rest" of 2026-12-01 (`docs/research/linux-window-surface-layer-2026-12-01.md`, option B) with
-that note's option D.
+The options are compared in `docs/research/linux-window-surface-layer-2026-12-01.md`; this is its option D.
 
 ## Context
 
-Every Linux window was a `TextureView`. The compositor (`:linuxwindows`) copied each whole client
-frame into it, and each new buffer made the launcher redraw and upload the window again: three
+In a `TextureView` the compositor (`:linuxwindows`) copies each whole client
+frame, and each new buffer makes the launcher redraw and upload the window again: three
 full-window uploads per frame for a tiled pane, one for a plain window. On pong, es2gears tiled
 cost 76% janky launcher frames and 7 ms of RenderThread per frame; on a layer of its own the
 launcher drew 7 frames in 4 s instead of 238
@@ -31,10 +34,9 @@ uploads follow the buffers.
   first (no flapping), then the focused one, then the most recently posting, within
   `LinuxLayerBudget` (RAM ÷ 64, 32 to 128 MiB; a layer holds four buffers of the window's size,
   as the host tells through `onLayerBytes`). A trim drops every layer.
-- **Desktops and full screen too** (2026-12-23). The first version left a desktop's window out, for no
-  recorded reason; its picture is scaled by the layer as the view scales it. Full screen's handle
-  is a plain pill over a Linux window: as glass it recorded the window beneath it, which kept every
-  full-screen window on its view.
+- **Desktops and full screen too.** A desktop's picture is scaled by the layer as the view scales it.
+  Full screen's handle is a plain pill over a Linux window: as glass it would record the window beneath
+  it, which would keep every full-screen window on its view.
 - **Corners.** A tile's frame paints the wall into its corner arcs over the layer, drawn last,
   and clips everything else it draws (its ground, content, tab bar, rim) to its rounded rect
   itself, as the outline did. The mask is cut to the corners at promotion: new corners (a Look or

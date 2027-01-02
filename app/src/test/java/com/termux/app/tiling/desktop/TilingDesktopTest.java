@@ -932,7 +932,7 @@ public class TilingDesktopTest {
     }
 
     /**
-     * A bare window's first split moves as one motion (spec bare-single-window "Motion"): the
+     * A bare window's first split moves as one motion: the
      * window keeps its bare look while its frame slides to its half, and wears its frame once it
      * lands; the way back lands bare.
      */
@@ -5991,7 +5991,7 @@ public class TilingDesktopTest {
     }
 
     @Test public void aPushMovesTheFramesWithoutALayoutAndLaysOutOnlyTheAnchoredPaneOnRelease() {
-        // Spec "The tiling wall", Resizing: the top pane grows, the bottom one slides at its own size.
+        // Resizing: the top pane grows, the bottom one slides at its own size.
         TilingDesktop desktop = pushingRows();
         TilingDesktopView.PaneFrame top = frame(desktop, 1);
         TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
@@ -8597,7 +8597,7 @@ public class TilingDesktopTest {
         assertEquals(Place.workspace(1), desktop.stack().current());
     }
 
-    /** Close asks first while the shell runs a program, as v1's pane close does; idle closes at once. */
+    /** Close asks first while the shell runs a program; idle closes at once. */
     @Test public void closeAsksWhileAProgramRunsAndClosesAnIdleShellAtOnce() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -8620,7 +8620,7 @@ public class TilingDesktopTest {
     }
 
     /**
-     * A pill's close leaves the keyboard as it was (2026-12-01; the keyboard model, 2026-12-03):
+     * A pill's close leaves the keyboard as it was (the keyboard model):
      * closing a pane beside the focused one keeps focus where it is, closing the focused one
      * hands focus to its neighbour, and none lets focus go (the activity's cue to put the keyboard
      * down). The last pane's close is a close too, never focus let go.
@@ -8687,7 +8687,7 @@ public class TilingDesktopTest {
     }
 
     /**
-     * {@code exit} in the focused shell with a shell beside it (I-3): the pane goes before the
+     * {@code exit} in the focused shell with a shell beside it: the pane goes before the
      * desktop picks the neighbour, and that is a close, never focus let go; the neighbour takes
      * the float's focus and the keyboard types there.
      */
@@ -12902,7 +12902,7 @@ public class TilingDesktopTest {
         desktop.onPanePressed(id, TilingDesktop.NO_TOUCH);
         assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
 
-        // A page turned away and back gives the focus back, as v1's floats have it.
+        // A page turned away and back gives the focus back.
         host.homePage = 1;
         desktop.onHomePagesChanged(false);
         host.homePage = 0;
@@ -12911,7 +12911,8 @@ public class TilingDesktopTest {
         assertNotNull(host.panes.focusedHomeFloat());
         assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
 
-        // A tap beside the Floats lets it go (v1 releases, then tells the desktop): it stays gone.
+        // A tap beside the Floats lets it go (the float layer releases, then tells the desktop): it
+        // stays gone.
         host.panes.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.TAPPED_BESIDE);
         desktop.onTapBesideHomeFloats();
         host.homePage = 1;
@@ -15896,7 +15897,7 @@ public class TilingDesktopTest {
         assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
         idle();
         assertTrue("a place is there to step to", desktop.canStepPlace(1));
-        // Workspace 2 stands below Workspace 1 (spec panes-and-workspaces-2026-12-12).
+        // Workspace 2 stands below Workspace 1.
         desktop.run(TilingInput.Command.DOWN);
         idle();
         assertEquals("the step canStepPlace promised is taken from a Float", Place.workspace(2),

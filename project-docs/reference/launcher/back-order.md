@@ -21,7 +21,7 @@ policy or the registry disagrees with it. To change the order, change this list 
    that layer.
 3. **Hint card** (`HINT_CARD`): the Trmx key's hint card goes away.
 4. **Search** (`SEARCH`): the bar's search (the command palette) closes.
-5. **Dock editor** (`DOCK_EDITOR`): one level per press: the sheet or a card closes, then the
+5. **Edit Dock** (`DOCK_EDITOR`): one level per press: the sheet or a card closes, then the
    selection clears, then the editor. Every step is saved already.
 6. **Edit mode** (`EDIT_MODE`): one level per press: the picker or a sheet closes, then what opened
    inside the card (a Look's question is answered no, a colour's field shuts), then the page opened

@@ -9,7 +9,7 @@ import androidx.annotation.Nullable;
 import com.termux.shared.termux.TermuxConstants;
 
 /**
- * General › Animation speed (F3): one multiplier on the launcher's own motion, read through this
+ * General › Animation speed: one multiplier on the launcher's own motion, read through this
  * one accessor. Slower stretches every duration by half again, Faster takes a third off, Off
  * makes the motion instant. The phone's reduce-motion setting ({@link ReducedMotion}) still wins
  * over all of these.

@@ -42,7 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * foreground anchor that keeps the process alive for a multi-gigabyte transfer. Anything that
  * wants the queue pumped starts the service, which attaches and pumps.
  *
- * <p>Resumption after the process dies (D4): the service returns START_STICKY, so the system
+ * <p>Resumption after the process dies: the service returns START_STICKY, so the system
  * restarts it and its {@code onStartCommand} reconciles; TaiManager's constructor reconciles too,
  * for the case where the launcher activity comes back first. WorkManager is not in the build and
  * would be a new dependency; a JobScheduler job would have to hand off to a foreground service
@@ -353,7 +353,7 @@ public final class TaiDownloadEngine {
         if (!orphans.isEmpty()) hub.refresh();
         watchNetworkIfNeeded();
         // Anything paused by the app closing or the network continues by itself on an unmetered
-        // network (D4); on a metered one it waits for a tap, so no mobile data is spent unasked.
+        // network; on a metered one it waits for a tap, so no mobile data is spent unasked.
         if (isUnmeteredNow()) autoResume();
         else if (!TaiDownloadQueue.nextToStart(store.getDownloads(), runningTransferIds(), TaiDownloadQueue.MAX_PARALLEL).isEmpty()) requestService();
     }

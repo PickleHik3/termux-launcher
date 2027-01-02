@@ -95,8 +95,7 @@ public class FullScreenCornerPolicyTest {
     }
 
     @Test public void theTextStartsAtTheTracedBoxNotTheSafeInset() {
-        // Changed with the camera wrap (2026-11-06, spec section 6 Q4): text used to start at the
-        // cutout's safe top (126 on pong) whatever the hole's shape; it now starts at the traced
+        // Not at the cutout's safe top (126 on pong) whatever the hole's shape: text starts at the traced
         // box's bottom, so a punch hole whose shape ends at 90 gives the first row 36 px back.
         assertEquals(90, FullScreenCornerPolicy.paneTextTopInsetPx(true, 0, 0, W, 443, 551, 90));
     }

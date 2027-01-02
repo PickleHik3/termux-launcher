@@ -8,7 +8,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Status as separate items (spec "Status", 2026-12-08): the place chip, the window marks, each
+ * Status as separate items: the place chip, the window marks, each
  * reading, the notifications mark, the text size and the clock are each a block that stands once,
  * in the Dock or in the top row. Pure: the top row of a layout ({@link #top}, {@link #withTop}, {@link #withTopRow}).
  */

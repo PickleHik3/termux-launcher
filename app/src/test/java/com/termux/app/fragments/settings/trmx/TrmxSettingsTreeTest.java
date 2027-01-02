@@ -25,10 +25,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Trmx's Settings tree: Home, Workspace, AI, Keyboard &amp; input and System (round 3 of
- * 2026-11-28), each holding everything about its place; no page deeper than two levels, every row
- * a registry declaration, Settings › AI as the AI group, and none of the rows that retire with
- * v1's surfaces.
+ * Trmx's Settings tree: Home, Workspace, AI, Keyboard &amp; input and System, each holding
+ * everything about its place; no page deeper than two levels, every row a registry declaration,
+ * Settings › AI as the AI group.
  */
 public class TrmxSettingsTreeTest {
 
@@ -60,7 +59,7 @@ public class TrmxSettingsTreeTest {
             })));
     }
 
-    /** The group linking v1's (or Trmx's own) {@code page}. */
+    /** The group linking {@code page}. */
     private static TrmxSettingsTree.Group groupLinking(String page) {
         TrmxSettingsTree.Group group = TrmxSettingsTree.groupLinking(page);
         assertNotNull(page + " is linked nowhere", group);
@@ -118,7 +117,7 @@ public class TrmxSettingsTreeTest {
 
     @Test
     public void noPageIsDeeperThanTwoLevels() throws Exception {
-        // Level one is a group's page; everything on it opens a v1 page or is a row of its own.
+        // Level one is a group's page; everything on it opens a page or is a row of its own.
         Set<String> groupPages = new HashSet<>();
         for (TrmxSettingsTree.Group group : TrmxSettingsTree.groups()) {
             if (TrmxSettingsTree.hostedPage(group) == null) groupPages.add(TrmxSettingsTree.pageOf(group));
@@ -171,11 +170,11 @@ public class TrmxSettingsTreeTest {
         assertEquals(TrmxSettingsTree.Group.WORKSPACE, clipboard.group);
         assertFalse(clipboard.startsAtHostedPage());
         assertEquals(1, clipboard.pages.size());
-        // v1's pages Trmx does not open are not reached.
+        // Pages that no group opens are not reached.
         assertNull(TrmxSettingsTree.routeTo(PAGES + "StatusBarPreferencesFragment"));
     }
 
-    /** Declarations of rows that retire with v1's surfaces. */
+    /** Declarations of rows that Settings does not show. */
     private static final Set<String> RETIRED_IDS = new HashSet<>(Arrays.asList(
         SettingDeclarations.DOCK_STYLE.id,
         SettingDeclarations.STATUS_BATTERY.id, SettingDeclarations.STATUS_MEDIA.id,
@@ -183,10 +182,10 @@ public class TrmxSettingsTreeTest {
         SettingDeclarations.NOTIFICATION_BADGE_STYLE.id));
 
     /**
-     * v1's pages holding retired rows: Shell and Start in (General), Empty Workspace and the Layout
-     * editor rows (Home, Windows), Autocorrect (Typing), Minimal mode and
-     * page transition (General), dock styles (Dock), status bar rows, the floating and split
-     * keyboard (Keyboard), and looks (Performance, Appearance).
+     * Pages holding such rows: Shell and Start in (General), Empty Workspace and the Layout editor
+     * rows (Home, Windows), Autocorrect (Typing), Minimal mode and page transition (General), dock
+     * styles (Dock), status bar rows, the floating and split keyboard (Keyboard), and looks
+     * (Performance, Appearance).
      */
     private static final Set<String> RETIRED_PAGES = new HashSet<>(Arrays.asList(
         PAGES + "GeneralPreferencesFragment", PAGES + "HomePreferencesFragment",

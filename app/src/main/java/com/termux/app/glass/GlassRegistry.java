@@ -27,7 +27,7 @@ import java.util.ArrayList;
  * best surface waiting, the sheet's own first. A sheet coming to rest over the page and leaving it
  * are policy events like the others.</p>
  *
- * <p><b>Routes</b> (live window residency, 2026-11-28): a Live surface draws by a route
+ * <p><b>Routes</b>: a Live surface draws by a route
  * ({@link GlassRoute}) the arrangement sets at rest ({@link #setRoutes}). A surface on the parity
  * route (a tile over the stored ground) is Live without a slot: it holds no recorder and no layer,
  * and a covering sheet leaves it be (its picture is the same either way). The slots count

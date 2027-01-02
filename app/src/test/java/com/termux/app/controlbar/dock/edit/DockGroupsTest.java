@@ -25,7 +25,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Groups and dividers (spec "Groups and dividers"): a group is any rectangle of cells, across rows
+ * Groups and dividers: a group is any rectangle of cells, across rows
  * that show together; it holds what stands on it and moves as one; a divider stands on the line
  * between two cells and takes none.
  */
@@ -174,7 +174,7 @@ public class DockGroupsTest {
         assertEquals(Collections.singletonList(new DockGroup(0, C, 1, 2 * C + C / 2)), rows(half).get(0).trim(0).groups());
     }
 
-    /** A nudge takes the plate along only over free cells: it never swallows an item that stood outside it (review P3). */
+    /** A nudge takes the plate along only over free cells: it never swallows an item that stood outside it. */
     @Test
     public void aNudgedItemDoesNotDrawALooseItemOntoItsPlate() {
         // Two lines: a and b grouped on line 0, cells 0 and 1; z loose under a.

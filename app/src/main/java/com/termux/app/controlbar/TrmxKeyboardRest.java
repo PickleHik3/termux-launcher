@@ -25,7 +25,7 @@ public final class TrmxKeyboardRest {
     /**
      * Whether a Workspace committed in front of Home ({@code wasHome} true, {@code home} false)
      * asks for a keyboard Home's arrival put away: it comes back as you left it (the keyboard
-     * model, 2026-12-03). The keyboard's owner decides whether there is one to bring back.
+     * model). The keyboard's owner decides whether there is one to bring back.
      */
     public static boolean backOnHomeLeft(boolean wasHome, boolean home) {
         return wasHome && !home;

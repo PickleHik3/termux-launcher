@@ -32,7 +32,7 @@ import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.annotation.GraphicsMode;
 
 /**
- * F1 end to end: the keyboard's search key opens the first result, which lands on its page in the
+ * Search in Settings, end to end: the keyboard's search key opens the first result, which lands on its page in the
  * tree (Back walks up through the section), scrolled to the row and ringing it once; every other
  * screen reaches search from the toolbar, scoped to its section.
  */

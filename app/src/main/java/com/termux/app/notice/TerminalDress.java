@@ -19,10 +19,9 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
  *
  * <p>One dress for everything transient the launcher draws on top of a shell: the same radius the
  * terminal's own corners are wearing, the same fill its panes are painted with, and the hairline
- * every hint that hangs off the terminal already uses. The notice pill used to be a Material
- * surface-container capsule instead — a correct Material component, and visibly a foreign one: it
- * kept its own radius while the corner knob moved the window under it, and it kept Material's
- * elevation over a terminal whose whole hint family is flat.
+ * every hint that hangs off the terminal already uses. A Material capsule here would look foreign:
+ * a radius of its own while the corner knob moves the window under it, and an elevation over hints
+ * that are all flat.
  *
  * <p>Values are read where they live rather than copied. With a terminal on screen that is a
  * {@link Source} the activity supplies, so the dress follows the surface editor live, including the

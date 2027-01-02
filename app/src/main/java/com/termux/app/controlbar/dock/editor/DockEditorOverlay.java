@@ -220,7 +220,7 @@ final class DockEditorOverlay extends View {
     private Drag mDrag = Drag.NONE;
     private boolean mDragging;
     private float mDownX;
-    /** Where the press began on the screen: quick add's menu opens there on a hold of an empty cell. */
+    /** Where the press began on the screen: a menu opens there on a hold. */
     private float mDownRawX;
     private float mDownRawY;
     private long mDownTime;

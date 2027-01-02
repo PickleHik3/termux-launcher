@@ -18,8 +18,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The long-press popup's rule table (editor-redesign §3): where a hold opens it, and, for each
- * target, that the long-press it already had still wins (§9).
+ * The long-press popup's rule table: where a hold opens it, and, for each
+ * target, that the long-press it already had still wins.
  */
 public class SurfaceLongPressRouteTest {
 

@@ -12,7 +12,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 /**
- * D5: a text sizing block is one selection unit, and the selection that says so lives on the
+ * A text sizing block is one selection unit, and the selection that says so lives on the
  * block's anchor row only.
  *
  * <p>The rule the first cut got wrong is the one most of these cases guard: reaching down to a

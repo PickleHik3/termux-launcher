@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A saved Workspace (#431; spec "Panes and places": sessions retire): one Workspace's panes,
+ * A saved Workspace (#431): one Workspace's panes,
  * layout, tabs, Floats and working directories, kept under a name in
  * {@link SavedWorkspaceStore} and loaded back as a new Workspace. Its form is the stack's own for
  * one Workspace ({@link TilingStack#workspaceToJson}), plus, per Linux window, the catalogue key

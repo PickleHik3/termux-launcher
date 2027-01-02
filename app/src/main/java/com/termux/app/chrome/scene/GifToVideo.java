@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Converts an animated GIF to an MP4 once, at import, so playback uses the hardware decoder
- * instead of decoding the GIF on the CPU every frame (spec decision 9). The GIF is decoded by
+ * instead of decoding the GIF on the CPU every frame. The GIF is decoded by
  * {@link ImageDecoder} and drawn into the encoder's input surface at 30 fps while its own clock
  * advances; the encoder's output goes into a {@link MediaMuxer}. One loop is encoded; the end is
  * the drawable's {@code onAnimationEnd}, with the GIF's length plus a margin as the backstop. Call

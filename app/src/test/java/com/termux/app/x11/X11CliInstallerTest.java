@@ -466,7 +466,7 @@ public class X11CliInstallerTest {
     /**
      * The wrapper is every edition's now, not only nix's: the server ends the display when its
      * {@code -xstartup} child exits or is signalled, so a desktop that wants to stop the window
-     * manager (D1) needs that child to be something else.
+     * manager needs that child to be something else.
      */
     @Test public void everyPrefixGetsAWrapperThatOutlivesTheWindowManager() throws IOException {
         File sleep = new File(bin, "sleep");

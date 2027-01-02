@@ -47,7 +47,7 @@ public final class HomeAppIconMetrics {
         int labelled = heightPx - 2 * inset - labelPx - gap;
         int withLabel = Math.min(wanted, Math.min(across, labelled));
         // The label hides by Launcher3's rule (hideTerminalLabelsIfNotEnoughSpace) before the
-        // icon gives up its step for it: one grid serves both orientations (ADR 0020 §12), so a
+        // icon gives up its step for it: one grid serves both orientations (ADR 0020 §3), so a
         // turn shortens the cells and the labels go, the icons stay the size chosen.
         if (!labelsCrowded(heightPx, wanted, gap, labelPx)
             && withLabel >= Math.round(MIN_LABELLED_ICON_DP * density)) {

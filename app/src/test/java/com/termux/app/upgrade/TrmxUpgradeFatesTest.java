@@ -102,7 +102,7 @@ public class TrmxUpgradeFatesTest {
     }
 
     /**
-     * The round-2 decision (terl-decisions 2026-11-28): Wallpaper colours, the keyboard theme, its
+     * Wallpaper colours, the keyboard theme, its
      * per-key colours and its typeface are carried, though the Appearance editor's set holds the
      * first three; the colour scheme setting is carried with them.
      */

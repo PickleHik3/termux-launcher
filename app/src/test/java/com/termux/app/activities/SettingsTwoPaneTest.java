@@ -28,7 +28,7 @@ import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.annotation.GraphicsMode;
 
 /**
- * F4: on a screen whose smallest width is 600 dp the root list stands beside the open section; a
+ * On a screen whose smallest width is 600 dp the root list stands beside the open section; a
  * list row switches the section, deeper pages stack in the detail, Back from a section's page
  * leaves Settings. A phone stays one pane even in landscape. Crossing 600 dp (a fold, a window
  * resize) rebuilds the stack for the new shape without losing the reader's place.

@@ -14,9 +14,9 @@ final class LayoutVariant {
     /** What minimal mode stood in, until 2.0. */
     static final LayoutVariant MINIMAL = new LayoutVariant("minimal.");
     static final LayoutVariant HOME = new LayoutVariant("home.");
-    /** The Display's, retired by ADR 0025: its keys route to the Terminal's document. */
+    /** The Display's in older releases: its keys route to the Terminal's document. */
     static final LayoutVariant DISPLAY = new LayoutVariant("display.");
-    /** The Assistant's (ADR 0022), retired with the Display's. */
+    /** The Assistant's in older releases, routed as the Display's. */
     static final LayoutVariant ASSISTANT = new LayoutVariant("assistant.");
 
     /** The layouts older releases held, in the order the upgrade walks them. */

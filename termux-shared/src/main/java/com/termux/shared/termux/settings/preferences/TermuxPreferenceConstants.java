@@ -199,7 +199,7 @@ public final class TermuxPreferenceConstants {
         public static final int MAX_APP_LAUNCHER_WIDGET_GRID_ROWS = 12;
 
         /**
-         * The retired Display switch: the display comes up on demand now (ADR 0008). Removed by
+         * The retired Display switch: the display comes up on demand now. Removed by
          * {@code WallReworkMigration}; nothing reads it.
          */
         public static final String KEY_X11_DISPLAY_ENABLED = "x11_display_enabled";
@@ -346,7 +346,7 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_X11_RUNTIME_BADGE = "termux";
 
         /**
-         * The place the pane wall last rested on; read by nothing since Start in (ADR 0008), kept
+         * The place the pane wall last rested on; read by nothing since Start in, kept
          * so {@code WallReworkMigration} can remove it.
          */
         public static final String KEY_WALL_LAST_PAGE = "wall_last_page";
@@ -362,7 +362,7 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_WALL_MIGRATION_VERSION = "wall_migration_version";
 
         /**
-         * Start in: the page a cold start shows, Home, the Terminal (ADR 0008) or the display
+         * Start in: the page a cold start shows, Home, the Terminal or the display
          * window, which only holds while the display starts with the launcher.
          */
         public static final String KEY_LAUNCHER_START_IN = "app_launcher_start_in";
@@ -398,7 +398,7 @@ public final class TermuxPreferenceConstants {
          * The retired usage mode: the terminal alone, the terminal with the home screen, or both
          * with the Linux display; {@link #APP_LAUNCHER_USE_CASE_MODE_LAUNCHER} is what the older
          * two-way switch wrote. Read once by {@code WallReworkMigration}, which maps it to Start in
-         * and removes it; nothing else reads or writes it (ADR 0008).
+         * and removes it; nothing else reads or writes it.
          */
         public static final String KEY_APP_LAUNCHER_USE_CASE_MODE = "app_launcher_use_case_mode";
 
@@ -505,7 +505,7 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_LAYOUT_STYLE_MIGRATED = "layout_style_migrated";
 
         /**
-         * Home's own Style, Corners and Margin (ADR 0008): what the Home pages' chrome wears, apart
+         * Home's own Style, Corners and Margin: what the Home pages' chrome wears, apart
          * from the Terminal's {@link #KEY_APP_LAUNCHER_DOCK_STYLE},
          * {@link #KEY_SURFACE_GLOBAL_CORNER_RADIUS} and {@link #KEY_SURFACE_GLOBAL_SIDE_GAP}, in the same
          * stored forms. While one is unset it reads the Terminal's value, so an upgrade changes
@@ -660,7 +660,7 @@ public final class TermuxPreferenceConstants {
         public static final int DEFAULT_TERMINAL_GLASS_GRAIN = 18;
 
         /**
-         * The Terminal's Background (ADR 0031 §4): the panes' Opacity and Blur and the Wallpaper
+         * The Terminal's Background (ADR 0031 §2): the panes' Opacity and Blur and the Wallpaper
          * dim of the Terminal's pages (Display and Assistant pages included). Keys of their own,
          * outside the look grid: nothing set on Global or by a preset reaches them, and an unset
          * key reads the Terminal's shipped value below, never Global's.
@@ -1368,7 +1368,7 @@ public final class TermuxPreferenceConstants {
          * The keys' own corner radius in dp, set on the edit-mode Keyboard card: {@link
          * #IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL} while the keys follow Global's Corners, else
          * their own value. Absent reads as following. (The older {@link
-         * #KEY_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP} is v1's and is not read for the keys.)
+         * #KEY_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP} is 1.x's and is not read for the keys.)
          */
         public static final String KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS = "in_app_keyboard_own_key_corners";
         public static final int IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL = -1;
@@ -1589,7 +1589,7 @@ public final class TermuxPreferenceConstants {
 
         /**
          * Under the Trmx desktop, whether the extra-keys row shows above the keyboard. Off by
-         * default: the launcher keyboard has Ctrl, Alt, Esc, Tab and arrows (#424). v1's own
+         * default: the launcher keyboard has Ctrl, Alt, Esc, Tab and arrows (#424). The stored
          * extra-keys placement is untouched by it.
          */
         public static final String KEY_TRMX_EXTRA_KEYS = "terl_extra_keys";
@@ -1618,7 +1618,7 @@ public final class TermuxPreferenceConstants {
 
         /**
          * Set once Home's Dock layout has read the stored {@code home.az_edge} into the A-Z strip's
-         * row (spec az-engine-2026-12-10); the setting is not read for the layout after that.
+         * row; the setting is not read for the layout after that.
          */
         public static final String KEY_TRMX_DOCK_AZ_MIGRATED = "terl_dock_az_migrated";
 
@@ -1773,7 +1773,7 @@ public final class TermuxPreferenceConstants {
          */
         public static final String KEY_TRMX_WINDOWS_GAP = "terl_windows_gap";
         /**
-         * Global's Corners in dp (spec one-bar-geometry-2026-12-13): the one corner every bar, the
+         * Global's Corners in dp: the one corner every bar, the
          * keyboard and the windows wear. Kept under the Look's key, so an install keeps what its
          * Dock shows. {@code app}'s {@code StoredTrmxLookStore} owns writing it.
          */
@@ -1788,7 +1788,7 @@ public final class TermuxPreferenceConstants {
         /**
          * The gap between windows in dp (desktop tiles), apart from the Margin above, which keeps
          * the dock's air at the screen's edges. A new install opens at 4; an existing one is pinned
-         * to the Margin it had ({@code WindowLookPin}).
+         * to the Margin it had ({@code PaneLookPin}).
          */
         public static final String KEY_TRMX_WINDOWS_TILE_GAP = "terl_windows_tile_gap";
         public static final int MIN_TRMX_WINDOWS_TILE_GAP = 0;
@@ -1901,7 +1901,7 @@ public final class TermuxPreferenceConstants {
          * keyboard up or down; off, panes stand as laid out (the keyboard shortens them). Off for
          * everyone: the switch once folded only with the keyboard up, under
          * {@code terl_windows_fold_tabs} (on by default), and a new key turns it off once on every
-         * install (spec dock-folders-workspace-view-2026-12-16).
+         * install.
          */
         public static final String KEY_TRMX_WINDOWS_FOLD_TABS = "terl_windows_fold_mode";
         public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS = false;

@@ -36,9 +36,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Gestures' own page builds v1's Home rows in place: Home's five gestures under Home, the terminal
- * swipe under Workspace, each saved where v1's Home page saves it. Home's lock and quick reply
- * rows stay off the page.
+ * Gestures' own page builds Home's rows in place: Home's five gestures under Home, the terminal
+ * swipe under Workspace, each saved through the Home page's store. Home's lock and quick reply rows
+ * stay off the page.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -85,7 +85,7 @@ public class TrmxGesturesPageTest {
         List<CharSequence> entries = Arrays.asList(doubleTap.getEntries());
         assertTrue(entries.toString(), entries.contains("Go to Workspace"));
         assertTrue(entries.toString(), entries.contains("Open a floating terminal"));
-        // Saved through v1's Home store, which hands Home's keys to HomeSettings.
+        // Saved through the Home store, which hands Home's keys to HomeSettings.
         PreferenceDataStore store = HomeGesturesRows.store(RuntimeEnvironment.getApplication());
         assertSame(store, doubleTap.getPreferenceDataStore());
         doubleTap.setValue(HomeGestures.Action.FLOATING_TERMINAL.value);
@@ -96,7 +96,7 @@ public class TrmxGesturesPageTest {
     public void theTerminalSwipeSavesInTheTerminalStore() {
         SwitchPreferenceCompat swipe = gestures().findPreference("terminal_body_swipe");
         assertNotNull(swipe);
-        // Saved through v1's Home store, which hands the terminal swipe to the terminal store.
+        // Saved through the Home store, which hands the terminal swipe to the terminal store.
         PreferenceDataStore store = HomeGesturesRows.store(RuntimeEnvironment.getApplication());
         assertSame(store, swipe.getPreferenceDataStore());
         swipe.setChecked(false);

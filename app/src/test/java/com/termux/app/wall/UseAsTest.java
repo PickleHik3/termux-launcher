@@ -14,7 +14,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Use as (editor-redesign §1): what Terminal only takes away (the Home page, Home's settings,
+ * Use as: what Terminal only takes away (the Home page, Home's settings,
  * Home in Start in) and what it leaves, and that an install
  * which never answered is Home screen.
  */

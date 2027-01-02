@@ -6,7 +6,7 @@ import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.TerminalContent;
 
 /**
- * D5 of the kitty text sizing spec: a block is one selection unit. Touching any part of a block
+ * In kitty's text sizing a block is one selection unit. Touching any part of a block
  * selects all of it, so an end of the selection that lands inside one is pulled out to that
  * block's own run of cells.
  *

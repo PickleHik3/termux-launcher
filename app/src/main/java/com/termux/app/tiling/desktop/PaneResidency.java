@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The tiling desktop's side of live pane residency (live-pane-residency-2026-11-28.md): the
+ * The tiling desktop's side of live pane residency ({@code docs/architecture/glass-and-effects.md}): the
  * rings of its places and panes, and the route and area of every pane's glass, worked out
  * once per {@code render()} and handed to the glass service at rest. Pure: no views; the desktop
  * feeds it distances and sizes.

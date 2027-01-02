@@ -59,9 +59,9 @@ final class PlaceLayoutUpgrade {
 
     /**
      * Set once {@link #dropStaleLandscapeGridOnce} has run. While one grid served both
-     * orientations (ADR 0020 §12) a landscape count was never read; one left from before then,
+     * orientations (ADR 0020 §3) a landscape count was never read; one left from before then,
      * or written by a reset or {@code launcherctl layout set} since, would change what landscape
-     * shows on the first start of a build that reads it again (§13), so it goes once.
+     * shows on the first start of a build that reads it again, so it goes once.
      */
     @VisibleForTesting static final String KEY_LANDSCAPE_GRID_RESET_DONE =
         "place_landscape_grid_reset_done";
@@ -275,8 +275,7 @@ final class PlaceLayoutUpgrade {
 
     /**
      * Once per install: the dock's design, search field and drawer tile and the status bar's edge
-     * and compact rest become one value for every page, Home's ({@link SharedChromeFold}, ADR 0023
-     * §1). Waits for the documents; a store that has none yet runs it on a later start.
+     * and compact rest become one value for every page, Home's ({@link SharedChromeFold}). Waits for the documents; a store that has none yet runs it on a later start.
      */
     private void foldSharedChromeIfNeeded() {
         LayoutStore documents = mStore.documents();
@@ -289,7 +288,7 @@ final class PlaceLayoutUpgrade {
     }
 
     /**
-     * Step 17 (ADR 0020 §7): folds the version-16 flat keys into the five documents of the
+     * Step 17 (ADR 0020 §5): folds the version-16 flat keys into the five documents of the
      * {@code layouts} file in one write, and the Start-in page's looks into its kind's cells.
      * Runs after the portrait keyboard reset so the fold sees it. Touches no flat layout key.
      */
@@ -530,7 +529,7 @@ final class PlaceLayoutUpgrade {
     }
 
     /**
-     * Version 6: one layout per orientation and one look, shared by every place (ADR 0003).
+     * Version 6: one layout per orientation and one look, shared by every place.
      *
      * <p>Each orientation is seeded from the place that value was actually showing on, so an
      * upgrade never moves what the user sees on the terminal: the terminal's for everything the
@@ -605,7 +604,7 @@ final class PlaceLayoutUpgrade {
     }
 
     /**
-     * Version 9: one layout dresses both halves (ADR 0009). Home's saved arrangement (in either
+     * Version 9: one layout dresses both halves. Home's saved arrangement (in either
      * orientation, where the dock's rows stand, whether each is put away, their order and which
      * stand under the keyboard: {@link #homeArrangementDiffers}; and, only while Home's keyboard is
      * always on, the keyboard's form: {@link #homeKeyboardFormDiffers}) is compared with the
@@ -730,7 +729,7 @@ final class PlaceLayoutUpgrade {
     }
 
     /**
-     * Version 14: Home and the Terminal each keep their own layout (editor-redesign §1, §9). A
+     * Version 14: Home and the Terminal each keep their own layout. A
      * Home that wore the shared layout gets a copy of the Terminal's normal one, the layout it
      * was wearing, so nothing on screen moves: where every bar stands, which are put away (the
      * hidden stack) and their order, the Dock design and its toggles ({@link #copySharedIntoHome}).

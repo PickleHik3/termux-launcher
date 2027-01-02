@@ -172,7 +172,7 @@ public final class StackOverview implements OverlayRegistry.Overlay {
         mHost = host;
     }
 
-    /** The pane pictures (Trmx spec B): a pane's still, or null for its schematic card. */
+    /** The pane pictures: a pane's still, or null for its schematic card. */
     @NonNull private java.util.function.LongFunction<android.graphics.Bitmap> mPictures = id -> null;
 
     /** Asks for fresh pictures of the panes on screen as Overview opens. */
@@ -427,7 +427,7 @@ public final class StackOverview implements OverlayRegistry.Overlay {
         // The sheet stands clear of the bar: above a row, beside a rail.
         view.setBarRoom(barRoom(WindowLayers.host(mActivity, WindowLayer.SHEETS)));
         view.setWakeLock(mHost.wakeLockHeld(), mHost.wakeLockPane());
-        // A sheet (spec, "Look"): over the pages and the chrome, so the control bar and the
+        // A sheet: over the pages and the chrome, so the control bar and the
         // keyboard never draw over it.
         boolean added = WindowLayers.add(mActivity, WindowLayer.SHEETS, view,
             new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

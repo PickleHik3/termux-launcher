@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config;
 import android.app.Application;
 
 /**
- * Where the sessions drawer lands, asserted without a laid-out split.
+ * Where a drawer lands, asserted without a laid-out split.
  *
  * <p>Three things decide it and none of them is the drawer's own content: how wide the terminal
  * area is, which way the layout runs, and how much radius a card of that shape can carry.

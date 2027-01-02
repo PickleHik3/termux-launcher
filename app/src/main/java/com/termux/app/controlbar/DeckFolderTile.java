@@ -21,8 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A dock folder's tile on Trmx's App deck: its first apps fanned out, the cascade of the 2026-12-16
- * spec ({@code project-docs/active/dock-folders-workspace-view-2026-12-16.md}). No plate and no
+ * A dock folder's tile on Trmx's App deck: its first apps fanned out, as a cascade. No plate and no
  * name: the first app stands at the back, smaller and a little faded, up and to the left; the
  * second a little smaller, to the right; the third in front, lowest. A folder of two fans the back
  * and the front. The deck draws it where it would draw an app's icon ({@link DeckDrawer}), at the

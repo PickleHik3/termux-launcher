@@ -173,7 +173,7 @@ public class PlaceLayoutStoreTest {
         assertEquals(TERMUX_APP.MIN_APP_LAUNCHER_WIDGET_GRID_ROWS, store.widgetRows(PORTRAIT));
     }
 
-    /** ADR 0020 §13: landscape keeps its own grid, and follows portrait's until it has one. */
+    /** ADR 0020 §4: landscape keeps its own grid, and follows portrait's until it has one. */
     @Test
     public void landscapeFollowsPortraitsGridUntilItHoldsItsOwn() {
         PlaceLayoutStore store = store();

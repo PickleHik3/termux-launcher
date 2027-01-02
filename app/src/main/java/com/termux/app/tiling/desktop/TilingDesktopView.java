@@ -82,9 +82,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The tiling desktop's Workspaces on screen (#418): one page per live Workspace, stacked below
- * Home, which is v1's Home underneath this view. Each page holds its panes' frames on a strip
- * that scrolls sideways; a frame is a {@link HostedFloatSlot} the pane controller draws a shell in.
+ * The tiling desktop's Workspaces on screen: one page per live Workspace, stacked below Home, which
+ * stands underneath this view. Each page holds its panes' frames on a strip that scrolls sideways;
+ * a frame is a {@link HostedFloatSlot} the pane controller draws a shell in.
  *
  * <p>Motion is derived from one number, the position ({@link TilingLivePolicy#offsetPx}): moving
  * between places animates it and only sets each page's translation, so no frame lays anything out.
@@ -98,10 +98,10 @@ import java.util.Set;
  *
  * <p>Floats (#421) stand above the tiles: each page has a Float layer over its strip, and the
  * pinned Floats share one layer over every page, which stays put while the Workspaces slide under
- * it and leaves with them for Home. A Home page's Floats stand in Home's own float layer
- * ({@link #setHomeFloats}), so they ride with Home's pages as v1's floats do. A Float is moved by
- * a drag on its name strip and sized by a drag on its bottom-right corner; the drag moves only its
- * translation (a resize draws its outline), and the new box goes to the controller on lift.
+ * it and leaves with them for Home. A Home page's Floats stand in Home's own float layer ({@link
+ * #setHomeFloats}), so they ride with Home's pages. A Float is moved by a drag on its name strip
+ * and sized by a drag on its bottom-right corner; the drag moves only its translation (a resize
+ * draws its outline), and the new box goes to the controller on lift.
  *
  * <p>Navigation mode (#433) takes every touch on the view: one finger slides the whole stack, the
  * places by the position and the page nearest the view sideways by its strip's translation, so
@@ -242,8 +242,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         default void onNavigationReleased() {}
 
         /**
-         * v1's Home has gone {@code travel} of the way out ({@link TilingLivePolicy#homeTravel}) along {@code step},
-         * 1 when none of it shows. Told as the position moves: a translation, never a layout.
+         * Home has gone {@code travel} of the way out ({@link TilingLivePolicy#homeTravel}) along
+         * {@code step}, 1 when none of it shows. Told as the position moves: a translation, never a
+         * layout.
          */
         default void onHomeMoved(float travel, @NonNull StackStep step) {}
 
@@ -274,7 +275,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /**
          * Where carried pane {@code paneId} lands if let go now as {@code drop} on the place at
-         * {@code level} (spec landing-frame): the frame the drop will give it. {@code fromHeader},
+         * {@code level}: the frame the drop will give it. {@code fromHeader},
          * {@code wholeGroup} and {@code slot} as {@link #onHeaderDrop} takes them. Asked once per
          * change of landing place.
          */
@@ -453,7 +454,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private int mDropLevel;
     @NonNull private final Paint mNavPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mNavRect = new RectF();
-    /** The landing frame (spec landing-frame): drawn while a pane is carried, and the pill flying home. */
+    /** The landing frame: drawn while a pane is carried, and the pill flying home. */
     @NonNull private final LandingOverlay mLanding = new LandingOverlay(getContext(), new LandingOverlay.Host() {
         @Override public boolean stripOrigin(int level, @NonNull float[] out) {
             return TilingDesktopView.this.stripOrigin(level, out);
@@ -521,7 +522,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         applyVisibility();
     }
 
-    // ---- the titlebar (spec terl-title-bar-2026-12-02) --------------------------------------------
+    // ---- the titlebar --------------------------------------------
 
     /** Whether every pane's titlebar lies along its bottom edge: the one place the look's choice is read. */
     boolean titleBarAtBottom() {
@@ -1099,8 +1100,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /**
      * Shows a Home page's Floats ({@code floats}, in {@code room} in its coordinates) in Home's own
-     * float layer {@code layer}, as frames of their own beside v1's floats; none when
-     * {@code layer} is null.
+     * float layer {@code layer}, as frames of their own; none when {@code layer} is null.
      */
     void setHomeFloats(@Nullable ViewGroup layer, @NonNull List<FloatSpec> floats,
                        @NonNull FloatGeometry.Room room) {
@@ -1753,7 +1753,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         post(mListener::onRoomChanged);
     }
 
-    /** v1's Home rides above Workspace 1: told only when how far it has gone changed. */
+    /** Home rides above Workspace 1: told only when how far it has gone changed. */
     private void placeHome() {
         float travel = TilingLivePolicy.homeTravel(mHasHome, mPosition);
         if (travel == mHomeTravel) return;
@@ -2103,7 +2103,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return rects[at + 2] > rects[at] && rects[at + 3] > rects[at + 1];
     }
 
-    // ---- Workspace Trackpad mode (Trmx spec C, ADR 0046) -----------------------------------------
+    // ---- Workspace Trackpad mode (ADR 0046) -----------------------------------------
 
     /** The mode's cursor and hands, made when the mode first goes on. */
     @Nullable private WorkspaceTrackpad mTrackpad;
@@ -3320,7 +3320,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /**
      * The landing place at strip point ({@code sx}, {@code sy}) of {@code page}: over a pane's
-     * header a carried tab goes in among its tabs at the slot there (spec section 05: a header
+     * header a carried tab goes in among its tabs at the slot there (a header
      * outranks the body); over a pane's centre it is appended after the last tab; else the body's
      * drop. A whole pane carried by its grip joins as tabs the same way, but not its own group.
      */
@@ -5407,7 +5407,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * How much of its title-lined panes shows in the page's viewport where the strip stands
          * now, 0 to 1, each pane counted against its own width (or the viewport's, if wider): one
          * whole at rest, two halves mid-swipe between two of them. A bare window's title line shows
-         * as much (spec 2026-12-16, a swipe between a bare and a split window), and as near as a
+         * as much, and as near as a
          * splitting window's bar stands to it. None on a page with a full-screen pane, once that has landed.
          */
         float lineShare() {
@@ -5653,7 +5653,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * Float it is the content under the name strip: its top corners square, its press the Float's.
      */
     /**
-     * Where a bare window's title line stands over its pane (spec bare-single-window 2026-12-16),
+     * Where a bare window's title line stands over its pane,
      * in the pane's own coordinates: its top, how far in from each side its card stands, and its
      * round corners' radius. The pane's bar stands right there, so a press on the line is the bar's.
      */
@@ -6052,7 +6052,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return reachPx() > 0 && mGround == GROUND_SHELL && !(barLaid() && !mTabBar.atBottom() && !inTopLine());
         }
 
-        /** A bare terminal's grid starts below the top row (spec 2026-12-16: the row never resizes the shell). */
+        /** A bare terminal's grid starts below the top row (the row never resizes the shell). */
         @Override public int textTopInsetPx() {
             return terminalReachesUp() ? reachPx() : 0;
         }
@@ -7163,7 +7163,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * The titlebar takes its rows from the pane (spec terl-title-bar decision 1): the content
+         * The titlebar takes its rows from the pane: the content
          * stands under it, or over it when the bar is at the bottom. Set only when it changed.
          */
         void syncTerminalInset() {
@@ -8339,7 +8339,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return !mInFloat && watchSwipe(ev);
         }
 
-        // ---- the row swipe (spec terl-tiling-rework decision 5) ----
+        // ---- the row swipe ----
 
         private static final int SWIPE_IDLE = 0;
         /** A finger on a terminal that gives sideways drags away, not yet decided. */
@@ -8416,10 +8416,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * claims, which takes the gesture from the terminal. A Float's body never pages a row.
          *
          * <p>The one owner of a sideways swipe on a tile's terminal: the desktop stands over the
-         * v1 wall as a sibling, so a gesture whose DOWN the terminal here took never reaches the
-         * wall's {@code BorderDrag} body swipe, and the tile's terminal is a
-         * hosted float in this frame, never the wall's pane or a {@code HomeFloatLayer} child,
-         * which those paths ask about.
+         * wall as a sibling, so a gesture whose DOWN the terminal here took never reaches the
+         * wall's {@code BorderDrag} body swipe, and the tile's terminal is a hosted float in this
+         * frame, never the wall's pane or a {@code HomeFloatLayer} child, which those paths ask
+         * about.
          */
         private boolean watchSwipe(@NonNull MotionEvent ev) {
             switch (ev.getActionMasked()) {
@@ -8688,8 +8688,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * What this pane wears, which the screen around it wears too while it stands bare in front
-         * (spec bare-window-glass 2026-12-17): a terminal's untinted glass under its worn ground, any
+         * What this pane wears, which the screen around it wears too while it stands bare in front: a terminal's untinted glass under its worn ground, any
          * other kind's glass tinted at the Windows Opacity, as {@link #wearGround} dresses them.
          */
         @NonNull

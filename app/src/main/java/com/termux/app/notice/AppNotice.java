@@ -33,10 +33,8 @@ import java.lang.ref.WeakReference;
  * moved either. {@link AppNoticeHostView} draws them instead, on one pill in one spot, centred
  * under the status bar ({@link AppNoticePlacement}).
  *
- * <p>Every transient voice in the app is that one pill now. The terminal used to have two more: a
- * chip in its top-leading corner for session news, and a label at the foot of the window for
- * pending key chords. Three surfaces meant three shapes, three sets of timings and three places to
- * look, and two of them could be up at once saying unrelated things.
+ * <p>Every transient voice in the app is that one pill now. A chord being typed and a session's
+ * news are on it too, so there is one place to look and never two messages at once.
  *
  * <p>Callers pass a {@link Context} and nothing else, exactly as {@code Toast.makeText} took one.
  * The host is found from that context when it is an activity, and otherwise from the foreground
@@ -196,9 +194,8 @@ public final class AppNotice {
 
     /**
      * Names what a key, a tool key or a binding just did, for a beat. The same pill as every other
-     * notice — this used to be its own chip in the terminal's corner, one of three surfaces the app
-     * showed transient text on — but fleeting: it replaces a read-out already showing rather than
-     * queueing behind it, and it yields to any real notice.
+     * notice, but fleeting: it replaces a read-out already showing rather than queueing behind it,
+     * and it yields to any real notice.
      */
     public static void readout(@Nullable Context context, @Nullable CharSequence label) {
         readout(context, label, AppNoticeItem.Hold.READOUT.ms);

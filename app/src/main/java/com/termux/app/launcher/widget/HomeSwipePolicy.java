@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 import com.termux.app.wall.PagePolicy;
 
 /**
- * Which way a finger on a Home page's free area is going, and what its lift asks for (spec §5.1).
+ * Which way a finger on a Home page's free area is going, and what its lift asks for.
  * The first movement past the touch slop decides, as a launcher does: mostly sideways pages Home,
  * mostly vertical is the palette gesture (up opens the palette with the keyboard, down puts them
  * away). A tie goes vertical, so a diagonal never turns a page by accident.

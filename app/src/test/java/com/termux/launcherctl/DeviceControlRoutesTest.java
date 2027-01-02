@@ -42,6 +42,8 @@ public class DeviceControlRoutesTest {
         assertFalse(DeviceControlRoutes.handles("GET", "/v1/config"));
         assertFalse(DeviceControlRoutes.handles("POST", "/v1/motion-log"));
         assertFalse(DeviceControlRoutes.handles("GET", "/v1/motion-log/clear"));
+        assertTrue(DeviceControlRoutes.handles("POST", "/v1/motion-log/probe"));
+        assertFalse(DeviceControlRoutes.handles("GET", "/v1/motion-log/probe"));
     }
 
     @Test

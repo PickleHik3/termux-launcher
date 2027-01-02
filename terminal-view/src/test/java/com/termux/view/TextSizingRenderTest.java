@@ -176,7 +176,7 @@ public class TextSizingRenderTest {
         assertEquals(124f, rect[3], EPSILON);
     }
 
-    // --- D5: the selection covers a block's anchor row, the fill covers all of its rows ---
+    // --- the selection covers a block's anchor row, the fill covers all of its rows ---
 
     private static final int BLOCK_ANCHOR_ROW = 4;
 

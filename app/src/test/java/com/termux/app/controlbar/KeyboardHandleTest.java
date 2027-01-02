@@ -8,7 +8,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * The keyboard handle and kept down (spec "The tiling wall", The keyboard): a swipe down on the handle
+ * The keyboard handle and kept down: a swipe down on the handle
  * hides the keyboard and keeps it down, so taps on a terminal no longer raise it; a swipe up shows
  * it and ends kept down. Only the person's own drag starts it.
  */

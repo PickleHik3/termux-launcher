@@ -478,7 +478,7 @@
     <string name="termux_x11_app_command_missing">%1$s could not start: its command %2$s is not installed.</string>
     <string name="termux_x11_app_gone">That app is no longer installed.</string>
     <string name="termux_x11_gpu_pick_missing">Your graphics choice isn\'t installed, so this app draws in software.</string>
-    <!-- The launcher's own app entries, for the Dock and Home (ADR 0008). -->
+    <!-- The launcher's own app entries, for the Dock and Home. -->
     <string name="launcher_entry_terminal">Terminal</string>
     <string name="launcher_entry_display">Display</string>
     <string name="launcher_entry_assistant">Assistant</string>
@@ -1707,13 +1707,13 @@
         <string name="termux_ai_endpoint_files_footnote">Endpoint file: %1$s\nToken file: %2$s\n\nOpenAI-compatible clients use the base URL and send the bearer token as their API key.</string>
         <string name="termux_ai_parameters_defaults_title">Parameters</string>
         <string name="termux_ai_parameters_defaults_summary">Edit global runtime defaults used unless a model override is set</string>
-        <!-- D6: the switch was "OpenAI auto-load"; it now covers every API a request can name a model
-             through. The preference key stays tai_openai_auto_load so saved values survive. -->
+        <!-- The switch covers every API a request can name a model through. Its preference key keeps
+             an older name, tai_openai_auto_load, so saved values survive. -->
         <string name="termux_ai_openai_auto_load_title">Load models automatically</string>
         <string name="termux_ai_openai_auto_load_summary_off">Requests get model_not_loaded until you load a model yourself.</string>
         <string name="termux_ai_openai_auto_load_summary_on">Load the model a request asks for, after a clean check.</string>
 
-        <!-- Model centre (D2): one screen that gets, downloads and manages every model. -->
+        <!-- Model centre: one screen that gets, downloads and manages every model. -->
         <string name="tai_centre_link_hint">Paste a Hugging Face link…</string>
         <string name="tai_centre_link_file">File</string>
         <string name="tai_centre_link_add">Add</string>
@@ -2340,7 +2340,6 @@
 
     <!-- Terminal action titles, shown in the command palette -->
     <string name="tool_pane_split">Split pane</string>
-    <!-- Classic mode's window chip menu. -->
     <string name="tool_pane_new">New pane</string>
     <string name="tool_pane_focus_left">Focus pane left</string>
     <string name="tool_pane_focus_right">Focus pane right</string>
@@ -3219,7 +3218,7 @@
     <string name="help_term_dictation_title">Dictation</string>
     <string name="help_term_dictation_definition">Speaking instead of typing; nothing is typed until you tap the tick.</string>
 
-    <!-- Help centre, phase B: the reading panel's own words. -->
+    <!-- Help centre: the reading panel's own words. -->
     <string name="help_centre_title">Help</string>
     <string name="help_back_action">Back</string>
     <string name="help_search_field_hint">Search help</string>
@@ -3241,7 +3240,7 @@
     <string name="help_topic_words">Words used here</string>
     <string name="help_topic_open_glossary">Open glossary</string>
     <string name="help_show_on_screen">Show on screen</string>
-    <!-- Explore this screen (phase C). -->
+    <!-- Explore this screen. -->
     <string name="help_explore_title">Explore this screen</string>
     <string name="help_explore_back">Back to help</string>
     <string name="help_explore_read">Read topic</string>

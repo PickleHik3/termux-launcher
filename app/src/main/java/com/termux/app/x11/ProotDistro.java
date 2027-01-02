@@ -44,7 +44,7 @@ public final class ProotDistro {
      * {@link #loginCommand} when there is one.
      *
      * <p>The GPU profile is deliberately not forwarded: it names drivers installed in the prefix,
-     * and whether the container has its own is a separate question the spec parks.
+     * and whether the container has its own is a separate question.
      */
     static final List<String> FORWARDED_ENV = forwardedEnv();
 

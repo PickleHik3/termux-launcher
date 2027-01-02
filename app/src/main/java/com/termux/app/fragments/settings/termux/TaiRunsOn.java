@@ -344,7 +344,7 @@ final class TaiRunsOn {
     }
 
     /**
-     * The user's half of the GPU check (tiers spec §2.3): "Answers look wrong?" records a failed GPU
+     * The user's half of the GPU check: "Answers look wrong?" records a failed GPU
      * verdict and moves this feature to the CPU; once failed, "Try the GPU again" clears the verdict.
      */
     private void toggleGpuVerdict() {

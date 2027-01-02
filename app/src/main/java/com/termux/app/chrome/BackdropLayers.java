@@ -31,7 +31,7 @@ import androidx.annotation.NonNull;
  * </ul>
  *
  * <p>Each layer keeps its own refresh trigger ({@link #plan}); there is no other picture to fall
- * back to. The pages layer is §2a's page layer ({@link Mode}): the pages captured once and only
+ * back to. The pages layer ({@link Mode}) is the pages captured once and only
  * moved, kept while every tracked pose ({@link #POSE_STRIDE} floats: the view's matrix, its left,
  * top and alpha) is the same as when it was recorded but for one shared horizontal shift.</p>
  */
@@ -86,7 +86,7 @@ public final class BackdropLayers {
     public static final int STALE_LOCAL = 1 << 6;
 
     /**
-     * Where a surface's pages are (§2a): drawn as they are in the local layer, or frozen in a
+     * Where a surface's pages are: drawn as they are in the local layer, or frozen in a
      * pages layer of their own while the wall moves.
      */
     public enum Mode { LIVE, FROZEN }

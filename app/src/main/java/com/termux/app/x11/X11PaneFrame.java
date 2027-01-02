@@ -681,7 +681,7 @@ public final class X11PaneFrame extends PaneContentFrame
     }
 
     /**
-     * D9's offer, decided from the same arrival this method already runs on. The reading behind it
+     * The offer to set up a container, decided from the same arrival this method already runs on. The reading behind it
      * is a directory listing and a handful of stats per container ({@link DistroSetup}), which is
      * the same order of cost as the keyboard-data probe beside it — and it is deliberately not
      * cached, because the one moment it must be right is the arrival straight after a setup run

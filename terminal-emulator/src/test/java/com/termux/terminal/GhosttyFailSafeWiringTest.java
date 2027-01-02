@@ -9,7 +9,7 @@ import java.util.Base64;
 import java.util.List;
 
 /**
- * The hooks between the fail-safes (slice 6) and the links and images of slices 4 and 5: memory
+ * The hooks between the fail-safes and the links and images: memory
  * trims reach a pane's image bitmaps, and a replay after a Ghostty error leaves nothing of the old
  * core behind. The library-backed cases run only with {@code -Pghostty=true}.
  */

@@ -18,7 +18,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Overview as the layout stands (spec windows-and-workspaces-2026-12-12): a card for each window
+ * Overview as the layout stands (docs/architecture/wall-and-workspaces.md): a card for each window
  * with its own split, lines as the places stand, the AI page before Home's pages.
  */
 public class StackOverviewWindowsTest {

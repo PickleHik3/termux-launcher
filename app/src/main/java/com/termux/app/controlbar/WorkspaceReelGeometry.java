@@ -3,7 +3,7 @@ package com.termux.app.controlbar;
 /**
  * The Workspaces reel's numbers (the Place block alone in the Dock): the stations stand on a
  * cylinder about the reel's axis and are seen with a perspective, as the approved prototypes
- * (project-docs/active/edit-mode-miniature-2026-12-07/reels) lay them out. Pure floats: lengths
+ * lay them out. Pure floats: lengths
  * are in the prototype's CSS px ("design px") and the caller multiplies by its px per design px
  * ({@link #unitPx}), so the reel scales with the block it stands in.
  *
@@ -91,8 +91,8 @@ public final class WorkspaceReelGeometry {
     public static final float WIDE_LEAST_DP = 64f;
 
     /**
-     * The places a block {@code widthDp} wide and {@code lines} tall holds (spec
-     * dock-item-sizes-and-forms-2026-12-12, amending 2026-12-12's "always the reel"): three lines
+     * The places a block {@code widthDp} wide and {@code lines} tall holds:
+     * three lines
      * every place in a column, two lines the tall reel, one line the square reel, the wide one
      * with room, and with room for words the place in front by name. Every reel turns up and down.
      */

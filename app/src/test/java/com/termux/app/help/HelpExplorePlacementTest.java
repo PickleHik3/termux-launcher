@@ -21,7 +21,7 @@ import java.util.List;
 import org.junit.Test;
 
 /**
- * The one card's seat: pixels in, a seat out. The hard rules are the spec's — the card never covers
+ * The one card's seat: pixels in, a seat out. The hard rules: the card never covers
  * the control, the toolbar or the system bars, and the answer is either a seat at the size asked
  * for or an explicit "nowhere".
  */

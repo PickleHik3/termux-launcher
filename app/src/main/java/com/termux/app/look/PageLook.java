@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * The Look of a page (ADR 0015 §6, {@code page-look-2026-10-27.md}): resolved, immutable
+ * The Look of a page (ADR 0015 §6): resolved, immutable
  * {@link Snapshot}s cached per page id, writes at a {@link Scope}, and change events.
  *
  * <p>The chrome wears one look on every page (ADR 0031): a surface's number is its own value,

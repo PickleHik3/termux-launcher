@@ -11,7 +11,7 @@ import java.io.IOException;
 import java.util.UUID;
 
 /**
- * The app ↔ {@code :tai_runtime} seam for generating answers and holding models (ADR 0027 §4).
+ * The app ↔ {@code :tai_runtime} seam for generating answers and holding models (ADR 0027 §3).
  * {@link TaiManager} talks to the runtime only through this for chat, completion, load, unload,
  * keep warm, cancel and the runtime's state; speech, image, embeddings, tokenize, preflight and
  * the benchmarks keep their own operations for now.

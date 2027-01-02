@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The settings tree as plain data (project-docs/active/settings-restructure-2026-10-19.md): every
+ * The settings tree as plain data: every
  * screen Settings can show, the section of the root it belongs to, the screen that opens it, its
  * title and the XML its rows come from. One table answers what the host would otherwise guess
  * several times over: the path to rebuild for a saved Back stack, the page an old deep link names
@@ -149,7 +149,7 @@ public final class SettingsTree {
         page(terminal, PAGES + "TerminalClipboardPreferencesFragment",
             R.string.settings_terminal_sub_clipboard_title, R.xml.terminal_clipboard_preferences);
 
-        // Linux apps sits beside Terminal again (spec §4; the word Display stays retired).
+        // Linux apps sits beside Terminal.
         String linuxApps = PAGES + "X11DisplayPreferencesFragment";
         section(Section.LINUX_APPS, linuxApps, R.string.settings_terminal_sub_linux_apps_title,
             R.xml.x11_display_preferences);

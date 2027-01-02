@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Lands an install from before the wall rework (ADR 0008) in the new model, once, at the first
+ * Lands an install from before the wall rework in the new model, once, at the first
  * start of a build that has it. Run from {@link TermuxApplication#onCreate()} before any activity
  * reads a preference.
  *
@@ -26,7 +26,7 @@ import java.util.Set;
  *   stored is the user's and stands. The mode and the snapshot it kept of the home surfaces go.</li>
  *   <li>The Display switch goes: the display comes up on demand now.</li>
  *   <li>The place the wall last rested on goes: a cold start reads Start in.</li>
- *   <li>Place-scoped keys left from before ADR 0003 go, except the keyboard memory the terminal
+ *   <li>Place-scoped keys go, except the keyboard memory the terminal
  *   and the display still keep. Only once {@code PlaceLayoutStore} has folded them (its version 6
  *   or later); before that its own migration folds and drops them, and removing them here first
  *   would lose the values it folds.</li>
@@ -72,7 +72,7 @@ public final class WallReworkMigration {
         return true;
     }
 
-    /** Version 1: the usage mode, the Display switch and the place memory leave (ADR 0008). */
+    /** Version 1: the usage mode, the Display switch and the place memory leave. */
     private static void migrateToStartIn(@NonNull SharedPreferences store,
                                          @NonNull SharedPreferences.Editor editor) {
         if (store.contains(TERMUX_APP.KEY_APP_LAUNCHER_USE_CASE_MODE)

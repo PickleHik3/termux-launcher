@@ -11,8 +11,8 @@ import java.util.Objects;
 /**
  * One Dock layout: its rows top to bottom and whether it stays steady with the keyboard up.
  * Immutable. A layout with no rows is legal and shows no Dock. Every line is {@link #UNITS} wide: an
- * item stands at a first unit and a width in units, so it can be any width (spec
- * {@code project-docs/active/dock-canvas-2026-12-11.md}); a line's height comes from its items
+ * item stands at a first unit and a width in units, so it can be any width
+ * ({@code docs/architecture/dock.md}); a line's height comes from its items
  * ({@code DockBands}). What is allowed (the row limits, whether the items fit) is
  * {@link DockLimits}'s answer; this class holds what is stored.
  */

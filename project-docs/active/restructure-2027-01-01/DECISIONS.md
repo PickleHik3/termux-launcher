@@ -75,3 +75,11 @@ is new, lets one in when another goes, and merges wrongly when two branches lowe
 **2027-01-02 · Row 5.1 of the plan names two hosts to reword before they move** (from the review of step
 0.2). Their move would raise `state` by one without anything new being remembered, because `structure.py`
 goes by how far a line is indented. Its rules stay as the ticket had them, so the line is changed instead.
+
+**2027-01-02 · A merge of `v2-redesign` or `trmx-edition` may raise the counts by what it brings.** The
+developer's answer, for these merges only: their daily work goes on, and waiting for each new reference
+would stop both sides. The merge's message says what rose and through which classes. A count that this
+work's own commits would raise is still asked first. The first such merge (step 0.4, 28dca83d9f) took the
+references out of bounds from 1740 to 1743 (`BubbleSign`, `CursorView` and `TurningSign` use the Dock's
+`DockAssistant` and `DockAssistantSign`; `BarSign` uses `PaneMarkLook`; two went) and the remembered states
+from 650 to 654 (`MotionProbe`).

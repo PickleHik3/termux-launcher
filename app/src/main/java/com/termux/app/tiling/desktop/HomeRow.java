@@ -25,8 +25,8 @@ public interface HomeRow {
     }
 
     /**
-     * Home's pages by their own ids, in order (v1's page ids, as v1's floats keep them); empty
-     * when that is not known yet. A Home page's Floats follow its id wherever it moves.
+     * Home's pages by their own ids, in order (the wall's); empty when that is not known yet. A
+     * Home page's Floats follow its id wherever it moves.
      */
     @NonNull
     default List<Integer> homePageIds() {
@@ -39,10 +39,10 @@ public interface HomeRow {
     }
 
     /**
-     * v1's Home (its pages and whatever stands with them) rides above Workspace 1: it has gone
-     * {@code travel} of its own size out along {@code step} (0 at rest, 1 wholly off the screen). A Workspace's
-     * air is see-through, so Home must never stand behind it. Called as the stack slides, so
-     * only a translation is set, and the visibility once it is away or back.
+     * Home (its pages and whatever stands with them) rides above Workspace 1: it has gone {@code
+     * travel} of its own size out along {@code step} (0 at rest, 1 wholly off the screen). A
+     * Workspace's air is see-through, so Home must never stand behind it. Called as the stack
+     * slides, so only a translation is set, and the visibility once it is away or back.
      */
     default void moveHome(float travel, @NonNull StackStep step) {}
 

@@ -1,6 +1,11 @@
+---
+status: accepted
+date: 2026-12-17
+---
+
 # 0060. Lent buffers on every Turnip Adreno, and on Mali through the wrapper
 
-Date: 2026-12-17. Status: accepted (the developer, 2026-12-17). Builds on ADR 0059; measurements in
+Builds on ADR 0059; measurements in
 `docs/research/gpu-buffers-zero-copy-2026-12-17.md` (section "M2 on pong").
 
 ## Context
@@ -56,8 +61,7 @@ Two things limit who gets it:
   the Graphics acceleration page marks it as the choice that is better for battery life, with one
   short line saying so. Where neither is proven, the page is as today.
 - **Docs.** The user page (`docs/en/X11_Display.md`, GPU acceleration) says which choice is better
-  for battery and on which phones; the agent docs (`docs/agents/linux-apps.md`, this ADR, the
-  research note) are kept exact as each step lands.
+  for battery and on which phones.
 
 ## Consequences
 

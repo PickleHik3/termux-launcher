@@ -17,7 +17,7 @@ import com.termux.app.activities.SettingsActivity;
 import com.termux.shared.theme.ThemeUtils;
 
 /**
- * Land and point (F1): a page opened on a row (a search result, a link with a scroll key) scrolls
+ * Land and point: a page opened on a row (a search result, a link with a scroll key) scrolls
  * the row into view and rings it once — an outline in the accent that fades in, holds and fades
  * out, drawn in the row's overlay so the row's own background is never touched. One shot per
  * opening: the page coming back on Back does not ring again. Under reduced motion the ring shows

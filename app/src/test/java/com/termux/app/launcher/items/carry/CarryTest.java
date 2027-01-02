@@ -12,7 +12,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/** Every transition of the one carry (one-item-model spec section 5.2), as a table. */
+/** Every transition of the one carry, as a table. */
 public class CarryTest {
 
     /** A carry brought to {@code from}, an event, and what must follow. */

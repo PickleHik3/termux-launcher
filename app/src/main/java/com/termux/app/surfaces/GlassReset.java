@@ -24,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reset everything (appearance-cards overhaul §6): the glass and the colours back to what ships,
+ * Reset everything: the glass and the colours back to what ships,
  * then one Look on Customization. Every look-grid cell on every element, page and page kind is
  * dropped, Contrast and Dynamic colour go back to their defaults (Accent is a grid cell), and the
  * Look applies as Customization's Presets row applies one. Layouts, the wallpaper, icon packs,

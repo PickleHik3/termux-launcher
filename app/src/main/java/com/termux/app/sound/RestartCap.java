@@ -1,7 +1,7 @@
 package com.termux.app.sound;
 
 /**
- * Decision 3: a process the launcher keeps running is restarted the moment it exits, until it
+ * A process the launcher keeps running is restarted the moment it exits, until it
  * has exited {@link #MAX_EXITS} times within {@link #WINDOW_MS}; then it is left down until
  * {@link #reset} (the next need). Pure: the caller hands in the clock.
  */

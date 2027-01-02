@@ -463,7 +463,7 @@ public class AppDrawerKeyboardSeparationTest {
     }
 
     /**
-     * Pong 11-28 (review P1): under the control bar a keyboard that was up when the drawer opened
+     * Pong 11-28: under the control bar a keyboard that was up when the drawer opened
      * goes on a list drag too, Docked and Floating: the reveal goes to 0 and the host puts the
      * keyboard down for real, so the drawer reaches down to the bar.
      */

@@ -9,7 +9,7 @@ import com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy;
  * on, pure. The finger's way decides, as soon as it is clear ({@link #intentOf}), and once: the view
  * applies the answer to the rest of that finger.
  *
- * <p>The rules (spec dock-drag-navigation-2026-12-23): a swipe from anywhere on the Dock moves the
+ * <p>The rules (docs/architecture/dock.md): a swipe from anywhere on the Dock moves the
  * screen, however the Dock is laid out, except where the thing it began on has a swipe of its own that
  * way. An app icon with a notification waiting keeps up for the quick reply, a key with a secondary
  * action and Search with the A-Z keep up for theirs; a row or deck with more than one page keeps

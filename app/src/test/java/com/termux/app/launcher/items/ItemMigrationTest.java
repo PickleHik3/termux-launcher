@@ -23,8 +23,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * {@link ItemMigration#plan}: today's Home records and pin store to the one document (spec 8.5, the
- * cases that need no Android), with the mirror's serialisers ({@link OldFormats}) as the check that
+ * {@link ItemMigration#plan}: today's Home records and pin store to the one document (the cases that need no Android), with the mirror's serialisers ({@link OldFormats}) as the check that
  * nothing is lost.
  */
 public class ItemMigrationTest {

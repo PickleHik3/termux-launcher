@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 
 /**
  * A carried pane held against an edge of the screen moves the view one place that way, but only
- * after a deliberate dwell (#433; spec "Moving around"). The finger stays in one edge's band for
+ * after a deliberate dwell (#433). The finger stays in one edge's band for
  * {@code dwellMs} while the dwell fills ({@link #fill}); then {@link #step} answers that edge once
  * and the dwell starts again, so the view stays where it went until the finger dwells again.
  * Leaving the edge, or moving to another one, cancels the dwell. An edge the caller does not allow

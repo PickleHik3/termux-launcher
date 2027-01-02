@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Live window residency (project-docs/active/live-window-residency-2026-11-28.md): which Live
+ * Live window residency (docs/architecture/glass-and-effects.md): which Live
  * surfaces hold what, streamed the way a game streams level chunks. Pure: no views.
  *
  * <ul>
@@ -78,7 +78,7 @@ public final class GlassResidency {
 
     private static final long GIB = 1024L * 1024L * 1024L;
 
-    /** One RAM tier's budgets (section 4.6). */
+    /** One RAM tier's budgets. */
     public static final class Tier {
         /** The hot effect layers' area at most, in screens of the device's own size. */
         public final float effectScreens;
@@ -164,7 +164,7 @@ public final class GlassResidency {
 
     // ---- Trim ------------------------------------------------------------------------------------
 
-    /** What a memory signal lets go (section 4.8). Shells keep running in every case. */
+    /** What a memory signal lets go. Shells keep running in every case. */
     public static final class Trim {
         /** Warm views beyond the adjacent ring go. */
         public final boolean dropBeyondAdjacent;

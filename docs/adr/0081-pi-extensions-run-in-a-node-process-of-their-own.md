@@ -1,7 +1,6 @@
 ---
 status: accepted
 date: 2026-12-29
-amends: 0078 §2 and §8 (the tool list of a chat may grow; extension tools and hooks join the loop)
 ---
 
 # pi's extensions run in a Node process of their own
@@ -92,7 +91,7 @@ run none of what exists. The developer wants pi's extensions to run as they are.
   an enabled extension is run and not asked, also steered in (pi refuses it there); the user's template of the name
   comes first, which the diagnostics say. What a command or hook asks meanwhile follows once the chat is free.
 - A summary runs `session_before_compact` and `session_compact`, always with the reason `threshold`: the user has
-  no way to ask for one (ADR 0082 §4).
+  no way to ask for one.
 - The first picture a tool returns reaches a model that takes images, copied and bounded as `read`'s are; it crosses
   the pipe with its bytes only while the line stays under 7 MB. Other pictures are named.
 - Partly: `sendMessage` while nothing runs and with `triggerTurn` asks its words as a question;

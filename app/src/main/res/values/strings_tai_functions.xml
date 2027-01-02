@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings › AI, Add a model, a model's page, and the function picker sheet
-     (tai-device-tiers spec section 4). -->
+<!-- Settings › AI, Add a model, a model's page, and the function picker sheet. -->
 <resources>
     <!-- Settings › AI: what it can do, and the models it runs on. -->
     <string name="tai_sources_header">Models</string>

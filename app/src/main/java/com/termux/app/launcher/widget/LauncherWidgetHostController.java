@@ -211,7 +211,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     @Nullable private GeometrySource geometrySource;
 
     /**
-     * Lets a size report tell the provider both orientations' sizes at once (ADR 0020 §12);
+     * Lets a size report tell the provider both orientations' sizes at once (ADR 0020 §3);
      * without it only the orientation on screen is reported.
      */
     public void setGeometrySource(@Nullable GeometrySource value) { geometrySource = value; }
@@ -844,7 +844,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         WidgetSizeOptionsPolicy.Result result;
         if (geometry != null) {
             // The provider hears the turned size up front too, so a turn of the screen asks it
-            // for nothing new. Each orientation's size is its own grid's (ADR 0020 §13): turned
+            // for nothing new. Each orientation's size is its own grid's (ADR 0020 §4): turned
             // on a grid of landscape's own the cell on screen is the reflow's, and portrait's
             // span is the one kept aside for the turn back.
             boolean landscape =

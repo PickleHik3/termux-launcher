@@ -81,9 +81,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The tiling desktop's tracer (#418): Home, which is v1's Home, then
- * Workspaces of terminal panes below it, each laid out by Auto (ADR 0045: a row of columns, a
- * column one pane, two stacked or a tab group). It joins the stack model
+ * The tiling desktop: Home, then
+ * Workspaces of panes below it, each laid out by Auto (ADR 0048: a row of windows, each split
+ * into panes and tab groups). It joins the stack model
  * ({@link TilingStack}), the Scrolling geometry ({@link ScrollingColumns}), the view
  * ({@link TilingDesktopView}) and the activity ({@link Host}).
  *
@@ -92,7 +92,7 @@ import java.util.concurrent.Executors;
  * pane does and takes the keyboard while focused. Only the Workspace in front and its neighbours,
  * and in each only the panes on screen and a screen either side, hold a terminal view
  * ({@link TilingLivePolicy}); the others' shells keep running with no view ("parked"), claimed
- * here so v1's Terminal never adopts them ({@link #claimsShell}).
+ * here so nothing else adopts them ({@link #claimsShell}).
  *
  * <p>Every other kind is a tile too (#419): a Linux app and the X11 Display open as panes after
  * the focused one, and draw through their kind's {@link TilingPaneContent}, which the activity
@@ -152,8 +152,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
         /**
          * Runs {@code close} at once, or after the user agrees when {@code shell} runs a program
-         * other than itself (v1's pane close prompt), the question standing over {@code over}
-         * (the pane on screen; null: the screen's middle).
+         * other than itself (the pane close prompt), the question standing over {@code over} (the
+         * pane on screen; null: the screen's middle).
          */
         void confirmClose(@NonNull TerminalSession shell, @Nullable android.graphics.Rect over,
                           @NonNull Runnable close);
@@ -308,7 +308,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final TilingDesktopStore mStore;
     @NonNull private final Executor mWriter;
     @NonNull private final TilingDesktopView mView;
-    /** The pane pictures (Trmx spec B): taken as focus leaves a pane, read by the Switcher and Overview. */
+    /** The pane pictures: taken as focus leaves a pane, read by the Switcher and Overview. */
     @NonNull private final PanePictures mPictures;
     /** The window focus was last on, and its place's ordinal, for the picture taken as it leaves. */
     private long mPictureLast = TilingStack.NO_PANE;
@@ -372,7 +372,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @Nullable private Windows.Edge mGapEdge;
     @Nullable private Windows.Drag mGapDrag;
     /**
-     * The running gap drag, worked out as it began ({@link GapPreview}): each move shows the frames
+     * The running gap drag, worked out as it began: each move shows the frames
      * moved and cut by its travel alone, no state, no allocation, no layout (ADR 0019, round 3);
      * the release makes the change once.
      */
@@ -460,9 +460,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         String copy = sProcessCopy;
         mStartedCold = copy == null;
         TilingDesktopStore.Saved saved = copy != null ? TilingDesktopStore.decode(copy) : store.load();
-        // Home is one level of the stack; paging among its pages stays v1's Home's own, and the
-        // stack keeps a page per Home page, by its id, for their Floats. Pages not known yet keep
-        // the saved ones.
+        // Home is one level of the stack; paging among its pages is the wall's own, and the stack
+        // keeps a page per Home page, by its id, for their Floats. Pages not known yet keep the
+        // saved ones.
         int homePages = !hasHome ? 0 : Math.max(1, saved != null ? saved.stack.homePageCount() : 1);
         if (saved != null) {
             mStack = saved.stack;
@@ -851,7 +851,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return TilingStack.NO_PANE;
     }
 
-    // ---- Workspace Trackpad mode (Trmx spec C, ADR 0046) -----------------------------------------
+    // ---- Workspace Trackpad mode (ADR 0046) -----------------------------------------
 
     /** Off when the launcher starts: nothing of it is saved. */
     @NonNull private final TrackpadMode mTrackpadMode = new TrackpadMode();
@@ -1648,7 +1648,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
 
     /**
-     * The pane menu's Split (spec "The tiling wall"): the focused tile splits side by side
+     * The pane menu's Split: the focused tile splits side by side
      * ({@code beside}) or stacked with a new terminal. False when nothing tiled is focused or the
      * halves would fall under the minimum pane.
      */
@@ -1964,7 +1964,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
 
 
-    /** Leader+O (K7): the focused tile floats and pins to every Workspace, as the pane menu's Float and pin. */
+    /** Leader+O: the focused tile floats and pins to every Workspace, as the pane menu's Float and pin. */
     private void popOutFront() {
         long id = mStack.focusedPaneId();
         TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
@@ -1973,7 +1973,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!pane.isPinned()) toggleFrontPin();
     }
 
-    /** Whether {@code shell} is a pane's of this desktop, shown or parked: v1 leaves it alone. */
+    /** Whether {@code shell} is a pane's of this desktop, shown or parked: nothing else touches it. */
     public boolean claimsShell(@Nullable TerminalSession shell) {
         return shell != null && shell.mHandle != null && mShells.containsValue(shell.mHandle);
     }
@@ -2219,8 +2219,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * A tap on Home beside its Floats (v1's float layer heard it and let the focus go): the
-     * Float that had it keeps none, so nothing gives it back until it is pressed again.
+     * A tap on Home beside its Floats (Home's float layer heard it and let the focus go): the Float
+     * that had it keeps none, so nothing gives it back until it is pressed again.
      */
     public void onTapBesideHomeFloats() {
         if (mDestroyed || isWorkspaceInFront()) return;
@@ -3514,7 +3514,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mPictures.release();
         if (sLive == this) sLive = null;
         mHandler.removeCallbacksAndMessages(null);
-        // The windows' routes and the area budget go with the desktop: v1's glass is unbounded.
+        // The windows' routes and the area budget go with the desktop: the other glass is
+        // unbounded.
         com.termux.app.glass.GlassService glass = com.termux.app.glass.GlassService.of(mView);
         if (glass != null) {
             glass.setRoutes(GLASS_OWNER, Collections.<String, com.termux.app.glass.GlassRegistry.Routing>emptyMap());
@@ -3523,7 +3524,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * A memory signal ({@code TRIM_MEMORY_*}, live pane residency section 4.8): views beyond the
+     * A memory signal ({@code TRIM_MEMORY_*}, live pane residency): views beyond the
      * adjacent ring go, the warm count halves, and from RUNNING_LOW (and when the UI hides) every
      * place but the one in front lets its views go. Shells keep running.
      */
@@ -3542,7 +3543,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * A gesture is predicted to land on {@code level} (a Workspace list row or an Overview row
      * under the finger, a fling's settle target): that place is warm ahead of it (live pane
-     * residency section 4.4). Cleared by {@link #clearExpectedLanding} or when a move settles.
+     * residency). Cleared by {@link #clearExpectedLanding} or when a move settles.
      */
     public void expectLanding(int level) {
         if (mDestroyed || !mLandingLevels.add(level)) return;
@@ -3582,9 +3583,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * A shell ended ({@code TerminalHost.onShellFinished}, before v1 drops anything). A parked
-     * window's shell has no pane for v1's finish path to close, so its window closes here; a
-     * shown pane's closes through {@link #onHostedShellEnded}. True when it was a parked one.
+     * A shell ended ({@code TerminalHost.onShellFinished}, before the terminal host drops
+     * anything). A parked window's shell has no pane for the terminal host's finish path to close,
+     * so its window closes here; a shown pane's closes through {@link #onHostedShellEnded}. True
+     * when it was a parked one.
      */
     public boolean onShellFinished(@NonNull TerminalSession shell) {
         long id = paneOfShell(shell);
@@ -3597,7 +3599,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     // ---- input -----------------------------------------------------------------------------------
 
-    /** One of v1's tools ({@link TilingInput#forTool}); true when the stack took it. */
+    /** One of the tools ({@link TilingInput#forTool}); true when the stack took it. */
     public boolean onTool(@Nullable String tool) {
         // A number past the Workspaces there are, or a send with no pane, is declined, not
         // taken silently: the caller says so (#439).
@@ -3675,7 +3677,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 moveFocus(Windows.DOWN);
                 return true;
             case WORKSPACE_UP:
-                // Leader+PageUp / PageDown (K6): the place above or below, Home at the top.
+                // Leader+PageUp / PageDown: the place above or below, Home at the top.
                 stepPlaceAsked(-1);
                 return true;
             case WORKSPACE_DOWN:
@@ -3802,7 +3804,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // Beside the Assistant, the Workspace it stands by and that one's neighbours are a swipe away.
         if (!mNavigating) return Math.max(currentLevel(), frontAssistantBy());
         // A band of 0.75 of a level, not rounding's half: a finger hovering between two places
-        // changes nothing (live pane residency section 4.5).
+        // changes nothing (live pane residency).
         mNavCentre = GlassResidency.navigationCentre(mNavCentre, mView.position(), mHasHome ? 0 : 1,
             Math.max(mHasHome ? 0 : 1, mStack.reachableCount()));
         return mNavCentre;
@@ -3925,7 +3927,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return downTime != NO_TOUCH && downTime == mFocusMovingTouch;
     }
 
-    // ---- the row swipe (spec terl-tiling-rework decision 5) ----------------------------------------
+    // ---- the row swipe ----------------------------------------
 
     /**
      * Whether tile {@code paneId} of the Workspace in front is a terminal that gives a sideways
@@ -4454,7 +4456,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long shown = shownTabOf(paneId);
         int level = currentLevel();
         if (!mStack.joinTab(paneId, besideId, before)) return;
-        // A reorder keeps the group's selection and focus (spec section 05).
+        // A reorder keeps the group's selection and focus.
         if (shown != TilingStack.NO_PANE) mStack.focusPane(shown);
         afterRearrange(level);
     }
@@ -4468,7 +4470,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long shown = shownTabOf(paneId);
         int before = currentLevel();
         if (!mStack.joinTab(paneId, neighbour, step < 0)) return;
-        // A reorder keeps the group's selection and focus (spec section 05).
+        // A reorder keeps the group's selection and focus.
         if (shown != TilingStack.NO_PANE) mStack.focusPane(shown);
         afterRearrange(before);
     }
@@ -4511,7 +4513,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed) return;
         mPanning = false;
         if (mView.isResizingGap()) endDragOnChange();
-        // dropFromHeader leaves the focus where the spec puts it.
+        // dropFromHeader sets the focus too.
         dropFromHeader(paneId, wholeGroup, level, drop, slot);
         placeChanged();
     }
@@ -4835,7 +4837,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         // Folded, left and right move between the capsules, in the Workspace's order; past the
         // first or last the windows' shape takes over. Up and down stay the Workspaces': no hidden
-        // pane above or below is focused (spec dock-folders-workspace-view-2026-12-16).
+        // pane above or below is focused.
         List<KeyboardFold.Tab> tabs = frontFoldTabs();
         if (foldedStepsPlace(direction)) {
             goBeyond(direction);
@@ -5050,8 +5052,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Closes the focused pane and its shell, asking first as v1's pane close does when the
-     * shell runs a program ({@link Host#confirmClose}); an idle or ended shell closes at once.
+     * Closes the focused pane and its shell, asking first when the shell runs a program ({@link
+     * Host#confirmClose}); an idle or ended shell closes at once.
      */
     private void closeFocused() {
         if (!isWorkspaceInFront()) return;
@@ -5229,7 +5231,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * {@link #closePane(long)}, letting go of the pane's shell float {@code hosted} once the
      * stack has closed it: a shell that takes focus takes the float's focus first. Whatever comes
      * next (a shell, a Linux or Display pane, nothing), the float leaving is a close, never
-     * focus let go: the keyboard stays as it was (the keyboard model, 2026-12-03).
+     * focus let go: the keyboard stays as it was (the keyboard model).
      */
     private void closePane(long id, @Nullable TerminalPaneController.Window hosted) {
         mShells.remove(id);
@@ -5360,7 +5362,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
     }
 
-    // ---- pane pictures (Trmx spec B) ----------------------------------------------------------
+    // ---- pane pictures ----------------------------------------------------------
 
     /** A place's ordinal for the pictures' distance from the front: Home 0, a Workspace its number. */
     private static int pictureOrdinal(@NonNull Place place) {
@@ -5625,7 +5627,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // and none with Title bar position Off.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
                 ? Collections.<ScrollingColumns.TabStrip>emptyList()
-                // A tab group's shown pane stands under its tab strip (ADR 0045), in the row.
+                // A tab group's shown pane stands under its tab strip (ADR 0048), in the row.
                 : headersOf(live, ScrollingColumns.tabStrips(workspace, shownNow.maxed, headerPx()));
             // A maximised pane shows Restore.
             Set<Long> maximisedIds = new HashSet<>();
@@ -5764,7 +5766,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void sizeShownTerminalsSoon(@NonNull Set<Long> live) {
         mLivePanes.clear();
         mLivePanes.addAll(live);
-        // A drop's slide keeps the old sizes until it ends (spec landing-frame): the terminals size once, after it.
+        // A drop's slide keeps the old sizes until it ends: the terminals size once, after it.
         mView.postWhenSettled(mSizeShownTerminals);
     }
 
@@ -7064,7 +7066,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     private boolean mTopRowShowsHistory;
 
-    // ---- a bare window's ground to the screen's edges (spec bare-single-window 2026-12-16) ----
+    // ---- a bare window's ground to the screen's edges ----
 
     /**
      * Takes what the window in front wears ({@code ground}, null for none) and whether it stands
@@ -7205,7 +7207,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         sink.curve(bend, rect);
     }
 
-    // ---- a bare window's title line (spec bare-single-window 2026-12-16) ----
+    // ---- a bare window's title line ----
 
     /** Takes the bare windows the chrome's title line shows, the one in front first; none hides it. */
     public interface TitleLineSink {
@@ -7216,7 +7218,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * Takes how much of the screen the bare windows cover where the row stands now, 0 to 1, on
      * every move of the row: the title line shows as much, clipped, and its parts follow their
-     * windows (spec 2026-12-16, a swipe between a bare and a split window).
+     * windows.
      */
     public interface TitleLineShare {
         /** {@code atOnce}: a window's own bar goes to the line or leaves it, which then doesn't fade. */

@@ -61,7 +61,7 @@ public class CommandPaletteExtraIndexTest {
         assertFinds(search(index, "side by side"), "Split pane");
         assertFinds(search(index, "open a new window"), "New window");
         assertFinds(search(index, "text too small"), "Increase font size");
-        // A v1 page's row, found by its title.
+        // A page's row, found by its title.
         assertFinds(search(index, "glance in search"), "Glance in search");
         for (CommandPaletteFilter.Entry row : search(index, "leader")) {
             String target = row.arguments.optString(CommandPaletteExtras.ARG_TARGET);

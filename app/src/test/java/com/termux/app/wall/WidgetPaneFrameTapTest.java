@@ -599,7 +599,7 @@ public class WidgetPaneFrameTapTest {
     }
 
     /**
-     * Home has no minimal mode (ADR 0008): the tab carries no button in or out of it, and the
+     * Home has no minimal mode: the tab carries no button in or out of it, and the
      * fourth button, where the windows' tabs keep it, is help.
      */
     @Test

@@ -17,7 +17,7 @@ import java.util.function.LongPredicate;
 import java.util.function.LongToDoubleFunction;
 
 /**
- * A Workspace's layout as a row of windows (spec "The tiling wall", ADR 0048), pure. A window is one
+ * A Workspace's layout as a row of windows (ADR 0048), pure. A window is one
  * phone-sized group of panes that clips its own contents; the view rests on whole windows, as many
  * as fit at {@link #MIN_WINDOW_DP} each, and moves one window at a time.
  *
@@ -987,7 +987,7 @@ public final class Windows {
     public static final int SIDE_BOTTOM = 3;
 
     /**
-     * A dropped pane {@code id} takes {@code side} of pane {@code target} (ADR 0045 §2): it
+     * A dropped pane {@code id} takes {@code side} of pane {@code target} (ADR 0048): it
      * leaves wherever it stood and {@code target}'s pane splits in two, the dropped window on that
      * side as the screen shows it. A drop is deliberate, so no minimum refuses it. It takes focus.
      */
@@ -1897,7 +1897,7 @@ public final class Windows {
         return state.derive(windows, state.focused, state.first);
     }
 
-    /** Every window's miniature: its real shape at home, never its pushes (spec "The Workspace bar"). */
+    /** Every window's miniature: its real shape at home, never its pushes. */
     @NonNull
     public static List<Shape> shapes(@NonNull State state, @NonNull Metrics metrics) {
         Map<Long, Placed> home = homeOf(state, metrics);

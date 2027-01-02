@@ -22,7 +22,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The Look a first run opens on (glass plan 2026-10-16, Round 0, option a): Clear, written whole,
+ * The Look a first run opens on: Clear, written whole,
  * so the stored edge sits on Depth's curve and the slider's first step is one step. A first run is
  * a store holding nothing but the log level (TermuxAppSharedPreferences#isFreshInstall); anything
  * else is an install that has been used, and its look is left exactly as it was. Each case runs

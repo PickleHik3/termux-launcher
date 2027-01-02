@@ -6,7 +6,7 @@ import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
-/** What a scene.json says (spec §5a). */
+/** What a scene.json says (ADR 0066). */
 public class ScenePackageTest {
 
     @Test

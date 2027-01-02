@@ -18,8 +18,7 @@ import com.termux.shared.logger.Logger;
  * ({@code assets/shaders/scenes/starfield/image.glsl}), its layer table taken from
  * {@link StarfieldSky}, which also says where each layer is read ({@link StarfieldSky#layerPoint}).
  *
- * <p>Over the Starfield wallpaper the far and mid layers sit where the wallpaper draws them (spec
- * decision 8): sharp over that sky's own blurred light in the glass.
+ * <p>Over the Starfield wallpaper the far and mid layers sit where the wallpaper draws them: sharp over that sky's own blurred light in the glass.
  *
  * <p>Nothing here moves on its own: {@link RetroEffectBinder} wraps a new effect only when the
  * pane's place, the window's size or the wallpaper's pan moved, so a pane at rest draws nothing.

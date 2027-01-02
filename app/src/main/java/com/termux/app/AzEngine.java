@@ -24,16 +24,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The A-Z engine: the letters' scrub, the fan of apps beside the thumb and the layers that draw it
- * (az-engine spec). One per window. The letters themselves are a view the Dock stands over the A-Z
+ * The A-Z engine: the letters' scrub, the fan of apps beside the thumb and the layers that draw it.
+ * One per window. The letters themselves are a view the Dock stands over the A-Z
  * item's cells; this class owns what a finger on them does: it judges the gesture
  * ({@link AzScrubGesture}, pure), lays out and hit-tests the fan ({@link AzFloatingStripPolicy},
  * {@link com.termux.app.launcher.az.AzStripMatches}), drives the three effect layers and pages the
  * fan at its edges. The activity lends what it alone knows through {@link Host}.
  *
- * <p>The fan has two homes. Letters riding the Dock's Pinned apps row ({@link Host#pinnedRow})
- * fill that row with the letter's apps, as v1 did, and keep them there a while after the lift for a
- * tap; letters standing alone fan a floating strip of their own beside the thumb.
+ * <p>The fan has two homes. Letters riding the Dock's Pinned apps row ({@link Host#pinnedRow}) fill
+ * that row with the letter's apps and keep them there a while after the lift for a tap; letters
+ * standing alone fan a floating strip of their own beside the thumb.
  */
 public final class AzEngine {
 
@@ -121,7 +121,7 @@ public final class AzEngine {
     private char mAzStripSyncedLetter = '\0';
     private int mAzStripSyncedPage = -1;
     private final AzScrubRowView.LetterVisualMetrics mAzLetterVisualMetrics = new AzScrubRowView.LetterVisualMetrics();
-    /** How long the letter's apps stay in the Pinned apps row after the lift, for a tap: v1's. */
+    /** How long the letter's apps stay in the Pinned apps row after the lift, for a tap. */
     static final long PINNED_ROW_KEEP_MS = 5000L;
     /** The Pinned apps row this scrub fills, taken at the finger's down; null fans the strip. */
     @Nullable private AzPinnedRow mAzPinnedRow;
@@ -311,7 +311,7 @@ public final class AzEngine {
             if (launched) {
                 clearAzPinnedRow();
             } else if (mAzPinnedRowShowing != null) {
-                // As v1's row did: the letter's apps stay for a tap, then the pins come back.
+                // The letter's apps stay for a tap, then the pins come back.
                 mAzGestureHandler.removeCallbacks(mAzPinnedRowKeepEnd);
                 mAzGestureHandler.postDelayed(mAzPinnedRowKeepEnd, PINNED_ROW_KEEP_MS);
             }

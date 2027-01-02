@@ -119,7 +119,7 @@ public final class GlassLook {
         return mAmount;
     }
 
-    /** This look with the gradient rim, or the hairline; an element's own Rim cell (ADR 0017). */
+    /** This look with the gradient rim, or the hairline; an element's own Rim cell (ADR 0031). */
     @NonNull
     public GlassLook withGradientRim(boolean gradient) {
         if (gradient == gradientRim) return this;

@@ -19,17 +19,17 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The feature load plan: the one answer to "how does this feature run on this phone"
- * (project-docs/active/tai-feature-load-plan-2026-10-08.md, step 1). On-device or remote, the
+ * (docs/architecture/assistant-and-ai.md). On-device or remote, the
  * model, the accelerator, speculative decoding, the context window and how long the model stays
  * loaded, each with the {@link Reason} it was chosen. Requests name their feature and
  * {@code TaiManager} applies the plan ({@link #applyTo}); the Model Centre's picker shows it.
  *
- * <p>Precedence (decision 3): the user's pick, then what this phone measured for this feature,
+ * <p>Precedence: the user's pick, then what this phone measured for this feature,
  * then the tier and GPU verdict default. Only a pick is sent as an explicit accelerator; a default
  * or measured one is sent as the automatic load's preference, so a failure record still demotes it.
  * A pick that measured slower stays, and {@link #faster} names the faster setup for a one-tap offer.
  *
- * <p>Measured means the feature's own workload (decision 11): a feature check of this feature, and
+ * <p>Measured means the feature's own workload: a feature check of this feature, and
  * for the assistant and Dawn chat the generic chat bench too. Load failures and crashes count for
  * every feature. Pure: the picks, the device, the evidence and the residents are inputs.
  */
@@ -64,12 +64,12 @@ public final class TaiFeaturePlan {
     public static final int CLEANUP_WINDOW = 2048;
     /** App sorting's window, the smallest the runtime accepts: one batch of apps and their answers. */
     public static final int SORTING_WINDOW = 1024;
-    /** A group member used this recently stays loaded for its group (decision 8). */
+    /** A group member used this recently stays loaded for its group. */
     public static final long GROUP_RECENT_MS = TimeUnit.MINUTES.toMillis(2);
     /** Two measurements within this ratio of each other are noise on a phone and decide nothing. */
     static final double MEASURED_MARGIN = 1.10;
 
-    /** The feature groups of decision 8: features that stay loaded together while in use. */
+    /** The feature groups: features that stay loaded together while in use. */
     private static final List<Set<TaiFunction>> GROUPS = Collections.unmodifiableList(Arrays.asList(
         Collections.unmodifiableSet(EnumSet.of(TaiFunction.VOICE_TYPING, TaiFunction.TIDY_DICTATION)),
         Collections.unmodifiableSet(EnumSet.of(TaiFunction.EMBEDDINGS, TaiFunction.DAWN_CHAT)),
@@ -78,7 +78,7 @@ public final class TaiFeaturePlan {
 
     /**
      * The user's own Parameters values for a model file ({@link TaiSettings#storedParameter}): a value
-     * the user stored is a pick (decision 3), the model's own over the global one. A schema default the
+     * the user stored is a pick, the model's own over the global one. A schema default the
      * user never set is not stored, and answers {@code null}.
      */
     public interface Parameters {
@@ -297,7 +297,7 @@ public final class TaiFeaturePlan {
         Reason speculativeReason;
         Boolean storedSpeculative = parameters.speculative(info.id, info.backend);
         // Never asked for on a file that does not declare it, or where a check found it never ran
-        // (decision 4.2), whatever the user stored: only then is a stored value a pick.
+        // (the check's rule 4), whatever the user stored: only then is a stored value a pick.
         if (!info.speculative) {
             speculative = Boolean.FALSE;
             speculativeReason = Reason.DEFAULT;
@@ -311,7 +311,7 @@ public final class TaiFeaturePlan {
             Double on = decodeSpeeds(feature, info, evidence, true).get(accelerator);
             Double off = decodeSpeeds(feature, info, evidence, false).get(accelerator);
             if (on != null && off != null && off / on >= MEASURED_MARGIN) {
-                // On unless measured slower (decision 4), by the same margin as the accelerator;
+                // On unless measured slower, by the same margin as the accelerator;
                 // judged on decode speed, never first token.
                 speculative = Boolean.FALSE;
                 speculativeReason = Reason.MEASURED;
@@ -359,7 +359,7 @@ public final class TaiFeaturePlan {
         return feature != TaiFunction.APP_CATEGORIES;
     }
 
-    /** The feature's window (decision 5): cleanup 2048, app sorting 1024, everything else automatic ({@code 0}). */
+    /** The feature's window: cleanup 2048, app sorting 1024, everything else automatic ({@code 0}). */
     public static int windowFor(@NonNull TaiFunction feature) {
         switch (feature) {
             case TIDY_DICTATION: return CLEANUP_WINDOW;
@@ -377,7 +377,7 @@ public final class TaiFeaturePlan {
     }
 
     /**
-     * Read aloud's residency (decision 8, the second yield): when free memory is under the hold floor and
+     * Read aloud's residency: when free memory is under the hold floor and
      * another member of a group read aloud belongs to is in use, it loads per reply instead of staying.
      * The chat window, which yields first, is the memory budget's own ladder.
      */
@@ -497,7 +497,7 @@ public final class TaiFeaturePlan {
         return out;
     }
 
-    /** Decision 11: the generic chat bench speaks for the chat features only. */
+    /** The generic chat bench speaks for the chat features only. */
     static boolean chatBenchCounts(@NonNull TaiFunction feature) {
         return feature == TaiFunction.ASSISTANT || feature == TaiFunction.DAWN_CHAT;
     }

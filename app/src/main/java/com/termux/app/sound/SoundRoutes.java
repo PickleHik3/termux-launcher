@@ -11,8 +11,7 @@ import org.json.JSONObject;
 import java.util.Map;
 
 /**
- * The launcherctl routes the media helper reports through ({@code launcherctl media …},
- * decision 10). Background-safe: nothing here needs an activity.
+ * The launcherctl routes the media helper reports through ({@code launcherctl media …}). Background-safe: nothing here needs an activity.
  * <ul>
  *   <li>{@code POST /v1/media/player?name=N&pid=P} — the body is dbus-send's printed reply to
  *       {@code Properties.GetAll} for the player.</li>

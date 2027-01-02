@@ -66,7 +66,8 @@ front.
 | `Shift+P` | **Command palette** |
 | `,` | **Edit mode** |
 
-Outside the leader, `Ctrl+Shift+V` pastes into a terminal from a hardware keyboard.
+Outside the leader, `Ctrl+Shift+V` pastes from a hardware keyboard: into the terminal you type in, and on Home
+into Search.
 
 ## See them on screen
 <!-- asked: how do I see what each shortcut key does | shortcut help card does not appear when I hold | show shortcut list -->

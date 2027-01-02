@@ -1,21 +1,15 @@
 ---
 status: accepted
 date: 2026-12-31
-amends: 0079 §1 (what the page's Dock starts with), 0082 §5 (Add is Attach, and the folder is no row of it) and §8 (a picture for a model that takes none)
 ---
 
 # A chat says where it works, and takes any file
 
-The developer asked for a simpler Assistant page: no search on its Dock, the chats and a new chat together, the project
-folder in sight on a new chat with its list one tap away and a search in it, any file and not only pictures, and the
-Assistant in Android's share menu. They chose between drawings that could be tapped.
-
 ## Decision
 
-1. **The Dock starts with Chats, Attach and the model.** Search opened the launcher's palette, which has its own places.
-   Chats opens a card: the chats that wait for an answer, the newest up to five in all, All chats, and New chat unless the
-   chat is new. The chat that is open has no row. So the empty page lists no chats. Both actions that left stay for
-   people's own Docks and keys, and a Dock somebody changed stays as it is.
+1. **The Dock starts with Chats, Attach and the model.** Chats opens one card with New chat and the newest chats; the older ones are on its History page. The empty page
+   lists no chats. Search and New chat are also actions for the user's own Dock and
+   keys. Attach's action is called `assistant.share_terminal`, because that name stands in people's Docks.
 2. **The folder a chat works in stands over its field, as a path, in every chat and for every model.** A chat without a
    folder of the user's has one of its own, and that is said the same way, `~/.assistant/chats/42`: never a word in a
    path's place, and never nothing. For that a new chat's number is kept before its first question (`next_chat`); no other

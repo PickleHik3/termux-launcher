@@ -36,7 +36,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Decisions 11 and 12: the Linux player the helper reports, mirrored into an Android media
+ * The Linux player the helper reports, mirrored into an Android media
  * session — the system's media notification, the lock screen, Bluetooth buttons and the
  * launcher's own media widgets, which read sessions like any other — and the audio focus that
  * playback through the launcher's server holds.
@@ -506,7 +506,7 @@ final class MediaBridge {
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build())
-                // The launcher ducks the server itself (decision 12), so the system must tell it
+                // The launcher ducks the server itself, so the system must tell it
                 // rather than duck on its own.
                 .setWillPauseWhenDucked(true)
                 .setOnAudioFocusChangeListener(focusListener, main)

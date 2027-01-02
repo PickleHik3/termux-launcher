@@ -20,7 +20,7 @@ import com.termux.app.terminal.PaneSurfaceStyle;
 import com.termux.app.terminal.inappkeyboard.TypingPage;
 
 /**
- * The Assistant page (ADR 0022, 0099): the chat and, over it, the Chats list, on one sheet of the Look's glass that runs
+ * The Assistant page (ADR 0043, ADR 0099): the chat and, over it, the Chats list, on one sheet of the Look's glass that runs
  * from one end of the screen to the other, under the bar at its top, its field and the keyboard ({@link #stretch}). A
  * veil over it holds every word that stands on it ({@link AssistantInk}); with no glass in the Look the sheet is solid.
  * With a terminal effect the page is a screen in a case instead: a pane with its frame, dressed as a Home widget card is

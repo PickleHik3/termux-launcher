@@ -265,8 +265,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
      * How many radii stay resident. A look uses one radius per surface — dock, status bar, pane
      * glass, the wall's own radius 0, and more when the keyboard and a palette are dressed apart —
      * and a rotation on Pong asked for six distinct radii in one frame while four fit, so the first
-     * two were evicted as the last two landed (2026-09-09). Eight holds every Frost stop (ADR 0017
-     * §4), so no mix of per-element looks can evict a radius a visible surface still samples; the
+     * two were evicted as the last two landed (2026-09-09). Eight holds every Frost stop (ADR 0031), so no mix of per-element looks can evict a radius a visible surface still samples; the
      * byte budget below still bounds what a larger panel keeps.
      */
     public static final int MAX_CACHED_WALLPAPER_BLUR_RADII = 8;

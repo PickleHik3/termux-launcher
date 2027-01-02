@@ -16,7 +16,7 @@ import java.util.function.UnaryOperator;
  * The {@code layouts} file (ADR 0020 §5): five JSON documents read once into an immutable
  * {@link Layouts}, each written whole. {@link #update} runs on the main thread only, so two writers
  * in one frame cannot lose one another's change (writes are also serialised), and tells its listeners once: the one redress
- * request of ADR 0018 §2.
+ * request.
  */
 public final class LayoutStore {
 
@@ -122,7 +122,7 @@ public final class LayoutStore {
     /** Changes one kind's document, writes it whole, and asks for one redress. */
     public synchronized void update(@NonNull LayoutKind asked, @NonNull UnaryOperator<KindLayout> change) {
         assertMainThread();
-        // A retired kind's document is the Terminal's (ADR 0025).
+        // A retired kind's document is the Terminal's.
         LayoutKind kind = asked.live();
         KindLayout before = mCurrent.kind(kind);
         KindLayout after = change.apply(before);
@@ -155,7 +155,7 @@ public final class LayoutStore {
     }
 
     /**
-     * The documents as the file holds them. A retired kind's (ADR 0025) is left out: its key in
+     * The documents as the file holds them. A retired kind's is left out: its key in
      * the file is left as it was, for a downgrade.
      */
     @NonNull

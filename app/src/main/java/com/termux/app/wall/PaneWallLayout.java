@@ -37,7 +37,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Home's wall: the AI page, while it is on, and the Home pages, side by side (ADR 0016, ADR 0043),
+ * Home's wall: the AI page, while it is on, and the Home pages, side by side (ADR 0015, ADR 0043),
  * of which one is on screen at rest. Workspaces stand under Home in the desktop's own stack and are
  * no page of it; the terminal's pane host is a child here only to be parked out of sight.
  *
@@ -78,7 +78,7 @@ public final class PaneWallLayout extends ViewGroup
     public interface Listener {
         /**
          * The wall has committed to the cell of page {@code pageId}, of kind {@code page}
-         * (ADR 0016); the slide may still be running.
+         * (ADR 0015); the slide may still be running.
          */
         default void onWallCellChanged(int pageId, @NonNull PageKind page) { }
         /**
@@ -158,9 +158,9 @@ public final class PaneWallLayout extends ViewGroup
     private final Map<PageKind, View> mPageViews = new EnumMap<>(PageKind.class);
     /** No page: a cell id that is none of the wall's. */
     public static final int NO_PAGE = Integer.MIN_VALUE;
-    /** A cell's position while a far jump leaves it out of the slide (W3). */
+    /** A cell's position while a far jump leaves it out of the slide. */
     private static final int HIDDEN = Integer.MAX_VALUE;
-    /** One cell per page of the wall, in order (ADR 0016). */
+    /** One cell per page of the wall, in order (ADR 0015). */
     private List<Cell> mCells = Collections.singletonList(
         new Cell(kindPageId(PageKind.TERMINAL), PageKind.TERMINAL, null));
     /** The page kinds the cells hold, in the order of their first cell. */
@@ -174,13 +174,13 @@ public final class PaneWallLayout extends ViewGroup
     /** The card still of each page whose cell has needed one, by page id. */
     private final Map<Integer, PageCardView> mCards = new java.util.HashMap<>();
     /**
-     * Each page's last picture, taken as its kind's view left it (ADR 0016 section 2), shown in
+     * Each page's last picture, taken as its kind's view left it (ADR 0015), shown in
      * its still; half the wall's size. The bitmaps are this layout's to recycle.
      */
     private final PageStillPolicy.Pictures<android.graphics.Bitmap> mPictures =
         new PageStillPolicy.Pictures<>();
     /**
-     * During a far jump's slide (W3), the page the wall left: it stands one width beside the
+     * During a far jump's slide, the page the wall left: it stands one width beside the
      * arriving cell, and every other cell is out of the slide. {@link #NO_PAGE} otherwise.
      */
     private int mJumpFromId = NO_PAGE;
@@ -385,7 +385,7 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * One page of the wall as the layout lays it out (ADR 0016): a cell, keyed by its page id,
+     * One page of the wall as the layout lays it out (ADR 0015): a cell, keyed by its page id,
      * of a page kind, with the name its card still shows.
      */
     public static final class Cell {
@@ -434,10 +434,10 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * Lay out one cell per page, in order (ADR 0016). The wall stays on the current page's cell.
+     * Lay out one cell per page, in order (ADR 0015). The wall stays on the current page's cell.
      * When a kind-only list gives way to the real pages (or back), the pages are the same and
      * only their ids changed: the wall moves to its kind's bound page if it stays, else its
-     * first page, and announces nothing, since the chrome keys off the page kind (ADR 0012).
+     * first page, and announces nothing, since the chrome keys off the page kind.
      * When a real page the wall is on is removed, the wall is handed to the nearest page on its
      * left that stays, else the first, and that is announced once if the kind changed. Each kind
      * keeps its binding while its page stays; a kind whose bound page went is bound to the
@@ -496,7 +496,7 @@ public final class PaneWallLayout extends ViewGroup
 
     /**
      * The page kinds the wall holds, in the order of their first cell: the controller's alone
-     * to read; everything else reads the page list (ADR 0016).
+     * to read; everything else reads the page list (ADR 0015).
      */
     @NonNull
     List<PageKind> pages() {
@@ -545,8 +545,8 @@ public final class PaneWallLayout extends ViewGroup
 
     /**
      * The binding of {@code kind}'s view is about to move to page {@code nextPageId}: keep a
-     * picture of the page it leaves, drawn from the view while it still shows that page (W5:
-     * before the view turns, so the picture is never the arriving page's). Called before
+     * picture of the page it leaves, drawn from the view while it still shows that page
+     * (before the view turns, so the picture is never the arriving page's). Called before
      * anything turns the view. Half the wall's size.
      */
     public void takePicture(@NonNull PageKind kind, int nextPageId) {
@@ -876,7 +876,7 @@ public final class PaneWallLayout extends ViewGroup
     /**
      * The same, with the slide starting at {@code velocityPxPerSec}: a released drag's own speed,
      * so its settle carries on from the finger rather than from still. A cell more than one away
-     * is a far jump (W3): it arrives one width from a stand-off, beside the cell it left, and the
+     * is a far jump: it arrives one width from a stand-off, beside the cell it left, and the
      * cells between are neither shown nor announced.
      */
     private boolean goToCell(int pageId, boolean animate, float velocityPxPerSec) {

@@ -51,7 +51,7 @@ public class DockAppearancePreferencesTest {
 
     @Test
     public void cornerRadiusIsTheOneCornersInItsBounds() {
-        // One Corners (spec one-bar-geometry-2026-12-13): the Look's, 0 to 24, no "auto".
+        // One Corners: the Look's, 0 to 24, no "auto".
         assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_LOOK_CORNERS_DP,
             preferences.getAppLauncherDockCornerRadius());
 

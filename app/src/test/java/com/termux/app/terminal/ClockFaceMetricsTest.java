@@ -65,7 +65,7 @@ public class ClockFaceMetricsTest {
      * Every FULL-form style must place its time band with the shared alignment offset. Flip drew
      * its own hardcoded centre instead, so the alignment control did nothing while the flip style
      * was on. The offset lands inside a private draw method, which Robolectric cannot rasterize
-     * to check, so the guard reads the source the way FullStatusBarGlassTest does.
+     * to check, so the guard reads the source.
      */
     @Test
     public void everyFullStyleTranslatesTheTimeBandByTheAlignmentOffset() throws Exception {

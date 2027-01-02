@@ -14,7 +14,7 @@ import java.util.TimeZone;
  *
  * <p>The clock ({@link #advance}) runs only while frames are drawn: a step longer than
  * {@link #MAX_STEP_MS} (the layer was covered, the screen was off, a hold) counts as that cap, so
- * the shader continues where it paused instead of jumping (spec decision 5), and {@link #pause}
+ * the shader continues where it paused instead of jumping, and {@link #pause}
  * makes the next step add nothing at all.</p>
  */
 public final class ShaderInputs {

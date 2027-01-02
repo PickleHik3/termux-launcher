@@ -338,7 +338,7 @@ public class EditModeStripTest {
     }
 
     /**
-     * The miniature screen (edit-mode-miniature spec, "The screen"): the bar stands at the top,
+     * The miniature screen: the bar stands at the top,
      * over the miniature, and every card stands in the sheet under the strip, never over the
      * miniature.
      */
@@ -504,7 +504,7 @@ public class EditModeStripTest {
     }
 
     /**
-     * The miniature's ring (spec "Touch on the miniature"): only the open card's surface wears the
+     * The miniature's ring: only the open card's surface wears the
      * ring, with no label (the strip names the things); with no card up nothing is outlined.
      * Opening with nothing asked opens the place's card (Home here).
      */
@@ -611,7 +611,7 @@ public class EditModeStripTest {
         throw new AssertionError("no " + name + " in " + path());
     }
 
-    /** Spec "One bar": Add, the selection, Undo, Revert, Done; the six chips are gone. */
+    /** The bar: Add, the selection, Undo, Revert, Done. */
     /** The bar is Back, the selection, Undo, Revert, Done; no Add since 2026-12-12. */
     @Test public void theBarIsTheSelectionUndoRevertDone() {
         withBar = true;

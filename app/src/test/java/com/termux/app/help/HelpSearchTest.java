@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Set;
 import com.termux.app.page.PageKind;
 
-/** Search over the real copy: the spec's examples, in the spec's order. */
+/** Search over the real copy. */
 public class HelpSearchTest {
 
     private final HelpTopics.Text text = new HelpTestText();

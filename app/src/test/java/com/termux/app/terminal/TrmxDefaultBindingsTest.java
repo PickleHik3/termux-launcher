@@ -20,7 +20,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-/** Trmx's default bindings (#439, ADR 0042): the table under each leader, and v1's with the switch off. */
+/** Trmx's default bindings (#439, ADR 0042): the table under each leader. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class TrmxDefaultBindingsTest {
@@ -35,7 +35,7 @@ public class TrmxDefaultBindingsTest {
 
     /** Key code, Shift held, the tool the Trmx table binds. */
     private static final Object[][] EXPECTED = {
-        // Round 3's table (K1-K10), named as action-set-2026-12-08.md names it.
+        // Round 3's table (K1-K10), named as ADR 0054 names it.
         {KeyEvent.KEYCODE_ENTER, false, "pane.new"},
         {KeyEvent.KEYCODE_ENTER, true, "window.new"},
         {KeyEvent.KEYCODE_W, false, "pane.close_focused"},

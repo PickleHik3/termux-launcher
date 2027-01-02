@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** F1's index: every screen of the tree and its rows, ranked with the searched-from section first. */
+/** The search index: every screen of the tree and its rows, ranked with the searched-from section first. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.Q, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -166,7 +166,7 @@ public class SettingsSearchIndexTest {
     }
 
     /**
-     * The old Look page's rows live in the Appearance editor now (spec §4). Each is still found by
+     * The old Look page's rows live in the Appearance editor now. Each is still found by
      * its title, and the hit names the Appearance door, which opens the editor.
      */
     @Test

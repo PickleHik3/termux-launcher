@@ -58,7 +58,7 @@ public class LiveBackdropBudgetTest {
     }
 
     /**
-     * The accounting gap (live window residency section 1.5): a Live surface's effect node is
+     * The accounting gap (live window residency): a Live surface's effect node is
      * drawn offscreen at full resolution, the surface and its blur margin each side, and
      * {@link LiveBackdrop#BUDGET_BYTES} never counted it. The design's table, on pong (1080 x 2412,
      * Windows Blur 20 dp = 53 px of margin).

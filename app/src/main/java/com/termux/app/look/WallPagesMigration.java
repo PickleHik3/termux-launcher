@@ -27,8 +27,8 @@ import java.util.List;
  * Home pages. Gated by its own key. Nothing is deleted: the old keys stay.
  *
  * <p>Home screen users get [Home 1..n][Terminal]; home is the default Home page for Start in
- * Home, the Terminal page for Terminal, and the Display page for Display (ADR 0015 section 7: a Display page follows Terminal when the
- * display was in the row or Start in was Display).
+ * Home, the Terminal page for Terminal, and the Display page for Display (a Display
+ * page follows Terminal when the display was in the row or Start in was Display).
  * Terminal only users get [Terminal] as home and their n Home pages detached, kept for Edit
  * pages' Add. Page ids are 1..n for the Home pages, then the Terminal page, so the widget
  * repository's page index i becomes id i + 1.
@@ -38,7 +38,7 @@ public final class WallPagesMigration {
     /** Bumped when another set of old keys has to be folded in. */
     @VisibleForTesting static final int VERSION = 1;
     @VisibleForTesting static final String KEY_VERSION = "wall_pages_migration_version";
-    /** A copy of a stored value this build could not read, kept by the upgrade (W7). */
+    /** A copy of a stored value this build could not read, kept by the upgrade. */
     @VisibleForTesting static final String KEY_UNREADABLE_BACKUP = "wall_pages_unreadable_backup";
     private static final String LOG_TAG = "WallPagesMigration";
     /** {@code HomeSettings.KEY_DEFAULT_PAGE}. */

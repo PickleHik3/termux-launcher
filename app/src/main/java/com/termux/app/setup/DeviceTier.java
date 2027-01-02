@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * How capable this phone is, as the first launch decides what it starts with ({@link SetupState}).
  * {@link #decide} is pure; {@link #read} is the thin Android reader.
  *
- * <p>Thresholds (the spec's "Device detection and tiers"):
+ * <p>Thresholds:
  * <ul>
  * <li>LOW: RAM under 4.5 GB; or a GPU / SoC on the virgl freeze tables of
  *     {@link X11GpuProbe} (Mali-G52, MT6768); or a SoC on the short low list below.</li>

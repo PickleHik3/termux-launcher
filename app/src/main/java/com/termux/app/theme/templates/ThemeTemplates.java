@@ -64,9 +64,8 @@ public final class ThemeTemplates {
     /**
      * Every palette write and every template pass, on one thread, in the order they were scheduled.
      *
-     * <p>They used to be split — an executor in the activity's session client, another in
-     * {@code TermuxApplication}, and a third here for settings — so two refreshes could write the
-     * same two files at once and leave the stale one on disk, and a settings toggle could read those
+     * <p>Everything is written by this one executor: with more, two refreshes could write the same
+     * two files at once and leave the stale one on disk, and a settings toggle could read those
      * files while they were being rewritten. The applier orders the passes themselves, but nothing
      * ordered the writes underneath them. One thread does both.
      */
@@ -125,7 +124,7 @@ public final class ThemeTemplates {
      * As above, with something to do once the palette files and the template pass have landed.
      *
      * <p>{@code afterPass} runs on this class's one background thread, after everything the pass
-     * writes is on disk — which is the order D2 asks for: a session told the colours moved must not
+     * writes is on disk — and the order matters: a session told the colours moved must not
      * beat the files it is going to re-read to the punch.
      */
     public static void exportPaletteAndRunPassAsync(@NonNull Context context,

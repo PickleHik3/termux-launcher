@@ -5,7 +5,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.Interpolator;
 
 /**
- * The app's shared motion vocabulary (see the motion spec). Three easing classes cover
+ * The app's shared motion vocabulary. Three easing classes cover
  * everything: {@link #settle()} for travel and arrivals, {@link
  * PaneMotionOverlayView#standardInterpolator()} for layout geometry and state crossfades, and
  * linear time for any alpha that rides along eased travel — easing shapes distance, never fades.

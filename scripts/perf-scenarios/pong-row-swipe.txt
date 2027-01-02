@@ -1,9 +1,9 @@
-# Pong's terminal place, a Workspace of at least three bays with a terminal in each, the first
-# bay in front, keyboard down, Floating style (1080x2412). Coordinates are thousandths of the
+# Pong's terminal place, a Workspace of at least three windows with a terminal in each, the first
+# window in front, keyboard down, Floating style (1080x2412). Coordinates are thousandths of the
 # screen; re-measure from a screenshot when the layout changes. Every touch stays inside the
 # terminal's text, clear of the window's edge bands and the dock.
-# The row swipe: a slow drag past the commit distance and a settle to the next bay, a flick, a
-# short nudge that springs back, then the same back to the first bay, so the frames are the row
+# The row swipe: a slow drag past the commit distance and a settle to the next window, a flick, a
+# short nudge that springs back, then the same back to the first window, so the frames are the row
 # following the finger and settling. Run it with scripts/perf-frametime.sh.
 repeat 3
 swipe 800 500 300 500 450

@@ -2065,9 +2065,9 @@ public final class TerminalEmulator {
         }
     }
 
-    // Fail-safes and memory (wave 3 slice 6).
+    // Fail-safes and memory.
 
-    /** Screens of history a replay carries above the screen (spec §9: screen rows x 4). */
+    /** Screens of history a replay carries above the screen (screen rows x 4). */
     static final int REPLAY_HISTORY_SCREENS = 4;
 
     /** The line a pane starts with when its Ghostty screen could not be kept. */

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The Assistant page (ADR 0022). Plain copy from the wave 1 spec sheets. -->
+    <!-- The Assistant page (ADR 0043). -->
     <string name="assistant_chats_button">Chats</string>
     <string name="assistant_new_chat">New chat</string>
     <string name="assistant_chat_title_new">New chat</string>

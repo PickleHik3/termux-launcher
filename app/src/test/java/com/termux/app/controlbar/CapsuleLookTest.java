@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** The capsule material's numbers, held to the spec's ranges (control bar refinement, "Capsules"). */
+/** The capsule material's numbers, held to their ranges. */
 public class CapsuleLookTest {
 
     @Test public void noSheenWhenItIsDropped() {

@@ -8,7 +8,7 @@ import org.json.JSONObject;
 
 /**
  * Consulted by {@link TaiBenchHarness} between phases: whether the phone is in a state to go on.
- * Slice 1 shipped only {@link #ALWAYS_CONTINUE}; slice 2 is {@link TaiBenchConditionsGuard}, the
+ * {@link #ALWAYS_CONTINUE} has no rules; {@link TaiBenchConditionsGuard} has the
  * battery and thermal rules of the spec (pause until the headroom recovers, stop below 15 %,
  * cool down between entries) behind this same interface, decided by {@link TaiBenchGuardRules}.
  */
@@ -74,7 +74,7 @@ interface TaiBenchGuard {
      * The record's {@code conditions} field for {@code entry}: {@code {batteryStart, batteryEnd,
      * charging, thermalStart, thermalEnd, headroomStart, headroomEnd, warmStart, thermalRose,
      * thermalPeak, powerSave, screenOff}}. The default (what {@link #ALWAYS_CONTINUE} answers) is
-     * every field {@code null} except the flags, which are {@code false} — the shape slice 1's callers already expect.
+     * every field {@code null} except the flags, which are {@code false}.
      */
     @NonNull
     default JSONObject entryConditions(@NonNull TaiBenchSuite.EntryPlan entry) throws JSONException {
@@ -104,6 +104,6 @@ interface TaiBenchGuard {
     default void setHeld(boolean held) {
     }
 
-    /** A guard that lets everything through; what slice 1 ran with, and what tests reach for. */
+    /** A guard that lets everything through, which tests reach for. */
     TaiBenchGuard ALWAYS_CONTINUE = (phase, entry) -> Decision.proceed();
 }

@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * Arrange's shelf (spec "Arrange: the Dock as a board"): the Dock entries the Add sheet offers,
+ * Arrange's shelf: the Dock entries the Add sheet offers,
  * as the same tiles, in the sheet while nothing on the board is selected. One catalogue: the
  * entries are the Dock's one catalogue, one section at a time under a chip per section.
  */

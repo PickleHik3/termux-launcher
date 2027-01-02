@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 
 /**
  * The Starfield wallpaper (GLSL asset) and the Starfield pane look (AGSL) are two texts of one
- * function (spec "The layer table"): this fails when their layer tables, hash, star shape or sky
+ * function: this fails when their layer tables, hash, star shape or sky
  * colours differ.
  */
 public class StarfieldShaderParityTest {

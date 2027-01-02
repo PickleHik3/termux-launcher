@@ -7,8 +7,7 @@ import com.termux.app.look.TrmxGlass;
 import com.termux.app.window.WindowLayer;
 
 /**
- * Where a launcher popup stands and what it wears (decisions 9 and 10 of
- * {@code project-docs/active/terl-glass-sliders-2026-12-02.md}). Pure, so every rule is tested
+ * Where a launcher popup stands and what it wears. Pure, so every rule is tested
  * without a window; {@link LayerPopupWindow} and {@link PopupGlass} apply the answers.
  *
  * <ul>

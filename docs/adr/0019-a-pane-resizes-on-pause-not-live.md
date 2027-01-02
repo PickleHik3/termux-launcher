@@ -1,46 +1,18 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-01
 ---
 
-# A pane resizes when the drag pauses, not live, and always draws inside its frame
+# A terminal is resized once, when the drag ends, and always draws inside its frame
 
-On 2026-10-27 a recording on pong showed a stacked split (kew's album art above, fastfetch's logo
-below) drawing text and pictures across its neighbour while the divider was dragged. A pane's
-grid is held for the whole drag and resized once on release, and nothing clips a terminal to its
-pane's frame (`project-docs/reference/launcher/terminal-resize-and-images-research-2026-10-31.md`,
-§4.2). The two terminals we measured ourselves against do this differently: kitty holds the old
-grid while the window moves and resizes once the motion pauses for 0.1 s, with a size banner;
-Ghostty reflows the grid live, at most every 25 ms, with a size overlay. Both draw each terminal
-strictly inside its own rectangle.
+## Decision
 
-We decided:
+1. **Every terminal is cut to its frame**, text and pictures alike. Nothing a pane holds draws over another.
+2. **While a border is dragged the program hears nothing.** The panes are moved and cut, and each shell gets its new size once, as the finger lifts. So do the keys, the keyboard and a change of focus: one resize, at the end.
+3. **A resize ends an open synchronized update** (mode 2026), as kitty and Ghostty do.
 
-1. **Every pane's terminal is clipped to its frame, always** — text, classic images and
-   placeholder images. Nothing a pane holds draws over another pane.
-2. **During a finger drag (a split divider or a floating pane's corner), a pane resizes when the
-   finger has been still for 100 ms, and on release** — kitty's model, not Ghostty's. While the
-   finger moves the old grid stays at its old cell size, anchored at the top, cut at the frame,
-   with the pane's background below it when the pane grows. Every other held transition
-   (keyboard, resize keys, focus grow) keeps its single resize at the end.
-3. **A drag shows the size in cells as a read-out on the notice**, both panes in layout order for
-   a divider (`80×12 · 80×20`), one size for a floating pane.
-4. **A resize ends an open synchronized update** (mode 2026), as both references do.
+Pictures go as in those two: one that no longer fits is cut at the edge, and an old one stays until its program deletes it.
 
-Why not live: the launcher's reflow runs on the main thread (`TerminalSession.updateSize` →
-`TerminalEmulator.resize`), drawn on a canvas that already pays for live glass, inside pong's
-11.1 ms frame at 90 Hz. Live reflow would run up to forty reflows a second, each with the
-program's own redraw, through a long scrollback. Resizing on pause costs one reflow per hesitation,
-which is when the user is looking, and the read-out answers the question the live reflow would
-("how big will it be?"). The pause-resize ships only if a pong drag scenario shows no worse p50,
-p90 or jank than the build before it; if a reflow over a 4000-line scrollback measures past one
-frame at p99, a guard follows (`docs/agents/performance.md`).
+## Rejected
 
-## Consequences
-
-- A program gets SIGWINCH once per pause during a drag instead of once per drag. A program that
-  redraws on resize (tmux, editors, kew) redraws at each pause.
-- Images follow the references, not anything kinder: a classic image is cut at the pane edge when
-  the pane narrows, a placeholder logo wraps into strips when its pane is narrower than the logo,
-  and an old classic image stays until its program deletes it.
-- The spec is `project-docs/active/terminal-resize-on-pause-2026-11-01.md`.
+- **Resizing live.** The text is laid out again on the main thread, through all of a long history, and the program then draws itself again, up to forty times a second. 

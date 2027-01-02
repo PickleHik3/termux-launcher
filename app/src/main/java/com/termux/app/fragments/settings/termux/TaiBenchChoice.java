@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The Choose screen's filter (spec "Which models are offered"), as a pure function of what is
+ * The Choose screen's filter, as a pure function of what is
  * known about one model and this phone: RAM through {@link TaiImportFit} (YES shown, SLOW shown
  * as "Tight", TOO_BIG hidden), storage for a download (the size plus 10% must fit), the chip a
  * build was compiled for ({@link TaiImportProfiles#socMatches}), MNN support, and the GPU. Hidden

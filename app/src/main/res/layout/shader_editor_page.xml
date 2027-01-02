@@ -94,7 +94,7 @@
                 layout="@layout/preference_segmented_pill" />
 
             <!-- Each shows only when it applies: Speed while the scene moves and reads its clock,
-                 the rest when the shader's text reads them (spec §4). -->
+                 the rest when the shader's text reads them (ADR 0066). -->
             <include
                 android:id="@+id/shader_knob_speed"
                 layout="@layout/preference_settings_seekbar" />

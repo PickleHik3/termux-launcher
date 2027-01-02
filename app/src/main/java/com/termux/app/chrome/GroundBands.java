@@ -3,7 +3,7 @@ package com.termux.app.chrome;
 import androidx.annotation.NonNull;
 
 /**
- * The wall's ground strip as a list of solid bands (page-chrome spec, "C: ground per page"): each
+ * The wall's ground strip as a list of solid bands: each
  * page paints its own ground, and between two pages whose grounds differ a soft seam travels with
  * the page edge during a slide. Pure and reusable: {@link #set} fills the same arrays every call,
  * so a draw loop allocates nothing.

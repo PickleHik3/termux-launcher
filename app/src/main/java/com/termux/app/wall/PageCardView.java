@@ -19,7 +19,7 @@ import com.termux.app.chrome.ChromeShade;
 import com.termux.app.page.PageKind;
 
 /**
- * A page's still (ADR 0016): what a cell shows while its page kind's one view is bound to another
+ * A page's still (ADR 0015): what a cell shows while its page kind's one view is bound to another
  * page. The page's last picture when it has one ({@link PageStillPolicy}), else its card: the
  * page's name over its kind's icon on a glass-tinted card. The card's ink is the chrome's one
  * legibility polarity (ADR 0014), the same the dock and status bar wear on every kind, and its

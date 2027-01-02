@@ -296,7 +296,7 @@ public final class LauncherAppDataProvider {
     }
 
     /**
-     * The launcher's own entries (ADR 0008): Terminal and Assistant always, and Display wherever
+     * The launcher's own entries: Terminal and Assistant always, and Display wherever
      * Linux apps are listed — a build with the server and Show Linux apps in drawer on. The
      * drawer itself leaves them out ({@link #getDrawerApps()}).
      */
@@ -326,7 +326,7 @@ public final class LauncherAppDataProvider {
 
     /**
      * Whether the catalogue lists Linux apps and the Display entry: a build with the server and
-     * Show Linux apps in drawer on. Nothing else decides it — not whether a display runs (ADR 0008).
+     * Show Linux apps in drawer on. Nothing else decides it — not whether a display runs.
      */
     static boolean listsLinuxApps(boolean x11Server, boolean showLinuxApps) {
         return x11Server && showLinuxApps;

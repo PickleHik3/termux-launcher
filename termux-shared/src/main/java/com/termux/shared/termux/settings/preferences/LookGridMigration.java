@@ -12,7 +12,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * The one-way fold of the old surface-look keys into the {@link LookGrid} (ADR 0017 §5), run once
+ * The one-way fold of the old surface-look keys into the {@link LookGrid} (ADR 0031), run once
  * per install behind {@link #KEY_MIGRATED}.
  *
  * <p>It carries its own table of the old keys and their meaning, so nothing of the old resolver
@@ -335,7 +335,7 @@ public final class LookGridMigration {
                                 @NonNull String oldKey, @NonNull Property property,
                                 @Nullable Element element) {
         // Corners and Margin are one number each, kept as the Dock shows them: an old value never
-        // carries over them (spec one-bar-geometry-2026-12-13).
+        // carries over them.
         if (LookGrid.oneStoreKey(property) != null) return;
         if (store.contains(oldKey))
             grid.write(property, element, store.getInt(oldKey, property.shipped));

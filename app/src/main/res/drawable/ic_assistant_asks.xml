@@ -1,4 +1,4 @@
-<!-- The cursor when it needs the user (CursorSign's mark), for the notification. -->
+<!-- The same when it needs the user, for the notification. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-  <path android:fillColor="#FFFFFFFF" android:pathData="M12 2.2 A2.4 2.4 0 0 1 14.4 4.6 V12.4 A2.4 2.4 0 0 1 9.6 12.4 V4.6 A2.4 2.4 0 0 1 12 2.2 Z M9.5 19.3 A2.5 2.5 0 1 0 14.5 19.3 A2.5 2.5 0 1 0 9.5 19.3 Z"/>
+  <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M6 2 L18 2 Q23 2 23 7 L23 13 Q23 18 18 18 L12 18 L7.4 22.1 Q6 23.2 6 21.4 L6 18 Q1 18 1 13 L1 7 Q1 2 6 2 Z M12 4.2 A1.8 1.8 0 0 1 13.8 6 V9.6 A1.8 1.8 0 0 1 10.2 9.6 V6 A1.8 1.8 0 0 1 12 4.2 Z M10.05 14.3 A1.95 1.95 0 1 0 13.95 14.3 A1.95 1.95 0 1 0 10.05 14.3 Z"/>
 </vector>

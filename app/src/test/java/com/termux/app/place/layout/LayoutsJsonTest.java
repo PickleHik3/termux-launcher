@@ -75,7 +75,7 @@ public class LayoutsJsonTest {
         file.put(LayoutKind.TERMINAL.key,
             LayoutsJson.write(KindLayout.EMPTY.withWide(LayoutsJson.DOCK_DESIGN, "taskbar")));
         file.put(LayoutKind.TERMINAL_MINIMAL.key, "{\"portrait\":{}}");
-        // A retired document (ADR 0025) is never read, bad or not: no warning for it.
+        // A retired document is never read, bad or not: no warning for it.
         file.put(LayoutKind.DISPLAY.key, "{not json");
         List<String> warnings = new ArrayList<>();
         Layouts layouts = LayoutsJson.read(new LayoutsJson.Source() {

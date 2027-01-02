@@ -20,7 +20,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * What the Starfield pane look needs to know about the wallpaper (spec decision 8): its pan, the
+ * What the Starfield pane look needs to know about the wallpaper: its pan, the
  * same {@code tlViewOffset} the scene draws with, and whether it is the bundled Starfield, so a
  * pane's far and mid stars can sit where the wallpaper draws them. Main thread only;
  * {@link RetroEffectBinder} reads it before each frame, and a pan that moved wraps one new effect.

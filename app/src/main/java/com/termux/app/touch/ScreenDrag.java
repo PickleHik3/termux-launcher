@@ -2,8 +2,8 @@ package com.termux.app.touch;
 
 /**
  * The screen as something a finger outside the panes moves: a swipe on the Dock, on its top row or
- * on a pane's title bar carries the place, the window or Home's page in front along with it (spec
- * dock-drag-navigation-2026-12-23). One drag moves one step at most, along the axis it began on.
+ * on a pane's title bar carries the place, the window or Home's page in front along with it
+ * (docs/architecture/dock.md). One drag moves one step at most, along the axis it began on.
  *
  * <p>Steps are signed as the stack and the row count: 1 is the Workspace below, the window or the
  * Home page to the right; -1 the one before. Travel is the finger's, px, positive down or right, so

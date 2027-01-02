@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The one path that changes placed items (spec section 3). A surface says what it wants as an
+ * The one path that changes placed items. A surface says what it wants as an
  * {@link ItemCommand}; the writer checks it against {@link ItemRules}, applies it to the snapshot
  * its {@link Backend} reads, writes the result, and hands the command's inverse to
  * {@link ItemUndo}, which raises the Undo notice. No caller chooses whether there is an Undo:

@@ -18,7 +18,7 @@ public class ControlBarToolOrderTest {
 
     @Test
     public void nothingStoredLeavesTheBarsOwnLists() {
-        // Spec "The tiling wall": a Workspace's bar holds New window, and Mouse mode for a Linux window.
+        // A Workspace's bar holds New window, and Mouse mode for a Linux window.
         assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL),
             ControlBarToolOrder.resolve(Place.TERMINAL, null, false));
         assertEquals(Arrays.asList(ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE),
@@ -67,7 +67,7 @@ public class ControlBarToolOrderTest {
     public void everyPlaceOffersToolsItsRowsCanHold() {
         assertTrue(ControlBarToolOrder.options(Place.HOME).contains(ControlBarTool.DRAWER));
         assertTrue(ControlBarToolOrder.options(Place.HOME).contains(ControlBarTool.PINNED_APPS));
-        // Spec "The tiling wall": Mouse mode joins the bar while a Linux window has focus.
+        // Mouse mode joins the bar while a Linux window has focus.
         assertFalse(ControlBarToolOrder.options(Place.TERMINAL).contains(ControlBarTool.MOUSE_MODE));
         assertTrue(ControlBarToolOrder.options(Place.LINUX_APP).contains(ControlBarTool.MOUSE_MODE));
         assertNull(Place.ofId("bogus"));

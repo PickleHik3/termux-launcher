@@ -41,8 +41,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The Keyboard page's own keyboard-type row. It is the blunt one: it reads and writes every place
- * at once for the orientation the phone is in, where the Layout page's row is per place. Mirrors
- * {@link LayoutPreferencesFragmentTest}'s coverage of that row — that the pill is there with its
+ * at once for the orientation the phone is in, and not one place's. Covered: that the pill is there with its
  * three segments, what a write lands in, and what a read gives back.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -99,7 +98,7 @@ public class KeyboardPreferencesFragmentTest {
     }
 
     /**
-     * The keyboard's type is the Layout editor's alone now (spec §6): three chips beside the
+     * The keyboard's type is the Layout editor's alone now: three chips beside the
      * keyboard on the layout canvas. The Settings row that wrote the same key is gone.
      */
     @Test

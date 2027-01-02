@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Decision 11's artwork: local files only. A player in a proot distro names its art by a path
+ * The player's artwork: local files only. A player in a proot distro names its art by a path
  * inside the distro, so the path is looked up in that distro's rootfs first; which distro is read
  * off the player's process ancestry, where {@code proot} was started with the rootfs on its
  * command line. Pure; the caller reads {@code /proc} and the filesystem.

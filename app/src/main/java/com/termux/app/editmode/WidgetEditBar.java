@@ -51,7 +51,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     }
 
     /**
-     * Edit mode's one bar: Back, the selection's path, Undo, Revert, Done (spec "One bar"). The grid
+     * Edit mode's one bar: Back, the selection's path, Undo, Revert, Done. The grid
      * chip stays away and Help shows only on the Dock's board ({@link #showHelp}); {@link #setPath}
      * fills the middle. It offers no Add (developer, 2026-12-12): widgets come from Home's hold
      * menu, and each card keeps its own way to add or replace.

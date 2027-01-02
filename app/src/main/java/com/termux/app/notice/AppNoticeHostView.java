@@ -159,9 +159,9 @@ public final class AppNoticeHostView extends LinearLayout {
             MaterialColors.getColor(context,
                 com.google.android.material.R.attr.colorSecondary, mAccentError));
 
-        // Flat, like every other surface that hangs off the terminal. The Material capsule this
-        // used to be carried a 3dp shadow, which is what made one notice read as a dialog over the
-        // shell while the hint cards beside it read as part of the window.
+        // Flat, like every other surface that hangs off the terminal. No shadow: with one a notice
+        // reads as a dialog over the shell while the hint cards beside it read as part of the
+        // window.
         setElevation(0f);
 
         mTouchSlopPx = ViewConfiguration.get(context).getScaledTouchSlop();

@@ -179,10 +179,11 @@ feature:assistant AssistantThreadAdapter -> surface:settings-ui TrmxSettings
 feature:assistant AssistantUi -> feature:dock AskInk
 feature:assistant AssistantWeb -> feature:terminal WorkspaceRestore
 feature:assistant AssistantWeb -> surface:launcherctl TerminalsByName
+feature:assistant BubbleSign -> feature:dock DockAssistant
 feature:assistant CommandShell -> feature:terminal ShellForeground
 feature:assistant CursorSign -> feature:dock DockAssistant
-feature:assistant CursorSign -> feature:dock DockAssistantSign
 feature:assistant CursorView -> feature:dock DockAssistant
+feature:assistant CursorView -> feature:dock DockAssistantSign
 feature:assistant CursorView -> feature:dock SignTurn
 feature:assistant LauncherctlBrowser -> surface:launcherctl TerminalsByName
 feature:assistant LauncherctlCheck -> feature:terminal WorkspaceRestore
@@ -196,6 +197,8 @@ feature:assistant PageSkyView -> feature:terminal RetroTuning
 feature:assistant PageSkyView -> feature:terminal StarfieldSky
 feature:assistant ScreenSkin -> feature:terminal PaneRetroStyle
 feature:assistant ScreenSkin -> feature:terminal RetroTuning
+feature:assistant TurningSign -> feature:dock DockAssistant
+feature:assistant TurningSign -> feature:dock DockAssistantSign
 feature:desktop BorderDrag -> feature:terminal TerminalBodySwipe
 feature:desktop BorderGrabber -> feature:terminal PaneRim
 feature:desktop BorderGrabber -> feature:widgets HomeLabelInk
@@ -280,6 +283,7 @@ feature:desktop WidgetPaneFrame -> feature:widgets WidgetGridCaps
 feature:desktop WidgetPaneFrame -> feature:widgets WidgetGridSizePopup
 feature:desktop WidgetPaneFrame -> feature:widgets WidgetPaneView
 feature:desktop WidgetPaneFrame -> surface:editmode WidgetEditBar
+feature:dock BarSign -> feature:desktop PaneMarkLook
 feature:dock ControlBar -> feature:desktop KeyboardFold
 feature:dock ControlBar -> feature:desktop PaneHues
 feature:dock ControlBar -> feature:desktop PaneKind
@@ -373,7 +377,6 @@ feature:dock DockAct -> surface:launcherctl LauncherToolRegistry
 feature:dock DockActionFace -> feature:keyboard LauncherKeyboardLayouts
 feature:dock DockActionFace -> feature:terminal ExtraKeyActionLabels
 feature:dock DockActionFace -> surface:launcherctl LauncherToolRegistry
-feature:dock DockAssistantDrawer -> feature:desktop PaneMarkLook
 feature:dock DockBlock -> feature:drawer AzFold
 feature:dock DockButtonDrawer -> feature:home LauncherEntries
 feature:dock DockButtonLook -> surface:launcherctl LauncherToolRegistry

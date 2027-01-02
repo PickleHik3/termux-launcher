@@ -4,7 +4,7 @@ import androidx.annotation.Nullable;
 
 /**
  * How the A-Z item draws its letters when its cells are too few for all of them at a readable
- * pitch (az-engine spec, decision 2): every {@code group}-th letter stands, the letters between
+ * pitch: every {@code group}-th letter stands, the letters between
  * them are one dot, and the letters a thumb is near fan out to the pitch that reads, so the finger
  * always sees the letter it is on. One position map ({@link Plan#posOf} and its inverse
  * {@link Plan#indexOf}) serves the drawing and the touch, so a touch on a drawn letter picks it.

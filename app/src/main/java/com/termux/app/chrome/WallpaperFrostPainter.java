@@ -158,7 +158,7 @@ public final class WallpaperFrostPainter {
                                float cornerRadiusPx, int seams,
                                boolean panel, boolean clearAtNoBlur) {
         // The ground over this frost knows how blurred it is: a bare window's glass no less blurred
-        // takes its place, a blurrier frost stays (spec bare-window-glass).
+        // takes its place, a blurrier frost stays.
         frost.setFrostBlurDp(blurRadiusDp);
         View wallpaperFrame = mSurfaces.findChromeView(R.id.activity_termux_root_view);
         boolean wanted = mSurfaces.wallpaperPassthroughEnabled()

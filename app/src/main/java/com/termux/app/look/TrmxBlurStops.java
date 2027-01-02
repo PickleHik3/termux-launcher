@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 import com.termux.shared.termux.settings.preferences.FrostStops;
 
 /**
- * Trmx's Blur moves in Frost's eight stops (ADR 0017 §4, {@link FrostStops}) and carries its grain
+ * Trmx's Blur moves in Frost's eight stops ({@link FrostStops}, ADR 0031 §2) and carries its grain
  * with it: every surface's Blur is one of eight radii, which is what the wallpaper blur cache holds,
  * and the grain the glass wears is that stop's, so there is no grain of its own to set.
  *

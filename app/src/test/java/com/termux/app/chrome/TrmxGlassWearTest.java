@@ -44,7 +44,7 @@ import java.util.List;
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
 public class TrmxGlassWearTest {
 
-    /** A name a caller gives the bar's glass, as v1's dock named its own. */
+    /** A name a caller gives the bar's glass. */
     private static final String BAR_ELEMENT = "dock";
 
     /** A name a caller gives its glass, as a window's is named: the bar's "dock", else its own. */
@@ -182,7 +182,7 @@ public class TrmxGlassWearTest {
     }
 
     /**
-     * Review P3 (slice 2b): a keyboard that turns Floating is the same glass, worn another way. It
+     * A keyboard that turns Floating is the same glass, worn another way. It
      * keeps its place and its Live picture, so it never pops to the stored frame and back.
      */
     @Test
@@ -222,7 +222,7 @@ public class TrmxGlassWearTest {
     @Test
     public void aTwinWearsTheStoredFrameWithoutTakingTheEntry() {
         View v1Dock = attached();
-        // Another owner holds the bar's name (as the v1 dock did).
+        // Another owner holds the bar's name.
         glass.declare("v1", Collections.singletonList(new GlassEntry(BAR_ELEMENT, v1Dock,
             GlassKind.LIVE, GlassEntry.PRIORITY_DOCK, WindowLayer.CHROME, null)), false);
         View bar = attached();
@@ -374,7 +374,7 @@ public class TrmxGlassWearTest {
         return view;
     }
 
-    /** ADR 0029 section 4: a Trmx sheet at rest covers a Live surface under it, as v1's drawer. */
+    /** ADR 0029 section 4: a sheet at rest covers a Live surface under it. */
     @Test
     public void aSheetAtRestFreesTheLiveSlotsOfWhatItHidesUntilItLeaves() {
         View widget = placed(40, 100, 100, 100);
@@ -461,7 +461,7 @@ public class TrmxGlassWearTest {
         assertEquals("a plain picture keeps the material's rim, as v1's panels", spec.rim, plain.rim);
     }
 
-    // ---- Windows (live window residency, 2026-11-28) --------------------------------------------
+    // ---- Windows --------------------------------------------
 
     private static java.util.Map<String, com.termux.app.glass.GlassRegistry.Routing> route(
             String element, com.termux.app.glass.GlassRoute route) {

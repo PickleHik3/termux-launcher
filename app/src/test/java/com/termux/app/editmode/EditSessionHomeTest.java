@@ -119,7 +119,7 @@ public class EditSessionHomeTest {
         assertEquals(8, fake.rows);
     }
 
-    /** ADR 0020 §13: each orientation its own count, and Revert covers both. */
+    /** ADR 0020 §4: each orientation its own count, and Revert covers both. */
     @Test
     public void revertPutsBackBothOrientationsGrids() {
         EditSession session = begin();

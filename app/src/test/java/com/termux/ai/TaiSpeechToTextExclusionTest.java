@@ -25,9 +25,9 @@ import android.app.Application;
 import org.robolectric.annotation.Config;
 
 /**
- * Voice input phase 1: a speech-to-text model is downloadable but must never behave like a chat
+ * A speech-to-text model can be downloaded but must never behave like a chat
  * model — it's kept out of /v1/models chat listings and refused by the chat-load path (that's
- * WhisperSttRuntime's job, phase 2).
+ * WhisperSttRuntime's job).
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)

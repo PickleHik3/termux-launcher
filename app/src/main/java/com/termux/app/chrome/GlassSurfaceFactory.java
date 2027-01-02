@@ -56,7 +56,7 @@ public final class GlassSurfaceFactory {
 
     /**
      * This factory's material as {@code element} wears it: its own tint colour and rim where it
-     * holds them (ADR 0017), the wall's otherwise. Build {@code element} where the surface is
+     * holds them (ADR 0031), the wall's otherwise. Build {@code element} where the surface is
      * built ({@link ElementGlass#of}); this keeps it, it does not read the store again.
      */
     @NonNull

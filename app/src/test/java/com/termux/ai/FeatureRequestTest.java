@@ -34,7 +34,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-/** One Feature request over the fake runtime link, a fake remote transport and a fake backend (ADR 0027 section 5). */
+/** One Feature request over the fake runtime link, a fake remote transport and a fake backend (ADR 0027 §4). */
 public class FeatureRequestTest {
     private static final long WAIT_MS = 10_000L;
 

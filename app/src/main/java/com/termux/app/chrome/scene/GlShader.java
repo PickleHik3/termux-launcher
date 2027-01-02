@@ -68,7 +68,7 @@ final class GlShader {
         java.util.Arrays.fill(mParamLoc, -1);
     }
 
-    /** The video passthrough program (spec decision 2); throws {@link IllegalStateException} when the GPU rejects it. */
+    /** The video passthrough program; throws {@link IllegalStateException} when the GPU rejects it. */
     @NonNull
     static GlShader buildPassthrough() {
         int vs = compile(GLES20.GL_VERTEX_SHADER, VERTEX_ES3, null);

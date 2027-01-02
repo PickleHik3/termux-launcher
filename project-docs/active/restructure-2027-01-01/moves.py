@@ -2,6 +2,7 @@
 """Checks plan.md's rule 1: a commit marked as a move changes paths, `package` and `import` lines, and nothing else.
 
     moves.py              every commit of this branch that is marked; scripts/contract-tests.sh runs it
+    moves.py BASE..TIP    the same for the commits of TIP that BASE has not; scripts/merge-gated.sh runs it
     moves.py COMMIT...    these, marked or not
 
 A commit is marked by a line of its message that says `Move: pure`. An import may only follow a class that the same
@@ -78,12 +79,13 @@ def problems(commit):
 
 def main(args):
     sys.stdout.reconfigure(errors='backslashreplace')   # a path need not be text
-    commits = [git('rev-parse', '--verify', a + '^{commit}').decode().strip() for a in args]
-    if not args:
+    span = args[0] if len(args) == 1 and '..' in args[0] else None
+    commits = [] if span else [git('rev-parse', '--verify', a + '^{commit}').decode().strip() for a in args]
+    if span or not args:
         main_branch = subprocess.run(['git', 'config', 'claude.mainBranch'], capture_output=True, text=True).stdout.strip()
-        if not main_branch: return print('moves: no claude.mainBranch is set, so this branch has no start')
+        if not span and not main_branch: return print('moves: no claude.mainBranch is set, so this branch has no start')
         theirs = ['^' + r for r in RELEASES if subprocess.run(['git', 'rev-parse', '-q', '--verify', r], capture_output=True).returncode == 0]
-        for l in git('log', '--no-merges', '--format=%H %B%x00', main_branch + '..HEAD', *theirs).decode(errors='replace').split('\0')[:-1]:
+        for l in git('log', '--no-merges', '--format=%H %B%x00', span or main_branch + '..HEAD', *theirs).decode(errors='replace').split('\0')[:-1]:
             commit, _, message = l.strip().partition(' ')
             if MARK.search(message): commits.append(commit)
             elif any(SOURCE.search(p) for p in git('diff-tree', '-r', '-M', '--diff-filter=R', '--name-only', '--no-commit-id', commit).decode(errors='replace').splitlines()):

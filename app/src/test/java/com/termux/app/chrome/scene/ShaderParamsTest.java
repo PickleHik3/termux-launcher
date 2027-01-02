@@ -6,7 +6,7 @@ import java.util.List;
 
 import org.junit.Test;
 
-/** A shader's own knobs, as its text declares them (ADR 0066, spec §4). */
+/** A shader's own knobs, as its text declares them (ADR 0066). */
 public class ShaderParamsTest {
 
     @Test

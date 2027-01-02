@@ -43,8 +43,7 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 /**
- * The sheets' controller over a fake {@link SheetsController.Host} (ADR 0018 wave H step one,
- * D17): the state the sheets' code kept in the activity, pinned where it now lives.
+ * The sheets' controller over a fake {@link SheetsController.Host}: the state the sheets' code kept in the activity, pinned where it now lives.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)

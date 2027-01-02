@@ -276,7 +276,7 @@ public class TaiPressureWatchTest {
     }
 
     /**
-     * Feature groups (decision 8): a member used within two minutes is passed over by both eviction
+     * Feature groups: a member used within two minutes is passed over by both eviction
      * tiers; past that, or with no group, the order is as before.
      */
     @Test

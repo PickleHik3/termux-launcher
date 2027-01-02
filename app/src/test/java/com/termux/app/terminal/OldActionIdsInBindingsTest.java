@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config;
 import java.util.Map;
 
 /**
- * A bindings file written before the action set was renamed (action-set-2026-12-08.md) keeps
+ * A bindings file written before the action set was renamed (ADR 0054) keeps
  * working: every old id it names resolves to the action that replaced it, with the switch on or
  * off, and nothing the resolver, the hint card or the palette shows is an old id.
  */

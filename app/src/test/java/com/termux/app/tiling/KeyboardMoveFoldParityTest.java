@@ -18,7 +18,7 @@ public class KeyboardMoveFoldParityTest {
 
     /**
      * Parity: the fold read at the move's end is the fold of the keyboard-up rest; its tabs stand
-     * in the bar's row (decision 7), which rides the keyboard itself.
+     * in the bar's row, which rides the keyboard itself.
      */
     @Test
     public void theFoldTheMoveShowsIsTheUpRests() {

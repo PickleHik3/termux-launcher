@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
 /**
- * Corners and Margin keep one number each (spec one-bar-geometry-2026-12-13): every reader of the
+ * Corners and Margin keep one number each: every reader of the
  * old Corners and Margin reads the Look's Corners and the one Margin, and the old keys go once.
  */
 @RunWith(RobolectricTestRunner.class)

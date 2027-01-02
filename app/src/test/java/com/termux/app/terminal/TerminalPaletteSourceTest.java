@@ -80,7 +80,7 @@ public class TerminalPaletteSourceTest {
     }
 
     /**
-     * The background day/night push (D2) starts from an exported role palette, not from a terminal
+     * The background day/night push starts from an exported role palette, not from a terminal
      * one: it has to strip the {@code terminal_} prefix and drop noctalia's aliases, or the first
      * {@code terminal_normal_black} throws out of {@code updateWith} and the sessions keep the
      * palette the wallpaper wore before the flip.

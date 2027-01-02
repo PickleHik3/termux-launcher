@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Every screen and row Settings can show, searchable from any screen (F1). Built from
+ * Every screen and row Settings can show, searchable from any screen. Built from
  * {@link SettingsTree}: each screen is an entry of its own (searching "Linux apps" finds the page),
  * and each titled row of a screen's XML is an entry that lands on that page, scrolled to the row.
  *

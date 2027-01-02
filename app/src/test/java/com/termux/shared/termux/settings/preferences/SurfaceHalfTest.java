@@ -21,7 +21,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Each half of the wall wears its own look values (ADR 0013): the shared keys mean both halves,
+ * Each half of the wall wears its own look values: the shared keys mean both halves,
  * a half's own key wins for it once written, and a write that names no half lands on both.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -73,7 +73,7 @@ public class SurfaceHalfTest {
         // The no-half reads are today's callers: they answer the Terminal.
         assertEquals(12, preferences.getAppBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(12, preferences.getSurfaceGlobalValue(SurfaceProperty.OPACITY));
-        // The terminal's Background never follows Global (ADR 0031 §4, #287).
+        // The terminal's Background never follows Global (ADR 0031 §2, #287).
         assertEquals(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_BG_OPACITY, preferences.getTerminalBackgroundOpacity());
     }
 

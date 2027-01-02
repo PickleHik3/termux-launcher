@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 import com.termux.app.terminal.TerminalBodySwipe;
 
 /**
- * The row swipe (spec terl-tiling-rework decision 5): a sideways swipe on a terminal pane's
+ * The row swipe: a sideways swipe on a terminal pane's
  * text moves the Workspace's row one window and focuses the pane that lands ({@link Windows#windowStep}).
  * Terminals only; a Linux app's window keeps its own swipes.
  *

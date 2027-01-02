@@ -13,7 +13,7 @@ public enum PaneRetroStyle {
     CRT_GREEN("crt_green", 0.35f, 1.0f, 0.55f, 0.85f),
     CRT_AMBER("crt_amber", 1.0f, 0.68f, 0.25f, 0.85f),
     /**
-     * The CRT in the phone's own colours (editor-redesign §2, Terminal): its phosphor is the
+     * The CRT in the phone's own colours: its phosphor is the
      * theme's {@code colorPrimary}, the Material You primary where the phone has one, at a
      * phosphor's brightness ({@link #materialPhosphor}). The tint is set by the activity from its
      * theme ({@link #setMaterialPrimary}); until then it is Material's baseline primary.

@@ -14,7 +14,7 @@ import androidx.annotation.Nullable;
  */
 public final class PaneScreenEvent {
 
-    /** How long after a key commit or a scroll no ambient event fires (spec decision 3). */
+    /** How long after a key commit or a scroll no ambient event fires. */
     public static final long INPUT_QUIET_MS = 1500L;
 
     /**

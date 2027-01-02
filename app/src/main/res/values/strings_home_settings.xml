@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings › Home rows added by the settings restructure's second wave, and what they show on
+<!-- Settings › Home rows, and what they show on
      Home itself. -->
 <resources>
-    <!-- Gestures (F6) -->
+    <!-- Gestures -->
     <string name="settings_home_gesture_swipe_up">Swipe up</string>
     <string name="settings_home_gesture_swipe_down">Swipe down</string>
     <string name="settings_home_gesture_double_tap">Double tap</string>
@@ -25,16 +25,16 @@
     <string name="home_gesture_shade_failed">Shizuku couldn\'t open that. Check that it is running.</string>
     <string name="home_gesture_no_app">Choose an app for this gesture in Settings › Gestures</string>
 
-    <!-- Icons and labels (F7) -->
+    <!-- Icons and labels -->
     <string name="settings_home_icon_scale_title">Icon size</string>
     <string name="settings_home_label_size_title">Label size</string>
     <string name="settings_home_label_two_lines_title">Two-line labels</string>
     <string name="settings_home_label_shadow_title">Label shadow</string>
 
-    <!-- Page indicator (F8) -->
+    <!-- Page indicator -->
     <string name="settings_home_page_indicator_title">Page bar</string>
 
-    <!-- Lock Home layout (F9) -->
+    <!-- Lock Home layout -->
     <string name="settings_home_layout_locked_title">Lock Home layout</string>
     <string name="settings_home_labels_title">Labels</string>
     <string name="settings_home_labels_summary">Shows the names under Home\'s icons and folders.</string>
@@ -61,6 +61,6 @@
     <string name="page_overview_rename_confirm">Rename</string>
     <string name="home_pages_editor_remove_pending">A widget is still being added to this page</string>
 
-    <!-- Folders (F11) -->
+    <!-- Folders -->
     <string name="settings_home_folder_density_title">Folder density</string>
 </resources>

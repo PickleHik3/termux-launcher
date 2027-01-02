@@ -7,7 +7,8 @@ import java.util.*;
 public class Talk {
     public static void main(String[] a) throws Exception {
         CodingAgent agent = CodingAgent.of(a[0]);
-        AgentLink link = AgentLink.start(agent, new File(a[1]), new File(a[2]), agent == CodingAgent.PI ? "fake/fake-agent" : null, null, null, new File(a[3], "own"), null, (argv, folder, more) -> {
+        String model = System.getenv().getOrDefault("MODEL", "");
+        AgentLink link = AgentLink.start(agent, new File(a[1]), new File(a[2]), agent == CodingAgent.PI ? "fake/fake-agent" : model.isEmpty() ? null : model, null, null, new File(a[3], "own"), null, (argv, folder, more) -> {
             ProcessBuilder its = new ProcessBuilder(argv).directory(folder).redirectError(new File(a[3], "errors.txt"));
             its.environment().putAll(more);
             return its.start();

@@ -34,7 +34,7 @@ import java.util.Map;
  *     search_field            bool
  *     drawer_tile             bool
  *     drawer_tile_position    string   "start", "middle", "end" or a column number
- *     keyboard_shown          bool     the kind's keyboard rest (ADR 0018 §4; spec §9.2)
+ *     keyboard_shown          bool     the kind's keyboard rest
  *     keyboard_rows           int      rows shown at rest, 0 = all
  *     keyboard_open           bool     whether the keyboard was open when last left
  *   "portrait" / "landscape"
@@ -47,7 +47,7 @@ import java.util.Map;
  *     keyboard_mode           string   from 1.x: kept, never read
  *     keyboard_form           string   KeyboardForm storage value, or 1.x's "split", read as docked
  *     bar_order               string   the Dock card's bar order
- *     status_compact          bool     the status bar's rest (ADR 0018 §4)
+ *     status_compact          bool     the status bar's rest
  *     dress.&lt;element&gt;        bool     whether the kind shows the element (was place.dress.*)
  *     widget_columns          int      "home" only
  *     widget_rows             int      "home" only
@@ -86,7 +86,7 @@ public final class LayoutsJson {
     public static final String BAR_ORDER = "bar_order";
     public static final String STATUS_COMPACT = "status_compact";
     /**
-     * The edge the status bar stands on, one value for every page (ADR 0023 §1). Held by the Home
+     * The edge the status bar stands on, one value for every page. Held by the Home
      * document whatever kind asks ({@link #SHARED_ORIENTATION_FIELDS}); a kind's own
      * {@code status_bar} keeps only its put-away mark.
      */
@@ -109,14 +109,14 @@ public final class LayoutsJson {
         KEYBOARD_SHOWN, KEYBOARD_ROWS, KEYBOARD_OPEN));
 
     /**
-     * The values every page reads from the Home document (ADR 0023 §1): the dock's design, search
+     * The values every page reads from the Home document: the dock's design, search
      * field and drawer tile, and where the tile stands. A kind document holds none of them.
      */
     public static final List<String> SHARED_WIDE_FIELDS = Collections.unmodifiableList(
         java.util.Arrays.asList(DOCK_DESIGN, SEARCH_FIELD, DRAWER_TILE, DRAWER_TILE_POSITION));
 
     /**
-     * The per-orientation values every page reads from the Home document (ADR 0023 §1): the status
+     * The per-orientation values every page reads from the Home document: the status
      * bar's edge and whether it rests compact.
      */
     public static final List<String> SHARED_ORIENTATION_FIELDS = Collections.unmodifiableList(
@@ -179,7 +179,7 @@ public final class LayoutsJson {
     public static Layouts read(@NonNull Source source) {
         Map<LayoutKind, KindLayout> kinds = new EnumMap<>(LayoutKind.class);
         for (LayoutKind kind : LayoutKind.values()) {
-            // A retired kind's document (ADR 0025) is never read: the Terminal's is worn.
+            // A retired kind's document is never read: the Terminal's is worn.
             if (kind.retired()) continue;
             String json = source.read(kind.key);
             if (json == null) continue;
@@ -338,7 +338,7 @@ public final class LayoutsJson {
         return valueError(key, value);
     }
 
-    /** Whether the old Dock's Drawer tile could stand at {@code stored}: an anchor or a column. */
+    /** Whether the layout's Drawer tile could stand at {@code stored}: an anchor or a column. */
     private static boolean isTilePosition(@NonNull String stored) {
         String value = stored.trim().toLowerCase(java.util.Locale.ROOT);
         return value.matches("[0-9]{1,4}|start|middle|end");

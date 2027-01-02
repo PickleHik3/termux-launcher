@@ -28,7 +28,7 @@ import android.app.Application;
 import com.termux.app.page.PageKind;
 
 /**
- * The controller's jobs on the wall's row (ADR 0008): which pages stand on it, the seam out of
+ * The controller's jobs on the wall's row: which pages stand on it, the seam out of
  * Home both ways, where the home press and a cold start land, keeping the page across an activity
  * recreate, and lending the display's frame to its window.
  */

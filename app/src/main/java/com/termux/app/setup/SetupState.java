@@ -21,9 +21,9 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
  */
 final class SetupState {
 
-    /** Whether Finish leaves a Setup card for the Linux desktop apps (wave 3 reads it). */
+    /** Whether Finish leaves a Setup card for the Linux desktop apps. */
     static final String KEY_WANTS_DESKTOP_APPS = "setup_wants_desktop_apps";
-    /** Whether Finish leaves a Setup card for on-device AI (wave 4 reads it). */
+    /** Whether Finish leaves a Setup card for on-device AI. */
     static final String KEY_WANTS_AI = "setup_wants_ai";
 
     /** What a step asks of the flow; set by the controller. */

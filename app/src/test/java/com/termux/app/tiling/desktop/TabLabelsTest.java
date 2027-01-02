@@ -9,7 +9,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 
-/** What a terminal tab says, and how it is fitted (spec section 04). */
+/** What a terminal tab says, and how it is fitted. */
 public class TabLabelsTest {
 
     private static final String HOME = "/data/data/com.termux/files/home";

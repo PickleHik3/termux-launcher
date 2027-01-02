@@ -11,7 +11,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The gate a shader passes before it becomes the wallpaper (spec decision 8): it compiles, links
+ * The gate a shader passes before it becomes the wallpaper: it compiles, links
  * and draws one frame offscreen on a context of its own. Call on a worker thread; nothing is kept.
  * The errors come back on the user's lines ({@link ShaderErrors}); an empty list is a pass.
  */

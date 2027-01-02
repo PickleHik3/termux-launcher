@@ -91,7 +91,8 @@ public final class LauncherWidgetRepositoryPageIdsTest {
         assertEquals(2, again.get(16).page);
     }
 
-    /** An old wall that is refused still had its pages made, and the count said one page. Home itself tidies the empty ones away. */
+    /** A wall that is refused still had its pages made, and the count said one page. Home itself
+     * tidies the empty ones away. */
     @Test public void aRefusedOldWallLeavesAsManyPagesAsTheWallHas() {
         WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();
         Owner owner = new Owner(7);
@@ -213,7 +214,7 @@ public final class LauncherWidgetRepositoryPageIdsTest {
         LauncherWidgetRepository repository = new LauncherWidgetRepository(storage, owner);
         assertEquals("the owner grew to the four pages the shelf names", 4, owner.pages.size());
         assertEquals(4, repository.pageCount());
-        // Only the portrait arrangement is kept (ADR 0020 §12): a save made while landscape
+        // Only the portrait arrangement is kept (ADR 0020 §3): a save made while landscape
         // was on screen shelves the portrait one, and the turn to it restores the page.
         assertTrue(repository.applyOrientation("portrait", new WidgetGridDefinition(4, 6)));
         assertEquals(3, repository.get(15).page);

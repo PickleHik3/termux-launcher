@@ -6,11 +6,10 @@ date: 2026-12-22
 # A character is fitted to its cells, never stretched
 
 A terminal gives every character one cell or two, but fonts and fallback fonts draw many characters
-at another width. Since 2017 Termux stretched or squeezed such a character sideways, alone, in a draw
-of its own. Symbols, Chinese, Japanese, Korean and proportional fonts looked distorted, and a screen
-of them was slow. Sized text (OSC 66) had a second drawing path with other rules.
+at another width. Stretching such a character sideways, as Termux does, distorts symbols, Chinese, Japanese,
+Korean and proportional fonts, and a draw for each is slow (issue #548).
 
-We decided, with the developer (2026-12-22, issue #548):
+## Decision
 
 1. **Both axes change together, or neither does.** One rule, `GlyphFit`, serves plain cells and sized
    text, on both terminal engines:
@@ -28,12 +27,12 @@ We decided, with the developer (2026-12-22, issue #548):
 6. **One rule says where a character ends in sized text** (`KittyTextSizing.characterEnd`), for
    counting, cutting and drawing.
 7. **Ligatures are one switch,** "Join symbols like -> and !=". A joined sign always splits under the
-   cursor, so the old "always" and "under the cursor" choices drew the same picture. Off clears
+   cursor. Off clears
    `calt`, `liga` and `clig`, and leaves out the style sets a font keeps its ligatures in
-   (`ligatureFeatures` in the font catalog). Config files keep all three words.
+   (`ligatureFeatures` in the font catalog). Config files take `always`, `cursor` and `never`, of which the first two are the same.
 
-Considered:
-- Keeping the sideways stretch: rejected; it is the distortion people see.
+## Considered
+
 - Placing every glyph ourselves (`TextRunShaper` and `Canvas.drawGlyphs`): rejected; slower for plain
   text in a quick test, and Android 12 only.
 - Our own GPU glyph atlas, as kitty and Ghostty have: rejected without a test. Android already keeps
@@ -43,7 +42,8 @@ Considered:
 - Right-to-left Arabic with joined letters: left out. It touches the cursor, selection and copying, so
   it is a project of its own.
 
-Costs we accept:
+## Costs we accept
+
 - Chinese, Japanese and Korean stand taller than the Latin text beside them.
 - A symbol can change size when the blank after it is typed over.
 - A bold face wider than the regular one is drawn smaller.

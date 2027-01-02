@@ -33,7 +33,7 @@ public final class HomeIconStyle {
         }
     }
 
-    /** The style of a Home nobody styled: the one icon size's default step (ADR 0020 §3). */
+    /** The style of a Home nobody styled: the one icon size's default step (ADR 0020 §2). */
     public static final HomeIconStyle DEFAULT =
         new HomeIconStyle(HomeIconSize.UNSET, LabelSize.DEFAULT, false, true,
             com.termux.app.place.layout.IconSize.DEFAULT.dp);
@@ -46,7 +46,7 @@ public final class HomeIconStyle {
     /** The label's soft shadow. */
     public final boolean shadow;
 
-    /** The icon in dp: the one icon size's step (ADR 0020 §3), which the dock draws too. */
+    /** The icon in dp: the one icon size's step (ADR 0020 §2), which the dock draws too. */
     public final int iconDp;
     /** Whether a label stands under each icon and folder (the Home card's Labels). */
     public final boolean labels;

@@ -20,7 +20,8 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
       done: d75275a17e · `structure.py` gives the ticket's figures on dac047d874 (137 update methods, 422 calls, 653 states, 885 questions, 82 pairs) and the old script's on `restructure` (132, 384, 650, 915, 82), which are now held · `python3 -I test_structure.py` 4 pass (6 with c6e356b81a, after the review), each count raised by one among them · a line taken out of the list: contract-tests exit 1 and name it · contract-tests pass as committed · no device, no build
 - [x] 0.3 Check that a move commit is a pure move · needs none
       done: ace71bf9f8 · `python3 -I test_moves.py` 11 pass (13 with 7fb9861eac, after the review) · over the 127 commits of the history that rename a Java file (at 30% likeness): 6 pass, d7ea770d47 with 9 files among them, and 1a01f2d4c3, a rename with one line edited, fails and shows the line · a commit marked as a move that edits a line: contract-tests exit 1 and name it · contract-tests pass as committed · no device, no build
-- [ ] 0.4 ADRs renumbered and corrected · needs none
+- [x] 0.4 ADRs renumbered and corrected · needs none
+      done: c13aa2668d · done on `v2-redesign` (960e8cef12, cc29e3fe7a, f6f1bfc851) and merged from it at 28dca83d9f · 85 records, no number twice, none names a class that is gone; `scripts/check-docs.py` 0 problems · boundaries 1740 to 1743, states 650 to 654, by that merge (`DECISIONS.md`) · 2acbc769e5: the new merge gate looks at marked moves each time, `scripts/test_merge_gated.sh` 212 ok · `contract-tests.sh --build` pass · no device · the box in #564 itself is the developer's to tick
 - [ ] 0.5 `scripts/` grouped, with stubs · needs none
 
 ## Phase 1: two editions, one branch

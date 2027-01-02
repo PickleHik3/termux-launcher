@@ -165,7 +165,7 @@ public class SettingsTreeTest {
         assertEquals(system, SettingsTree.redirect(PAGES + "TerminalStatusPreferencesFragment", "lazy_mode"));
     }
 
-    /** The 10-24 filing (spec §4): the sections in root order, Appearance a door, the lock under Home. */
+    /** The 10-24 filing: the sections in root order, Appearance a door, the lock under Home. */
     @Test
     public void theSectionsFollowTheRefiledRoot() {
         assertTrue(SettingsTree.sectionPage(SettingsTree.Section.APPEARANCE).door);

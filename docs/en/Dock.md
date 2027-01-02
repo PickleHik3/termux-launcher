@@ -50,12 +50,12 @@ removed, the whole Dock included.
   - **Look** picks **Scrolling title** or **Buttons**: the title beside previous, play and next.
   - **Sound bars** move with the music behind the scrolling title. They need the microphone permission and are off until you turn them on.
   - **Hide when nothing plays** takes the item away with no music, a minute after you pause, and gives its room to your apps or whatever stands beside it. Music brings it back.
-- **Assistant.** A cursor that shows what the [Assistant](On_Device_AI.md#the-assistant-in-a-workspace-and-on-home) is
-  doing: it turns while it works, is an amber **!** when it needs you and a green check when it is done. Tap it to ask
+- **Assistant.** A speech bubble with stars that shows what the [Assistant](On_Device_AI.md#the-assistant-in-a-workspace-and-on-home) is
+  doing: the bar in it turns while it works, and it has an amber **!** when it needs you and a green check when it is done. Tap it to ask
   something where you are, or, with something to see, to open the chat. The larger you make it, the more it does:
   - **Wide, on one row**, it is a text field with a microphone. While the Assistant works it shows the step and **Stop**,
     and at the end how the answer begins.
-  - **Two rows, narrow**, it is a large cursor with a word under it, such as **4 of 5** or **Needs you**.
+  - **Two rows, narrow**, it is a large bubble with a word under it, such as **4 of 5** or **Needs you**.
   - **As wide as the Dock, on two rows or more**, it also has your chats, the folder and the model. What the Assistant asks
     you is answered right in it. A command too long to read there opens above your Dock's rows.
 - **Tools.** Search, Keyboard, Trackpad, Navigation (the four-arrow button), New terminal, Overview,
@@ -74,8 +74,8 @@ followed by a mark per window that draws the window's own split small, the windo
 filled with the accent.
 
 - **Tap a number** to go to that Workspace.
-- **Tap the Assistant's icon** before the window marks to open the AI page beside this Workspace. It
-  shows while the AI page is on.
+- **Tap the Assistant's icon**, the speech bubble before the window marks, to open the AI page beside this
+  Workspace. It shows while the AI page is on, and it changes as the Assistant works, needs you or is done.
 - **Tap a window mark**, or slide along the marks, to change window. **Hold** a mark for that
   window's card: **Rename** and **Close**.
 - **Hold the Workspace's own number** for its menu: **Auto tile**, **Fit panes** and **Save Workspace**.

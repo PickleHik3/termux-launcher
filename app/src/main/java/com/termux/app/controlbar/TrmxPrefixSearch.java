@@ -184,7 +184,7 @@ public final class TrmxPrefixSearch {
         LauncherAppEntry entry = mModel.focused();
         if (entry == null) return false;
         if (!mHost.launch(entry)) return true;
-        // The typed prefix and word come off the line as v1's launch took them (backspaces).
+        // The typed prefix and word come off the line with backspaces.
         mHost.clearTypedLine();
         leave();
         return true;

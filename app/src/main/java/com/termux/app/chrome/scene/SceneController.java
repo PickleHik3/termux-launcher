@@ -47,7 +47,7 @@ import java.util.List;
  *
  * <p>At start: a stored AGSL Live scene is migrated once ({@link WallpaperMotion.Migration}), and
  * a pending marker left by an apply that never drew {@link ShaderSafety#PENDING_CLEAR_MS} (the
- * process died) reverts to photo before any surface is made. Video (wave B) has no layer yet.</p>
+ * process died) reverts to photo before any surface is made.</p>
  */
 public final class SceneController implements LatencyProbe.CommitListener {
 

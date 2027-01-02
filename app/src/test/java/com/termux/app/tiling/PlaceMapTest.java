@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** One rule for where places stand: windows across, Workspaces down (spec windows-and-workspaces-2026-12-12). */
+/** One rule for where places stand: windows across, Workspaces down (docs/architecture/wall-and-workspaces.md). */
 public class PlaceMapTest {
 
     @Test

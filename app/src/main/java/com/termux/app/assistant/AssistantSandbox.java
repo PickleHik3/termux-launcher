@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * The separate Linux folder a chat can work in (ADR 0088): Alpine, started with Termux's proot. One for all such
+ * The separate Linux folder a chat can work in (ADR 0103): Alpine, started with Termux's proot. One for all such
  * chats, each with its own folder and its project in it. Separate and not protected: it runs as the launcher does.
  */
 public final class AssistantSandbox {
