@@ -546,7 +546,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Whether a home press came while the launcher was in front, or brings it back from away. */
     private final com.termux.app.wall.HomePress mHomePress = new com.termux.app.wall.HomePress();
     private final com.termux.app.x11.DisplayServer mDisplayServer =
-        new com.termux.app.x11.DisplayServer(this, new DisplayServerHost());
+        new com.termux.app.x11.DisplayServer(this, new DisplayServerHost(this));
     @Nullable private com.termux.app.x11.X11KeyboardBridge mX11KeyboardBridge;
     @Nullable private com.termux.app.wayland.LinuxPasteShortcuts mLinuxPasteShortcuts;
     @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener mLinuxPasteShortcutsListener;
@@ -555,7 +555,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * process's one runner, lent {@link #mLinuxAppsHost} while this instance lives: what it runs
      * belongs to TermuxService and outlives this activity, a configuration relaunch included.
      */
-    @Nullable private com.termux.app.x11.X11LinuxAppRunner mLinuxApps;
+    @Nullable com.termux.app.x11.X11LinuxAppRunner mLinuxApps;
     /** What this instance lent {@link #mLinuxApps}; handed back on destroy. */
     @Nullable private com.termux.app.x11.X11LinuxAppRunner.Host mLinuxAppsHost;
     /** What this instance installed in {@code LauncherAppLauncher}; taken out again on destroy. */
@@ -1539,7 +1539,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         };
     /** The Display place's use of the phone's own keyboard. */
-    private final com.termux.app.x11.DisplayKeys mDisplayKeys =
+    final com.termux.app.x11.DisplayKeys mDisplayKeys =
         new com.termux.app.x11.DisplayKeys(new com.termux.app.x11.DisplayKeys.Host() {
             @Nullable @Override public com.termux.app.x11.X11PaneFrame displayFrame() {
                 return mPaneWallController == null ? null : mPaneWallController.displayWindow();
@@ -1567,7 +1567,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.x11.DisplayTouchpadSeat mTouchpadSeat =
         new com.termux.app.x11.DisplayTouchpadSeat();
     /** The Display place's mouse-mode frame: the touchpad, and the keyboard parked behind it. */
-    private final com.termux.app.x11.DisplayTouchpad mTouchpad =
+    final com.termux.app.x11.DisplayTouchpad mTouchpad =
         new com.termux.app.x11.DisplayTouchpad(new com.termux.app.x11.DisplayTouchpad.Host() {
             @Nullable @Override public com.termux.app.x11.X11PaneFrame displayFrame() {
                 return mPaneWallController == null ? null : mPaneWallController.displayWindow();
@@ -5522,7 +5522,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The AI page's place on the wall, as the Dock, the Switcher, Overview and every door reach it. */
     @NonNull
-    private com.termux.app.wall.AiPagePlace aiPagePlace() {
+    com.termux.app.wall.AiPagePlace aiPagePlace() {
         if (mAiPagePlace == null) mAiPagePlace = new com.termux.app.wall.AiPagePlace(new AiPagePlaceHost(this));
         return mAiPagePlace;
     }
@@ -20677,7 +20677,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@link com.termux.app.x11.DisplayServer#tearDown}): the window's frame and the X view behind
      * it are removed — which frees the view's native context — and a new frame takes their place.
      */
-    private void tearDownEmbeddedDisplayWindow() {
+    void tearDownEmbeddedDisplayWindow() {
         boolean typedOver = mTouchpad.areKeysForTyping();
         // Whoever owns typing now — an open palette or sheet keeps its claim — not nobody.
         restoreInAppKeyboardTypingClaim();
@@ -21209,7 +21209,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * controller's: a relaunched activity, before or without its controller on the server, must
      * not read as the display having stopped. Only the setting is this activity's to say.
      */
-    private void syncDisplayEnvironment() {
+    void syncDisplayEnvironment() {
         com.termux.app.x11.X11DisplayServerState.setDisplayEnvWanted(
             mPreferences != null && mPreferences.isX11SetDisplayEnvEnabled());
         // Wayland Display listens on its socket while it is the chosen display.
@@ -22057,50 +22057,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mDisplayWindowIcons;
     }
 
-    /** What the display server's lifecycle needs from the activity. */
-    private final class DisplayServerHost implements com.termux.app.x11.DisplayServer.Host {
-        @Override public void setStartFailure(@Nullable String reason) {
-            setDisplayStartFailure(reason);
-        }
-
-        @Override public boolean hasDisplayWindow() {
-            return mPaneWallController != null && mPaneWallController.displayWindow() != null;
-        }
-
-        @Override public void onDisplayTornDown() {
-            tearDownEmbeddedDisplayWindow();
-        }
-
-        @Override public void onLinuxAppsRunningChanged(boolean running) {
-            if (mLinuxApps != null) mLinuxApps.onDisplayRunningChanged(running);
-        }
-
-        @Override public void syncRunningChrome(boolean running) {
-            com.termux.app.x11.X11PaneFrame frame = mPaneWallController == null
-                ? null : mPaneWallController.displayWindow();
-            if (frame != null) frame.applyRunning(running);
-            mTouchpad.syncDisplayTouchpad();
-            syncDisplayEnvironment();
-        }
-
-        @Override public void afterRunningChanged(boolean running) {
-            // A display that stopped has nothing left to type into.
-            if (!running) mDisplayKeys.hideDisplaySystemKeyboard();
-            mDisplayKeys.syncDisplayKeyboardRoute();
-        }
-
-        @Nullable @Override public TermuxService service() { return mTermuxService; }
-
-        @Nullable @Override public com.termux.shared.termux.settings.preferences
-                .TermuxAppSharedPreferences preferences() {
-            return mPreferences;
-        }
-
-        @Override public boolean isActivityGone() { return isFinishing() || isDestroyed(); }
-    }
-
     /** Hand the Display window the reason the last Start died, or clear it with null. */
-    private void setDisplayStartFailure(@Nullable String reason) {
+    void setDisplayStartFailure(@Nullable String reason) {
         if (mPaneWallController == null) return;
         com.termux.app.x11.X11PaneFrame frame = mPaneWallController.displayWindow();
         if (frame != null) frame.setStartFailure(reason);
@@ -23099,49 +23057,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.controlbar.ControlBarPlacement.cutoutClearPx(
             mode == com.termux.app.chrome.CameraHoleGeometry.Mode.OFF,
             mode == com.termux.app.chrome.CameraHoleGeometry.Mode.CUSTOM, cutoutPx, room);
-    }
-
-    /** The Switcher's seams: the tiling desktop's stack and focus, for a flick. */
-    private final class SwitcherHost implements com.termux.app.controlbar.Switcher.Host {
-        @NonNull private final com.termux.app.tiling.desktop.TilingDesktop mDesktop;
-
-        SwitcherHost(@NonNull com.termux.app.tiling.desktop.TilingDesktop desktop) {
-            mDesktop = desktop;
-        }
-
-        @NonNull @Override public com.termux.app.tiling.TilingStack stack() { return mDesktop.snapshot(); }
-        @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) {
-            // A Home page: the wall turns Home, so it moves first (from the AI page too);
-            // on Home it slides and the desktop follows, from a Workspace it jumps and the desktop goes.
-            if (place.isHome() && mPaneWallController != null) {
-                boolean onHome = !mDesktop.isWorkspaceInFront();
-                mPaneWallController.goToHomePageAt(place.homePage(), onHome && !isReducedMotionEnabled());
-                if (onHome) return true;
-            }
-            return mDesktop.goTo(place);
-        }
-        @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() { return mDesktop.stackAxis(); }
-        @NonNull @Override public com.termux.app.page.AiPageReach aiPage() { return aiPagePlace(); }
-        @Override public com.termux.app.touch.ScreenDrag screenDrag(
-                @NonNull com.termux.app.touch.ScreenDrag.Watcher watcher) {
-            mDesktop.setScreenDragWatcher(watcher);
-            return mDesktop.screenDrag();
-        }
-        @Override public boolean settleHomePage(int page) {
-            if (mPaneWallController == null) return mDesktop.goTo(com.termux.app.tiling.Place.home(page));
-            mPaneWallController.goToHomePageAt(page, false);
-            return true;
-        }
-        @Override public boolean stepFocus(@NonNull com.termux.app.controlbar.JoystickSteps.Dir dir) {
-            switch (dir) {
-                case LEFT: return mDesktop.run(com.termux.app.tiling.TilingInput.Command.LEFT);
-                case RIGHT: return mDesktop.run(com.termux.app.tiling.TilingInput.Command.RIGHT);
-                case UP: return mDesktop.run(com.termux.app.tiling.TilingInput.Command.UP);
-                case DOWN: return mDesktop.run(com.termux.app.tiling.TilingInput.Command.DOWN);
-                default: return false;
-            }
-        }
-        @Nullable @Override public String titleOf(long windowId) { return mDesktop.shellTitle(windowId); }
     }
 
     /** The launcher keyboard's keys into the quick reply's field; Enter sends. Built once. */
@@ -24815,7 +24730,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applyBarStatusPlace();
         // The stored Apps per page and Reflection (#501), from the first frame after each start.
         applyBarDeck();
-        mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
+        mControlBar.attachSwitcher(this, new SwitcherHost(this, mTilingDesktop));
         watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
         mControlBar.setWeatherLocation(this::weatherNeedsLocation, this::askWeatherLocation);
