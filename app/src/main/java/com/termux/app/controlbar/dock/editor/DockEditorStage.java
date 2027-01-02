@@ -3,6 +3,9 @@ package com.termux.app.controlbar.dock.editor;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 
@@ -94,13 +97,13 @@ public interface DockEditorStage {
      * or not it stands on the Dock: how the editor's sheet offers it. Null where the Dock cannot.
      */
     @Nullable
-    default android.graphics.Picture picture(@NonNull com.termux.app.controlbar.dock.DockBlock block, int width) {
+    default android.graphics.Picture picture(@NonNull DockBlock block, int width) {
         return null;
     }
 
     /** {@link #picture} {@code widthPx} px wide, or as near as {@code block}'s least and the whole line allow. */
     @Nullable
-    default android.graphics.Picture pictureWide(@NonNull com.termux.app.controlbar.dock.DockBlock block, int widthPx) {
+    default android.graphics.Picture pictureWide(@NonNull DockBlock block, int widthPx) {
         return null;
     }
 
@@ -109,14 +112,14 @@ public interface DockEditorStage {
      * sliding to their places; null shows the stored one again. {@link #geometry()} stays as it was
      * until then: a drop is read against the Dock as it stood when the carry began.
      */
-    default void preview(@Nullable com.termux.app.controlbar.dock.DockLayout layout) {
+    default void preview(@Nullable DockLayout layout) {
     }
 
     /**
      * {@code item} was let go over the Dock, drawn from ({@code left}, {@code top}) to ({@code right},
      * {@code bottom}) of the geometry's coordinates: when the preview ends it slides in from there.
      */
-    default void landFrom(@NonNull com.termux.app.controlbar.dock.DockItem item, float left, float top,
+    default void landFrom(@NonNull DockItem item, float left, float top,
                           float right, float bottom) {
     }
 
@@ -199,7 +202,7 @@ public interface DockEditorStage {
         @NonNull public final DockEdit.Spot spot;
         /** The room it is given: from the left edge of its first unit to the right edge of its last. */
         @NonNull public final Box bounds;
-        /** How many units it covers ({@link com.termux.app.controlbar.dock.DockLayout#UNITS} a line). */
+        /** How many units it covers ({@link DockLayout#UNITS} a line). */
         public final int width;
         /** How many lines of its row it covers, down from {@code spot.line}. */
         public final int height;
@@ -224,7 +227,7 @@ public interface DockEditorStage {
 
         public Item(@NonNull DockEdit.Spot spot, @NonNull Box bounds, int width, int height, @NonNull Box drawn,
                     float drawnRadius) {
-            this(spot, bounds, width, height, drawn, drawnRadius, com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH);
+            this(spot, bounds, width, height, drawn, drawnRadius, DockLayout.LEAST_WIDTH);
         }
 
         /** The Dock draws its kind once, and in another row: nothing of this one shows. */
@@ -298,20 +301,20 @@ public interface DockEditorStage {
 
         /** Where unit edge {@code unit} stands across the row, px. */
         public float xOf(int unit) {
-            return bounds.left + (float) unit * (bounds.right - bounds.left) / com.termux.app.controlbar.dock.DockLayout.UNITS;
+            return bounds.left + (float) unit * (bounds.right - bounds.left) / DockLayout.UNITS;
         }
 
         /** The unit edge nearest {@code x}, held inside the line. */
         public int unitAt(float x) {
             int width = bounds.right - bounds.left;
             if (width <= 0) return 0;
-            int unit = Math.round((x - bounds.left) * com.termux.app.controlbar.dock.DockLayout.UNITS / width);
-            return Math.max(0, Math.min(com.termux.app.controlbar.dock.DockLayout.UNITS, unit));
+            int unit = Math.round((x - bounds.left) * DockLayout.UNITS / width);
+            return Math.max(0, Math.min(DockLayout.UNITS, unit));
         }
 
         /** One unit's length, px. */
         public float unitPx() {
-            return (float) (bounds.right - bounds.left) / com.termux.app.controlbar.dock.DockLayout.UNITS;
+            return (float) (bounds.right - bounds.left) / DockLayout.UNITS;
         }
 
         /** The middle of {@code line}: the row's height shared evenly among its lines, as {@link #lineAt} reads them. */

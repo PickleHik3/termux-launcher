@@ -11,6 +11,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.controlbar.dock.DockBlock;
+
 import java.util.Map;
 
 /**
@@ -357,7 +359,7 @@ final class ReadingDrawer {
      * time as written, {@code waiting} the notifications that wait. {@code line} is the size the
      * item's line shares ({@link #fitLines}); null fits the item on its own.
      */
-    void drawItem(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    void drawItem(@NonNull Canvas canvas, @NonNull DockBlock block,
                   @NonNull RectF cell, float widthDp, int lines, @Nullable ReadingGlyphs glyphs,
                   @NonNull String clock, int waiting, @Nullable GlyphLineFit.Line line) {
         if (cell.isEmpty()) return;
@@ -452,7 +454,7 @@ final class ReadingDrawer {
      */
     @Nullable
     String notesKeyAt(@NonNull RectF cell, float widthDp, int lines, float x, float y) {
-        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS, widthDp, lines);
+        DockItemForm.Form form = DockItemForm.of(DockBlock.NOTIFICATIONS, widthDp, lines);
         DockNotes notes = mNotes;
         mNotesLayout.place(form, cell, mKit.density, notes.apps.size(), notes.items.size());
         int line = mNotesLayout.lineAt(x, y);
@@ -470,7 +472,7 @@ final class ReadingDrawer {
         if (notes.items.isEmpty()) {
             // Nothing waits: the list is blank, and the icon row is the bell, which is a button.
             if (form != DockItemForm.Form.NOTE_LIST) {
-                drawGlyphLine(canvas, com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS, cell, glyphs, waiting, null);
+                drawGlyphLine(canvas, DockBlock.NOTIFICATIONS, cell, glyphs, waiting, null);
             }
             return;
         }
@@ -576,7 +578,7 @@ final class ReadingDrawer {
      */
     @NonNull
     DockMediaLayout.Target mediaTargetAt(@NonNull RectF cell, float widthDp, int lines, float x, float y) {
-        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, widthDp, lines);
+        DockItemForm.Form form = DockItemForm.of(DockBlock.MEDIA, widthDp, lines);
         mMediaLayout.place(form, cell, mKit.density, wordsHeight(mediaTitleSp(), mKit.readingFace),
             wordsHeight(mediaCaptionSp(), mKit.labelFace));
         return mMediaLayout.targetAt(x, y);
@@ -584,7 +586,7 @@ final class ReadingDrawer {
 
     /** Whether a Now playing item at this size draws the progress line, which moves while it plays. */
     static boolean mediaShowsProgress(float widthDp, int lines) {
-        return DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, widthDp, lines)
+        return DockItemForm.of(DockBlock.MEDIA, widthDp, lines)
             == DockItemForm.Form.MEDIA_FULL;
     }
 
@@ -786,7 +788,7 @@ final class ReadingDrawer {
 
     /** The progress line's length in a Now playing item in {@code cell}, px; 0 when the item shows none. */
     float mediaProgressPx(@NonNull RectF cell, float widthDp, int lines) {
-        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, widthDp, lines);
+        DockItemForm.Form form = DockItemForm.of(DockBlock.MEDIA, widthDp, lines);
         mMediaLayout.place(form, cell, mKit.density, wordsHeight(mediaTitleSp(), mKit.readingFace),
             wordsHeight(mediaCaptionSp(), mKit.labelFace));
         return mMediaLayout.progress.width();
@@ -933,7 +935,7 @@ final class ReadingDrawer {
     }
 
     /** The drawing every item had at one line: what the clock, Now playing, the bell and the text size still wear. */
-    private void drawPlainItem(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private void drawPlainItem(@NonNull Canvas canvas, @NonNull DockBlock block,
                                @NonNull RectF cell, @Nullable ReadingGlyphs glyphs, @NonNull String clock,
                                int waiting, @Nullable GlyphLineFit.Line line) {
         float cx = cell.centerX();
@@ -985,7 +987,7 @@ final class ReadingDrawer {
      * Whether {@code block} has something to draw: Now playing with nothing playing, and a list of
      * no notifications, keep their place and draw nothing in it.
      */
-    boolean shows(@NonNull com.termux.app.controlbar.dock.DockBlock block, float widthDp, int lines,
+    boolean shows(@NonNull DockBlock block, float widthDp, int lines,
                   @Nullable ReadingGlyphs glyphs) {
         switch (block) {
             case MEDIA:
@@ -1027,7 +1029,7 @@ final class ReadingDrawer {
      * nothing does. Never the glyph over the value, which is the two-line form's.
      * {@code line} null fits the pair on its own.
      */
-    private void drawGlyphLine(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private void drawGlyphLine(@NonNull Canvas canvas, @NonNull DockBlock block,
                                @NonNull RectF cell, @Nullable ReadingGlyphs glyphs, int waiting,
                                @Nullable GlyphLineFit.Line line) {
         float glyph = itemGlyphPx(block);
@@ -1085,7 +1087,7 @@ final class ReadingDrawer {
     }
 
     /** {@code block}'s glyph box on a line: the shared box at the glyph's own optical size ({@link DockMetrics#optical}). */
-    private float itemGlyphPx(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+    private float itemGlyphPx(@NonNull DockBlock block) {
         return itemGlyphPx() * DockMetrics.optical(block);
     }
 
@@ -1117,7 +1119,7 @@ final class ReadingDrawer {
      * Whether {@code block} draws its glyph and number side by side on one line, and if so its
      * width at full size into {@code out[0]} and without its unit into {@code out[1]}, px.
      */
-    private boolean pairNeed(@NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private boolean pairNeed(@NonNull DockBlock block,
                              @Nullable ReadingGlyphs glyphs, int waiting, @NonNull float[] out) {
         String text = itemText(block, glyphs, waiting);
         if (text.isEmpty()) return false;
@@ -1128,10 +1130,10 @@ final class ReadingDrawer {
     }
 
     /** Whether an item {@code cells} by {@code lines} draws as one glyph-and-number line. */
-    private boolean drawsPairLine(@NonNull com.termux.app.controlbar.dock.DockBlock block, float widthDp, int lines) {
+    private boolean drawsPairLine(@NonNull DockBlock block, float widthDp, int lines) {
         DockItemForm.Form form = DockItemForm.of(block, widthDp, lines);
         return form == DockItemForm.Form.GLYPH_LINE
-            || (form == DockItemForm.Form.PLAIN && block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS);
+            || (form == DockItemForm.Form.PLAIN && block == DockBlock.NOTIFICATIONS);
     }
 
     /**
@@ -1195,7 +1197,7 @@ final class ReadingDrawer {
     private static final float LARGER = 1.2f;
 
     /** The glyph over its value at {@code scale}, beside it where the cell is too low for both. */
-    private void drawStack(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private void drawStack(@NonNull Canvas canvas, @NonNull DockBlock block,
                            @NonNull RectF cell, @Nullable ReadingGlyphs glyphs, int waiting, float scale) {
         String text = itemText(block, glyphs, waiting);
         float glyph = Math.min(itemGlyphPx() * scale, cell.width() - 2f * dp(ITEM_PAD_DP));
@@ -1346,7 +1348,7 @@ final class ReadingDrawer {
         String temperature = glyphs == null ? "" : glyphs.weather();
         String more = mDockWeather.line;
         if (temperature.isEmpty() || more.isEmpty()) {
-            drawGlyphLine(canvas, com.termux.app.controlbar.dock.DockBlock.WEATHER, cell, glyphs, 0, null);
+            drawGlyphLine(canvas, DockBlock.WEATHER, cell, glyphs, 0, null);
             return;
         }
         float glyph = dp(ReadingGlyphLayout.GLYPH_DP);
@@ -1371,7 +1373,7 @@ final class ReadingDrawer {
         // From the item's start, as the taller forms: spare width stays after the words.
         float left = cell.left + edge;
         float cy = cell.centerY();
-        drawItemGlyph(canvas, com.termux.app.controlbar.dock.DockBlock.WEATHER, left + glyph * scale / 2f, cy,
+        drawItemGlyph(canvas, DockBlock.WEATHER, left + glyph * scale / 2f, cy,
             glyph * scale, glyphs);
         drawValueAt(canvas, temperature, left + (glyph + gap + tempWidth / 2f) * scale, cy - textHeight() * scale / 2f,
             scale);
@@ -1411,7 +1413,7 @@ final class ReadingDrawer {
         float caption = mKit.sp(BarType.READING_SP) * 0.85f;
         float left = cell.left + pad;
         float cy = top + height / 2f;
-        drawItemGlyph(canvas, com.termux.app.controlbar.dock.DockBlock.WEATHER, left + glyph / 2f, cy, glyph, glyphs);
+        drawItemGlyph(canvas, DockBlock.WEATHER, left + glyph / 2f, cy, glyph, glyphs);
         float textLeft = left + glyph + gap;
         float room = cell.right - pad - textLeft;
         // The temperature and the condition share their line and shrink together until it holds
@@ -1541,7 +1543,7 @@ final class ReadingDrawer {
     }
 
     /** The percent {@code block} reads now, or {@link ReadingGlyphs#UNKNOWN}. */
-    private static int percentOf(@NonNull com.termux.app.controlbar.dock.DockBlock block, @Nullable ReadingGlyphs glyphs) {
+    private static int percentOf(@NonNull DockBlock block, @Nullable ReadingGlyphs glyphs) {
         if (glyphs == null) return ReadingGlyphs.UNKNOWN;
         switch (block) {
             case CPU: return glyphs.cpu();
@@ -1553,7 +1555,7 @@ final class ReadingDrawer {
     }
 
     /** The colour a reading's meter, ring and bars wear: its glyph's fill; the graphics wear the accent. */
-    private int fillOf(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+    private int fillOf(@NonNull DockBlock block) {
         switch (block) {
             case CPU: return mCpuFill;
             case MEMORY: return mRamFill;
@@ -1563,7 +1565,7 @@ final class ReadingDrawer {
     }
 
     /** {@code block}'s last minute, oldest first, into {@link #mHistory}; the count. */
-    private int historyOf(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+    private int historyOf(@NonNull DockBlock block) {
         ReadingDetails details = mDetails;
         if (details == null) return 0;
         switch (block) {
@@ -1577,7 +1579,7 @@ final class ReadingDrawer {
 
     /** A second fact for the five-cell form: the heat, the speed or the memory held; empty when unknown. */
     @NonNull
-    private String secondFact(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+    private String secondFact(@NonNull DockBlock block) {
         ReadingDetails details = mDetails;
         if (details == null) return "";
         // Made once per sample, battery answer and unit: the Dock redraws far more often than they change.
@@ -1597,13 +1599,13 @@ final class ReadingDrawer {
     }
 
     /** {@link #secondFact}'s words, cached per block until the sample, battery answer or unit changes. */
-    @NonNull private final String[] mFacts = new String[com.termux.app.controlbar.dock.DockBlock.values().length];
+    @NonNull private final String[] mFacts = new String[DockBlock.values().length];
     @Nullable private com.termux.app.statusbar.SystemStatsController.Stats mFactsStats;
     private int mFactsTenths = Integer.MIN_VALUE;
     private boolean mFactsFahrenheit;
 
     @NonNull
-    private static String makeSecondFact(@NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private static String makeSecondFact(@NonNull DockBlock block,
                                          @NonNull ReadingDetails details, boolean fahrenheit) {
         com.termux.app.statusbar.SystemStatsController.Stats stats = details.stats;
         switch (block) {
@@ -1652,7 +1654,7 @@ final class ReadingDrawer {
      * most {@code height} tall. The bars are the part that stretches: as many as fit at their least
      * width, at most the samples a minute holds, each as wide as shares the room evenly.
      */
-    private void drawBars(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private void drawBars(@NonNull Canvas canvas, @NonNull DockBlock block,
                           float left, float right, float bottom, float height) {
         float least = dp(BAR_DP);
         float gap = dp(BAR_GAP_DP);
@@ -1681,7 +1683,7 @@ final class ReadingDrawer {
     private static final float BAR_GAP_DP = 2f;
 
     /** The Meter size: the glyph, then the number over a thin meter as long as the cell allows. */
-    private void drawMeterLine(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private void drawMeterLine(@NonNull Canvas canvas, @NonNull DockBlock block,
                                @NonNull RectF cell, @Nullable ReadingGlyphs glyphs) {
         String text = itemText(block, glyphs, 0);
         float glyph = dp(ReadingGlyphLayout.GLYPH_DP);
@@ -1725,7 +1727,7 @@ final class ReadingDrawer {
      * One line, wide (History): the glyph and number, then the last minute as bars filling the
      * rest. The battery's charge barely moves in a minute, so it shows its level line there.
      */
-    private void drawBarsLine(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private void drawBarsLine(@NonNull Canvas canvas, @NonNull DockBlock block,
                               @NonNull RectF cell, @Nullable ReadingGlyphs glyphs) {
         String text = itemText(block, glyphs, 0);
         float gap = dp(ITEM_GAP_DP) * 2f;
@@ -1737,7 +1739,7 @@ final class ReadingDrawer {
         if (!text.isEmpty()) drawValueAt(canvas, text, textLeft + textWidth / 2f, cy - textHeight() / 2f, 1f);
         float from = textLeft + textWidth + gap * 1.5f;
         float to = cell.right - pad;
-        if (block == com.termux.app.controlbar.dock.DockBlock.BATTERY) {
+        if (block == DockBlock.BATTERY) {
             float thick = dp(LEVEL_THICK_DP);
             if (to > from) drawTrack(canvas, from, cy - thick / 2f, to - from, thick, percentOf(block, glyphs), fillOf(block));
             return;
@@ -1753,7 +1755,7 @@ final class ReadingDrawer {
      * What stands first in a reading's wide drawings, its left edge at {@code left} and centred on
      * {@code cy}: the glyph. Returns its width, px.
      */
-    private float drawLead(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private float drawLead(@NonNull Canvas canvas, @NonNull DockBlock block,
                            float left, float cy, @Nullable ReadingGlyphs glyphs) {
         float glyph = dp(ReadingGlyphLayout.GLYPH_DP);
         drawItemGlyph(canvas, block, left + glyph / 2f, cy, glyph, glyphs);
@@ -1761,7 +1763,7 @@ final class ReadingDrawer {
     }
 
     /** The Ring size: a ring filled to the reading, as large as the cell holds, its glyph and number inside it. */
-    private void drawRing(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private void drawRing(@NonNull Canvas canvas, @NonNull DockBlock block,
                           @NonNull RectF cell, @Nullable ReadingGlyphs glyphs) {
         float pad = dp(ITEM_PAD_DP) * 2f;
         float diameter = Math.min(cell.width(), cell.height()) - 2f * pad;
@@ -1809,7 +1811,7 @@ final class ReadingDrawer {
 
     /** The ring's number without its "%" (the ring says it is a share), cut once per new reading text. */
     @NonNull
-    private String ringText(@NonNull com.termux.app.controlbar.dock.DockBlock block, @NonNull String text) {
+    private String ringText(@NonNull DockBlock block, @NonNull String text) {
         int at = block.ordinal();
         if (text != mRingFrom[at]) {
             mRingFrom[at] = text;
@@ -1818,15 +1820,15 @@ final class ReadingDrawer {
         return mRingText[at];
     }
 
-    @NonNull private final String[] mRingFrom = new String[com.termux.app.controlbar.dock.DockBlock.values().length];
-    @NonNull private final String[] mRingText = new String[com.termux.app.controlbar.dock.DockBlock.values().length];
+    @NonNull private final String[] mRingFrom = new String[DockBlock.values().length];
+    @NonNull private final String[] mRingText = new String[DockBlock.values().length];
 
     /**
      * The History size, taller than a line: the glyph and the reading's name with its second fact
      * on the top line, the number at its end, and under them the last minute as bars filling the
      * cell. The battery shows its level line there, and how long until it is full while it charges.
      */
-    private void drawReadingDetail(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private void drawReadingDetail(@NonNull Canvas canvas, @NonNull DockBlock block,
                                    @NonNull RectF cell, @Nullable ReadingGlyphs glyphs) {
         String text = itemText(block, glyphs, 0);
         float pad = dp(ITEM_PAD_DP) * 3f;
@@ -1863,7 +1865,7 @@ final class ReadingDrawer {
         float top = cell.top + pad + rowHeight + gap;
         float bottom = cell.bottom - pad;
         if (bottom <= top) return;
-        if (block == com.termux.app.controlbar.dock.DockBlock.BATTERY) {
+        if (block == DockBlock.BATTERY) {
             float thick = dp(LEVEL_THICK_DP);
             String until = mDetails == null ? "" : mDetails.batteryUntilFull;
             float untilHeight = until.isEmpty() ? 0f : wordsHeight(caption, mKit.labelFace);
@@ -1882,14 +1884,14 @@ final class ReadingDrawer {
 
     /** A reading's name as its History size writes it. */
     @NonNull
-    private String nameOf(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+    private String nameOf(@NonNull DockBlock block) {
         String name = mItemNames[block.ordinal()];
         return name == null ? "" : name;
     }
 
     /** The name with the second fact after it ("CPU · 41°C"), made once per fact. */
     @NonNull
-    private String namedFact(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+    private String namedFact(@NonNull DockBlock block) {
         String fact = secondFact(block);
         int at = block.ordinal();
         if (fact != mNamedFrom[at] || mNamed[at] == null) {
@@ -1900,7 +1902,7 @@ final class ReadingDrawer {
         return mNamed[at];
     }
 
-    private static final int BLOCKS = com.termux.app.controlbar.dock.DockBlock.values().length;
+    private static final int BLOCKS = DockBlock.values().length;
     @NonNull private final String[] mItemNames = new String[BLOCKS];
     @NonNull private final String[] mNamedFrom = new String[BLOCKS];
     @NonNull private final String[] mNamed = new String[BLOCKS];
@@ -1923,10 +1925,10 @@ final class ReadingDrawer {
 
     /** The readings' names as the History size writes them ("CPU", "Memory", "GPU", "Battery"). Set once. */
     void setItemNames(@NonNull String cpu, @NonNull String memory, @NonNull String gpu, @NonNull String battery) {
-        mItemNames[com.termux.app.controlbar.dock.DockBlock.CPU.ordinal()] = cpu;
-        mItemNames[com.termux.app.controlbar.dock.DockBlock.MEMORY.ordinal()] = memory;
-        mItemNames[com.termux.app.controlbar.dock.DockBlock.GPU.ordinal()] = gpu;
-        mItemNames[com.termux.app.controlbar.dock.DockBlock.BATTERY.ordinal()] = battery;
+        mItemNames[DockBlock.CPU.ordinal()] = cpu;
+        mItemNames[DockBlock.MEMORY.ordinal()] = memory;
+        mItemNames[DockBlock.GPU.ordinal()] = gpu;
+        mItemNames[DockBlock.BATTERY.ordinal()] = battery;
     }
 
     /** {@code text} cut to fit {@code room} px in the reading's type, with an ellipsis when cut. */
@@ -1937,7 +1939,7 @@ final class ReadingDrawer {
 
     /** The number an item shows beside its glyph; empty for none. */
     @NonNull
-    private static String itemText(@NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private static String itemText(@NonNull DockBlock block,
                                    @Nullable ReadingGlyphs glyphs, int waiting) {
         switch (block) {
             case CPU: return glyphs == null ? "" : glyphs.cpuText();
@@ -1952,7 +1954,7 @@ final class ReadingDrawer {
         }
     }
 
-    private void drawItemGlyph(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+    private void drawItemGlyph(@NonNull Canvas canvas, @NonNull DockBlock block,
                                float cx, float cy, float size, @Nullable ReadingGlyphs glyphs) {
         switch (block) {
             case CPU:

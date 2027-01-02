@@ -17,6 +17,7 @@ import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.DockTrim;
 
 import org.junit.Test;
 
@@ -32,7 +33,7 @@ import java.util.List;
 public class DockGroupsTest {
 
     /** One cell of the shipped ten-cell grid, in units. */
-    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    private static final int C = DockLayout.UNITS / 10;
 
     private static final DockLayoutKind T = DockLayoutKind.TERMINAL;
 
@@ -349,8 +350,8 @@ public class DockGroupsTest {
         DockRow row = base().of(T).rows().get(0);
         DockRow paged = row.withPages(Arrays.asList(row.itemsOf(0), Collections.singletonList(key("f1", 0)),
             Arrays.asList(key("f2", 0), key("f3", 1))));
-        paged = paged.withTrim(2, com.termux.app.controlbar.dock.DockTrim.NONE.withGroups(
-            Collections.singletonList(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 2 * C))));
+        paged = paged.withTrim(2, DockTrim.NONE.withGroups(
+            Collections.singletonList(new DockGroup(0, 0, 1, 2 * C))));
         DockRow left = paged.withoutPage(1);
         assertEquals(2, left.pages().size());
         assertTrue(left.trim(0).isEmpty());
