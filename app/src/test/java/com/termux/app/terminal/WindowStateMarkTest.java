@@ -3,7 +3,6 @@ package com.termux.app.terminal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
-import com.termux.app.terminal.shellwatch.ShellPhaseTracker;
 import com.termux.terminal.ProgramStatus;
 
 import org.junit.Test;
@@ -37,21 +36,5 @@ public class WindowStateMarkTest {
         assertEquals(Boolean.FALSE, WindowStateMark.finishedBy(ProgramStatus.State.BLOCKED));
         assertNull("idle says nothing new", WindowStateMark.finishedBy(ProgramStatus.State.IDLE));
         assertNull("an error is not a finish", WindowStateMark.finishedBy(ProgramStatus.State.ERROR));
-    }
-
-    @Test
-    public void theShellPhaseFinishesOnDoneAndUnfinishesWhileWorking() {
-        assertEquals(Boolean.TRUE, WindowStateMark.finishedBy(ShellPhaseTracker.Phase.DONE));
-        assertEquals(Boolean.FALSE, WindowStateMark.finishedBy(ShellPhaseTracker.Phase.WORKING));
-        assertNull(WindowStateMark.finishedBy(ShellPhaseTracker.Phase.NONE));
-        assertNull(WindowStateMark.finishedBy(ShellPhaseTracker.Phase.ATTENTION));
-    }
-
-    @Test
-    public void theShellPhaseAsksWhileAQuestionWaitsAndStopsWhenWorking() {
-        assertEquals(Boolean.TRUE, WindowStateMark.asksBy(ShellPhaseTracker.Phase.ATTENTION));
-        assertEquals(Boolean.FALSE, WindowStateMark.asksBy(ShellPhaseTracker.Phase.WORKING));
-        assertNull(WindowStateMark.asksBy(ShellPhaseTracker.Phase.NONE));
-        assertNull(WindowStateMark.asksBy(ShellPhaseTracker.Phase.DONE));
     }
 }

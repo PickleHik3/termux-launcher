@@ -312,9 +312,9 @@ public final class ShellWatch {
             // its own rules do not know.
             () -> !onAgentsOwnPicker(shell) && ShellAttentionCues.looksLikeQuestion(shell.screen()),
             pid == onScreen);
-        Boolean finished = WindowStateMark.finishedBy(phase);
+        Boolean finished = phase.finishes();
         if (finished != null) finish(pid, finished, onScreen);
-        Boolean asks = WindowStateMark.asksBy(phase);
+        Boolean asks = phase.asks();
         if (asks != null) raise(pid, PaneAttention.Cause.QUESTION, asks, onScreen);
     }
 
