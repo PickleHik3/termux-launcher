@@ -396,7 +396,7 @@ final class FoldTabRowView extends FrameLayout {
     private void askDress() {
         if (mDressAsked) return;
         mDressAsked = true;
-        post(() -> {
+        AtOnce.post(this, () -> {
             mDressAsked = false;
             mPillsMoved.run();
         });
