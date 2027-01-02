@@ -30,7 +30,7 @@ How the Assistant answers and how models run now, for someone changing that code
 | `extensions/` | pi's extensions, in a Node process that ends after five idle minutes |
 | `AssistantShells`, `CommandShell` | Which terminal is whose, and a shell that takes one command at a time |
 | `web/`, `phone/` | The browser of a chat, and other apps under a Stop button. Both judge a button by the same words (`act/`) |
-| `AssistantLookTool`, `app/sight/` | A picture of a place for the model, in front or not; `launcherctl screenshot` is the same look ([0105](../adr/0105-an-agent-sees-the-launcher-as-the-launcher-draws-it.md)) |
+| `AssistantLookTool`, `app/sight/` | A picture of a place for the model, in front or not; `launcherctl screenshot` is the same look ([0106](../adr/0106-an-agent-sees-the-launcher-as-the-launcher-draws-it.md)) |
 | `AssistantAnswers` | Whether a chat works, asks or has ended. All who show it read it here |
 | `AssistantChatStore` | The chats, in a database no other app can read |
 | `AssistantDock`, `AssistantPageView` | The line and the widget on the Dock, and the page. The chat is one view, lent to the Dock |
