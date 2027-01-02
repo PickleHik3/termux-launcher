@@ -992,7 +992,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The edge the alphabets bar is standing on right now, as last applied from the place. */
     @NonNull private PlaceLayout.Edge mAzBarEdge = PlaceLayout.Edge.BOTTOM;
     /** The edge the letters in use stand on: Home's side, the Dock's bottom, or its rail's side. */
-    @NonNull private PlaceLayout.Edge mAzScrubEdge = PlaceLayout.Edge.BOTTOM;
+    @NonNull PlaceLayout.Edge mAzScrubEdge = PlaceLayout.Edge.BOTTOM;
     /** The bar's own view in its host away from the dock, built the first time it is needed. */
     @Nullable private AzScrubRowView mAzBarHostRowView;
     /**
@@ -9990,69 +9990,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The A-Z engine (package-private: the tests reach the fan through it). */
     @NonNull
     AzEngine azEngine() {
-        if (mAzEngine == null) mAzEngine = new AzEngine(this, new AzEngineHost());
+        if (mAzEngine == null) mAzEngine = new AzEngine(this, new AzEngineHost(this));
         return mAzEngine;
-    }
-
-    /** What the A-Z engine borrows from the window: the views in use and the place they stand in. */
-    private final class AzEngineHost implements AzEngine.Host {
-        @Override public boolean indexEnabled() {
-            return isAzIndexEnabled();
-        }
-
-        @Override public boolean catalogEnabled() {
-            return isLauncherCatalogEnabled();
-        }
-
-        @Nullable @Override public AzScrubRowView row() {
-            return mAzScrubRowView;
-        }
-
-        @NonNull @Override public PlaceLayout.Edge barEdge() {
-            return mAzScrubEdge;
-        }
-
-        @Nullable @Override public com.termux.app.launcher.AppShelf appShelf() {
-            return mAppShelf;
-        }
-
-        @Nullable @Override public LauncherAzGestureFxView underlay() {
-            return mLauncherAzGestureFxUnderlayView;
-        }
-
-        @Nullable @Override public LauncherAzGestureFxView overlay() {
-            return mLauncherAzGestureFxOverlayView;
-        }
-
-        @Nullable @Override public LauncherAzGestureFxView labelOverlay() {
-            return mLauncherAzGestureFxLabelOverlayView;
-        }
-
-        @Override public void lockScreenFromAzDoubleTap() {
-            TermuxActivity.this.lockScreenFromAzDoubleTap();
-        }
-
-        @Override public void scrubBegan() {
-            if (mFirstRunTips != null) mFirstRunTips.refresh();
-        }
-
-        @Override public boolean launchesHeld() {
-            return mEditMode.isOpen();
-        }
-
-        @Nullable @Override public com.termux.app.launcher.az.AzPinnedRow pinnedRow() {
-            // The letters ride the Pinned apps row only as the Dock's own row; a side column
-            // stands alone.
-            if (mControlBar == null || !azJoinedRowServes()) return null;
-            return mControlBar.azPinnedRow(TermuxActivity.this::azDeckTile, entry -> {
-                if (mAppShelf != null && !mEditMode.isOpen()) mAppShelf.launchAzStripEntry(entry);
-            });
-        }
     }
 
     /** An app as a tile of the Dock's App deck: the catalogue's art, its name and package. */
     @NonNull
-    private com.termux.app.controlbar.ControlBarView.PinnedApp azDeckTile(
+    com.termux.app.controlbar.ControlBarView.PinnedApp azDeckTile(
             @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         com.termux.app.launcher.data.LauncherAppDataProvider provider =
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this);
@@ -10200,12 +10144,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Whether the A–Z letters are on screen for the page in front: on a side of Home, as a column,
      * or as a row of the bar's card. Both scrub the same way.
      */
-    private boolean isAzIndexEnabled() {
+    boolean isAzIndexEnabled() {
         return mPreferences != null && (pageLayout().azEdge != null || azJoinedRowServes());
     }
 
     /** Whether the letters' row joined to the control bar is the one the scrub and the letters use. */
-    private boolean azJoinedRowServes() {
+    boolean azJoinedRowServes() {
         return mAzJoinedRowView != null && mAzScrubRowView == mAzJoinedRowView && trmxAzJoinsBar();
     }
 
@@ -10509,7 +10453,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The air a column of letters keeps on either side under Docked. */
     private static final float AZ_DOCKED_COLUMN_AIR_DP = 2f;
 
-    private boolean isLauncherCatalogEnabled() {
+    boolean isLauncherCatalogEnabled() {
         return isAzIndexEnabled();
     }
 
@@ -11169,7 +11113,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             GlassInk.isPaleSide(glass.ink, glass.surface), target, alpha);
     }
 
-    private void lockScreenFromAzDoubleTap() {
+    void lockScreenFromAzDoubleTap() {
         if (!isAzIndexEnabled()) {
             return;
         }
@@ -24694,7 +24638,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Home's pages as a swipe on the Dock turns them; made at the first one. */
     @Nullable private com.termux.app.wall.PagesDrag mHomePagesDrag;
-    @Nullable private com.termux.app.tips.FirstRunTips mFirstRunTips;
+    @Nullable com.termux.app.tips.FirstRunTips mFirstRunTips;
     @Nullable private com.termux.app.tips.TipCardView mTipCard;
     private final com.termux.app.tips.HomeAppOffer mHomeAppOffer = new com.termux.app.tips.HomeAppOffer();
 
