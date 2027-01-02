@@ -9,7 +9,7 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.icon.AppDeckBead;
 import com.termux.app.launcher.icon.AppDeckGeometry;

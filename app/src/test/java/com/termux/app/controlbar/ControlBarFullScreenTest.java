@@ -21,9 +21,10 @@ import android.widget.RelativeLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockLayoutKind;
-import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.DockRow;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.UseAs;
 import com.termux.app.page.WindowStateMark;

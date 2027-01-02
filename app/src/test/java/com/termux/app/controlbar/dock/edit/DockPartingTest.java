@@ -4,18 +4,18 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockButton;
-import com.termux.app.controlbar.dock.DockDivider;
-import com.termux.app.controlbar.dock.DockGroup;
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockLimits;
-import com.termux.app.controlbar.dock.DockRow;
-import com.termux.app.controlbar.dock.DockTrim;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockButton;
+import com.termux.app.controlbar.dock.model.DockDivider;
+import com.termux.app.controlbar.dock.model.DockGroup;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.DockRow;
+import com.termux.app.controlbar.dock.model.DockTrim;
 
 import org.junit.Test;
 

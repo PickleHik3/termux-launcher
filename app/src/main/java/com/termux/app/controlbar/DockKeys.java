@@ -3,7 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.model.DockAct;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 

@@ -6,7 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.model.DockBlock;
 
 /**
  * What a screen reader says for one status item in the Dock or the top row: its name and the exact

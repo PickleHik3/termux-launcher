@@ -3,6 +3,8 @@ package com.termux.app.controlbar.dock;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
+
 import org.junit.Test;
 
 public class AzPlaceWatchTest {

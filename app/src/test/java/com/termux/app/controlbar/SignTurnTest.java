@@ -18,6 +18,7 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.assistant.cursor.BubbleSign;
 import com.termux.app.controlbar.DockAssistant.State;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
 
 import org.junit.Before;
 import org.junit.Test;

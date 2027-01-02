@@ -8,14 +8,14 @@ import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockButton;
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.DockRow;
-import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
-import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockButton;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.DockRow;
 
 import org.junit.Test;
 

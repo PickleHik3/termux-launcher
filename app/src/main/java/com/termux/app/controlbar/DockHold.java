@@ -2,8 +2,8 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockButton;
 import com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy;
 
 /**

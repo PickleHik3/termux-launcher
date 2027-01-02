@@ -13,14 +13,16 @@ import android.text.Spanned;
 
 import androidx.test.core.app.ApplicationProvider;
 
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockButton;
-import com.termux.app.controlbar.dock.DockDivider;
-import com.termux.app.controlbar.dock.DockGroup;
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockRow;
-import com.termux.app.controlbar.dock.DockTrim;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockButton;
+import com.termux.app.controlbar.dock.model.DockDivider;
+import com.termux.app.controlbar.dock.model.DockGroup;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockRow;
+import com.termux.app.controlbar.dock.model.DockTrim;
 import com.termux.shared.termux.font.NerdFontSpans;
 
 import org.junit.Test;

@@ -1,4 +1,4 @@
-package com.termux.app.controlbar;
+package com.termux.app.controlbar.dock.model;
 
 /** The readings the bar's reading slot can show (#428). */
 public enum ReadingKind {

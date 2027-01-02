@@ -1,6 +1,6 @@
 package com.termux.app.controlbar;
 
-import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.model.DockBlock;
 
 /**
  * The Dock's sizes for status items, from the one number every reading is set in: the gap between

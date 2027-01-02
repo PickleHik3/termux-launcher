@@ -11,6 +11,10 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockButton;
+import com.termux.app.controlbar.dock.model.DockRow;
 import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.material.M3;
 import androidx.annotation.Nullable;
@@ -19,11 +23,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
 import com.termux.app.controlbar.ControlBar;
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockNames;
-import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;

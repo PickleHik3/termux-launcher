@@ -11,6 +11,8 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.dock.model.ReadingKind;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;

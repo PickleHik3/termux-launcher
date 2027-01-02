@@ -5,11 +5,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.controlbar.ControlBarTool;
 import com.termux.app.controlbar.StatusPlacement;
-import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockShippedLayouts;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 import com.termux.app.leader.Leader;
 import com.termux.app.page.UseAs;
 import com.termux.app.terminal.TerminalKeyBindingResolver;

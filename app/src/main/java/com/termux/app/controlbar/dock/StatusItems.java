@@ -3,7 +3,12 @@ package com.termux.app.controlbar.dock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.ReadingKind;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
+import com.termux.app.controlbar.dock.model.DockRow;
+import com.termux.app.controlbar.dock.model.ReadingKind;
 
 import java.util.ArrayList;
 import java.util.Collections;

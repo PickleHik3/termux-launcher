@@ -1,4 +1,4 @@
-package com.termux.app.controlbar.dock;
+package com.termux.app.controlbar.dock.model;
 
 /**
  * What a Dock layout's Pinned apps item draws round its icons: the mirrored reflection under each

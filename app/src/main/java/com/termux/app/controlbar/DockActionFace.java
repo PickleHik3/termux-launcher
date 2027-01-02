@@ -6,7 +6,9 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.model.DockAct;
 import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.terminal.io.ExtraKeyActionLabels;
 

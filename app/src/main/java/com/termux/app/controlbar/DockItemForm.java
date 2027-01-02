@@ -2,9 +2,9 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.MediaLook;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.MediaLook;
 
 /**
  * Which drawing a sized Dock item wears at its size:

@@ -1,4 +1,4 @@
-package com.termux.app.controlbar;
+package com.termux.app.controlbar.dock.model;
 
 /**
  * The control bar's tools (#424): the bottom row's tools for what is in front, then navigation mode

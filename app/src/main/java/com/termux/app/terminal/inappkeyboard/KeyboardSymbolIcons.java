@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.model.DockAct;
 import com.termux.app.terminal.io.ExtraKeyActionLabels;
 import com.termux.shared.termux.extrakeys.ExtraKeyIcons;
 

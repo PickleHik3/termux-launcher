@@ -4,8 +4,10 @@ import static com.termux.app.controlbar.dock.DockTestKit.block;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import org.junit.Test;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockLayout;
 
+import org.junit.Test;
 
 /** Where cells and pills land along a row's axis, in px. */
 public class DockGridTest {

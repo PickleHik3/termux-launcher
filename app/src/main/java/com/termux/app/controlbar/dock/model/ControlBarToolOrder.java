@@ -1,4 +1,4 @@
-package com.termux.app.controlbar;
+package com.termux.app.controlbar.dock.model;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;

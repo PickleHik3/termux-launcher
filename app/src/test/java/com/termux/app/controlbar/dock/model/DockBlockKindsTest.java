@@ -1,4 +1,4 @@
-package com.termux.app.controlbar.dock;
+package com.termux.app.controlbar.dock.model;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -11,7 +11,6 @@ import android.os.Build;
 
 import androidx.core.content.ContextCompat;
 import androidx.test.core.app.ApplicationProvider;
-
 
 import org.junit.Test;
 import org.junit.runner.RunWith;

@@ -13,11 +13,12 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
-import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutText;
 import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 import com.termux.app.page.PaneKind;
 
 import org.junit.Before;

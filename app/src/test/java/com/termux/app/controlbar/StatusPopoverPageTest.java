@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import com.termux.app.controlbar.StatusPopoverPage.Label;
 import com.termux.app.controlbar.StatusPopoverPage.Missing;
 import com.termux.app.controlbar.StatusPopoverPage.Word;
+import com.termux.app.controlbar.dock.model.ReadingKind;
 import com.termux.app.statusbar.HardwareStats;
 import com.termux.app.statusbar.StatusStatNeedsPolicy;
 import com.termux.app.statusbar.SystemStatsController;

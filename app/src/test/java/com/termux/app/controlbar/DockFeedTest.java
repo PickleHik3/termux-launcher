@@ -12,7 +12,8 @@ import android.os.Build;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.PinnedLook;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.PinnedLook;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;

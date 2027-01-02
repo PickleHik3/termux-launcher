@@ -3,7 +3,8 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.PinnedLook;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.PinnedLook;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -6,9 +6,9 @@ import static org.junit.Assert.assertTrue;
 
 import android.graphics.RectF;
 
-import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Box;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Row;
+import com.termux.app.controlbar.dock.model.DockLayout;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;

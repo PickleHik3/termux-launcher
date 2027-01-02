@@ -6,8 +6,8 @@ import android.app.Application;
 import android.graphics.RectF;
 import android.os.Build;
 
-import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockItem;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;

@@ -2,8 +2,14 @@ package com.termux.app.controlbar.dock;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.ControlBarTool;
-import com.termux.app.controlbar.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockBlock;
+import com.termux.app.controlbar.dock.model.DockButton;
+import com.termux.app.controlbar.dock.model.DockItem;
+import com.termux.app.controlbar.dock.model.DockLayout;
+import com.termux.app.controlbar.dock.model.DockRow;
 
 import java.util.ArrayList;
 import java.util.Collections;

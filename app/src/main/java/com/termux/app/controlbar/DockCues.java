@@ -9,7 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.AnimationSpeed;
 import com.termux.app.ReducedMotion;
-import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.model.DockAct;
 
 import java.util.EnumMap;
 import java.util.Map;

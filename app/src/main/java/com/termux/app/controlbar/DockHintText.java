@@ -7,8 +7,10 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.model.DockAct;
+import com.termux.app.controlbar.dock.model.DockButton;
 import com.termux.app.models.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;

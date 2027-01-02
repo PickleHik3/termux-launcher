@@ -8,6 +8,9 @@ import android.graphics.RectF;
 import android.text.Layout;
 import android.text.TextPaint;
 
+import com.termux.app.controlbar.dock.model.ControlBarTool;
+import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;

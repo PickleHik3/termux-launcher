@@ -3,7 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.model.DockBlock;
 
 /**
  * What the reading pill's glyph cluster shows: CPU, RAM and battery as fills, and the weather's

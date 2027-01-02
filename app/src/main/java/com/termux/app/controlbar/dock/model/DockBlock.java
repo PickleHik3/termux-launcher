@@ -1,4 +1,4 @@
-package com.termux.app.controlbar.dock;
+package com.termux.app.controlbar.dock.model;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
@@ -6,7 +6,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
-import com.termux.app.controlbar.ReadingKind;
 
 /**
  * The wide things of a Dock layout that have their own behaviour and are placed like a button. Search and the four-arrow Navigation are not blocks: they are Action

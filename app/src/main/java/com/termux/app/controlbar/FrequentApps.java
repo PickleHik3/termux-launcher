@@ -2,7 +2,7 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.dock.FrequentShow;
+import com.termux.app.controlbar.dock.model.FrequentShow;
 import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;

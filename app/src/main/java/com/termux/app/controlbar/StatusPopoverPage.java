@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.model.ReadingKind;
 import com.termux.app.statusbar.HardwareStats;
 import com.termux.app.statusbar.SystemStatsController;
 import com.termux.app.statusbar.WeatherController;

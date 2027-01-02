@@ -13,6 +13,7 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.dock.model.ControlBarTool;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass;
 
 import org.junit.Before;

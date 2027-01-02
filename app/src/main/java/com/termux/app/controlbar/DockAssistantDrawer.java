@@ -20,7 +20,7 @@ import com.termux.R;
 import com.termux.app.controlbar.DockAssistant.State;
 import com.termux.app.controlbar.DockAssistant.Tap;
 import com.termux.app.controlbar.DockAssistantLayout.Shows;
-import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.model.DockBlock;
 import com.termux.app.page.ModelMark;
 import com.termux.app.page.PageDock;
 

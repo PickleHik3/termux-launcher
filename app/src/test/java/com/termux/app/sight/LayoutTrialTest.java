@@ -10,9 +10,9 @@ import android.app.Application;
 
 import androidx.test.core.app.ApplicationProvider;
 
-import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.model.DockLayoutKind;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.place.layout.Layouts;
