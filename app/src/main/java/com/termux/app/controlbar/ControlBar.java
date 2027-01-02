@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.page.PaneKind;
+import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingPane;
@@ -119,8 +120,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
 
         /** Pane {@code paneId}'s state (#488), which its pip wears. */
-        @NonNull default com.termux.app.terminal.WindowStateMark paneMark(long paneId) {
-            return com.termux.app.terminal.WindowStateMark.NONE;
+        @NonNull default WindowStateMark paneMark(long paneId) {
+            return WindowStateMark.NONE;
         }
 
         /**
@@ -389,7 +390,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public boolean closeFrontWindow(long pane) { return desktop.closeFrontWindow(pane); }
             @Nullable @Override public android.graphics.Bitmap paneIcon(long paneId) { return desktop.paneIcon(paneId); }
             @Nullable @Override public String markName(@NonNull TilingPane pane) { return desktop.markName(pane); }
-            @NonNull @Override public com.termux.app.terminal.WindowStateMark paneMark(long paneId) {
+            @NonNull @Override public WindowStateMark paneMark(long paneId) {
                 return desktop.paneMark(paneId);
             }
             @NonNull @Override public List<ControlBarFront.Workspace> workspaces() { return workspacesOf(desktop); }
@@ -470,16 +471,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int count = desktop.workspaceCount();
         Place front = desktop.front();
         int frontNumber = front.isHome() ? 0 : front.workspaceNumber();
-        com.termux.app.terminal.WindowStateMark[] states = new com.termux.app.terminal.WindowStateMark[count + 1];
+        WindowStateMark[] states = new WindowStateMark[count + 1];
         for (TilingPane pane : desktop.panes()) {
-            com.termux.app.terminal.WindowStateMark mark = desktop.paneMark(pane.id());
-            if (mark == com.termux.app.terminal.WindowStateMark.NONE) continue;
+            WindowStateMark mark = desktop.paneMark(pane.id());
+            if (mark == WindowStateMark.NONE) continue;
             Place place = desktop.placeOfPane(pane.id());
             if (place == null || place.isHome()) continue;
             int number = place.workspaceNumber();
             if (number < 1 || number > count) continue;
             states[number] = states[number] == null ? mark
-                : com.termux.app.terminal.WindowStateMark.fold(states[number], mark);
+                : WindowStateMark.fold(states[number], mark);
         }
         List<ControlBarFront.Workspace> out = new ArrayList<>(count);
         for (int number = 1; number <= count; number++) {
@@ -489,7 +490,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             int shown = desktop.shownNumber(number);
             if (shown <= 0) continue;
             out.add(new ControlBarFront.Workspace(number, states[number] == null
-                ? com.termux.app.terminal.WindowStateMark.NONE : states[number], shown));
+                ? WindowStateMark.NONE : states[number], shown));
         }
         return out;
     }

@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 
 
 import com.termux.app.page.PaneKind;
+import com.termux.app.terminal.WindowStateMark;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -625,7 +626,7 @@ public class ControlBarViewTest {
         ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
             new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)
             .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~",
-                com.termux.app.terminal.WindowStateMark.NONE))));
+                WindowStateMark.NONE))));
         view.setForm(ControlBarForm.ONE_ROW);
         DockTestRows.setRows(view, folded);
         assertTrue("a row floats them above", view.foldRowPx() > 0);
@@ -648,9 +649,9 @@ public class ControlBarViewTest {
         return ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
             new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)
             .withFoldTabs(Arrays.asList(
-                new ControlBarFront.FoldTab(1, 1, PaneKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
+                new ControlBarFront.FoldTab(1, 1, PaneKind.SHELL, "~", WindowStateMark.NONE),
                 new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, title,
-                    com.termux.app.terminal.WindowStateMark.NONE, true))));
+                    WindowStateMark.NONE, true))));
     }
 
     /** Eight folded panes, the last focused: more than a narrow row holds. */
@@ -660,7 +661,7 @@ public class ControlBarViewTest {
         for (int i = 1; i <= 8; i++) {
             panes.add(new ControlBarFront.Pane(i, PaneKind.SHELL));
             tabs.add(new ControlBarFront.FoldTab(i, i, PaneKind.SHELL, "~",
-                com.termux.app.terminal.WindowStateMark.NONE, i == 8));
+                WindowStateMark.NONE, i == 8));
         }
         return ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 7).withFoldTabs(tabs));
     }
@@ -852,7 +853,7 @@ public class ControlBarViewTest {
         ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
             new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)
             .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~",
-                com.termux.app.terminal.WindowStateMark.NONE))));
+                WindowStateMark.NONE))));
         view.setForm(ControlBarForm.RAIL);
         DockTestRows.setRows(view, folded);
         view.measure(View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY),
@@ -865,7 +866,7 @@ public class ControlBarViewTest {
         ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
             new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)
             .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~",
-                com.termux.app.terminal.WindowStateMark.NONE))));
+                WindowStateMark.NONE))));
         view.setForm(ControlBarForm.ONE_ROW);
         DockTestRows.setRows(view, folded);
         assertTrue(view.foldRowPx() > 0);
@@ -903,7 +904,7 @@ public class ControlBarViewTest {
         for (long id : ids) {
             panes.add(new ControlBarFront.Pane(id, PaneKind.SHELL));
             tabs.add(new ControlBarFront.FoldTab(id, (int) id, PaneKind.SHELL, "~",
-                com.termux.app.terminal.WindowStateMark.NONE));
+                WindowStateMark.NONE));
         }
         return ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 1).withFoldTabs(tabs));
     }
@@ -942,8 +943,8 @@ public class ControlBarViewTest {
         FoldTabRowView mine = view.foldRow();
         heard.clear();
         List<ControlBarFront.FoldTab> a = new ArrayList<>(Arrays.asList(
-            new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
-            new ControlBarFront.FoldTab(3, 3, PaneKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE)));
+            new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~", WindowStateMark.NONE),
+            new ControlBarFront.FoldTab(3, 3, PaneKind.SHELL, "~", WindowStateMark.NONE)));
         mine.setTabs(a, 28f, 4f);
         mine.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
@@ -986,8 +987,8 @@ public class ControlBarViewTest {
         ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
             new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL),
             new ControlBarFront.Pane(3, PaneKind.SHELL)), 1).withFoldTabs(Arrays.asList(
-                new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
-                new ControlBarFront.FoldTab(3, 3, PaneKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE))));
+                new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~", WindowStateMark.NONE),
+                new ControlBarFront.FoldTab(3, 3, PaneKind.SHELL, "~", WindowStateMark.NONE))));
         view.setForm(ControlBarForm.ONE_ROW);
         DockTestRows.setRows(view, folded);
         FoldTabRowView row = view.foldRow();

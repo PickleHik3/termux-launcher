@@ -23,6 +23,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.UseAs;
+import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
@@ -384,8 +385,8 @@ public class ControlBarFullScreenTest {
         org.junit.Assert.assertNotNull("a Dock under one window carries its line", line);
 
         foldTabs = java.util.Arrays.asList(
-            new ControlBarFront.FoldTab(1, 1, PaneKind.SHELL, "", com.termux.app.terminal.WindowStateMark.NONE, true),
-            new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "", com.termux.app.terminal.WindowStateMark.NONE));
+            new ControlBarFront.FoldTab(1, 1, PaneKind.SHELL, "", WindowStateMark.NONE, true),
+            new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "", WindowStateMark.NONE));
         settle.run();
         assertNull("the window wears its own bar", dockLines.get(dockLines.size() - 1));
 
@@ -476,9 +477,9 @@ public class ControlBarFullScreenTest {
             int alone = line[0].width();
             foldTabs = java.util.Arrays.asList(
                 new ControlBarFront.FoldTab(1, 1, PaneKind.SHELL, "~",
-                    com.termux.app.terminal.WindowStateMark.NONE, true),
+                    WindowStateMark.NONE, true),
                 new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~",
-                    com.termux.app.terminal.WindowStateMark.NONE));
+                    WindowStateMark.NONE));
             railLaid(layout, decor);
             View column = bar.foldRowView();
             assertTrue("a rail in landscape", bar.form().isRail());
