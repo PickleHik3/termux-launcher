@@ -3474,6 +3474,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // Home's keyboard has it wherever the Dock stands: nothing of it is left under the bar.
         boolean homeHandle = mRows != null && mRows.home && !mUnderSheet;
         if (mKeyboardHandleShown != handle || mHomeKeyboardHandle != homeHandle) {
+            // Home came and the bar glides: its strip goes with it from this frame on, not from the layout's next pass.
+            if (mKeyboardHandleShown && homeHandle
+                && placeGlides(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) mPeekLeaves = true;
             mKeyboardHandleShown = handle;
             mHomeKeyboardHandle = homeHandle;
             mHost.keyboardHandle().shownChanged();

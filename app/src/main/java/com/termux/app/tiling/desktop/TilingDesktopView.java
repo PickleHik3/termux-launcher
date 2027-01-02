@@ -1773,6 +1773,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         if (mPinnedHost.getTranslationX() != x) mPinnedHost.setTranslationX(x);
         if (mPinnedHost.getTranslationY() != y) mPinnedHost.setTranslationY(y);
+        fade(mPinnedHost, y);
     }
 
     /**
@@ -1807,8 +1808,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float y = mStep.offsetYPx(level, mPosition, reachPx(), mAxis);
         if (page.getTranslationX() != x) page.setTranslationX(x);
         if (page.getTranslationY() != y) page.setTranslationY(y);
+        fade(page, y);
         int visibility = mStep.shows(level, mPosition, mAxis) ? VISIBLE : INVISIBLE;
         if (page.getVisibility() != visibility) page.setVisibility(visibility);
+    }
+
+    /** {@code place} shows as much as it does {@code y} from its rest ({@link SlideFloor#shown}). */
+    private void fade(@NonNull View place, float y) {
+        float shown = SlideFloor.shown(y, reachPx());
+        if (place.getAlpha() != shown) place.setAlpha(shown);
     }
 
     /** At rest on Home nothing of it shows, so it neither draws nor takes Home's touches. */

@@ -58,6 +58,7 @@ public class ControlBarRideViewTest {
     private final List<String> calls = new ArrayList<>();
     private final boolean frontTakesKeyboard = false;
     private List<TilingPane> panes = Collections.emptyList();
+    private List<ControlBarFront.FoldTab> foldTabs = Collections.emptyList();
     private long focused = -1;
     private final com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.empty(1);
 
@@ -415,6 +416,77 @@ public class ControlBarRideViewTest {
         idle();
         assertEquals(home, barBottom(), 0.5f);
         assertEquals(View.INVISIBLE, card.getVisibility());
+    }
+
+    /** Pong 2027-01-02: the bar knows of Home a frame before it is laid out for it, and its strip was gone for that one. */
+    @Config(sdk = Build.VERSION_CODES.Q)
+    @Test public void theStripGoesWithTheBarFromTheFrameHomeComes() {
+        goTo(false);
+        idle();
+        View card = bar.keyboardPeekView();
+        homeFront = true;
+        bar.onFrontChanged();
+        assertEquals("before the layout's pass", View.VISIBLE, card.getVisibility());
+        runPosted();
+        assertEquals("before its ride", View.VISIBLE, card.getVisibility());
+        settle();
+        layout.ride(KEYBOARD);
+        assertEquals("on its way", View.VISIBLE, card.getVisibility());
+        idle();
+        assertEquals("with the bar down", View.INVISIBLE, card.getVisibility());
+    }
+
+    /**
+     * Pong 2027-01-01, Home's Dock a row taller than a Workspace's: the folded tabs' row came over Home's Dock, stood on
+     * the app icons a frame later, 178 px down, and went up from there.
+     */
+    @Config(sdk = Build.VERSION_CODES.Q)
+    @Test public void theTabsRowStandsOnTheBarsDrawnTopBetweenHomeAndAWorkspace() {
+        com.termux.app.controlbar.dock.DockRow row = DockButtonRowsTest.keyRow(
+            com.termux.app.controlbar.dock.DockRow.Show.ALWAYS);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayouts.linked(
+            com.termux.app.controlbar.dock.DockLayout.of(Arrays.asList(row, row, row)),
+            com.termux.app.controlbar.dock.DockLayout.of(Collections.singletonList(row))));
+        host.addView(bar.foldRowView(), layout.foldRowParams());
+        foldTabs = Arrays.asList(
+            new ControlBarFront.FoldTab(1, 1, com.termux.app.tiling.PaneKind.SHELL, "~",
+                com.termux.app.terminal.WindowStateMark.NONE, true),
+            new ControlBarFront.FoldTab(2, 2, com.termux.app.tiling.PaneKind.SHELL, "~",
+                com.termux.app.terminal.WindowStateMark.NONE));
+        goTo(false);
+        idle();
+        float gap = tabsOverBar();
+        float workspace = bar.barView().outlineHeightPx();
+        goTo(true);
+        idle();
+        assertTrue("Home's Dock is the taller", bar.barView().outlineHeightPx() > workspace + 20f);
+
+        homeFront = false;
+        bar.onFrontChanged();
+        settle();
+        assertEquals("over Home's Dock as they come", gap, tabsOverBar(), 1f);
+        runPosted();
+        settle();
+        layout.ride(KEYBOARD);
+        assertTrue("the bar is on its way", bar.barView().outlineHeightPx() > workspace + 20f);
+        assertEquals("a frame later", gap, tabsOverBar(), 1f);
+        for (int i = 0; i < 6; i++) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(PlaceMorph.HEIGHT_MS / 6,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertEquals("on the way, step " + i, gap, tabsOverBar(), 1f);
+        }
+        idle();
+        runPosted();
+        settle();
+        assertEquals("at rest", gap, tabsOverBar(), 1f);
+        assertEquals(workspace, bar.barView().outlineHeightPx(), 1f);
+    }
+
+    /** The air between the folded tabs' row and the top the bar draws. */
+    private float tabsOverBar() {
+        View tabs = bar.foldRowView();
+        assertEquals(View.VISIBLE, tabs.getVisibility());
+        return barBottom() - bar.barView().outlineHeightPx() - tabs.getBottom() - tabs.getTranslationY();
     }
 
     private void goTo(boolean home) {
@@ -998,6 +1070,7 @@ public class ControlBarRideViewTest {
         @NonNull @Override public List<TilingPane> frontPanes() { return panes; }
         @Nullable @Override public TilingPane frontMainPane() { return null; }
         @Override public long frontFocusedPaneId() { return focused; }
+        @NonNull @Override public List<ControlBarFront.FoldTab> frontFoldTabs() { return foldTabs; }
         @NonNull @Override public ControlBar.PaneActions paneActions() { return new FakeActions(); }
         @Override public boolean focusPane(long paneId) { calls.add("focus " + paneId); return true; }
         @Override public void split() { calls.add("split"); }

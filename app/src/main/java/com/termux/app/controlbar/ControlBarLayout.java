@@ -628,7 +628,9 @@ public final class ControlBarLayout {
      * never both. A clip and a translation only.
      */
     private void ridePeek(float translationPx) {
-        // Between Home and a Workspace the card's top is the floor's, and it fades on the way.
+        // Between Home and a Workspace the card's top is the floor's, and it fades on the way. The pass that learns of
+        // the other place comes before the next ride: the floor sets out here, or the card is gone for that frame.
+        if (mBar.placeGlides(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) drawnFloorPx();
         boolean glides = floorGlides();
         int shortPx = !glides ? 0 : Math.max(0, peekTopPx() - drawnFloorPx());
         int bandHeight = peekTopPx() - mLauncher.keptBottomPx();
