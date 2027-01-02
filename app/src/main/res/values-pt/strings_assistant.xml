@@ -57,6 +57,16 @@
     <string name="assistant_card_undo">Desfazer</string>
     <string name="assistant_card_undone">Desfeito</string>
     <string name="assistant_card_changed_since">Mudou depois que você aplicou</string>
+    <string name="assistant_card_undo_chat">Restaurar tudo</string>
+    <string name="assistant_card_more">Mais %1$d</string>
+    <string name="assistant_card_left">Mudou de novo depois, então fica assim: %1$s</string>
+    <string name="assistant_card_part_dock">Dock</string>
+    <string name="assistant_card_part_home">Layout do início</string>
+    <string name="assistant_card_part_workspaces">Layout dos Workspaces</string>
+    <string name="assistant_card_part_sizes">Tamanhos do Dock e do teclado</string>
+    <string name="assistant_card_part_wallpaper">Papel de parede</string>
+    <string name="assistant_card_part_lock">Papel de parede da tela de bloqueio</string>
+    <string name="assistant_card_part_other">Outras configurações do launcher</string>
     <string name="assistant_card_no_match">Nenhuma configuração encontrada</string>
     <string name="assistant_card_dots_access">Nenhum ponto aparece até você permitir o acesso às notificações</string>
     <string name="assistant_card_search_settings">Buscar nas Configurações</string>
@@ -123,6 +133,7 @@
     <string name="assistant_job_run">Executar</string>
     <string name="assistant_job_refuse">Não executar</string>
     <string name="assistant_job_allow_chat">Permitir sempre</string>
+    <string name="assistant_job_allow_launcher">Permitir neste chat</string>
     <string name="assistant_job_open">Abrir no Workspace</string>
     <string name="assistant_job_go">Ir para “%1$s”</string>
     <string name="assistant_job_show">Mostrar</string>
@@ -363,4 +374,18 @@
     <string name="assistant_first_dock">Colocar o Assistente no seu Dock?</string>
     <string name="assistant_first_dock_note">Assim ele abre sobre qualquer tela.</string>
     <string name="assistant_first_dock_full">Não há espaço no seu Dock. Remova algo de lá antes.</string>
+
+    <!-- The saved states of the launcher: Settings > System > Backup and restore, and launcherctl state. -->
+    <string name="launcher_state_before_back">Antes de voltar: %1$s</string>
+    <string name="launcher_state_before_chat">Antes do chat “%1$s”</string>
+    <string name="launcher_state_deleted_chat">Um chat excluído</string>
+    <string name="launcher_state_not_back">Não foi possível restaurar: %1$s</string>
+    <string name="launcher_state_gone">Isto não pode mais ser desfeito. O launcher guarda os dez estados mais recentes.</string>
+    <string name="launcher_state_not_now">O launcher está ocupado e nada foi alterado. Tente novamente em instantes.</string>
+    <string name="launcher_state_category">Estados anteriores</string>
+    <string name="launcher_state_confirm_title">Voltar a este estado?</string>
+    <string name="launcher_state_confirm_chat">O que este chat alterou é restaurado. O que mudou de novo depois fica.</string>
+    <string name="launcher_state_confirm_all">As configurações, o Dock, os layouts e o papel de parede voltam a ser como eram, também o que você alterou depois.</string>
+    <string name="launcher_state_confirm_action">Voltar</string>
+    <string name="launcher_state_done">O launcher está como antes</string>
 </resources>

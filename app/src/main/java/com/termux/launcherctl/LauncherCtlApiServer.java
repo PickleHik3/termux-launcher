@@ -500,7 +500,14 @@ public class LauncherCtlApiServer {
                 return;
             }
 
-            HttpResponse response = routeRequest(context, request);
+            // What a chat has launcherctl change is known for its doing, and can go back (ADR 0107).
+            HttpResponse response;
+            try {
+                response = StateRoutes.around(context, request.method, request.path, request.body, request.headers.get(StateRoutes.CALLER),
+                    () -> routeRequest(context, request));
+            } catch (StateRoutes.NotNow e) {
+                response = launcherResponse(new JSONObject().put("ok", false).put("error", "not_ready").put("message", e.getMessage()).put("_statusCode", 503));
+            }
             writeResponse(output, response, origin);
 
         } catch (Exception e) {
@@ -772,6 +779,11 @@ public class LauncherCtlApiServer {
                 // A text answer (config list's lines) goes out as text/plain, as print-id does.
                 HttpResponse text = textAnswer(result);
                 return text != null ? text : launcherResponse(result);
+            } else if (StateRoutes.handles(request.method, request.path)) {
+                if ("GET".equals(request.method) && !"json".equals(queryParameters(request.query).get("format"))) {
+                    return plainText(StateRoutes.text(context));
+                }
+                return launcherResponse(StateRoutes.handle(context, request.method, request.path, request.body));
             } else if (ActionRoutes.handles(request.method, request.path)) {
                 if ("POST".equals(request.method)) return launcherResponse(ActionRoutes.run(request.body));
                 if ("json".equals(queryParameters(request.query).get("format"))) {
@@ -1963,6 +1975,9 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/torch", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/battery", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/look", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("GET:" + StateRoutes.PATH, new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:" + StateRoutes.PATH, new SimpleRateLimiter(30, 60_000));
+        rateLimiters.put("POST:" + StateRoutes.RESTORE, new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:/v1/config", new SimpleRateLimiter(60, 60_000));
         // An agent walking the launcher's screens runs a few of these a second at most.
         rateLimiters.put("GET:/v1/actions", new SimpleRateLimiter(60, 60_000));

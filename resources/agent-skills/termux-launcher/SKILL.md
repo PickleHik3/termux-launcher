@@ -44,6 +44,7 @@ leave arguments off to see what a command wants: `launcherctl pane open` alone o
 | Go to, name or fill a Workspace | `launcherctl workspace list` | `launcherctl.md`, *Workspaces* |
 | See how the launcher looks | `launcherctl screenshot home home.png` | `launcherctl.md`, *A picture of the launcher* |
 | Change a setting, the look or a layout | `launcherctl settings find WORDS`, then `launcherctl settings set ID VALUE` | `launcherctl.md`, *Settings, the look and layouts* |
+| Save the launcher as it is, and go back to it | `launcherctl state save NAME`, then `launcherctl state restore NAME` | the same |
 | Answer how the launcher works | read the page that `help.md` names | `help.md` |
 
 `<skill dir>` is the folder of this file.

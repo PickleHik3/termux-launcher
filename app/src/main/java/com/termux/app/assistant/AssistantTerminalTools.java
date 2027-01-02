@@ -139,6 +139,11 @@ final class AssistantTerminalTools {
             return "";
         }
 
+        @Nullable @Override public Risk besidesLauncher(@NonNull JSONObject args, @NonNull ToolContext context) {
+            String text = typed(args);
+            return text.isEmpty() ? null : BashRisk.besidesLauncher(text, false, context);
+        }
+
         /** In a terminal of the user's, a yes to one command is none to one that loses something, or to root. */
         @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
             String text = typed(args);

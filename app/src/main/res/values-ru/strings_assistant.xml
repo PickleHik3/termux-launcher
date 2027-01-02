@@ -57,6 +57,16 @@
     <string name="assistant_card_undo">Отменить</string>
     <string name="assistant_card_undone">Отменено</string>
     <string name="assistant_card_changed_since">Изменилось после применения</string>
+    <string name="assistant_card_undo_chat">Вернуть всё</string>
+    <string name="assistant_card_more">Ещё %1$d</string>
+    <string name="assistant_card_left">Изменено позже, поэтому остаётся: %1$s</string>
+    <string name="assistant_card_part_dock">Dock</string>
+    <string name="assistant_card_part_home">Расположение на главном экране</string>
+    <string name="assistant_card_part_workspaces">Расположение в Workspaces</string>
+    <string name="assistant_card_part_sizes">Размеры Dock и клавиатуры</string>
+    <string name="assistant_card_part_wallpaper">Обои</string>
+    <string name="assistant_card_part_lock">Обои экрана блокировки</string>
+    <string name="assistant_card_part_other">Другие настройки лаунчера</string>
     <string name="assistant_card_no_match">Такой настройки нет</string>
     <string name="assistant_card_dots_access">Точек не будет, пока нет доступа к уведомлениям</string>
     <string name="assistant_card_search_settings">Искать в настройках</string>
@@ -123,6 +133,7 @@
     <string name="assistant_job_run">Выполнить</string>
     <string name="assistant_job_refuse">Не выполнять</string>
     <string name="assistant_job_allow_chat">Всегда</string>
+    <string name="assistant_job_allow_launcher">Разрешить в этом чате</string>
     <string name="assistant_job_open">Открыть в Workspace</string>
     <string name="assistant_job_go">Перейти в «%1$s»</string>
     <string name="assistant_job_show">Показать</string>
@@ -379,4 +390,18 @@
     <string name="assistant_first_dock">Добавить Ассистента в Dock?</string>
     <string name="assistant_first_dock_note">Тогда он открывается поверх любого экрана.</string>
     <string name="assistant_first_dock_full">В Dock нет места. Сначала уберите оттуда что-нибудь.</string>
+
+    <!-- The saved states of the launcher: Settings > System > Backup and restore, and launcherctl state. -->
+    <string name="launcher_state_before_back">Перед возвратом: %1$s</string>
+    <string name="launcher_state_before_chat">До чата «%1$s»</string>
+    <string name="launcher_state_deleted_chat">Удалённый чат</string>
+    <string name="launcher_state_not_back">Не удалось вернуть: %1$s</string>
+    <string name="launcher_state_gone">Это больше нельзя отменить. Лаунчер хранит десять последних состояний.</string>
+    <string name="launcher_state_not_now">Лаунчер занят, ничего не изменено. Попробуйте ещё раз чуть позже.</string>
+    <string name="launcher_state_category">Прежние состояния</string>
+    <string name="launcher_state_confirm_title">Вернуться к этому состоянию?</string>
+    <string name="launcher_state_confirm_chat">Вернётся то, что изменил этот чат. Изменённое позже останется.</string>
+    <string name="launcher_state_confirm_all">Настройки, Dock, расположение и обои станут такими, как тогда, включая то, что вы сами изменили позже.</string>
+    <string name="launcher_state_confirm_action">Вернуться</string>
+    <string name="launcher_state_done">Лаунчер снова такой, как был</string>
 </resources>

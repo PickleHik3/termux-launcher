@@ -57,7 +57,7 @@ import java.util.List;
  * <p>The server's own token check and per-route rate limit have already run by the time
  * {@link #handle} is called; this class only maps a request to a result.
  */
-final class DeviceControlRoutes {
+public final class DeviceControlRoutes {
 
     /** Default of {@code termux-vibrate}. */
     static final long DEFAULT_VIBRATE_MS = 1000L;
@@ -710,8 +710,7 @@ final class DeviceControlRoutes {
      * own in-place apply (now if on screen, else on its next resume). A recreate only when the
      * mode switched on; one while it was already on closed an open Look editor.
      */
-    @VisibleForTesting
-    static void homeWallpaperLanded(@NonNull Context app, int flags) {
+    public static void homeWallpaperLanded(@NonNull Context app, int flags) {
         if ((flags & WallpaperManager.FLAG_SYSTEM) == 0) return;
         TermuxActivity.onHomeWallpaperApplied(app, true);
     }
@@ -720,8 +719,7 @@ final class DeviceControlRoutes {
      * {@link #homeWallpaperLanded} for a new photo: one that reached Home ends the shader or the
      * video there, as the picker's Apply does, or it would play on over the photo.
      */
-    @VisibleForTesting
-    static void photoLanded(@NonNull Context app, int flags) {
+    public static void photoLanded(@NonNull Context app, int flags) {
         if ((flags & WallpaperManager.FLAG_SYSTEM) == 0) return;
         new Handler(Looper.getMainLooper()).post(() -> PhotoShaderNotification.photoSetOutside(app));
         homeWallpaperLanded(app, flags);

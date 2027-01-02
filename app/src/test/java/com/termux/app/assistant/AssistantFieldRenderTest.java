@@ -150,7 +150,7 @@ public class AssistantFieldRenderTest {
         com.termux.app.assistant.agent.tools.Removal takes = com.termux.app.assistant.agent.tools.Removal.of("rm -r review-test/notes", path -> in);
         for (String mode : new String[] {DARK, LIGHT}) {
             AssistantJob asks = AssistantJob.NONE.with("rm -r ~/review-test", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM,
-                Risk.DESTRUCTIVE, -1, false).lastAsks(false, takes);
+                Risk.DESTRUCTIVE, -1, false).lastAsks(AssistantJob.Yes.EITHER, takes);
             shoot(mode, 1f, "delete-" + (mode.equals(DARK) ? "dark" : "light"), some, c -> {
                 c.setGenerating(true);
                 c.setWork(new AssistantComposer.Work("", "Waits for you", false, null, 0L, ""));

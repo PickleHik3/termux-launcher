@@ -60,6 +60,16 @@
     <string name="assistant_card_undo">Undo</string>
     <string name="assistant_card_undone">Undone</string>
     <string name="assistant_card_changed_since">Changed since you applied it</string>
+    <string name="assistant_card_undo_chat">Put everything back</string>
+    <string name="assistant_card_more">%1$d more</string>
+    <string name="assistant_card_left">Changed again since, so it stays: %1$s</string>
+    <string name="assistant_card_part_dock">Dock</string>
+    <string name="assistant_card_part_home">Layout of Home</string>
+    <string name="assistant_card_part_workspaces">Layout of the Workspaces</string>
+    <string name="assistant_card_part_sizes">Sizes of Dock and keyboard</string>
+    <string name="assistant_card_part_wallpaper">Wallpaper</string>
+    <string name="assistant_card_part_lock">Lock screen wallpaper</string>
+    <string name="assistant_card_part_other">Other launcher settings</string>
     <string name="assistant_card_no_match">No matching setting</string>
     <string name="assistant_card_dots_access">No dots show until you allow notification access</string>
     <string name="assistant_card_search_settings">Search Settings</string>
@@ -127,6 +137,7 @@
     <string name="assistant_job_run">Run</string>
     <string name="assistant_job_refuse">Don’t run</string>
     <string name="assistant_job_allow_chat">Always allow</string>
+    <string name="assistant_job_allow_launcher">Allow in this chat</string>
     <string name="assistant_job_open">Open in Workspace</string>
     <string name="assistant_job_go">Go to “%1$s”</string>
     <string name="assistant_job_show">Show</string>
@@ -364,4 +375,18 @@
     <string name="assistant_first_dock">Put the Assistant on your Dock?</string>
     <string name="assistant_first_dock_note">It then opens over any screen.</string>
     <string name="assistant_first_dock_full">Your Dock has no room for it. Remove something there first.</string>
+
+    <!-- The saved states of the launcher: Settings > System > Backup and restore, and launcherctl state. -->
+    <string name="launcher_state_before_back">Before going back: %1$s</string>
+    <string name="launcher_state_before_chat">Before the chat “%1$s”</string>
+    <string name="launcher_state_deleted_chat">A deleted chat</string>
+    <string name="launcher_state_not_back">Could not be put back: %1$s</string>
+    <string name="launcher_state_gone">This can no longer be undone. The launcher keeps the ten newest states.</string>
+    <string name="launcher_state_not_now">The launcher is busy, so nothing was changed. Try again in a moment.</string>
+    <string name="launcher_state_category">Earlier states</string>
+    <string name="launcher_state_confirm_title">Go back to this state?</string>
+    <string name="launcher_state_confirm_chat">What this chat changed goes back. What was changed again since stays.</string>
+    <string name="launcher_state_confirm_all">The settings, the Dock, the layouts and the wallpaper go back to how they were then, also what you changed yourself since.</string>
+    <string name="launcher_state_confirm_action">Go back</string>
+    <string name="launcher_state_done">The launcher is back as it was</string>
 </resources>

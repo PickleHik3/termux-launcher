@@ -3,6 +3,7 @@ package com.termux.app.settings;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.logger.Logger;
@@ -44,8 +45,40 @@ public final class TermuxPropertiesFile {
         return properties == null ? new Properties() : properties;
     }
 
+    /** What the file holds, none where there is no file; null for one that is there and cannot be read. Says nothing to the user. */
+    @Nullable
+    public static Properties read() {
+        Properties read = read(resolveFile());
+        if (read == null) Logger.logWarn(LOG_TAG, "termux.properties cannot be read");
+        return read;
+    }
+
+    @Nullable
+    static Properties read(@NonNull File file) {
+        Properties properties = new Properties();
+        if (!file.exists()) return properties;
+        try (InputStreamReader in = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
+            properties.load(in);
+            return properties;
+        } catch (java.io.IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** {@code value} as it is written in the file, to be read again as it is now. */
+    @NonNull
+    public static String escaped(@NonNull String value) {
+        String text = value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t").replace("\f", "\\f");
+        return text.startsWith(" ") ? "\\" + text : text;
+    }
+
     public static void write(@NonNull String propertyKey, @NonNull String propertyValue) {
         rewrite(lines -> withProperty(lines, propertyKey, propertyValue));
+    }
+
+    /** Takes the property out of the file; without it there, nothing is written. */
+    public static void remove(@NonNull Context context, @NonNull String propertyKey) {
+        if (load(context).getProperty(propertyKey) != null) rewrite(lines -> withoutProperty(lines, propertyKey));
     }
 
     private static void rewrite(@NonNull java.util.function.Function<List<String>, List<String>> edit) {

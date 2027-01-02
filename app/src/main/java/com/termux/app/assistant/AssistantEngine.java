@@ -206,6 +206,8 @@ public final class AssistantEngine implements Conversation.Runner {
             com.termux.ai.TaiRemoteSettings online = new com.termux.ai.TaiRemoteSettings(app);
             sInstance.kit.address = online::baseUrl;
             sInstance.setTerminal(AssistantShells.shared(), AssistantApprovals.shared());
+            sInstance.kit.changes = AssistantChanges.of(app);
+            sInstance.kit.changes.setOnCard(sInstance::notifyMessage);
             AssistantShells.shared().setAtWork(sInstance::isGenerating);
             AssistantWeb.getInstance(app).setAtWork(sInstance::isGenerating);
             sInstance.setAgent(AssistantAgent.forApp(app, () -> deviceRegistry(app), AssistantCards.shared(),

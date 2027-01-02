@@ -99,7 +99,7 @@ public class AssistantKnowledgeLoopTest {
                 AssistantJob job = engine.liveJob(chatId);
                 if (job == null || job.isEmpty() || job.last().state != AssistantJob.State.ASKING) return;
                 asked.add(job.last().command);
-                once.add(job.last().once);
+                once.add(job.last().yes == AssistantJob.Yes.ONCE);
                 approvals.answer(messageId, job.steps.size(), AssistantApprovals.Answer.ALLOW_CHAT);
             }
 

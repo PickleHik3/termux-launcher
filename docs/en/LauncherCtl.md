@@ -557,6 +557,32 @@ launcherctl screenshot home home.png
 launcherctl screenshot workspace:2 ~/w2.png
 ```
 
+## state
+<!-- asked: save my launcher setup before changing it | go back to how the launcher looked before | undo what an agent changed | list saved states -->
+
+```text
+launcherctl state save NAME
+launcherctl state list [--json]
+launcherctl state restore STATE
+```
+
+Saves the launcher as it is, and puts it back. A state holds the settings, the Dock, the layouts, the wallpapers and the files
+under `~/.termux` and `~/.config/terl` that say how the launcher looks. It holds no chats, models or accounts, and none of the
+Assistant's own settings; the widgets and icons on Home are not in it either.
+
+`save` keeps all of it under a name, in place of an earlier state with that name. Before a chat of the Assistant's changes the
+launcher, the launcher saves itself, so that needs no `save`. The ten newest states are kept, and they are also in **Settings › System › Backup & restore**.
+`list` prints a line for each: its id, when it was saved, and its name.
+
+`restore` takes an id or a name. A state you saved puts everything back to how it was then. One of a chat puts back what that
+chat changed; what was changed again since stays, and the answer names it under `changed_since`. What was there before is
+saved first.
+
+```sh
+launcherctl state save 'before the blue theme'
+launcherctl state restore 'before the blue theme'
+```
+
 ## motion-log
 <!-- asked: how do I dump the motion log | motion log records nothing at all | clear motion log -->
 

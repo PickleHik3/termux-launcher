@@ -327,9 +327,13 @@ and you stay where you are unless you ask it to take you there.
   its widgets. Your terminals are empty in the picture unless you share them, and no other app is ever in it. You stay where you
   are, and the launcher stands still for a moment.
 - **It asks before it changes what is yours.** Changing, moving or deleting a file of yours, or changing
-  a setting, waits for your **Run** or **Don't run**. **Always allow** lasts for that chat until the
+  the launcher, waits for your **Run** or **Don't run**. **Always allow** lasts for that chat until the
   launcher restarts. What only looks, such as reading a file of yours, goes ahead, and so does work in the
   chat's own folder, in `~/chats`. Choose what it asks about with **Ask before** (below).
+- **It can change the launcher, and it all goes back.** Settings, the Dock, layouts, colours, fonts, the keyboard and the wallpaper: it
+  asks once, and **Allow in this chat** covers the rest of that chat. The launcher saves itself before the first change. What an
+  answer changed stands on a card under it, with **Undo**; after a few such answers the newest card also has **Put everything back**. What you
+  changed again yourself since stays, and the card says so; it also names what could not be put back. [Earlier states](Launcher_Settings.md#earlier-states) in Settings go back further.
 - **A script is read before it runs.** When a shell or Python script would delete or overwrite something
   of yours, the question shows those lines. What a program has `launcherctl` do is looked at again as it
   happens, and may ask while the program runs. Programs in other languages are not looked through, so keep a

@@ -40,7 +40,7 @@ public final class BashRisk {
     private static final Pattern TAKES = Pattern.compile("(xargs|parallel) (-[0rtpx]*[dnPLsaEjNS]|--(max-args|max-procs|max-chars|max-lines|delimiter|arg-file|jobs|delay))"
         + "|timeout (-[sk]|--signal|--kill-after)|nice (-n|--adjustment)|ionice -[cnp]|env (-[uCS]|--unset|--chdir)|exec -a|time (-[fo]|--format|--output)"
         + "|stdbuf -[ioe]|watch (-n|--interval)");
-    private static final Pattern SETS_LAUNCHER = Pattern.compile("\\blauncherctl\\s+(config|settings|look|layout|wallpaper)\\s+(set|reset|apply)\\b");
+    private static final Pattern SETS_LAUNCHER = Pattern.compile("\\blauncherctl\\s+((config|settings|look|layout|wallpaper)\\s+(set|reset|apply)|state\\s+restore)\\b");
     /** What may name a place outside the folder a command runs in, for a variable to hold. */
     private static final Pattern REACHES_OUT = Pattern.compile("~|\\.\\.|(^|[\\s=\"':])/");
     private static final Pattern NAME = Pattern.compile("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)");
@@ -137,7 +137,14 @@ public final class BashRisk {
     private static final Pattern REACHING = Pattern.compile("(^|[;&|\\n])[ \\t]*(\\S*/)?(rish|tsu|su( +-| +\\w+)?|sudo +(-[is]|su)"
         + "|(termux-)?adb( +-s +\\S+)? +shell( +su)?)[ \\t]*(\\n|$)");
 
-    /** Whether it changes a setting or the look of the launcher, which the launcher tool does with Undo. */
+    /** What {@code command} does besides changing the launcher, judged without that; null when it changes nothing of it, or also what later chats are given. */
+    @Nullable
+    public static Risk besidesLauncher(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        if (!setsLauncher(command) || BashTool.savesLasting(command, inChatFolder, context)) return null;
+        return of(SETS_LAUNCHER.matcher(command).replaceAll("launcherctl status"), inChatFolder, context);
+    }
+
+    /** Whether it changes a setting or the look of the launcher. */
     public static boolean setsLauncher(@NonNull String command) {
         return SETS_LAUNCHER.matcher(command.replaceAll("[\"'\\\\]", "")).find();
     }

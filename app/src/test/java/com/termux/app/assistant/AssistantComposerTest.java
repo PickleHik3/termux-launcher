@@ -353,7 +353,7 @@ public class AssistantComposerTest {
     public void aQuestionAboutAnAppSaysWhoSeesItAndHasTwoAnswers() {
         AssistantComposer c = composer();
         AssistantJob asks = AssistantJob.NONE.with("Tap \u201cSend\u201d\nThis may send something in Mail.", AssistantJob.State.ASKING, null, 0, false,
-            AssistantJob.Kind.PHONE, Risk.ALWAYS, -1, false).lastAsks(true, null);
+            AssistantJob.Kind.PHONE, Risk.ALWAYS, -1, false).lastAsks(AssistantJob.Yes.ONCE, null);
         c.setQuestion(new AssistantAskView.Question(2, 1, asks.last(), "Gemma"));
         layout(c, dp(c, 358));
         assertNotNull(text(c, "Tap \u201cSend\u201d\nThis may send something in Mail.\n" + c.getContext().getString(R.string.assistant_phone_sent, "Gemma")));
@@ -644,7 +644,7 @@ public class AssistantComposerTest {
             @Override public void onMic() { did[0] += "mic"; }
         });
         AssistantJob.Step which = AssistantJob.NONE.with("Which one?\nVim\tThe one you know\nNano", AssistantJob.State.RUNNING, null, 0, false,
-            AssistantJob.Kind.CHOICE, Risk.READ, -1, false).lastAsks(true, null).last();
+            AssistantJob.Kind.CHOICE, Risk.READ, -1, false).lastAsks(AssistantJob.Yes.ONCE, null).last();
         c.setGenerating(true);
         c.setQuestion(new AssistantAskView.Question(2, 1, which, "Gemma"));
         layout(c, dp(c, 358));

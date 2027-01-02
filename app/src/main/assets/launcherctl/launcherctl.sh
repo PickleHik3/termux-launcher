@@ -100,6 +100,7 @@ The launcher itself:
   settings find WORDS | get ID | set ID VALUE       its settings
   config list | get ID | set ID VALUE | export | apply FILE      the same, all at once or as a file
   look | layout                   the glass look; where things sit on a page
+  state save NAME | list | restore STATE    the launcher as it is now, and a way back to it
   screenshot [PLACE] FILE.png     a picture of a place, in front or not
   x11 | dns | media | motion-log  the Linux display, DNS, media players, diagnostics
 
@@ -638,6 +639,32 @@ start from what get prints. A FILE with a wrong value is refused with the field 
   launcherctl layout set home home.json
 EOF
       ;;
+    state) cat <<'EOF'
+launcherctl state - save the launcher as it is, and put it back
+
+Usage:
+  launcherctl state save NAME
+  launcherctl state list [--json]
+  launcherctl state restore STATE
+
+A state holds the settings, the Dock, the layouts, the wallpapers and the files under ~/.termux
+and ~/.config/terl that say how the launcher looks. It holds no chats, models or accounts, and none
+of the Assistant's own settings.
+
+save keeps all of it under NAME, in place of a state with that name. In a chat of the Assistant's
+that is not needed: the launcher is saved by itself before the chat changes it, whichever command
+does, and the person can undo it on the chat's card. list prints one line per state, newest first:
+its id, when, and its name, tab separated. The ten newest are kept; they are also in Settings >
+System > Backup & restore.
+
+restore takes an id or a name. A state saved by name puts everything back to how it was then. One
+of a chat undoes what that chat changed: what was changed again since stays, and is named under
+changed_since. What was there before is saved first, as a state of its own.
+
+  launcherctl state save 'before the blue theme'
+  launcherctl state restore 'before the blue theme'
+EOF
+      ;;
     volume) cat <<'EOF'
 launcherctl volume - the phone's volumes
 
@@ -908,7 +935,7 @@ api() {
   base=$(sed -n '1p' "$ENDPOINT_FILE")
   method="$1" url="$base$2" sent="${3-}"
   set -- -sS --connect-timeout 2 --max-time "$API_MAX_TIME" -X "$method" -w '\n%{http_code}' \
-    -H "Authorization: Bearer $token"
+    -H "Authorization: Bearer $token" -H "X-Launcherctl-Caller: ${TERMUX_LAUNCHER_PANE:-${LAUNCHERCTL_CALLER:-}}"
   # On stdin: a long text does not fit in one argument.
   case "$sent" in
     '') out=$(curl "$@" "$url") ;;
@@ -923,7 +950,13 @@ api() {
   [ -z "$answer" ] || printf '%s\n' "$answer"
   case "$out" in *"$nl"[123]??) ;; *) return 1 ;; esac
 }
-post() { api POST "$1" "{$BODY}"; }
+post() {
+  # The launcher saves itself around a change, and may first have to finish drawing itself anew.
+  case "$1" in
+    /v1/config|/v1/look|/v1/layout|/v1/wallpaper|/v1/actions/run|/v1/state*) [ "$API_MAX_TIME" -ge 180 ] || API_MAX_TIME=180 ;;
+  esac
+  api POST "$1" "{$BODY}"
+}
 
 # ---- apps ----
 
@@ -1553,6 +1586,27 @@ layout() {
   fi
   post /v1/layout
 }
+state() {
+  case "$SUB" in
+    list)
+      count "$#" 0 0 "it takes no words"
+      if [ -n "$opt_json" ]; then api GET "/v1/state?format=json"; else api GET /v1/state; fi
+      ;;
+    save)
+      count "$#" 1 99 "a name for it"
+      text name "$*"
+      post /v1/state
+      ;;
+    restore)
+      count "$#" 1 99 "which state? launcherctl state list shows them"
+      text state "$*"
+      # A wallpaper takes its time.
+      API_MAX_TIME=60
+      post /v1/state/restore
+      ;;
+    *) mistake "save, list or restore" ;;
+  esac
+}
 screenshot() {
   count "$#" 1 2 "which file? It ends in .png"
   if [ "$#" -eq 2 ]; then text place "$1"; shift; fi
@@ -1676,7 +1730,7 @@ esac
 may_go "$GROUP" "$@"
 # Those with commands of their own: the first word is one, and without it they explain themselves.
 case "$GROUP" in
-  browser|workspace|window|pane|agent|clipboard|keyboard|wallpaper|root|action|config|settings|look|layout|motion-log|x11|media)
+  browser|workspace|window|pane|agent|clipboard|keyboard|wallpaper|root|action|config|settings|look|layout|state|motion-log|x11|media)
     if [ "$#" -eq 0 ]; then group_help "$GROUP" >&2; exit 2; fi
     SUB="$1"
     shift
@@ -1781,6 +1835,7 @@ case "$GROUP $SUB" in
   'settings '*) args '' settings "$@" ;;
   'look '*) args 'element= page= kind=' look "$@" ;;
   'layout '*) args '' layout "$@" ;;
+  'state '*) args 'json' state "$@" ;;
   'screenshot ') args '' screenshot "$@" ;;
   'motion-log '*) args '' motion_log "$@" ;;
   'x11 '*) x11 "$@" ;;

@@ -117,6 +117,7 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void takeBack(@NonNull String text) { holder[0].takeBack(text); }
             @Override public void applyCard(long messageId) { holder[0].applyCard(messageId); }
             @Override public void undoCard(long messageId) { holder[0].undoCard(messageId); }
+            @Override public void undoChat(long messageId) { holder[0].undoChat(messageId); }
             @Override public void declineCard(long messageId) { holder[0].declineCard(messageId); }
             @Override public void openNotification(@NonNull AssistantMissed.App app) { holder[0].openNotification(app); }
             @Override public void allowNotifications(long messageId, @NonNull AssistantMissed.Kind missing) { holder[0].allowNotifications(messageId, missing); }

@@ -191,6 +191,12 @@ public final class HomeWallpaper {
         return mOriginals.adopt(original);
     }
 
+    /** {@code original} is the kept one again, as the one it was: {@code identity} is what it had then, null where that is not known. */
+    @WorkerThread
+    public boolean adopt(@NonNull File original, @Nullable String identity) {
+        return mOriginals.adopt(original, identity);
+    }
+
     /** Edit mode's commit clears it ({@link PendingWallpaper.Port#clearOriginal}). */
     @WorkerThread
     public void clear() {

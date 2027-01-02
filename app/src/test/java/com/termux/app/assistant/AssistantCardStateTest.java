@@ -188,7 +188,7 @@ public class AssistantCardStateTest {
             Collections.singletonList(new TrmxLookSettingsAdapter(look)));
         String id = "look.control-bar.opacity", shown = looks.get(id);
         long answer = askBigger(store.createChat(1));
-        AssistantLauncherTool tool = new AssistantLauncherTool(() -> looks, () -> applier, cards);
+        AssistantLauncherTool tool = new AssistantLauncherTool(() -> looks, () -> applier, cards, null);
         File here = ApplicationProvider.getApplicationContext().getCacheDir();
         ToolContext context = new ToolContext(1, answer, here, here, () -> false, piece -> { }, new HashSet<>());
         for (String value : new String[] {"35", "40"}) {
@@ -217,6 +217,26 @@ public class AssistantCardStateTest {
         assertFalse(cards.all().isEmpty());
         cards.forget(store.messages(chat));
         assertTrue(cards.all().isEmpty());
+    }
+
+    /** A theme that changes draws the page anew, and the one that goes still holds the chat as it was. */
+    @Test
+    public void aPageWithAnOlderCopyOfTheChatBringsNoOlderCardBack() {
+        cards.attach(store);
+        long chat = store.createChat(1), answer = askBigger(chat);
+        cards.apply(answer, registry, applier);
+        java.util.List<AssistantMessage> older = store.messages(chat);
+        cards.undo(answer, registry, applier);
+        cards.adopt(older);
+        assertEquals(SettingsCard.State.UNDONE, cards.all().get(answer).state());
+        cards.remove(answer);
+        cards.adopt(older);
+        assertNull(cards.all().get(answer));
+        assertNull(cards.get(answer));
+        SettingsCard again = SettingsCard.fromJson(older.get(older.size() - 1).card);
+        cards.put(answer, again);
+        cards.adopt(older);
+        assertEquals(again, cards.all().get(answer));
     }
 
     @Test

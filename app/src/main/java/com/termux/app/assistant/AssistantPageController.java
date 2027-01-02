@@ -303,7 +303,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         page.removeCallbacks(steps);
         screen.setDictating(false);
         engine.releaseSettingsLookup();
-        AssistantCards.shared().clear();
         // A question held for a model on its way (downloading, loading) is sent when it is ready,
         // shown or not; otherwise the page stops watching the model.
         if (!watchesModelAway(conversation.awaitingModel(), snapshot)) status.removeObserver(this);
@@ -1418,12 +1417,40 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void applyCard(long messageId) {
-        if (AssistantCards.shared().apply(messageId, registry(), LauncherSettings.applier())) render();
+        long chat = conversation.snapshot().chatId;
+        AssistantChanges changes = AssistantChanges.of(context);
+        AssistantChanges.work(() -> {
+            try {
+                // The page is told of the card that has what was changed.
+                changes.by(chat, messageId, () -> AssistantCards.shared().apply(messageId, registry(), LauncherSettings.applier()));
+            } catch (Exception e) {
+                android.util.Log.w("AssistantPage", "Not applied: " + e);
+                main.post(() -> AppNotice.show(context, context.getString(R.string.launcher_state_not_now)));
+            }
+        });
     }
 
     @Override
     public void undoCard(long messageId) {
+        SettingsCard card = AssistantCards.shared().get(messageId);
+        if (card != null && card.recorded) {
+            AssistantChanges.of(context).undo(conversation.snapshot().chatId, messageId, this::wentBack);
+            return;
+        }
+        // One that was applied before the launcher was saved for each change.
         AssistantCards.shared().undo(messageId, registry(), LauncherSettings.applier());
+        render();
+    }
+
+    @Override
+    public void undoChat(long messageId) {
+        long chat = conversation.snapshot().chatId;
+        AssistantChanges.of(context).backAll(chat, messageId, LauncherStateWords.beforeBack(context, LauncherStateWords.chat(context, chat)), this::wentBack);
+    }
+
+    private void wentBack(@NonNull com.termux.app.state.LauncherStates.Back back) {
+        String says = AssistantChanges.failed(context, back);
+        if (says != null) AppNotice.show(context, says);
         render();
     }
 

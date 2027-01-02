@@ -7,6 +7,7 @@ import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
+import com.termux.app.state.LauncherFiles;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -69,13 +70,22 @@ public final class WriteTool implements AgentTool {
         return LineDiff.of(before, args.optString("content"));
     }
 
-    /** A new file is a change wherever it lies; replacing one outside the chat's folder changes the user's own. */
+    /** Whether {@code path} is a file that says how the launcher looks and nothing else: its colours, its fonts, the keyboard's layout. */
+    static boolean ofLauncher(@NonNull String path, @NonNull ToolContext context) {
+        return !path.isEmpty() && LauncherFiles.isLook(context.home, context.resolve(path));
+    }
+
+    @Nullable @Override public Risk besidesLauncher(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return ofLauncher(args.optString("path"), context) ? Risk.READ : null;
+    }
+
+    /** A new file is a change wherever it lies; replacing one outside the chat's folder changes the user's own, and so does one the launcher reads. */
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object path = args.opt("path");
         if (!(path instanceof String)) return Risk.CHANGE;
         File file = context.resolve((String) path);
-        if (OwnTerms.holds(file) || LastingFiles.changes((String) path, context)) return Risk.ALWAYS;
-        return file.exists() && !context.inOwnDir(file) ? Risk.OVERWRITE : Risk.CHANGE;
+        if (OwnTerms.sets(file, args.optString("content"), context) || LastingFiles.changes((String) path, context)) return Risk.ALWAYS;
+        return (file.exists() || LauncherFiles.isOne(context.home, file)) && !context.inOwnDir(file) ? Risk.OVERWRITE : Risk.CHANGE;
     }
 
     @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {

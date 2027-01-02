@@ -48,7 +48,7 @@ It is sent again with the next question. When it no longer fits, the older part 
 | Full | what loses something of the user's: a delete, a move, a git command that is hard to take back |
 
 What lies in the chat's own folder is the chat's, and is changed unasked in Auto and Full. In every mode these ask: a root action, typing in a terminal the user shared, sending notifications to a service, and changing what the user set for the Assistant. "Always allow" holds for that chat until the process ends, and for one
-kind of thing at a time: the user's files, losing them, settings, each shared terminal.
+kind of thing at a time: the user's files, losing them, each shared terminal. A yes to changing the launcher always holds for the chat ([0107](0107-what-a-chat-changes-of-the-launcher-can-go-back.md)).
 
 Harmful is told from harmless by reading the command as a shell would (`ShellLine`, `BashRisk`, `CommandRisk`), with the shell and Python scripts it runs. One that cannot be taken apart asks. This is a seat belt for mistakes and no wall: a program in another language is not seen through.
 
@@ -56,7 +56,7 @@ Harmful is told from harmless by reading the command as a shell would (`ShellLin
 
 ## 9. A settings change asks with its card
 
-In Full it applies at once. Either way it is checked against the registry and has Undo.
+Once for the chat; in Full it applies at once. Either way it is checked against the registry, and its card has Undo ([0107](0107-what-a-chat-changes-of-the-launcher-can-go-back.md)).
 
 ## 10. Each chat has a folder of its own
 
