@@ -63,12 +63,12 @@ public class AssistantFolderCardTest {
     /** Each is written as its path, the chat's own too, and home's say what is in them. */
     @Test
     public void theChatsOwnFolderIsFirstThenThoseUsedAndHomesLast() {
-        String own = home.getPath() + "/.assistant/chats/42", site = folder("projects/site");
+        String own = home.getPath() + "/chats/42", site = folder("projects/site");
         folder("downloads");
         List<File> homes = FolderFinder.foldersIn(home);
-        assertEquals(Arrays.asList("*~/.assistant/chats/42", "~/projects/site", "", "~/downloads >", "~/projects >"),
+        assertEquals(Arrays.asList("*~/chats/42", "~/projects/site", "", "~/downloads >", "~/projects >"),
             names(card.rows(own, null, Collections.singletonList(site), homes)));
-        assertEquals("it stands once", Arrays.asList("~/.assistant/chats/42", "*~/downloads", "", "~/projects >"),
+        assertEquals("it stands once", Arrays.asList("~/chats/42", "*~/downloads", "", "~/projects >"),
             names(card.rows(own, home.getPath() + "/downloads", Collections.singletonList(home.getPath() + "/downloads"), homes)));
     }
 

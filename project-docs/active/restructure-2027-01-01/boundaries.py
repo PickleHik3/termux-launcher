@@ -15,7 +15,7 @@ package says which module a file is for; outside it the folder does (core/platfo
 import collections,os,re,subprocess,sys
 HERE=os.path.dirname(os.path.abspath(__file__))
 R=[ # longest prefix wins
- ('app/settings','core:settings'),('app/page','core:model'),('app/things','core:model'),('app/window','core:model'),('app/event','core:model'),('app/models','core:model'),('app/journal','core:model'),
+ ('app/settings','core:settings'),('app/state','core:settings'),('app/page','core:model'),('app/things','core:model'),('app/window','core:model'),('app/event','core:model'),('app/models','core:model'),('app/journal','core:model'),
  ('app/haptics','core:platform'),('app/touch','core:platform'),('app/network','core:platform'),('app/memory','core:platform'),('app/processlimit','core:platform'),('app/diagnostics','core:platform'),
  ('app/notice','core:notice'),('app/launcher/model','core:model'),
  ('ai','service:ai'),('app/install','service:install'),('app/store','service:install'),('privileged','service:privileged'),
@@ -24,7 +24,7 @@ R=[ # longest prefix wins
  ('app/chrome','ui:glass'),('app/glass','ui:glass'),
  ('app/chrome/wallpaper','feature:wallpaper'),('app/chrome/scene','feature:wallpaper'),
  ('app/controlbar','feature:dock'),('app/dock','feature:dock'),('app/statusbar','feature:dock'),
- ('app/tiling','feature:desktop'),('app/wall','feature:desktop'),('app/place','feature:desktop'),('app/overview','feature:desktop'),('app/leader','feature:desktop'),
+ ('app/tiling','feature:desktop'),('app/wall','feature:desktop'),('app/place','feature:desktop'),('app/overview','feature:desktop'),('app/leader','feature:desktop'),('app/sight','feature:desktop'),
  ('app/launcher','feature:home'),('app/azrail','feature:home'),('app/surfaces','feature:home'),
  ('app/launcher/drawer','feature:drawer'),('app/launcher/az','feature:drawer'),
  ('app/launcher/widget','feature:widgets'),

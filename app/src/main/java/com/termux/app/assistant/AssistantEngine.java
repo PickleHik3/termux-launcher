@@ -206,6 +206,8 @@ public final class AssistantEngine implements Conversation.Runner {
             com.termux.ai.TaiRemoteSettings online = new com.termux.ai.TaiRemoteSettings(app);
             sInstance.kit.address = online::baseUrl;
             sInstance.setTerminal(AssistantShells.shared(), AssistantApprovals.shared());
+            sInstance.kit.changes = AssistantChanges.of(app);
+            sInstance.kit.changes.setOnCard(sInstance::notifyMessage);
             AssistantShells.shared().setAtWork(sInstance::isGenerating);
             AssistantWeb.getInstance(app).setAtWork(sInstance::isGenerating);
             sInstance.setAgent(AssistantAgent.forApp(app, () -> deviceRegistry(app), AssistantCards.shared(),
@@ -215,7 +217,7 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.setMissed(new AssistantMissedSource(app));
             File images = new File(app.getFilesDir(), "assistant/images");
             sInstance.setImages(images);
-            AttachedCopies attached = new AttachedCopies(new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH, AssistantAgent.CHATS),
+            AttachedCopies attached = new AttachedCopies(chatId -> sInstance.store.folder(new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH), chatId),
                 new File(app.getFilesDir(), "assistant/attached"));
             sInstance.setAttached(attached);
             File earlier = new File(app.getFilesDir(), "assistant/earlier");
@@ -358,7 +360,7 @@ public final class AssistantEngine implements Conversation.Runner {
         return new AssistantExtensions.App() {
             @NonNull @Override public java.io.File folder(long chatId) {
                 AssistantAgent agent = kit.agent;
-                return agent != null ? agent.workingFolder(chatId) : AssistantAgent.folder(new java.io.File(
+                return agent != null ? agent.workingFolder(chatId) : store.folder(new java.io.File(
                     com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH), chatId);
             }
 

@@ -144,6 +144,9 @@ public class BashRiskTest {
         is(Risk.ALWAYS, "launcherctl pane write 3 --enter 'rm -rf x'", "launcherctl clipboard paste", "launcherctl pane open -- su", "termux-sms-list");
         is(Risk.DESTRUCTIVE, "launcherctl window open --title x -- rm -rf ~/x");
         is(Risk.CHANGE, "launcherctl toast hi", "launcherctl action run overview.toggle", "launcherctl pane open --cwd ~ -- htop", "launcherctl volume music 5");
+        // A picture is a file it makes, and may be one of the user's that it makes over.
+        is(Risk.CHANGE, "launcherctl screenshot a.png", "launcherctl screenshot home:2 a.png");
+        is(Risk.OVERWRITE, "launcherctl screenshot ~/photo.png", "launcherctl screenshot workspace:1 /sdcard/a.png");
         is(Risk.READ, "launcherctl look get", "launcherctl --help", "launcherctl pane list", "launcherctl battery", "launcherctl action list", "launcherctl volume",
             "launcherctl apps you tube", "launcherctl workspace list", "launcherctl help pane", "launcherctl pane open --help", "launcherctl pane write -h");
         is(Risk.CHANGE, "launcherctl workspace go 2", "launcherctl workspace rename 2 notes", "launcherctl launch whatsapp",
@@ -160,6 +163,22 @@ public class BashRiskTest {
         }
         assertEquals(false, BashRisk.setsLauncher("launcherctl config get a.b; echo set"));
         assertEquals(true, BashRisk.setsLauncher("launcherctl settings set a.b c"));
+    }
+
+    /** A yes to changing the launcher holds for the chat: what else a command does is judged by itself. */
+    @Test
+    public void whatACommandDoesBesidesChangingTheLauncher() throws Exception {
+        java.io.File work = new java.io.File(System.getProperty("java.io.tmpdir"));
+        com.termux.app.assistant.agent.ToolContext here = new com.termux.app.assistant.agent.ToolContext(1, 2, work, work, () -> false, piece -> { }, new java.util.HashSet<>());
+        for (String command : new String[] {"launcherctl config set theme.mode dark", "launcherctl look reset && launcherctl layout set home h.json",
+            "launcherctl state restore 'the blue one'", "launcherctl settings set a.b 'c d'; launcherctl config get a.b"}) {
+            assertEquals(command, Risk.READ, BashRisk.besidesLauncher(command, true, here));
+        }
+        for (String command : new String[] {"launcherctl config get a.b", "ls", "launcherctl state list", "launcherctl state save now"}) assertEquals(command, null, BashRisk.besidesLauncher(command, true, here));
+        assertEquals(Risk.DESTRUCTIVE, BashRisk.besidesLauncher("launcherctl look reset; rm -rf /sdcard/music", true, here));
+        assertEquals(Risk.ALWAYS, BashRisk.besidesLauncher("launcherctl look reset; launcherctl clipboard paste", true, here));
+        // What sets the Assistant itself asks each time, as the whole command does: only OVERWRITE is ever let pass.
+        assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config set assistant.ask_before deleting_only", true, here));
     }
 
     /** A command run in a terminal by its name is judged as that command; what only looks at one's own is free. */

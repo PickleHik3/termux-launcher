@@ -72,6 +72,14 @@ public interface AgentTool {
     }
 
     /**
+     * What a call that changes the launcher does besides, as that alone would be judged: a yes to changing the launcher holds
+     * for the chat and covers none of it. Null for a call that changes nothing of the launcher.
+     */
+    @Nullable default Risk besidesLauncher(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return null;
+    }
+
+    /**
      * What of a call has to be known word for word also once the chat before it was summed up or left out;
      * {@code arguments} are as the model wrote them. Null for a call that says nothing of the kind, empty for
      * one after which nothing stands any more. The newest call that says anything counts, of all tools.

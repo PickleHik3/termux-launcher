@@ -7,6 +7,8 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
 
 public class TermuxPropertiesFileTest {
 
@@ -93,5 +95,24 @@ public class TermuxPropertiesFileTest {
             assertEquals(theme, com.termux.shared.termux.settings.properties.TermuxSharedProperties
                 .getNightModeInternalPropertyValueFromValue(read.getProperty("night-mode")));
         }
+    }
+
+    /** Read by the launcher's saved states: a value must come back as it was, and a file that is there must not look empty. */
+    @Test
+    public void aValueWrittenReadsAsItWas_andADamagedFileIsNotAnEmptyOne() throws Exception {
+        java.io.File file = java.io.File.createTempFile("termux", ".properties");
+        try {
+            List<String> lines = new java.util.ArrayList<>();
+            List<String> values = Arrays.asList("[['\\\\', \"a\\n\"]]", "  two\tthree ", "C:\\users\nnext", "a=b#c!d:e", "");
+            for (int i = 0; i < values.size(); i++) lines = TermuxPropertiesFile.withProperty(lines, "k" + i, TermuxPropertiesFile.escaped(values.get(i)));
+            java.nio.file.Files.write(file.toPath(), lines);
+            java.util.Properties read = TermuxPropertiesFile.read(file);
+            for (int i = 0; i < values.size(); i++) assertEquals(values.get(i), read.getProperty("k" + i));
+            java.nio.file.Files.write(file.toPath(), Arrays.asList("a = 1", "b = C:\\users"));
+            assertNull(TermuxPropertiesFile.read(file));
+        } finally {
+            file.delete();
+        }
+        assertTrue("there is none", TermuxPropertiesFile.read(file).isEmpty());
     }
 }

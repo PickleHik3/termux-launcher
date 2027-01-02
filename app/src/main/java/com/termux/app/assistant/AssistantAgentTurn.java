@@ -42,6 +42,8 @@ import java.util.regex.Pattern;
 final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** A place nothing is ever looked up under: a yes to what asks in every mode is for that once. */
     private static final int NEVER_KEPT = -1;
+    /** Where a yes to changing the launcher is kept, whichever tool or command asked for it. */
+    private static final int LAUNCHER = -3;
     private static final String EXPANSION = "expansion";
     /** Under a tool's own place: what loses something of the user's. A yes to changing files is no yes to deleting them. */
     private static final int LOSES = 100;
@@ -89,6 +91,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** A command that does one thing with launcherctl's browser, and nothing besides. */
     private static final Pattern BROWSES = Pattern.compile("\\s*launcherctl\\s+browser\\s(?:[^;&|<>`$()'\"\\\\\n]++|'[^']*+'|\"[^\"`$\\\\]*+\")*+");
     @Nullable private EarlierFiles earlier;
+    /** What its steps change of the launcher's files; null where nobody keeps that. */
+    @Nullable private AssistantChanges.Steps steps;
     /** An agent runs the calls: a file is kept in {@link #goes} and at no other time. */
     private boolean agents;
     /** The files the calls at hand write over, each with the name what it was is kept by. */
@@ -118,6 +122,13 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     @NonNull
     AssistantAgentTurn keepsIn(@Nullable EarlierFiles files) {
         earlier = files;
+        return this;
+    }
+
+    /** Has {@code changes} keep what its steps change of the launcher. */
+    @NonNull
+    AssistantAgentTurn changesIn(@Nullable AssistantChanges changes) {
+        steps = changes == null ? null : changes.new Steps(chatId, messageId);
         return this;
     }
 
@@ -158,7 +169,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         synchronized (oneAtATime) {
             if (job.isEmpty() || job.last().kind != AssistantJob.Kind.CHOICE) return null;
             approvals.open(messageId, job.steps.size());
-            become(job -> job.lastAsks(true, null));
+            become(job -> job.lastAsks(AssistantJob.Yes.ONCE, null));
             String chosen = approvals.awaitChoice(messageId, stopped, said);
             become(job -> job.lastBecame(chosen == null ? AssistantJob.State.REFUSED : AssistantJob.State.RUNNING, null, chosen == null ? "" : chosen));
             return chosen;
@@ -192,8 +203,30 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         Risk risk = BashRisk.of(line, inChatFolder, here);
         if (risk == Risk.NEVER) return LauncherctlCheck.NEVER;
         if (risk.compareTo(let()) <= 0 || risk.compareTo(had) <= 0 || !mode.get().asks(risk)) return null;
-        boolean once = risk == Risk.ALWAYS || BashRisk.setsLauncher(line) || BashTool.savesLasting(line, inChatFolder, here);
-        return asks(line, AssistantJob.Kind.PROGRAM, risk, once ? NEVER_KEPT : place("files") - (risk == Risk.DESTRUCTIVE ? LOSES : 0), -1, gone);
+        int kept = onlyLauncher(risk, BashRisk.besidesLauncher(line, inChatFolder, here)) ? LAUNCHER
+            : risk == Risk.ALWAYS || BashRisk.setsLauncher(line) || BashTool.savesLasting(line, inChatFolder, here) ? NEVER_KEPT
+            : place("files") - (risk == Risk.DESTRUCTIVE ? LOSES : 0);
+        return asks(line, AssistantJob.Kind.PROGRAM, risk, kept, -1, gone);
+    }
+
+    /**
+     * Whether a call of {@code risk} asks for nothing but to change the launcher, {@code besides} being what else it does: a
+     * yes to that holds for the chat, as it all can be put back (ADR 0107).
+     */
+    private boolean onlyLauncher(@NonNull Risk risk, @Nullable Risk besides) {
+        return besides != null && risk == Risk.OVERWRITE && !mode.get().asks(besides);
+    }
+
+    /** What a yes to what is kept at {@code kept} covers. */
+    @NonNull
+    private static AssistantJob.Yes yes(int kept) {
+        return kept == NEVER_KEPT ? AssistantJob.Yes.ONCE : kept == LAUNCHER ? AssistantJob.Yes.CHAT : AssistantJob.Yes.EITHER;
+    }
+
+    private boolean awaits(int kept, @NonNull BooleanSupplier over) {
+        boolean yes = approvals.await(chatId, kept, messageId, over);
+        if (yes && kept == LAUNCHER) approvals.allow(chatId, kept);
+        return yes;
     }
 
     /**
@@ -205,9 +238,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         // Which of them it is nobody can tell: it goes on as long as one of them does.
         Set<String> calls = new HashSet<>(runs.keySet());
         if (calls.isEmpty()) return LauncherctlCheck.NOBODY;
-        boolean once = kept == NEVER_KEPT;
         synchronized (oneAtATime) {
-            if (!once && approvals.isAllowed(chatId, kept)) return null;
+            if (kept != NEVER_KEPT && approvals.isAllowed(chatId, kept)) return null;
             BooleanSupplier over = () -> stopped.getAsBoolean() || gone.getAsBoolean() || java.util.Collections.disjoint(calls, runs.keySet());
             int[] at = new int[1];
             asksWithin = true;
@@ -218,8 +250,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
                     return at[0] == its ? job : job.with(line, AssistantJob.State.RUNNING, null, 0, false, kind, risk, saidChars, false);
                 });
                 approvals.open(messageId, at[0] + 1);
-                become(job -> job.lastAsks(once, null));
-                boolean yes = approvals.await(chatId, kept, messageId, over);
+                become(job -> job.lastAsks(yes(kept), null));
+                boolean yes = awaits(kept, over);
                 become(job -> job.became(at[0], !yes ? AssistantJob.State.REFUSED : at[0] == its ? AssistantJob.State.RUNNING : AssistantJob.State.DONE, null, ""));
                 return yes ? null : over.getAsBoolean() ? LauncherctlCheck.TOO_LATE : LauncherctlCheck.REFUSED;
             } finally {
@@ -369,10 +401,12 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         types = place != null && !AssistantTerminalTools.READ.equals(tool.name());
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool || tool instanceof AgentChatHost.Other && risk != Risk.READ ? AssistantJob.Kind.PROGRAM
-            : tool instanceof OtherAgentTools.Tool ? AssistantJob.Kind.AGENT : tool instanceof PhoneTool ? AssistantJob.Kind.PHONE : tool instanceof WebTool ? AssistantJob.Kind.WEB : tool instanceof PlanTool ? AssistantJob.Kind.PLAN
+            : tool instanceof OtherAgentTools.Tool ? AssistantJob.Kind.AGENT : tool instanceof PhoneTool ? AssistantJob.Kind.PHONE : tool instanceof WebTool ? AssistantJob.Kind.WEB : tool instanceof AssistantLookTool ? AssistantJob.Kind.SIGHT : tool instanceof PlanTool ? AssistantJob.Kind.PLAN
             : tool instanceof AskTool ? AssistantJob.Kind.CHOICE : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
         called = callId;
         runs.put(callId, risk);
+        // The launcher tool says itself what it changes.
+        if (steps != null && risk != Risk.READ && !(tool instanceof AssistantLauncherTool)) steps.goes(callId);
         String said = tool.summary(args, context.get());
         com.termux.app.assistant.agent.tools.LineDiff lines = tool.linesChanged(args, context.get());
         String whole = lines == null ? null : lines.numbered(AssistantJob.WHOLE_CHARS);
@@ -412,6 +446,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
 
     /** The agent that waits with this step is told next that it may. */
     void goes(@NonNull String callId, @NonNull AgentTool tool, @NonNull JSONObject args) {
+        if (steps != null) steps.goes(callId);
         keepEarlier(callId, tool, args);
     }
 
@@ -434,7 +469,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         // but not for what asks each time.
         AssistantTerminalTools.Place where = tool instanceof AssistantTerminalTools.Tool
             ? ((AssistantTerminalTools.Tool) tool).place(args, context.get()) : null;
-        int kept = tool.asksEachTime(args, context.get()) ? NEVER_KEPT : where != null && where.usersOwn ? where.pane
+        int kept = (where == null || !where.usersOwn) && onlyLauncher(risk, tool.besidesLauncher(args, context.get())) ? LAUNCHER
+            : tool.asksEachTime(args, context.get()) ? NEVER_KEPT : where != null && where.usersOwn ? where.pane
             : risk == Risk.ALWAYS ? NEVER_KEPT : place(tool.consent()) - (risk == Risk.DESTRUCTIVE ? LOSES : 0);
         if (kept != NEVER_KEPT && approvals.isAllowed(chatId, kept)) return true;
         // Opened before the card shows, so a quick tap finds it.
@@ -443,10 +479,11 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         // A terminal is where the user took it: only what a whole path names is known to be there.
         Removal takes = risk != Risk.DESTRUCTIVE ? null : Removal.of(tool.summary(args, context.get()),
             path -> where == null || path.startsWith("/") || path.equals("~") || path.startsWith("~/") ? context.get().resolve(path) : null);
-        become(job -> job.lastAsks(kept == NEVER_KEPT, takes));
-        boolean yes = approvals.await(chatId, kept, messageId, stopped);
+        become(job -> job.lastAsks(yes(kept), takes));
+        boolean yes = awaits(kept, stopped);
         if (yes) {
             runs.put(called, risk);
+            if (steps != null) steps.goes(called);
             // The user may have changed it while they were asked.
             if (!agents) keepEarlier(called, tool, args);
         }
@@ -463,7 +500,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             case "files":
                 return -2;
             case "settings":
-                return -3;
+                return LAUNCHER;
             case "terminal":
                 return -4;
             case "agents":
@@ -512,6 +549,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     @Override
     public void onResult(@NonNull String callId, @NonNull ToolResult result) {
         runs.remove(callId);
+        if (steps != null) steps.ended(callId);
         String[] over = writesOver.get(callId);
         // A file the step took away as well, as a move does, leaves nothing to change places with.
         boolean stands = over != null && !result.error && result.ran == ToolResult.Ran.YES && new java.io.File(over[0]).isFile();
@@ -541,6 +579,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantShells.Worked in = last.kind != AssistantJob.Kind.PROGRAM ? null : AssistantShells.shared().workedIn(chatId, last.startedMs);
         if (in != null) job = job.worksIn(at, in.name, in.pane);
         if (result.chat > 0L) job = job.about(at, result.chat);
+        if (last.kind == AssistantJob.Kind.SIGHT && !result.images.isEmpty()) job = job.in(at, result.images.get(0).path);
         return job.became(at, state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
             last.kind == AssistantJob.Kind.CHOICE ? last.output : !shown ? "" : result.printed != null ? result.printed : result.text);
     }

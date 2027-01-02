@@ -69,6 +69,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     }
 
     private static final long LOOK_MS = CommandShell.LOOK_MS;
+    /** A chat that sets the theme has the whole launcher drawn anew, and goes on with its next command meanwhile. */
+    private static final long BEHIND_MOST_MS = 30_000L;
     /** How long a new shell gets for its start-up files, which may be slow, and the first line after them. */
     private static final long READY_MS = 20_000L;
     /** From one pane of a new Workspace to the next, so that each is seen to come, and has its size before its command. */
@@ -301,6 +303,14 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             return i + 1;
         }
         return 0;
+    }
+
+    /** Whether {@code owner} may read what {@code shell} shows: its own, those it set up or named, and what the user shares with it. Main thread. */
+    boolean reads(long owner, @NonNull TerminalSession shell) {
+        Shell own = shells.get(owner);
+        if (own != null && own.session == shell) return true;
+        for (Shell each : panes.getOrDefault(owner, java.util.Collections.emptyList())) if (each != null && each.session == shell) return true;
+        return false;
     }
 
     /** What the user shares with the chat, in the order they did. Main thread. */
@@ -926,10 +936,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         }
     }
 
-    /** Who stands behind what runs in the shell {@code handle}; null when that could not be seen now. */
+    /** Who stands behind what runs in the shell {@code handle}; null when that could not be seen now. Waits while the launcher draws itself anew. */
     @Nullable
     Behind behind(@NonNull String handle) {
-        return onMain(() -> {
+        return calls.call(BEHIND_MOST_MS, () -> {
             Map<Shell, Long> all = new HashMap<>();
             for (Map.Entry<Long, Shell> each : shells.entrySet()) all.put(each.getValue(), each.getKey());
             for (Map.Entry<Long, List<Shell>> each : panes.entrySet()) {

@@ -116,7 +116,7 @@ final class AssistantAgent {
         BooleanSupplier sees = new TaiRemoteSettings(app)::understandsImages;
         ToolRegistry tools = new ToolRegistry().add(new ReadTool(sees)).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
             .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool()).add(new FindTool())
-            .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
+            .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards, AssistantChanges.of(app))).add(AssistantLookTool.of(app, sees));
         File home = new File(TermuxConstants.TERMUX_HOME_DIR_PATH);
         AssistantChatStore chats = AssistantChatStore.getInstance(app);
         AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(chats), new AgentMemory(home, chats::memoryOn));
@@ -279,18 +279,10 @@ final class AssistantAgent {
         return window.apply(modelId);
     }
 
-    /** Where the chats' own folders are, in home. */
-    static final String CHATS = ".assistant/chats";
-
-    /** The chat's own folder, under the Assistant's hidden one in home; made by the first tool that needs it. */
+    /** The chat's own folder; made by the first tool that needs it. */
     @NonNull
     File folder(long chatId) {
-        return folder(home, chatId);
-    }
-
-    @NonNull
-    static File folder(@NonNull File home, long chatId) {
-        return new File(home, CHATS + "/" + chatId);
+        return chats != null ? chats.folder(home, chatId) : new File(home, AssistantChatStore.CHATS + "/" + chatId);
     }
 
     /** The file {@code path} names to the tools of the chat, which works in {@code project} or, for null, in its own folder. */

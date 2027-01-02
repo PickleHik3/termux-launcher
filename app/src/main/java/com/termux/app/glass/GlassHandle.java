@@ -67,7 +67,7 @@ public final class GlassHandle {
     public void want(@Nullable GlassKind wants, @Nullable GlassService.Redress redress) {
         if (mReleased) return;
         if (wants == null) {
-            mService.undeclare(mElement);
+            letGo();
             return;
         }
         mService.declare(mElement, Collections.singletonList(entry(wants, redress)), false);
@@ -136,12 +136,17 @@ public final class GlassHandle {
         if (mReleased) return;
         routing(null);
         mReleased = true;
-        // A declared place lets go of only what it declared: refused as a twin of an entry another
-        // view registered, it holds nothing. Two named places on one name share one declaration,
-        // so either one's release takes the other's entry (as before handles); only window glass
-        // is named, by its pane, and a pane has one glass.
-        if (mDeclares) mService.undeclare(mElement);
+        if (mDeclares) letGo();
         else mService.unregister(mElement);
+    }
+
+    /**
+     * A declared place lets go of only what it declared. Two named places on one name share one
+     * declaration, and the last to want it has it: a Float put back among the tiles leaves after
+     * its new frame took the pane's glass, and leaves that frame its entry.
+     */
+    private void letGo() {
+        if (!mService.heldByAnother(mElement, mView)) mService.undeclare(mElement);
     }
 
     @NonNull

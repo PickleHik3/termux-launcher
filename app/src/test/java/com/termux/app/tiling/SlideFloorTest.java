@@ -91,4 +91,15 @@ public class SlideFloorTest {
             SlideFloor.bottomPx(true, 900f, 1200, 0, 1450f), EPS);
         assertTrue("keyboard down, no floor", Float.isNaN(SlideFloor.bottomPx(false, Float.NaN, 1200, 0, 1450f)));
     }
+
+    /** Pong 2027-01-01: the terminal's first line stood under Home's Dock till the slide had landed, then went at once. */
+    @Test public void aPlaceFadesOnTheLastOfItsWayOut() {
+        assertEquals("at rest", 1f, SlideFloor.shown(0f, 1000f), 0f);
+        assertEquals("most of the way", 1f, SlideFloor.shown(800f, 1000f), 0.001f);
+        assertEquals(0.5f, SlideFloor.shown(900f, 1000f), 0.001f);
+        assertEquals("behind the Dock", 0f, SlideFloor.shown(1000f, 1000f), 0f);
+        assertEquals("out through the top", 0.5f, SlideFloor.shown(-900f, 1000f), 0.001f);
+        assertEquals("a place further on", 0f, SlideFloor.shown(2000f, 1000f), 0f);
+        assertEquals("before a layout", 1f, SlideFloor.shown(0f, 0f), 0f);
+    }
 }

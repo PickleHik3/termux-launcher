@@ -543,7 +543,7 @@ public class AssistantTerminalLoopTest {
     @Test
     public void whatADeletedChatsCommandWritesAsItDiesIsRemovedToo() throws Exception {
         engine.setStorage(new AssistantStorage(store, home, null, null, id -> engine.generatingChats().contains(id)), plan -> { });
-        File made = new File(home, ".assistant/chats/" + chat);
+        File made = new File(home, "chats/" + chat);
         whileRunning = () -> {
             engine.deleteChat(chat, true);
             try {

@@ -33,7 +33,7 @@ public final class SignInScreen {
         String line = "";
         for (String each : seen.split("[\\r\\n]+")) {
             // Of a prompt or a spinner nothing is worth telling, and a link is no reason.
-            if (each.trim().length() > 3 && !each.contains("https://") && !ASKS.matcher(each).find()) line = each.trim();
+            if (each.trim().length() > 3 && !each.contains("https://") && !ASKS.matcher(each).find() && !each.contains("paste the URL")) line = each.trim();
         }
         last = line.length() > SAID_CHARS ? line.substring(0, SAID_CHARS) : line;
     }

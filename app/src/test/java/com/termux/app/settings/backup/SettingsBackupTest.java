@@ -461,11 +461,48 @@ public class SettingsBackupTest {
         assertFalse(new File(target.filesDir.getParentFile(), "cache/settings-import").exists());
     }
 
+    /** The Dock's rows and the keyboard's height left the main store in 2026 and were lost on the way for as long. */
+    @Test
+    public void theDockAndTheLayouts_travelToo() throws IOException {
+        Install source = new Install("source", 2f);
+        source.prefs.get(Store.DOCK).edit().putString("bar.home.row.1", "apps").putString("format", "4").commit();
+        source.prefs.get(Store.LAYOUTS).edit().putString("sizes", "{\"version\":1,\"icon_size\":\"l\"}").commit();
+        Install target = new Install("target", 2f);
+        target.prefs.get(Store.DOCK).edit().putString("bar.home.row.2", "marks").commit();
+        restore(target, export(source));
+        assertEquals(source.prefs.get(Store.DOCK).getAll(), target.prefs.get(Store.DOCK).getAll());
+        assertEquals(source.prefs.get(Store.LAYOUTS).getAll(), target.prefs.get(Store.LAYOUTS).getAll());
+    }
+
+    /** A file from before they travelled leaves the Dock of this phone as it is. */
+    @Test
+    public void aFileOfTheFirstFormat_isStillRead() throws IOException {
+        Install target = new Install("target", 2f);
+        target.prefs.get(Store.DOCK).edit().putString("bar.home.row.1", "apps").commit();
+        Map<String, String> entries = new LinkedHashMap<>();
+        entries.put("manifest.json", manifest(1));
+        entries.put("prefs/main.json", "{\"store\":\"main\",\"values\":{\"app_launcher_dock_height\":{\"t\":\"int\",\"v\":\"64\"}}}");
+        restore(target, zip(entries));
+        assertEquals(64, target.main().getInt("app_launcher_dock_height", 0));
+        assertEquals("apps", target.prefs.get(Store.DOCK).getString("bar.home.row.1", null));
+    }
+
+    /** These two stores are read as text and nothing else: a number there would end the launcher as it starts. */
+    @Test
+    public void whatIsNoTextIsLeftOutOfTheDock() throws IOException {
+        Install target = new Install("target", 2f);
+        Map<String, String> entries = new LinkedHashMap<>();
+        entries.put("manifest.json", manifest(2));
+        entries.put("prefs/layouts.json", "{\"store\":\"layouts\",\"values\":{\"sizes\":{\"t\":\"int\",\"v\":\"64\"}}}");
+        restore(target, zip(entries));
+        assertTrue(target.prefs.get(Store.LAYOUTS).getAll().isEmpty());
+    }
+
     @Test
     public void unknownFormatVersion_isRefused() throws IOException {
         Install target = new Install("target", 2f);
         Map<String, String> entries = new LinkedHashMap<>();
-        entries.put("manifest.json", manifest(2));
+        entries.put("manifest.json", manifest(SettingsBackupFormat.FORMAT_VERSION + 1));
         try {
             SettingsBackupIo.read(target.env(), new ByteArrayInputStream(zip(entries)));
             fail("expected the file to be refused");

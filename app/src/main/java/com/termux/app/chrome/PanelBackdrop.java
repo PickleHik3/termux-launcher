@@ -229,6 +229,11 @@ public final class PanelBackdrop {
         return mKind != null && mKind != PanelBackdropPolicy.Kind.STORED;
     }
 
+    /** Whether {@code view} shows such a picture that was taken once, and does not follow what is beneath it. */
+    public static boolean holdsStill(@NonNull View view) {
+        return view instanceof ImageView && ((ImageView) view).getDrawable() instanceof SnapshotDrawable;
+    }
+
     /** The kind the panel opened with; null while shut. */
     @Nullable
     public PanelBackdropPolicy.Kind kind() {

@@ -354,6 +354,7 @@ final class AssistantWorkView extends LinearLayout {
         private final Line line;
         private final TextView printed;
         @Nullable private AssistantDiffView diff;
+        @Nullable private AssistantSightView sight;
         /** Its file opens; it goes back to what it was before this step, or to what the step made of it. */
         @Nullable private LinearLayout acts;
         /** What it stands on. */
@@ -397,7 +398,8 @@ final class AssistantWorkView extends LinearLayout {
             String output = refused ? "" : step.output.trim(), change = step.change();
             boolean toTerminal = runs && step.isCommand() && row.jobShows, toChat = step.chat > 0L;
             Runnable tap = toChat ? () -> actions.openAgent(step.chat) : toTerminal ? actions::showTerminal : () -> toggle(openSteps, key);
-            boolean more = toChat || toTerminal || leads || !output.isEmpty() || !step.builds() && !rest(step.command).isEmpty();
+            boolean seen = step.kind == AssistantJob.Kind.SIGHT && step.path != null;
+            boolean more = toChat || toTerminal || leads || seen || !output.isEmpty() || !step.builds() && !rest(step.command).isEmpty();
             line.taps(tap, more, open, toChat ? R.string.assistant_agent_open : toTerminal ? R.string.assistant_job_show_terminal
                 : open ? R.string.assistant_job_hide : R.string.assistant_job_show);
             line.setBackground(alone ? AssistantThreadAdapter.pressed(this, AssistantThreadAdapter.corners(this, !open, row.opensUnder))
@@ -408,8 +410,11 @@ final class AssistantWorkView extends LinearLayout {
             if (changed && diff == null) addView(diff = new AssistantDiffView(context, AssistantUi.dp(context, WORDS_DP), AssistantUi.dp(context, END_DP)), 1, wide());
             if (diff != null) AssistantUi.setVisible(diff, changed);
             if (changed) diff.show(change, p);
+            if (open && seen && sight == null) addView(sight = AssistantSightView.of(context), 1, AssistantSightView.place(context, WORDS_DP));
+            if (sight != null) AssistantUi.setVisible(sight, open && seen);
+            if (open && seen) sight.show(step, actions, p);
             boolean goesBack = open && step.earlier != null && !row.jobLive;
-            java.io.File file = open && step.path != null && step.state == AssistantJob.State.DONE ? new java.io.File(step.path) : null;
+            java.io.File file = open && !seen && step.path != null && step.state == AssistantJob.State.DONE ? new java.io.File(step.path) : null;
             boolean opens = file != null && AssistantFiles.opens(getContext(), file);
             if ((goesBack || opens) && acts == null) {
                 acts = new LinearLayout(context);
@@ -450,7 +455,7 @@ final class AssistantWorkView extends LinearLayout {
         private void words(@NonNull AssistantJob.Step step, boolean open, @Nullable Conversation.Work work, int ink, @NonNull AssistantUi.Palette p) {
             Context context = getContext();
             String command = step.command.trim();
-            boolean plan = step.kind == AssistantJob.Kind.PLAN, sans = plan || step.kind == AssistantJob.Kind.SETTING || step.isAbroad()
+            boolean plan = step.kind == AssistantJob.Kind.PLAN, sans = plan || step.kind == AssistantJob.Kind.SETTING || step.kind == AssistantJob.Kind.SIGHT || step.isAbroad()
                 || step.kind == AssistantJob.Kind.AGENT;
             // Each pane it sets up has its line; of anything else the first one names it.
             String[] all = command.split("\n", step.builds() && !open ? -1 : 2);

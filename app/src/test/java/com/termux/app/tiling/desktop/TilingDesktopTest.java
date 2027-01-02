@@ -143,6 +143,58 @@ public class TilingDesktopTest {
         assertSame(widget, host.panes.hostedFloatFor(HostedOwner.terminalWidget(firstBuiltinWidgetId)));
     }
 
+    /** What a picture leaves out of every pane, the ones out of sight too, but of a terminal that may be read. */
+    @Test public void everyPanesContentIsKnownButOfTheTerminalsThatMayBeRead() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        assertEquals(3, desktop.contentsBut(shell -> false).size());
+        assertEquals(0, desktop.contentsBut(shell -> true).size());
+        com.termux.terminal.TerminalSession one = host.panes.hostedFloatFor(HostedOwner.workspacePane(first)).shell();
+        assertNotNull(one);
+        List<View> others = desktop.contentsBut(shell -> shell == one);
+        assertEquals(2, others.size());
+        desktop.goTo(com.termux.app.tiling.Place.home(0));
+        idle();
+        assertEquals("from Home as well", 3, desktop.contentsBut(shell -> false).size());
+    }
+
+    /** A look at another Workspace, or at Home, leaves "the Workspace you were last in" and the Home page as they were. */
+    @Test public void aLookElsewhereLeavesNothingBehind() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        idle();
+        desktop.goTo(com.termux.app.tiling.Place.workspace(1));
+        idle();
+        int[] walls = new int[1];
+        Runnable back = desktop.stand(() -> walls[0]++);
+        com.termux.app.window.AtOnce.run(() -> desktop.unseen(() -> desktop.goTo(com.termux.app.tiling.Place.workspace(2))));
+        assertEquals(com.termux.app.tiling.Place.workspace(2), desktop.front());
+        assertEquals("the place itself counts it as visited", 2, desktop.lastWorkspace());
+        com.termux.app.window.AtOnce.run(() -> desktop.unseen(back));
+        assertEquals(com.termux.app.tiling.Place.workspace(1), desktop.front());
+        assertEquals(1, desktop.lastWorkspace());
+        assertEquals(1, walls[0]);
+
+        desktop.goTo(com.termux.app.tiling.Place.home(0));
+        idle();
+        int page = desktop.stack().homePage();
+        Runnable home = desktop.stand(() -> walls[0]++);
+        com.termux.app.window.AtOnce.run(() -> {
+            desktop.unseen(() -> desktop.goTo(com.termux.app.tiling.Place.workspace(2)));
+            desktop.unseen(home);
+        });
+        assertTrue(desktop.front().isHome());
+        assertEquals("going to the Workspaces still leads to the first", 1, desktop.lastWorkspace());
+        assertEquals(page, desktop.stack().homePage());
+    }
+
     /**
      * The seam the widget bug came through: a render re-decided focus from the stack's own record.
      * The stack names pane 1 and its float is on screen, so every render found "pane 1 should
@@ -2387,6 +2439,33 @@ public class TilingDesktopTest {
         assertEquals("gone again", "none", told.get(told.size() - 1));
     }
 
+    /** Nothing stands behind the seam of two Workspaces: seen through there, the wallpaper lay bare in a band. */
+    @Test public void aWorkspaceFadesBesideHomeAndNeverBesideAnother() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        startWorkspace(desktop);
+        idle();
+        TilingDesktopView view = view(desktop);
+        assertEquals(2f, view.position(), 0f);
+        float reach = view.getHeight();
+        view.placeDragBegin(0);
+        float lowest = 1f;
+        boolean home = false;
+        for (float share = 0.05f; share < 2f; share += 0.05f) {
+            view.placeDragTo(share * reach, beyond(desktop, Windows.UP), beyond(desktop, Windows.DOWN));
+            for (int i = 0; i < view.getChildCount(); i++) {
+                View child = view.getChildAt(i);
+                if (!(child instanceof TilingDesktopView.Page) || child.getVisibility() != View.VISIBLE) continue;
+                if (view.position() >= 1f) assertEquals("at " + view.position(), 1f, child.getAlpha(), 0f);
+                else lowest = Math.min(lowest, child.getAlpha());
+            }
+            home |= view.position() < 0.1f;
+        }
+        assertTrue("went on to Home", home);
+        assertTrue("beside Home: " + lowest, lowest < 0.6f);
+    }
+
     private static com.termux.app.tiling.Beyond beyond(TilingDesktop desktop, int direction) {
         return org.robolectric.util.ReflectionHelpers.callInstanceMethod(desktop, "beyond",
             org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, direction));
@@ -4360,6 +4439,98 @@ public class TilingDesktopTest {
         assertEquals(down, shownRows(bottom)[1], 1f);
         assertFalse(bottom.hasDragBox());
         assertEquals("laid out once", 1, heights.size());
+    }
+
+    /**
+     * Motion pass of 01-02: a handle let go back where it came from left the pane, for one frame, at the height
+     * of the room the keyboard had been on its way to, above bare wallpaper. It is laid out with the view.
+     */
+    @Test public void aKeyboardTurnedBackGivesThePaneItsHeightWithTheView() {
+        for (PaneLook.Source look : new PaneLook.Source[] {foldingLook(), shorteningLook()}) {
+            String mode = String.valueOf(look.keyboardMode());
+            TilingDesktop desktop = twoRows();
+            host.motion = true;
+            desktop.setPaneLook(look);
+            boolean[] up = {false};
+            desktop.setKeyboardUp(() -> up[0]);
+            idle();
+            TilingDesktopView.PaneFrame pane = frame(desktop, 2);
+            int down = pane.getHeight();
+            keyboardUp(desktop, up);
+            int raised = pane.getHeight();
+            up[0] = false;
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+            idle();
+            assertEquals(mode, down, pane.getHeight());
+
+            up[0] = true;
+            desktop.beginKeyboardMove(true, 800, 0);
+            desktop.keyboardMoveFrame(800f);
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+            idle();
+            desktop.keyboardMoveFrame(400f);
+            desktop.keyboardMoveFrame(800f);
+            up[0] = false;
+            desktop.endKeyboardMove(false);
+            // The Dock gives the view its room a pass after the landing's.
+            idle();
+            layTall(desktop.view(), 2000);
+            assertEquals(mode + ", down in the view's own pass", down, pane.getHeight());
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+            idle();
+            assertEquals(mode + ", down at rest", down, pane.getHeight());
+
+            keyboardUp(desktop, up);
+            desktop.beginKeyboardMove(false, 800, 0);
+            desktop.keyboardMoveFrame(0f);
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+            idle();
+            desktop.keyboardMoveFrame(400f);
+            desktop.keyboardMoveFrame(0f);
+            desktop.endKeyboardMove(true);
+            idle();
+            layTall(desktop.view(), 1200);
+            assertEquals(mode + ", up in the view's own pass", raised, pane.getHeight());
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+            idle();
+            assertEquals(mode + ", up at rest", raised, pane.getHeight());
+
+            // A view that never has that room: the panes go back to what it has.
+            desktop.beginKeyboardMove(false, 800, 0);
+            desktop.keyboardMoveFrame(0f);
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+            idle();
+            int there = pane.getHeight();
+            assertTrue(mode, there > raised);
+            desktop.endKeyboardMove(true);
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1100));
+            assertEquals(mode + ", the room never comes", there, pane.getHeight());
+        }
+    }
+
+    /** Caught and let go at once, before the view had the other room: no size of its tells the shells of theirs. */
+    @Test public void aKeyboardCaughtAtOnceLetsTheGridGo() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        up[0] = false;
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        holdTheGridThroughAScheduler();
+        int height = frame(desktop, 2).getHeight();
+        desktop.beginKeyboardMove(true, 800, 0);
+        desktop.keyboardMoveFrame(780f);
+        assertNotNull("held for the room to come",
+            org.robolectric.util.ReflectionHelpers.getField(host.panes, "mRoomHold"));
+        desktop.endKeyboardMove(false);
+        idle();
+        assertNull("let go without its backstop",
+            org.robolectric.util.ReflectionHelpers.getField(host.panes, "mRoomHold"));
+        assertEquals(height, frame(desktop, 2).getHeight());
     }
 
     /** A handle let go back where it came from puts every pane back, either way. */
@@ -10541,10 +10712,51 @@ public class TilingDesktopTest {
         bitmap.recycle();
     }
 
+    /**
+     * Motion pass of 01-02: with terminals in tabs, the one folded away asked for its glass in every frame after a slide
+     * and was never drawn, so the launcher went on drawing at rest. It is aimed as it comes to the front.
+     */
+    @Test public void aPaneFoldedIntoATabAsksForNoGlassUntilItComesToTheFront() {
+        TilingDesktop desktop = twoRows();
+        final Map<View, int[]> aimedAt = new HashMap<>();
+        desktop.setPaneLook(unblurredGlass(aimedAt, com.termux.app.tiling.KeyboardFold.Mode.FOLD));
+        desktop.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.PaneFrame front = frame(desktop, 2);
+        TilingDesktopView.PaneFrame away = frame(desktop, 1);
+        assertTrue("folded away", away.hiddenByCover());
+        assertTrue(away.wearsGlassPicture());
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(1000, 2000,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        root.draw(canvas);
+
+        View strip = (View) front.getParent();
+        strip.setTranslationY(strip.getTranslationY() - 200f);
+        assertEquals("the one in front alone", 1, view.aimGlass());
+        front.draw(canvas);
+        assertEquals("then nothing is drawn again", 0, view.aimGlass());
+
+        desktop.focusPane(1);
+        idle();
+        assertFalse(away.hiddenByCover());
+        commitAndDraw(view, Collections.singletonList(away), canvas);
+        assertAimedWhereItIs(Collections.singletonList(away), aimedAt);
+        bitmap.recycle();
+    }
+
     /** The unblurred wallpaper glass, as SharedFrameDrawable draws it: {@code aimedAt} is where each pane's was aimed as it drew. */
     @NonNull
     private static PaneLook.Source unblurredGlass(@NonNull Map<View, int[]> aimedAt) {
+        return unblurredGlass(aimedAt, com.termux.app.tiling.KeyboardFold.Mode.SHORTEN);
+    }
+
+    @NonNull
+    private static PaneLook.Source unblurredGlass(@NonNull Map<View, int[]> aimedAt,
+                                                  @NonNull com.termux.app.tiling.KeyboardFold.Mode keyboardMode) {
         return new PaneLook.Source() {
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() { return keyboardMode; }
             @Override public int gapDp() { return 8; }
             @Override public int cornerDp() { return 14; }
             @Override public int glassOpacity() { return 0; }
@@ -13484,6 +13696,55 @@ public class TilingDesktopTest {
                     : gives == long.class ? (Object) 0L : gives == float.class ? (Object) 0f
                     : List.class == gives ? Collections.emptyList() : null;
             }));
+    }
+
+    /** A restart (the theme changed) shows the window you were in where it stood: it came in from the side again. */
+    @Test public void aRestartShowsTheWindowItLeftWhereItStood() {
+        TilingDesktop before = start();
+        before.setPaneLook(foldingLook());
+        before.run(TilingInput.Command.DOWN);
+        before.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        long focused = before.stack().focusedPaneId();
+        float stood = shownAt(frame(before, focused));
+        before.onDestroy();
+        root.removeView(before.view());
+
+        host.motion = true;
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16));
+        try {
+            paneHost = new SilentPaneHost();
+            host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity), LayoutInflater.from(activity));
+            TilingDesktop after = new TilingDesktop(activity, host, store, true, Runnable::run);
+            started.add(after);
+            after.setPaneLook(foldingLook());
+            // The terminals still run: they are there before the screen has a size.
+            after.onServiceConnected();
+            after.onShellsReady();
+            root.addView(after.view(), new FrameLayout.LayoutParams(1000, 2000));
+            boolean seen = false;
+            for (int frame = 0; frame < 20; frame++) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (after.view().getWidth() == 0 || frame(after, focused).getWidth() == 0) continue;
+                seen = true;
+                assertEquals("frame " + frame, stood, shownAt(frame(after, focused)), 1f);
+            }
+            assertTrue(seen);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+    }
+
+    /** Where {@code view} shows across the window, whatever its parents are moved by. */
+    private static float shownAt(@NonNull View view) {
+        float x = 0f;
+        for (View at = view; at != null; at = at.getParent() instanceof View ? (View) at.getParent() : null) {
+            x += at.getX() - at.getScrollX();
+        }
+        return x + view.getScrollX();
     }
 
     @NonNull private TilingDesktop start() {

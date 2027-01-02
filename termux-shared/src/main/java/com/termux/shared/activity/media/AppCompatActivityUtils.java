@@ -38,6 +38,17 @@ public class AppCompatActivityUtils {
     }
 
     /**
+     * Tells {@code activity} the app's night mode before it is built. Call it in {@code attachBaseContext}, before super:
+     * told only in {@code onCreate}, where the phone's mode is another one, AppCompat throws the screen away and builds
+     * it a second time, and a screen made again after a change of the theme starts in the theme it had.
+     *
+     * @param activity The host {@link AppCompatActivity}.
+     */
+    public static void wearAppNightModeFromTheStart(@NonNull AppCompatActivity activity) {
+        setNightMode(activity, NightMode.getAppNightMode().getName(), true);
+    }
+
+    /**
      * Set activity toolbar.
      *
      * @param activity The host {@link AppCompatActivity}.

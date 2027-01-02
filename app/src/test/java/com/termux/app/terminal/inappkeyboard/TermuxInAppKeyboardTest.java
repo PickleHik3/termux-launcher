@@ -109,6 +109,29 @@ public class TermuxInAppKeyboardTest {
         assertEquals(KeyValue.Editing.PASTE, intercepted.get(0).getEditing());
     }
 
+    /** A picture of another place is made while the user types in this one. */
+    @Test
+    public void itStandsAsideForAPictureAndIsBackWithNobodyTold() {
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        assertNull("it is not up", mController.standAside());
+        mController.show(TermuxInAppKeyboard.ShowReason.TOOL);
+        assertTrue(mController.isVisible());
+
+        com.termux.app.window.AtOnce.run(() -> {
+            Runnable back = mController.standAside();
+            assertFalse(mController.isVisible());
+            mController.show(TermuxInAppKeyboard.ShowReason.FOCUS);
+            assertFalse("the place that is pictured does not raise it", mController.isVisible());
+            back.run();
+            assertTrue(mController.isVisible());
+            mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            assertTrue("nor does leaving that put it down", mController.isVisible());
+        });
+        assertTrue(mController.isVisible());
+    }
+
     /** The app started with a CRT on: the keyboard is made after its colours were told. */
     @Test
     public void aKeyboardMadeUnderACrtHasItsKeys() {

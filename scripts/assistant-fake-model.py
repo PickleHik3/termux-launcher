@@ -29,6 +29,53 @@ SCRIPTS = {
         call("launcher", action="settings_search", query="dock style"),
         "All seven steps ran. The plan has three items now.",
     ],
+    # Pictures of places that are not in front: the user stays in the chat, and each step opens on its picture.
+    "looks": [
+        call("launcher_look", place="home"),
+        call("launcher_look", place="workspace"),
+        call("launcher_look"),
+        call("launcher_look", place="kitchen"),
+        call("bash", command="launcherctl screenshot home home.png; launcherctl screenshot workspace:99 no.png; ls -l *.png"),
+        "I looked at Home, your Workspace and this chat.",
+    ],
+    # What changes the launcher (ADR 0107): one yes for the chat, a card under each answer, Undo and Put everything back.
+    "one": [
+        call("launcher", action="settings_set", id="home.label_size", value="large"),
+        "The names are larger now.",
+    ],
+    # The wallpaper of both screens, then Home's alone; "home" asks for Home's alone once more.
+    "walls": [
+        call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | sed -n 1p)"),
+        call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | sed -n 2p) --home"),
+        "Both are new.",
+    ],
+    "home": [
+        call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | sed -n 3p) --home"),
+        "Home has another one.",
+    ],
+    "makeover": [
+        call("bash", command="launcherctl config set theme.mode dark; launcherctl config set look.margin 16; launcherctl look set corners 30; "
+             "launcherctl config set bar.home.row.1 'search*50% assistant:status*50%'"),
+        call("bash", command="launcherctl layout get home | sed 's/^.*\"layout\"://; s/}$//; s/\"dress.status_bar\":false/\"dress.status_bar\":true/g' > new.json; "
+             "launcherctl layout set home new.json"),
+        call("write", path="~/.termux/colors.properties", content="background=#102030\nforeground=#e0e0ff\n"),
+        call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | head -1)"),
+        "All of it is darker now.",
+    ],
+    "conf": [
+        call("bash", command="mkdir -p ~/.config/terl; echo 'keyboard.haptics = false' > ~/.config/terl/terl.conf; sleep 2; launcherctl config get keyboard.haptics"),
+        "It is in the settings file.",
+    ],
+    "states": [
+        call("bash", command="launcherctl state list; launcherctl state save mine; launcherctl config set theme.mode light; "
+             "launcherctl state restore mine; launcherctl config get theme.mode; launcherctl state list"),
+        "It is as you had it.",
+    ],
+    "besides": [
+        call("bash", command="launcherctl config set theme.mode light; rm -rf ~/gone"),
+        call("bash", command="launcherctl config set assistant.ask_before deleting_only"),
+        "Done.",
+    ],
     # launcherctl from the page (ADR 0083): both panes in one new Workspace, the user staying in the chat.
     "panes": [
         call("bash", command="launcherctl workspace list; echo \"caller=$LAUNCHERCTL_CALLER\"; "
@@ -212,7 +259,9 @@ class Handler(BaseHTTPRequestHandler):
         with open(sys.argv[2], "a") as f:
             f.write(json.dumps(body) + "\n")
         messages = body.get("messages", [])
-        last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=-1)
+        # A tool's pictures come as a user message of their own, behind its result: no question.
+        last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"
+                         and not str(m.get("content", "")).startswith("[{'type': 'text', 'text': 'Attached image(s) from tool result")), default=-1)
         text = messages[last_user].get("content", "") if last_user >= 0 else ""
         if isinstance(text, list):
             text = " ".join(p.get("text", "") for p in text if isinstance(p, dict))

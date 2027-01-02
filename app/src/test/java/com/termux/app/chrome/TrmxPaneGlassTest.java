@@ -171,6 +171,22 @@ public class TrmxPaneGlassTest {
         assertEquals(GlassEntry.PRIORITY_FLOAT, glass.entry(TrmxGlassWear.paneElement(4)).priority);
     }
 
+    /** Pong 2027-01-02: a Float put back among the tiles stood on the stored frame until its page was made again. */
+    @Test
+    public void aFloatPutBackHandsItsGlassToTheTileThatTakesItsPlace() {
+        View floating = attached();
+        View tile = attached();
+        TrmxPaneGlass panes = panes();
+        panes.glass(28f, floating, 7, 46, 3, true);
+        panes.glass(28f, tile, 7, 0, 3, false);
+        assertSame("the tile has the pane's entry", tile, glass.entry(TrmxGlassWear.paneElement(3)).view);
+        assertEquals(GlassEntry.PRIORITY_TILE, glass.entry(TrmxGlassWear.paneElement(3)).priority);
+        pane.removeView(floating);
+        assertSame("the Float leaves it its entry", tile, glass.entry(TrmxGlassWear.paneElement(3)).view);
+        pane.removeView(tile);
+        assertNull(glass.entry(TrmxGlassWear.paneElement(3)));
+    }
+
     /**
      * Prism (pong 12-13): a Look with no Blur still wears glass on its panes, the sharp picture of
      * what is beneath, as a Home widget card does; the panes stood bare there.

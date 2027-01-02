@@ -121,6 +121,21 @@ public final class WallpaperFrame {
             && (mRecord == record || (mRecord != null && mRecord.equals(record)));
     }
 
+    /** The same inputs, so the same answer. */
+    @Override
+    public boolean equals(@Nullable Object o) {
+        if (!(o instanceof WallpaperFrame)) return false;
+        WallpaperFrame that = (WallpaperFrame) o;
+        return isFor(that.mLeft, that.mTop, that.mWidth, that.mHeight, that.mPanning, that.mRecord, that.mRule,
+            that.mManagedWidth, that.mManagedHeight);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * Arrays.hashCode(new int[] {mLeft, mTop, mWidth, mHeight, mManagedWidth, mManagedHeight})
+            + (mRecord == null ? 0 : mRecord.hashCode());
+    }
+
     /** The rect the wallpaper frame is captured for, in screen coordinates; a new Rect. */
     @NonNull
     public Rect captureRect() {

@@ -26,7 +26,7 @@ public class AttachedCopiesTest {
     @Before
     public void setUp() throws IOException {
         chats = disk.newFolder("chats");
-        copies = new AttachedCopies(chats, new File(disk.getRoot(), "notes"));
+        copies = new AttachedCopies(chat -> new File(chats, String.valueOf(chat)), new File(disk.getRoot(), "notes"));
     }
 
     private File picked(String folder, String name, String text) throws IOException {

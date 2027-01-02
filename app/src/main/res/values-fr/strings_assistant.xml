@@ -57,6 +57,16 @@
     <string name="assistant_card_undo">Annuler</string>
     <string name="assistant_card_undone">Annulé</string>
     <string name="assistant_card_changed_since">Modifié depuis votre application</string>
+    <string name="assistant_card_undo_chat">Tout rétablir</string>
+    <string name="assistant_card_more">%1$d de plus</string>
+    <string name="assistant_card_left">Modifié à nouveau depuis, donc conservé : %1$s</string>
+    <string name="assistant_card_part_dock">Dock</string>
+    <string name="assistant_card_part_home">Disposition de l’accueil</string>
+    <string name="assistant_card_part_workspaces">Disposition des Workspaces</string>
+    <string name="assistant_card_part_sizes">Tailles du Dock et du clavier</string>
+    <string name="assistant_card_part_wallpaper">Fond d’écran</string>
+    <string name="assistant_card_part_lock">Fond de l’écran de verrouillage</string>
+    <string name="assistant_card_part_other">Autres paramètres du launcher</string>
     <string name="assistant_card_no_match">Aucun paramètre correspondant</string>
     <string name="assistant_card_dots_access">Aucune pastille ne s’affiche sans l’accès aux notifications</string>
     <string name="assistant_card_search_settings">Rechercher dans les Paramètres</string>
@@ -77,6 +87,12 @@
     <string name="assistant_folder_none">Aucun dossier</string>
     <string name="assistant_folder_refused">Le chat ne peut pas travailler dans ce dossier</string>
     <string name="assistant_folder_pill">Dossier du projet, %1$s</string>
+    <string name="assistant_looked_front">A regardé l’écran</string>
+    <string name="assistant_looked_home">A regardé Accueil</string>
+    <string name="assistant_looked_home_page">A regardé Accueil, page %1$d</string>
+    <string name="assistant_looked_workspace">A regardé votre Workspace</string>
+    <string name="assistant_looked_workspace_n">A regardé le Workspace %1$d</string>
+    <string name="assistant_looked_display">A regardé le Display</string>
     <string name="assistant_picture">Image</string>
     <string name="assistant_file_off">Retirer %1$s</string>
     <string name="assistant_files_failed">Un fichier n’a pas pu être lu</string>
@@ -117,6 +133,7 @@
     <string name="assistant_job_run">Exécuter</string>
     <string name="assistant_job_refuse">Ne pas exécuter</string>
     <string name="assistant_job_allow_chat">Toujours</string>
+    <string name="assistant_job_allow_launcher">Autoriser dans ce chat</string>
     <string name="assistant_job_open">Ouvrir dans un Workspace</string>
     <string name="assistant_job_go">Aller à « %1$s »</string>
     <string name="assistant_job_show">Afficher</string>
@@ -195,7 +212,7 @@
     <string name="assistant_error_empty">Le modèle n’a rien répondu.</string>
     <string name="assistant_error_other">Une erreur s’est produite.</string>
     <string name="assistant_error_not_loaded">Le modèle n’est pas chargé.</string>
-    <string name="assistant_error_not_downloaded">Il faut un modèle sur ce téléphone pour répondre.</string>
+    <string name="assistant_error_not_downloaded">Il faut un fournisseur ou un modèle pour répondre.</string>
     <string name="assistant_error_memory">Mémoire insuffisante pour charger le modèle.</string>
     <string name="assistant_error_memory_named">Mémoire insuffisante pour charger %1$s.</string>
     <string name="assistant_error_memory_body">Fermez des applis, ou utilisez Gemma E2B.</string>
@@ -238,8 +255,8 @@
     <string name="assistant_offer_tmp_action">Effacer les anciens fichiers</string>
     <string name="assistant_offer_freed">%1$s libérés</string>
     <string name="assistant_offer_nothing_to_clear">Rien d’ancien à effacer</string>
-    <string name="assistant_notice_no_model_title">Il faut un modèle sur ce téléphone pour répondre.</string>
-    <string name="assistant_notice_no_model_body">Gemma E2B est le plus rapide. Wi-Fi recommandé.</string>
+    <string name="assistant_notice_no_model_title">Il faut un fournisseur ou un modèle pour répondre.</string>
+    <string name="assistant_notice_no_model_body">Gemma E2B est gratuit et tourne sur ce téléphone. Wi-Fi recommandé.</string>
     <string name="assistant_notice_remote_title">Le modèle en ligne n’est pas configuré.</string>
     <string name="assistant_notice_remote_body">Ajoutez son adresse et sa clé, ou choisissez un modèle sur ce téléphone.</string>
     <string name="assistant_notice_downloading_title">Téléchargement de %1$s</string>
@@ -333,4 +350,42 @@
         <item quantity="many">%1$d de fichiers modifiés</item>
         <item quantity="other">%1$d fichiers modifiés</item>
     </plurals>
+    <string name="assistant_first_who">Qui doit répondre ?</string>
+    <string name="assistant_first_provider">Ajouter un fournisseur</string>
+    <string name="assistant_first_api">API</string>
+    <string name="assistant_first_answers">Répond et change les réglages, rien de plus</string>
+    <string name="assistant_first_phone">Sur le téléphone</string>
+    <string name="assistant_first_phone_size">%1$s, gratuit, %2$s</string>
+    <string name="assistant_first_no_key">Copiez d’abord votre clé API</string>
+    <string name="assistant_first_key_checks">Vérification de la clé</string>
+    <string name="assistant_first_installing">Installation de %1$s</string>
+    <string name="assistant_first_not_installed">%1$s n’a pas été installé.</string>
+    <string name="assistant_first_still_installing">%1$s est encore en cours d’installation</string>
+    <string name="assistant_model_not_installed">Non installé, %1$s</string>
+    <string name="assistant_agent_sign_in_terminal">Connectez-vous à %1$s dans un terminal</string>
+    <string name="assistant_agent_sign_in_terminal_note">Il démarre là-bas et vous le demande. Revenez ensuite ici.</string>
+    <string name="assistant_first_try">À essayer</string>
+    <string name="assistant_first_try_shortcut">Ajoute un raccourci, ll, qui liste les fichiers avec leur taille</string>
+    <string name="assistant_first_try_space">Montre ce qui prend de la place sur ce téléphone</string>
+    <string name="assistant_first_try_workspace">Ouvre un Workspace avec une horloge et ce qui tourne</string>
+    <string name="assistant_first_try_text">Agrandis le texte du terminal</string>
+    <string name="assistant_first_try_split">Comment diviser un terminal ?</string>
+    <string name="assistant_first_try_wallpaper">Où changer le fond d’écran ?</string>
+    <string name="assistant_first_dock">Mettre l’Assistant sur votre Dock ?</string>
+    <string name="assistant_first_dock_note">Il s’ouvre alors par-dessus n’importe quel écran.</string>
+    <string name="assistant_first_dock_full">Il n’y a pas de place sur votre Dock. Retirez-en d’abord quelque chose.</string>
+
+    <!-- The saved states of the launcher: Settings > System > Backup and restore, and launcherctl state. -->
+    <string name="launcher_state_before_back">Avant le retour : %1$s</string>
+    <string name="launcher_state_before_chat">Avant le chat « %1$s »</string>
+    <string name="launcher_state_deleted_chat">Un chat supprimé</string>
+    <string name="launcher_state_not_back">Impossible de rétablir : %1$s</string>
+    <string name="launcher_state_gone">Ce n’est plus annulable. Le launcher garde les dix états les plus récents.</string>
+    <string name="launcher_state_not_now">Le launcher est occupé, rien n’a été modifié. Réessayez dans un instant.</string>
+    <string name="launcher_state_category">États précédents</string>
+    <string name="launcher_state_confirm_title">Revenir à cet état ?</string>
+    <string name="launcher_state_confirm_chat">Ce que ce chat a modifié est rétabli. Ce qui a été modifié à nouveau depuis est conservé.</string>
+    <string name="launcher_state_confirm_all">Les paramètres, le Dock, les dispositions et le fond d’écran redeviennent ce qu’ils étaient, y compris ce que vous avez modifié depuis.</string>
+    <string name="launcher_state_confirm_action">Revenir</string>
+    <string name="launcher_state_done">Le launcher est comme avant</string>
 </resources>

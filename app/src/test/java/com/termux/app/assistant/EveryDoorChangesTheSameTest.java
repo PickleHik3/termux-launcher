@@ -255,7 +255,7 @@ public class EveryDoorChangesTheSameTest {
         from.put("live_blur", true);
         start(from);
         AssistantCards cards = new AssistantCards();
-        AssistantLauncherTool tool = new AssistantLauncherTool(() -> registry, LauncherSettings::applier, cards);
+        AssistantLauncherTool tool = new AssistantLauncherTool(() -> registry, LauncherSettings::applier, cards, null);
         ToolContext call = new ToolContext(1, 7, context.getFilesDir(), context.getFilesDir(), () -> false, piece -> { }, new java.util.HashSet<>());
         assertTrue(tool.run(new JSONObject("{\"action\":\"settings_get\",\"id\":\"glass.refraction\"}"), call)
             .text.contains("now: true, but another setting holds it off"));
@@ -374,7 +374,7 @@ public class EveryDoorChangesTheSameTest {
         Map<String, String> before = values(ids);
         AssistantCards cards = new AssistantCards();
         for (String[] each : new String[][] {{REFRACTION, "true"}, {IDLE, "false"}}) {
-            new AssistantLauncherTool(() -> registry, LauncherSettings::applier, cards).run(
+            new AssistantLauncherTool(() -> registry, LauncherSettings::applier, cards, null).run(
                 new JSONObject().put("action", "settings_set").put("id", each[0]).put("value", each[1]),
                 new ToolContext(1, 7, context.getFilesDir(), context.getFilesDir(), () -> false, piece -> { },
                     new java.util.HashSet<>()));
@@ -419,7 +419,7 @@ public class EveryDoorChangesTheSameTest {
                 }
                 what.append(';');
                 if (agent) {
-                    new AssistantLauncherTool(() -> registry, LauncherSettings::applier, cards).run(
+                    new AssistantLauncherTool(() -> registry, LauncherSettings::applier, cards, null).run(
                         new JSONObject().put("action", "settings_set").put("changes", changes),
                         new ToolContext(1, 7, context.getFilesDir(), context.getFilesDir(), () -> false, piece -> { },
                             new java.util.HashSet<>()));

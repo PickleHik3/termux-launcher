@@ -94,3 +94,9 @@ restructure origin/trmx-edition` cannot list only identity, because `trmx-editio
 on 25 December. Instead the merge was held against the same merge with `trmx-edition` winning every line, and
 each hook it added to shared code was followed to its caller; the review did the second again. It was merged
 without having run on a device: that becomes possible with 1.2, and 1.8 does it.
+
+**2027-01-02 · `app/sight` is `feature:desktop`'s and `app/state` is `core:settings`'s** (the worker's choice,
+judged in the review of the merge that brought them). `app/sight` takes the picture of a place, and the places
+are the desktop's. `app/state` reads and writes every feature's store, as the backup in `app/settings` does, and
+is cured the same way: step 3.1 has its references to cut too. Other modules for the two gave totals from
+1771 to 1783; this one gives 1773.

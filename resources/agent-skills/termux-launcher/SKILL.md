@@ -42,7 +42,9 @@ leave arguments off to see what a command wants: `launcherctl pane open` alone o
 | Open a Linux app | `launcherctl linux-apps`, then `launcherctl linux-app open ID` | `display.md` |
 | Take the user to a place or a screen of the launcher | `launcherctl action list`, then `launcherctl action run ID` | `launcherctl.md`, *Command palette actions* |
 | Go to, name or fill a Workspace | `launcherctl workspace list` | `launcherctl.md`, *Workspaces* |
+| See how the launcher looks | `launcherctl screenshot home home.png` | `launcherctl.md`, *A picture of the launcher* |
 | Change a setting, the look or a layout | `launcherctl settings find WORDS`, then `launcherctl settings set ID VALUE` | `launcherctl.md`, *Settings, the look and layouts* |
+| Save the launcher as it is, and go back to it | `launcherctl state save NAME`, then `launcherctl state restore NAME` | the same |
 | Answer how the launcher works | read the page that `help.md` names | `help.md` |
 
 `<skill dir>` is the folder of this file.
@@ -59,7 +61,9 @@ leave arguments off to see what a command wants: `launcherctl pane open` alone o
 - **Settings, the look, layouts and the wallpaper are the user's.** Change them when asked, and say what you changed.
 - **A question that a command puts to the user is theirs to answer.** Don't send a yes for them.
 - **No secrets in a pane.** It is on the screen.
-- **You cannot see the screen.** Nothing here takes a screenshot. Say so when the user asks how something looks.
+- **You can see the launcher, and nothing else on the screen.** `launcherctl screenshot [PLACE] FILE.png` makes a picture of
+  Home, a Workspace or what is in front (`launcherctl.md`, *A picture of the launcher*). Other apps are not in it, and other
+  people's terminals are empty in it.
 - **Never start the app with `am start`.** It makes a second one that fights the first. Use `launcherctl launch`.
 - **Your status reports itself** (working, needs you, idle), so don't call `launcherctl agent` by hand.
 

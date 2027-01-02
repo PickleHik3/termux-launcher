@@ -55,6 +55,8 @@ final class AnswerKit {
     @Nullable volatile AttachedCopies attached;
     /** What files were before a chat changed them; null for nowhere. */
     @Nullable volatile EarlierFiles earlier;
+    /** What the chats change of the launcher; null where nobody keeps that. */
+    @Nullable volatile AssistantChanges changes;
     /** The online models' address; null when nobody says. */
     @Nullable volatile Supplier<String> address;
 

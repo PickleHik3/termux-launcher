@@ -80,6 +80,15 @@ final class FakeWallpaperBlurSource implements WallpaperBlurCache.Source {
         return WallpaperBlurCache.FrameCapture.ready(bitmap);
     }
 
+    /** The framing and density the frames are cut with. */
+    @NonNull Object cut = "";
+
+    @NonNull
+    @Override
+    public Object cut() {
+        return cut;
+    }
+
     /** When set, each capture is a deferred decode that borrows, and gives back, a loan. */
     boolean borrowing;
     /** With {@link #borrowing}, each capture can also be drawn, as the managed wallpaper's can. */

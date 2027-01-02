@@ -158,6 +158,14 @@ public class ControlBarTest {
         front = Place.home(0);
         bar.onFrontChanged();
         assertEquals(46f, bar.barView().buttonRows().fieldDp(false), 0f);
+
+        Runnable back = bar.standLineAside();
+        assertEquals("a picture of Home shows its Dock, not who asks for it", 0f, bar.barView().buttonRows().fieldDp(false), 0f);
+        assertEquals(0f, line.shown(), 0f);
+        back.run();
+        assertEquals(46f, bar.barView().buttonRows().fieldDp(false), 0f);
+        assertTrue(line.shown() > 0f);
+
         onPage[0] = true;
         bar.onFrontChanged();
         assertEquals("its page has its own field", 0f, bar.barView().buttonRows().fieldDp(false), 0f);
@@ -198,6 +206,11 @@ public class ControlBarTest {
             bar.fieldSized();
             assertTrue(bar.isOver(home));
             assertEquals(before, bar.restDp(home, false, false), 0f);
+            Runnable back = bar.standLineAside();
+            assertEquals("and for a picture of it, it is as with no chat", rest, bar.restDp(home, false, false), 0f);
+            assertFalse(bar.isOver(home));
+            back.run();
+            assertTrue(bar.isOver(home));
             bar.lineTakesRows(false);
         }
         line.removeAllViews();

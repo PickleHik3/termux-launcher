@@ -335,6 +335,7 @@ public final class ControlBarLayout {
      * bare wallpaper the panes had left for it.
      */
     private float rowsRidePx() {
+        if (mImeBringsRows) return phoneRowsPx();
         float offset = mStackTranslationPx;
         if (mRowsUpPx == mRowsDownPx || offset <= 0f || !mLauncher.launcherKeyboardShown()
             || mLauncher.phoneKeyboardShown() || mLauncher.stack().held() || mLauncher.stack().keyboardFloating()
@@ -354,6 +355,21 @@ public final class ControlBarLayout {
             : left <= 0f ? downTop : mFromTopPx + (downTop - mFromTopPx) * Math.min(1f, (offset - mFromOffsetPx) / left);
         return Math.max(Math.min(least, mFromRowsPx), Math.min(Math.max(most, mFromRowsPx), top - mDrawnBottomAbovePx));
     }
+
+    /** {@link #rowsRidePx} while Android's keyboard comes or goes: by how far that has carried the Dock up. */
+    private float phoneRowsPx() {
+        if (mRowsUpPx == mRowsDownPx || mLauncher.launcherKeyboardShown() || mLauncher.stack().held()
+            || mSearch != null || mBar.homeInFront() && mBar.dockKind() != com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT
+            || mBar.paletteOpen() || !mBar.form().ridesKeyboard()
+            || Float.isNaN(mDrawnBottomAbovePx)) return Float.NaN;
+        float up = (mDrawnBottomAbovePx + mImeTakePx - settledBottomPx(marginPx())) / mImeFullPx;
+        return mRowsDownPx + (mRowsUpPx - mRowsDownPx) * Math.max(0f, Math.min(1f, up));
+    }
+
+    /** What Android's keyboard took of the host as it was last up, px: how far it carries the Dock. */
+    private int mImeFullPx;
+    /** That keyboard is on its way from or to nothing. One that only changes its height leaves the rows alone. */
+    private boolean mImeBringsRows;
 
     /**
      * The Dock on a frame of the ride at which its rows came to stand for other heights: how tall it was drawn, where its
@@ -400,7 +416,7 @@ public final class ControlBarLayout {
     private void rideRows() {
         float rows = rowsRidePx();
         if (Float.isNaN(rows)) mFromRowsPx = Float.NaN;
-        else if (!mBar.barView().ridesRows() && setsOutFromDrawn()) rows = rowsRidePx();
+        else if (!mImeBringsRows && !mBar.barView().ridesRows() && setsOutFromDrawn()) rows = rowsRidePx();
         boolean typing = rowsTyping(rows);
         if (!Float.isNaN(rows)) {
             mBar.rideRows(rows, (int) Math.ceil(Math.max(rows, Math.max(mRowsUpPx, mRowsDownPx))));
@@ -628,7 +644,9 @@ public final class ControlBarLayout {
      * never both. A clip and a translation only.
      */
     private void ridePeek(float translationPx) {
-        // Between Home and a Workspace the card's top is the floor's, and it fades on the way.
+        // Between Home and a Workspace the card's top is the floor's, and it fades on the way. The pass that learns of
+        // the other place comes before the next ride: the floor sets out here, or the card is gone for that frame.
+        if (mBar.placeGlides(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) drawnFloorPx();
         boolean glides = floorGlides();
         int shortPx = !glides ? 0 : Math.max(0, peekTopPx() - drawnFloorPx());
         int bandHeight = peekTopPx() - mLauncher.keptBottomPx();
@@ -960,6 +978,10 @@ public final class ControlBarLayout {
 
     /** Asks for {@link #sync} after this frame, once. */
     public void post() {
+        if (com.termux.app.window.AtOnce.on()) {
+            com.termux.app.window.AtOnce.post(mBar.view(), mSync);
+            return;
+        }
         if (mSyncPosted) return;
         mSyncPosted = true;
         mLauncher.post(mSync);
@@ -1128,6 +1150,9 @@ public final class ControlBarLayout {
      */
     public void ride(float translationPx, float imeLiftPx, int imeTakePx) {
         mStackTranslationPx = translationPx;
+        if (imeTakePx > 0) mImeFullPx = imeTakePx;
+        if (imeLiftPx == 0f || mImeFullPx <= 0) mImeBringsRows = false;
+        else if (mImeLiftPx == 0f) mImeBringsRows = imeTakePx <= 0 || -imeLiftPx >= imeTakePx;
         mImeLiftPx = imeLiftPx;
         mImeTakePx = imeTakePx;
         if (mLauncher.launcherKeyboardShown() != mTypingSeen) {

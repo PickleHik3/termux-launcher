@@ -51,7 +51,7 @@ public class AssistantModelCardTest {
         page = new FrameLayout(activity);
         activity.setContentView(page);
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        return new AssistantModelMenu(new AssistantPopupCard(page, null), host);
+        return new AssistantModelMenu(new AssistantPopupCard(page, null), host, host);
     }
 
     private static List<String> hundreds() {
@@ -120,6 +120,26 @@ public class AssistantModelCardTest {
         assertEquals("[GPT*, Opus, Haiku, Gemma, model-60]", said(settled(menu)));
         row(settled(menu), 2).performClick();
         assertEquals("told as hard, for it knows that word", new AgentPick(CodingAgent.CLAUDE, "opus", "low"), host.agent);
+    }
+
+    @Test
+    public void oneThatIsNotInstalledCanBeInstalledFromTheList() {
+        AssistantModelMenu menu = menu();
+        open(menu, activity, page, online(Arrays.asList("model-" + IN_USE)));
+        AssistantModelMenu.Agents none = new AssistantModelMenu.Agents(Collections.emptyList(), null, Collections.emptySet(), Collections.emptyMap());
+        menu.onAgents(none.andStore(Collections.singletonList(CodingAgent.CODEX), null));
+        RecyclerView list = settled(menu);
+        assertEquals("[model-60*, Codex, Gemma]", said(list));
+        assertTrue(words(list, 2), words(list, 2).contains("Not installed, "));
+        row(list, 2).performClick();
+        assertEquals(CodingAgent.CODEX, host.installs);
+        assertTrue("it says how that goes", menu.isShowing());
+
+        none = new AssistantModelMenu.Agents(Collections.emptyList(), null, Collections.emptySet(), Collections.emptyMap());
+        menu.onAgents(none.andStore(Collections.singletonList(CodingAgent.CODEX), CodingAgent.CODEX));
+        assertTrue(words(settled(menu), 2), words(list, 2).contains("Installing"));
+        row(settled(menu), 2).performClick();
+        assertEquals(null, host.installs);
     }
 
     @Test
@@ -266,11 +286,13 @@ public class AssistantModelCardTest {
     }
 
     private static String second(RecyclerView list, int row) {
-        android.view.ViewGroup words = (android.view.ViewGroup) row(list, row);
+        return words(list, row).contains("Not signed in") ? "Not signed in" : "";
+    }
+
+    private static String words(RecyclerView list, int row) {
         StringBuilder out = new StringBuilder();
-        collect(words, out);
-        String all = out.toString();
-        return all.contains("Not signed in") ? "Not signed in" : "";
+        collect(row(list, row), out);
+        return out.toString();
     }
 
     private static void collect(View view, StringBuilder out) {
@@ -301,7 +323,7 @@ public class AssistantModelCardTest {
         return list;
     }
 
-    private static final class Host implements AssistantModelMenu.Host {
+    private static final class Host implements AssistantModelMenu.Host, AssistantModelMenu.Installs {
         @NonNull @Override public Map<String, AssistantModelPresenter.Failure> failures() { return new HashMap<>(); }
         @Override public void choose(@NonNull String modelId) { }
         @Override public void chooseOnline(@NonNull String id) { }
@@ -320,5 +342,8 @@ public class AssistantModelCardTest {
         @Override public void freeUpSpace() { }
         @Override public void openService() { }
         @Override public void openAiSettings() { }
+        CodingAgent installs;
+        @Override public void install(@NonNull CodingAgent agent) { installs = agent; }
+        @Override public void stopInstall(@NonNull CodingAgent agent) { installs = null; }
     }
 }

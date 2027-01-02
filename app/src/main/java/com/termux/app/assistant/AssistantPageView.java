@@ -117,6 +117,7 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void takeBack(@NonNull String text) { holder[0].takeBack(text); }
             @Override public void applyCard(long messageId) { holder[0].applyCard(messageId); }
             @Override public void undoCard(long messageId) { holder[0].undoCard(messageId); }
+            @Override public void undoChat(long messageId) { holder[0].undoChat(messageId); }
             @Override public void declineCard(long messageId) { holder[0].declineCard(messageId); }
             @Override public void openNotification(@NonNull AssistantMissed.App app) { holder[0].openNotification(app); }
             @Override public void allowNotifications(long messageId, @NonNull AssistantMissed.Kind missing) { holder[0].allowNotifications(messageId, missing); }
@@ -268,7 +269,9 @@ public class AssistantPageView extends PaneContentFrame
 
     /** The field takes the keys, and the keyboard comes. */
     void write() {
-        chat.composer().write();
+        // A new user who is asked who answers has no field, and a keyboard that is up would take the card's room.
+        if (chat.composer().asksWho()) host.lowerKeyboard();
+        else chat.composer().write();
     }
 
     /** Listens: what is said goes into the field. */
@@ -296,6 +299,10 @@ public class AssistantPageView extends PaneContentFrame
     /** The page goes on with the called chat, sent or not. */
     void keepCall() {
         controller.keepCall();
+    }
+
+    boolean stepsBack() {
+        return controller.stepsBack();
     }
 
     boolean isFieldEmpty() {
@@ -859,6 +866,8 @@ public class AssistantPageView extends PaneContentFrame
             shownDressed = isVisible;
             applyStyle(style);
         }
+        // Gone for a picture of another place, and back before the screen draws: nobody left it.
+        if (com.termux.app.window.AtOnce.on()) return;
         if (isVisible) controller.onShown();
         else controller.onHidden();
     }

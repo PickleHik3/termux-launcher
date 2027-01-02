@@ -7,6 +7,7 @@ import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
+import com.termux.launcherctl.StateRoutes;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingsApplier;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
@@ -36,9 +37,12 @@ public final class AssistantLauncherTool implements AgentTool {
     @NonNull private final Supplier<SettingsRegistry> registry;
     @NonNull private final Supplier<SettingsApplier> applier;
     @NonNull private final AssistantCards cards;
+    /** Keeps what it changes, for the way back; null where nobody does. */
+    @Nullable private final AssistantChanges changes;
 
     AssistantLauncherTool(@NonNull Supplier<SettingsRegistry> registry, @NonNull Supplier<SettingsApplier> applier,
-                          @NonNull AssistantCards cards) {
+                          @NonNull AssistantCards cards, @Nullable AssistantChanges changes) {
+        this.changes = changes;
         this.registry = registry;
         this.applier = applier;
         this.cards = cards;
@@ -74,6 +78,10 @@ public final class AssistantLauncherTool implements AgentTool {
         return "settings";
     }
 
+    @Nullable @Override public Risk besidesLauncher(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return SET.equals(args.optString("action")) ? Risk.READ : null;
+    }
+
     /** A setting is the user's own, as a file of theirs is: changing it asks in Ask and Auto. */
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         if (!SET.equals(args.optString("action"))) return Risk.READ;
@@ -102,7 +110,7 @@ public final class AssistantLauncherTool implements AgentTool {
         return out.length() == 0 ? NAME + " " + action : out.toString();
     }
 
-    @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
+    @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
         SettingsRegistry settings = registry.get();
         switch (args.optString("action")) {
             case SEARCH:
@@ -110,7 +118,12 @@ public final class AssistantLauncherTool implements AgentTool {
             case GET:
                 return get(settings, args.optString("id").trim());
             case SET:
-                return set(settings, asked(args), context.answerId);
+                if (changes == null) return set(settings, asked(args), context.answerId);
+                try {
+                    return changes.by(context.chatId, context.answerId, () -> set(settings, asked(args), context.answerId));
+                } catch (com.termux.app.state.LauncherStates.Unread e) {
+                    return ToolResult.error(StateRoutes.NOT_NOW);
+                }
             default:
                 return ToolResult.error("action must be one of " + SEARCH + ", " + GET + ", " + SET + ".");
         }

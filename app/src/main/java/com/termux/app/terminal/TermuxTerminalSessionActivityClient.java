@@ -697,6 +697,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     /** The front pane or the launcher's visibility may have changed: queued clipboard reads may be due. */
     public void onFrontPaneMaybeChanged() {
+        // In front for a picture of it, which nobody sees.
+        if (com.termux.app.window.AtOnce.on()) return;
         if (mClipboardConsent != null) mClipboardConsent.onFrontMaybeChanged();
         mSignals.frontMaybeChanged();
     }

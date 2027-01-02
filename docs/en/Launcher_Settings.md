@@ -155,6 +155,17 @@ Importing replaces your current launcher settings and restarts the launcher, whi
 terminals. Afterwards, add your widgets again, grant the permissions the launcher asks
 for, and pick your downloaded terminal font again so it downloads on this phone.
 
+#### Earlier states
+<!-- asked: undo everything the assistant changed | go back to my old launcher setup | the assistant changed my launcher and i want it back | restore earlier state -->
+
+Before a chat of the Assistant's changes the launcher, the launcher saves itself. **Earlier states** lists the ten newest, with the
+chat's title and the time; tap one and then **Go back**. What that chat changed is put back, and what you changed again yourself
+since stays. The list is there once something was saved.
+
+One you or an agent saved by name, with [`launcherctl state save`](LauncherCtl.md#state), puts all of the settings, the Dock, the layouts
+and the wallpapers back to how they were then. Either way the launcher is saved as it is first, so you can come back.
+Widgets and icons on Home, chats, models and accounts are not part of a state.
+
 #### AI models
 <!-- asked: how do i export ai models | ai model import failed -->
 

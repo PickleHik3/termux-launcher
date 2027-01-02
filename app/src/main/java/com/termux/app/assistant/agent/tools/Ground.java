@@ -68,6 +68,11 @@ final class Ground {
             return false;
         }
 
+        /** Whether the launcher reads it: a new one changes how it looks. */
+        default boolean launchers(@NonNull String path) {
+            return false;
+        }
+
         /** Whether one of them lies in this folder; {@code names}: of those only one so named. */
         default boolean holdsLasting(@NonNull String path, @Nullable Pattern names) {
             return false;
@@ -484,7 +489,7 @@ final class Ground {
         if (lasting(path, false, null)) return hit(path);
         if (own(path)) return Risk.CHANGE;
         boolean known = !away && hole(path) < 0 && (path.startsWith("/") || path.startsWith("~/") || at != null && sure);
-        return known && !look.exists(whole(path)) ? Risk.CHANGE : Risk.OVERWRITE;
+        return known && !look.exists(whole(path)) && !look.launchers(whole(path)) ? Risk.CHANGE : Risk.OVERWRITE;
     }
 
     /** What deleting or moving {@code path} does. */
@@ -556,6 +561,10 @@ final class Ground {
 
             @Override public boolean exists(@NonNull String path) {
                 return context.exists(context.resolve(path));
+            }
+
+            @Override public boolean launchers(@NonNull String path) {
+                return com.termux.app.state.LauncherFiles.isOne(context.home, context.resolve(path));
             }
 
             @Override public boolean folder(@NonNull String path) {

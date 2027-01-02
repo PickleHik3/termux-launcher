@@ -29,11 +29,11 @@ final class AttachedCopies {
     /** The longest name of a file here, in bytes: a file system takes 255, and a number may come to it. */
     private static final int NAME_BYTES = 200;
 
-    private final File chats;
+    private final java.util.function.LongFunction<File> chats;
     private final File notes;
 
-    /** {@code chats}: the folder of the chats' own folders; {@code notes}: the app's folder for what is kept of the copies. */
-    AttachedCopies(@NonNull File chats, @NonNull File notes) {
+    /** {@code chats}: the own folder of a chat; {@code notes}: the app's folder for what is kept of the copies. */
+    AttachedCopies(@NonNull java.util.function.LongFunction<File> chats, @NonNull File notes) {
         this.chats = chats;
         this.notes = notes;
     }
@@ -82,7 +82,7 @@ final class AttachedCopies {
 
     @NonNull
     private File folder(long chatId) {
-        return new File(new File(chats, String.valueOf(chatId)), FOLDER);
+        return new File(chats.apply(chatId), FOLDER);
     }
 
     @NonNull

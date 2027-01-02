@@ -483,6 +483,7 @@ question AiPagePlace.Host besideWorkspace
 question AiPagePlace.Host goToPage
 question AiPagePlace.Host inFront
 question AiPagePlace.Host laidOut
+question AiPagePlace.Host opensFirst
 question AiPagePlace.Host settingOn
 question AppDrawerCategoryEditing.Host anchor
 question AppDrawerCategoryEditing.Host catalogue
@@ -1207,6 +1208,7 @@ question TerminalHost overlaysConsumeKeyUp
 question TerminalHost paneController
 question TerminalHost paneNameOf
 question TerminalHost paneViews
+question TerminalHost placesMove
 question TerminalHost preferences
 question TerminalHost properties
 question TerminalHost refreshPaneFontSizes
