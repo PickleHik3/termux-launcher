@@ -30,6 +30,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowToast;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -102,5 +103,15 @@ public class SeparateTerminalNoticeTest {
         runs("cat: /data/data/com.termux/files/home/notes: Permission denied", 1);
         window.pause().stop();
         assertNull(notice());
+    }
+
+    /** The notice would go to the launcher, or be a toast, and its tap would write to a shell that is gone. */
+    @Test
+    public void nothingIsSaidOnceTheWindowIsClosing() {
+        runs("cat: /data/data/com.termux/files/home/notes: Permission denied", 1);
+        window.get().finish();
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(300, TimeUnit.MILLISECONDS);
+        assertNull("a toast came", ShadowToast.getLatestToast());
     }
 }

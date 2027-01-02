@@ -58,7 +58,8 @@ final class SeparateTerminalScreen extends TermuxTerminalSessionClientBase
             }
         });
         mConsent = ClipboardReadQuestion.consent(activity, new Question());
-        mFailedCommand = new FailedCommandNotice(activity, this::shellInFront);
+        // A closing window takes no notice: it would go to the launcher, whose terminal this is not.
+        mFailedCommand = new FailedCommandNotice(activity, () -> activity.isFinishing() ? null : shellInFront());
         TerminalPalette.shared().open(this);
         TerminalPalette.shared().apply(this);
     }
