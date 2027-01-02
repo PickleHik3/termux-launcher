@@ -13827,6 +13827,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyWidgetGridPreference() {
         PlaceLayoutStore store = placeLayoutStore();
         if (mWidgetHostController == null || store == null) return;
+        // Another grid moves the widgets for good, and a layout that is only drawn moves nothing.
+        if (com.termux.app.place.layout.LayoutStore.shared(this).isTriedOn()) return;
         // A Home whose keyboard was always on (1.x) gets back the rows that keyboard took.
         boolean rowsReturned = mWidgetHostController.repository().hasGridRowSnapshot();
         if (rowsReturned) mWidgetHostController.repository().restoreGridRows();

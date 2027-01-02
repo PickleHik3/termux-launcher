@@ -61,7 +61,7 @@ public class AskToolTest {
         Files.write(calm.toPath(), new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, 0, 0, 0, 0});
         ToolContext there = new ToolContext(1, 2, folder.getRoot(), folder.getRoot(), () -> false, piece -> { }, new HashSet<>());
         JSONObject args = new JSONObject("{\"question\":\"Which one?\",\"options\":[{\"label\":\"Calm\",\"picture\":\"calm.png\"},"
-            + "{\"label\":\"Same\",\"description\":\"As it is\",\"picture\":\"~/calm.png\"},{\"label\":\"Neither\"}]}");
+            + "{\"label\":\"Same\",\"description\":\"As it is\",\"picture\":\"~/calm.png\"},{\"label\":\"Neither\",\"description\":null,\"picture\":null}]}");
         assertNull(tool.refusal(args, there));
         String path = calm.getCanonicalPath();
         assertEquals("Which one?\nCalm\t\t" + path + "\nSame\tAs it is\t" + path + "\nNeither", tool.summary(args, there));

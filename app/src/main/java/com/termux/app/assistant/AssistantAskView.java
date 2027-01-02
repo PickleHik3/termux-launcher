@@ -79,6 +79,8 @@ final class AssistantAskView extends LinearLayout {
     private static final float SHOWN_HIGH_DP = 280f, SHOWN_LEAST_DP = 88f, SHOWN_GAP_DP = 8f, SHOWN_ROUND_DP = 6f;
     /** What an answer says, beside its picture on a low screen: under it the picture would have half the height. */
     private static final float SHOWN_BESIDE_DP = 148f;
+    /** As wide as a sentence under a picture needs, or it takes the picture's height in lines of two words. */
+    private static final float SHOWN_SENTENCE_DP = 176f;
     /** So far over the end of the answers it stands over the field's round button, which ends an answer at any other time. */
     private static final float OVER_END_DP = SIDE_DP - (48 - STOP_DP) / 2f;
     /** The next question comes in the last one's place: taps meant for that one do nothing yet. */
@@ -333,7 +335,7 @@ final class AssistantAskView extends LinearLayout {
             LayoutParams lp = wide();
             if (shown != null) {
                 words.setGravity(android.view.Gravity.TOP);
-                shown.add(answers(shown(picture(each), words), said[0], means, SHOWN_ROUND_DP + AssistantPictureView.CORNER_DP));
+                shown.add(answers(shown(picture(each), words, !means.isEmpty()), said[0], means, SHOWN_ROUND_DP + AssistantPictureView.CORNER_DP));
                 continue;
             }
             lp.topMargin = number == 1 ? 0 : AssistantUi.dp(c, CHOICE_GAP_DP);
@@ -349,12 +351,13 @@ final class AssistantAskView extends LinearLayout {
         return said.length == 3 ? said[2] : null;
     }
 
-    /** {@code words} under their picture, or beside it where the screen is low. */
+    /** {@code words}, which may be {@code sentences}, under their picture, or beside it where the screen is low. */
     @NonNull
-    private AssistantPicturesView.Cell shown(@Nullable String file, @NonNull View words) {
+    private AssistantPicturesView.Cell shown(@Nullable String file, @NonNull View words, boolean sentences) {
         Context c = getContext();
         AssistantPictureView picture = file == null ? null : new AssistantPictureView(c, SHOWN_HIGH_DP);
-        AssistantPicturesView.Cell cell = new AssistantPicturesView.Cell(c, picture, picture != null && isLow() ? SHOWN_BESIDE_DP : 0f);
+        AssistantPicturesView.Cell cell = new AssistantPicturesView.Cell(c, picture, picture != null && isLow() ? SHOWN_BESIDE_DP : 0f,
+            sentences ? SHOWN_SENTENCE_DP * Math.max(1f, getResources().getConfiguration().fontScale) : AssistantPicturesView.LEAST_DP);
         int round = AssistantUi.dp(c, SHOWN_ROUND_DP);
         cell.setPadding(round, round, round, round);
         cell.addView(words, wide());
@@ -383,14 +386,26 @@ final class AssistantAskView extends LinearLayout {
         AssistantUi.type(label, 16f, 22f, false, palette.onSurface);
         label.setText(says);
         words.addView(label, wide());
-        if (!means.isEmpty()) {
-            TextView meaning = AssistantUi.text(c);
-            AssistantUi.bodySmall(meaning, palette.onSurfaceVariant);
-            meaning.setText(means);
-            words.addView(meaning, wide());
-        }
         row.addView(words, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        return row;
+        if (means.isEmpty()) return row;
+        TextView meaning = AssistantUi.text(c);
+        AssistantUi.bodySmall(meaning, palette.onSurfaceVariant);
+        meaning.setText(means);
+        if (shown == null) {
+            words.addView(meaning, wide());
+            return row;
+        }
+        // Under a picture there is no width to spare for standing clear of the number.
+        LinearLayout under = new LinearLayout(c);
+        under.setOrientation(VERTICAL);
+        under.setPaddingRelative(side, over, side, over);
+        row.setPadding(0, 0, 0, 0);
+        row.setGravity(android.view.Gravity.TOP);
+        under.addView(row, wide());
+        LayoutParams below = wide();
+        below.topMargin = AssistantUi.dp(c, 2);
+        under.addView(meaning, below);
+        return under;
     }
 
     /** {@code row} as a button that gives the answer {@code says}. */

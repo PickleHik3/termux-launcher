@@ -14,9 +14,13 @@ import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.place.PlaceOrientation;
+import com.termux.app.place.layout.KindLayout;
+import com.termux.app.place.layout.LayoutFields;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.place.layout.Layouts;
+import com.termux.app.place.layout.LayoutsJson;
 import com.termux.app.settings.DockLayoutSettingsAdapter;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
@@ -41,6 +45,7 @@ import java.util.TreeSet;
  */
 public final class LayoutTrial implements PlaceSight.Trial {
     private static final String NOT_DRAWN = " can't be drawn ahead of time. A picture shows a layout of layout get, and the Dock's rows and buttons (bar.home.row.1, bar.button.NAME …).";
+    private static final String GRID_NOT_DRAWN = "Another grid of Home can't be drawn ahead of time: leave widget_columns and widget_rows as launcherctl layout get home prints them.";
 
     @NonNull private final DockLayoutStore dock;
     @NonNull private final LayoutStore pages;
@@ -83,9 +88,18 @@ public final class LayoutTrial implements PlaceSight.Trial {
             String refused = LayoutCommand.refusal(name, document);
             if (refused != null) throw new Unfit(refused);
             layouts = LayoutCommand.with(layouts == null ? pages.current() : layouts, name, document);
+            if (!sameGrid(pages.current().kind(LayoutKind.HOME), layouts.kind(LayoutKind.HOME))) throw new Unfit(GRID_NOT_DRAWN);
         } catch (JSONException e) {
             throw new Unfit("Not a layout document: " + e.getMessage());
         }
+    }
+
+    /** The widgets are moved to fit another grid, and that is kept: none is tried on. */
+    private static boolean sameGrid(@NonNull KindLayout now, @NonNull KindLayout tried) {
+        for (PlaceOrientation way : PlaceOrientation.values()) for (String size : new String[] {LayoutsJson.WIDGET_COLUMNS, LayoutsJson.WIDGET_ROWS}) {
+            if (!LayoutFields.sameValue(now.orientation(way).get(size), tried.orientation(way).get(size))) return false;
+        }
+        return true;
     }
 
     /** All the lines of a setup may be in it, with only the ones to draw changed. */

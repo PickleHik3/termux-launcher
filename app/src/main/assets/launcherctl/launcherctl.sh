@@ -639,7 +639,8 @@ start from what get prints. A FILE with a wrong value is refused with the field 
 picture shows PLACE as it would look with FILE, and puts nothing on: the person's screen and
 settings stay as they are. PLACE is home, home:N, workspace, workspace:N or display. FILE is a
 layout as get prints it, or lines of the Dock as config export prints them (bar.home.row.1 = ...);
-other lines may be in it where they say what is set already. Terminals in it are empty.
+other lines may be in it where they say what is set already. Another widget grid for Home is not
+drawn. Terminals in it are empty.
 
   launcherctl layout get home > home.json
   launcherctl layout set home home.json

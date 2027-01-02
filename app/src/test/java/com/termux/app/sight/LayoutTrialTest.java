@@ -90,6 +90,27 @@ public class LayoutTrialTest {
         }
     }
 
+    /** Another grid moves Home's widgets to fit, and they stay moved. */
+    @Test
+    public void anotherGridIsRefused() throws Exception {
+        LayoutStore.shared(app).update(LayoutKind.HOME, home -> home.with(com.termux.app.place.PlaceOrientation.PORTRAIT, "widget_columns", 5));
+        JSONObject home = new JSONObject(LayoutCommand.get(pages, "home"));
+        of("home", home.toString());
+        for (String way : new String[] {"portrait", "landscape"}) {
+            JSONObject other = new JSONObject(home.toString());
+            if (!other.has(way)) other.put(way, new JSONObject());
+            other.getJSONObject(way).put("widget_columns", 3);
+            refused("widget_columns", other.toString());
+        }
+        refused("widget_columns", "{\"version\":1}");
+        LayoutTrial picture = of("home", home.put("search_field", !home.optBoolean("search_field")).toString());
+        assertFalse(pages.isTriedOn());
+        picture.on();
+        assertTrue("so Home's widgets are left alone", pages.isTriedOn());
+        picture.off();
+        assertFalse(pages.isTriedOn());
+    }
+
     /** The whole of {@code config export} with one line changed is the easiest to write. */
     @Test
     public void otherLinesMaySayWhatIsSetAlready() throws Exception {
