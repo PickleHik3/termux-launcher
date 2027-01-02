@@ -58,8 +58,10 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 - [ ] 2.3 `PaneKind`, `UseAs`, `WindowStateMark`, `X11Apps`, the dock's model to `core:model` · needs 2.3a, 2.3b, 2.3c, 2.3d
 - [x] 2.4a `LauncherToolRegistry` whole to `core:model` · needs 0.1, 0.3
       done: d218847140 · `LauncherToolRegistry` is in `app/models` and names nothing of the app's but `R` · a pure move by `moves.py`, after an edit that turned full names into imports · boundaries 1716 to 1682, the 34 it had; none to or from it is left; structure 2170 as before · `contract-tests.sh --build` passes · touched tests 5,819 in the Termux edition, 33 in the Trmx edition, 94 in `termux-shared`, 0 failed · not on a device
-- [ ] 2.4b The registry takes tools from a feature, in the place they have today; the Assistant's are the first · needs 2.4a
-- [ ] 2.4 `LauncherToolRegistry` as a registry in `core` · needs 2.4a, 2.4b
+- [x] 2.4b The registry takes tools from a feature, in the place they have today; the Assistant's are the first · needs 2.4a
+      done: 31361b571e · the Assistant's five tools are in `app/assistant/AssistantTools.java`, and `AppTools.fill()` puts them on the list when the app starts · `ToolListTest` holds all 153 tools as they were before · 195 changed lines without the generated `tool-list.txt`, 348 with it · `contract-tests.sh --build` passes · touched tests 1,573 in the Termux edition, 0 failed · `app-driver.sh compare ec4cdd4b05` on the office emulator: 151 of 151 pictures are the same
+- [x] 2.4 `LauncherToolRegistry` as a registry in `core` · needs 2.4a, 2.4b
+      done: 2.4a and 2.4b · each other feature's tools come with it in phase 6, the two font tools with `ui:look` in 4.4
 - [ ] 2.5 Shared host questions as a few interfaces · needs 0.2, 2.1
 - [ ] 2.6 `core:platform`, `core:model`, `core:notice` as Gradle modules, 2.2 with it · needs 1.8, 2.1, 2.3, 2.4
 
