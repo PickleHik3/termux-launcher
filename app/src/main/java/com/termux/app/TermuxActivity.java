@@ -21232,7 +21232,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return openTrmxTerminal(false);
     }
 
-    private boolean trmxShellsReady() {
+    boolean trmxShellsReady() {
         return mTermuxService != null && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty());
     }
 
@@ -23592,7 +23592,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return createShellForCwd(cwd, sessionName, false, false);
     }
 
-    @Nullable private TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName,
+    @Nullable TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName,
                                                         boolean failsafe, boolean welcome) {
         return createTerminal(null, null, cwd, sessionName, failsafe, welcome);
     }
@@ -23839,7 +23839,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.widget.RelativeLayout host = (android.widget.RelativeLayout) pages;
         // The Start in that the wall's pages hold is taken over once.
         com.termux.app.upgrade.TrmxUpgrade.carryStartInOnce(this, mPreferences);
-        mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(),
+        mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(this),
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
             useAs().showsHomePage(), trmxStartIn());
         mTilingDesktop.setFailedSetup(() -> TermuxInstaller.hasFailed() ? this::explainFailedSetup : null);
@@ -24109,7 +24109,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.tiling.desktop.DisplayContent mTilingDisplayContent;
 
     @Nullable
-    private com.termux.app.tiling.desktop.TilingPaneContent tilingContent(
+    com.termux.app.tiling.desktop.TilingPaneContent tilingContent(
             @NonNull PaneKind kind) {
         switch (kind) {
             case LINUX_APP:
@@ -26316,7 +26316,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** What runs in Trmx's shells: Shell watch's last reading, and a restored pane's start. */
-    private final com.termux.app.tiling.desktop.TilingDesktop.ShellPrograms mTrmxShellPrograms =
+    final com.termux.app.tiling.desktop.TilingDesktop.ShellPrograms mTrmxShellPrograms =
         new com.termux.app.tiling.desktop.TilingDesktop.ShellPrograms() {
             @Override @Nullable public java.util.List<String> foregroundCommand(@NonNull TerminalSession shell) {
                 com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
@@ -26333,66 +26333,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         };
 
-    /** What the tiling desktop reads and does through the activity. */
-    private final class TilingHost implements com.termux.app.tiling.desktop.TilingDesktop.Host {
-        @Override @Nullable public com.termux.app.terminal.TerminalPaneController panes() {
-            return mPaneController;
-        }
-
-        @Override public boolean shellsReady() {
-            return trmxShellsReady();
-        }
-
-        @Override @Nullable public TerminalSession liveShell(@NonNull String handle) {
-            return mTermuxService == null ? null : mTermuxService.getTerminalSessionForHandle(handle);
-        }
-
-        @Override @Nullable public TerminalSession createShell(@Nullable String cwd, boolean welcome) {
-            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null,
-                false, welcome && !isReducedMotionEnabled());
-        }
-
-        @Override @Nullable public TerminalSession createCommandShell(@NonNull java.util.List<String> command,
-                                                                       @Nullable String cwd, @Nullable String title,
-                                                                       boolean stayBehind) {
-            return TermuxActivity.this.createCommandShell(command,
-                cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, title, stayBehind);
-        }
-
-        @Override @NonNull public com.termux.app.tiling.desktop.TilingDesktop.ShellPrograms shellPrograms() {
-            return mTrmxShellPrograms;
-        }
-
-        @Override public void killShell(@NonNull TerminalSession shell) {
-            if (mTermuxService != null) mTermuxService.killTermuxSession(shell);
-        }
-
-        @Override public void confirmClose(@NonNull TerminalSession shell, @Nullable Rect over,
-                                           @NonNull Runnable close) {
-            confirmCloseShell(shell, over, close);
-        }
-
-        @Override public boolean reducedMotion() {
-            return isReducedMotionEnabled();
-        }
-
-        @Override @Nullable public com.termux.app.tiling.desktop.TilingPaneContent content(
-                @NonNull PaneKind kind) {
-            return tilingContent(kind);
-        }
-
-        @Override @NonNull public com.termux.app.tiling.desktop.HomeRow homeRow() { return mHomeRow; }
-
-        // Saved Workspaces' Linux apps (#431): launched again by the process's relauncher.
-        @Override @Nullable public com.termux.app.tiling.desktop.TilingDesktop.SavedLinuxApps savedLinuxApps() {
-            if (!com.termux.app.wayland.WaylandSupport.available()) return null;
-            if (mSavedLinuxApps == null) mSavedLinuxApps = new SavedLinuxAppsHost(TermuxActivity.this);
-            return mSavedLinuxApps;
-        }
-    }
-
     /** Home's row as the tiling desktop asks about it and moves it. */
-    private final com.termux.app.tiling.desktop.HomeRow mHomeRow = new com.termux.app.tiling.desktop.HomeRow() {
+    final com.termux.app.tiling.desktop.HomeRow mHomeRow = new com.termux.app.tiling.desktop.HomeRow() {
         @Override public void moveHome(float travel, @NonNull com.termux.app.tiling.StackStep step) {
             // Home's content column goes up by its own height (its bottom reaches under the control
             // bar), so nothing of it jumps at the end of the slide. A translation each step; away,
@@ -26441,14 +26383,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     };
 
-    @Nullable private SavedLinuxAppsHost mSavedLinuxApps;
+    @Nullable SavedLinuxAppsHost mSavedLinuxApps;
 
     /**
      * Closes a shell's pane or window through {@code close}, asking first when the shell runs a
      * foreground program other than itself; with no way to tell, it closes at once. The pane
      * controller's close and the tiling desktop's (#418) both ask this way.
      */
-    private void confirmCloseShell(@NonNull com.termux.terminal.TerminalSession session,
+    void confirmCloseShell(@NonNull com.termux.terminal.TerminalSession session,
                                    @Nullable Rect over, @NonNull Runnable close) {
         com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
             foregroundOf(session.getPid());
