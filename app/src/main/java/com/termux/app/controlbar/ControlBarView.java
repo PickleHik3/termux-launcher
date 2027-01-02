@@ -8685,7 +8685,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void wantButtonArt() {
         if (!mButtonArt.want(mButtonItems, mArtBesideItems)) return;
         mMainHandler.removeCallbacks(mResolveButtonArt);
-        mMainHandler.post(mResolveButtonArt);
+        // A picture is made in this very step, and shows what the store holds.
+        if (com.termux.app.window.AtOnce.on()) com.termux.app.window.AtOnce.post(this, mResolveButtonArt);
+        else mMainHandler.post(mResolveButtonArt);
     }
 
     private void resolveButtonArt() {

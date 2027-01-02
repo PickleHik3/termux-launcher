@@ -25958,11 +25958,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.launcher.model.LauncherAppEntry dockAppEntry(@NonNull String packageName,
                                                                        @Nullable String activity) {
-        com.termux.app.launcher.data.LauncherAppDataProvider provider =
-            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this);
-        com.termux.app.launcher.model.LauncherAppEntry entry = activity == null ? null
-            : provider.findByRef(new com.termux.app.launcher.model.AppRef(packageName, activity));
-        return entry != null ? entry : provider.findDefaultByPackage(packageName);
+        return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this).find(packageName, activity);
     }
 
     /** A Dock App button's tap (ADR 0051): the app opens as a pinned icon's tap opens it. */

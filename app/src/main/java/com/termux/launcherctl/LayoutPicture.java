@@ -6,12 +6,17 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.place.layout.Layouts;
-import com.termux.app.place.layout.LayoutsJson;
 import com.termux.app.settings.DockLayoutSettingsAdapter;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
@@ -25,7 +30,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
@@ -74,30 +81,34 @@ final class LayoutPicture implements PlaceSight.Trial {
 
     private void read(@NonNull Context app, @NonNull SightPlace place, @NonNull String text) throws Unfit {
         if (text.trim().startsWith("{")) readDocument(place.kind == SightPlace.Kind.HOME ? LayoutKind.HOME : LayoutKind.TERMINAL, text);
-        else readLines(LauncherSettings.registry(app, LauncherSettingsAdapters::forDevice), text);
+        else readLines(app, LauncherSettings.registry(app, LauncherSettingsAdapters::forDevice), text);
     }
 
-    private void readDocument(@NonNull LayoutKind kind, @NonNull String text) throws Unfit {
+    /** {@code ofPlace}: what it is where the document does not say. */
+    private void readDocument(@NonNull LayoutKind ofPlace, @NonNull String text) throws Unfit {
         try {
-            JSONObject document = LayoutCommand.document(kind.key, new JSONObject(text));
-            if (document == null) throw new Unfit("The file is the layout of another place");
-            String refused = LayoutsJson.validate(kind, document.toString());
+            JSONObject said = new JSONObject(text);
+            String name = said.optString("kind", ofPlace.key), document = String.valueOf(LayoutCommand.document(name, said));
+            String refused = LayoutCommand.refusal(name, document);
             if (refused != null) throw new Unfit(refused);
-            layouts = (layouts == null ? pages.current() : layouts).withKind(kind, LayoutsJson.parseKind(document.toString()));
+            layouts = LayoutCommand.with(layouts == null ? pages.current() : layouts, name, document);
         } catch (JSONException e) {
             throw new Unfit("Not a layout document: " + e.getMessage());
         }
     }
 
     /** All the lines of a setup may be in it, with only the ones to draw changed. */
-    private void readLines(@NonNull SettingsRegistry registry, @NonNull String text) throws Unfit {
+    private void readLines(@NonNull Context app, @NonNull SettingsRegistry registry, @NonNull String text) throws Unfit {
         SettingsFile.Result read = SettingsFile.check(text, registry);
         if (!read.errors.isEmpty()) throw new Unfit(String.join("\n", read.errors));
         Map<String, String> lines = new LinkedHashMap<>();
         TreeSet<String> others = new TreeSet<>();
+        Map<String, String> exported = new HashMap<>();
+        for (SettingsRegistry.Entry each : registry.exportedForFile()) exported.put(each.declaration.id, each.value);
         for (SettingsFile.Assignment each : read.assignments) {
             if (DockLayoutSettingsAdapter.claims(each.id)) lines.put(each.id, each.value);
-            else if (!each.value.equals(registry.get(each.id))) others.add(each.id);
+            // A surface on Global is exported as follow, and read as the number it has from there.
+            else if (!each.value.equals(registry.get(each.id)) && !each.value.equals(exported.get(each.id))) others.add(each.id);
         }
         if (!others.isEmpty()) throw new Unfit(String.join(", ", others) + NOT_DRAWN);
         if (lines.isEmpty()) return;
@@ -106,6 +117,23 @@ final class LayoutPicture implements PlaceSight.Trial {
         } catch (DockLayoutStore.Refused e) {
             throw new Unfit(String.valueOf(e.getMessage()));
         }
+        loadIcons(LauncherAppDataProvider.getInstance(app), rows);
+    }
+
+    /** An app the Dock did not have yet has no icon loaded, and a picture waits for none. */
+    private static void loadIcons(@NonNull LauncherAppDataProvider apps, @NonNull DockLayouts rows) throws Unfit {
+        apps.getAllAppsBlocking();
+        TreeSet<String> none = new TreeSet<>();
+        for (DockLayoutKind kind : DockLayoutKind.values()) for (DockRow row : rows.of(kind).rows()) for (List<DockItem> page : row.pages()) {
+            for (DockItem item : page) {
+                DockAct tap = item.isBlock() ? null : item.button().tap();
+                if (tap == null || tap.kind() != DockAct.Kind.APP) continue;
+                LauncherAppEntry entry = apps.find(tap.packageName(), tap.activity());
+                if (entry == null) none.add(tap.packageName());
+                else apps.icons().artwork(entry);
+            }
+        }
+        if (!none.isEmpty()) throw new Unfit("Not installed: " + String.join(", ", none));
     }
 
     @Override

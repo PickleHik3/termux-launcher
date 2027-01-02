@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.place.layout.KindLayout;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutStore;
+import com.termux.app.place.layout.Layouts;
 import com.termux.app.place.layout.LayoutsJson;
 import com.termux.app.place.layout.Sizes;
 
@@ -87,6 +88,12 @@ public final class LayoutCommand {
     private static String withReplaceNote(@Nullable String error) {
         return error == null ? null : error
             + " (set replaces the whole document; fields left out fall back to defaults)";
+    }
+
+    /** {@code layouts} with {@code json}, which {@link #refusal} has nothing against, as the document {@code name} names. */
+    @NonNull
+    public static Layouts with(@NonNull Layouts layouts, @NonNull String name, @NonNull String json) throws JSONException {
+        return SIZES.equals(name) ? layouts.withSizes(LayoutsJson.parseSizes(json)) : layouts.withKind(kind(name).live(), LayoutsJson.parseKind(json));
     }
 
     /**
