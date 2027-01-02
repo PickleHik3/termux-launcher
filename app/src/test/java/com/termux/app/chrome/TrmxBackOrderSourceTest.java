@@ -164,8 +164,10 @@ public class TrmxBackOrderSourceTest {
         String step = text.substring(page, end);
         assertTrue("asked only with the AI page in front", step.contains("aiPagePlace().inFront()"));
         // InFront.assistant() is false behind a Workspace (InFrontTest); this is that it is the one asked.
+        String place = new String(Files.readAllBytes(find("src/main/java/com/termux/app/AiPagePlaceHost.java",
+            "app/src/main/java/com/termux/app/AiPagePlaceHost.java")), StandardCharsets.UTF_8);
         assertTrue("not when a Workspace covers the AI page",
-            text.contains("@Override public boolean inFront() { return mInFront.assistant(); }"));
+            place.contains("@Override public boolean inFront() { return mActivity.mInFront.assistant(); }"));
         assertTrue("the page's own Back runs", step.contains(".handleBack()"));
         assertTrue("then it goes back to the Workspace it stands beside",
             step.indexOf("goBeyond(") > step.indexOf(".handleBack()"));

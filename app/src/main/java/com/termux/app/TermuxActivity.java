@@ -574,7 +574,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     // ---- The docked keyboard on the move ----------------------------------------------------
 
     /** What a slide of the wall and a travel of the keyboard both move. */
-    private final KeyboardMover mKeyboardMover = new KeyboardMover();
+    private final KeyboardMover mKeyboardMover = new KeyboardMover(this);
     /** Home's wall sliding between Home and the AI page; every reader of an arrangement asks it. */
     final com.termux.app.place.PageSlide mPageSlide =
         new com.termux.app.place.PageSlide(mKeyboardMover);
@@ -606,7 +606,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * keyboard, so it is not reported as a user's intent to the display's keyboard policy, any
      * more than the settle it stands in for would be twice.
      */
-    private boolean mQuietKeyboardChange;
+    boolean mQuietKeyboardChange;
     /** Swipe down on Home pulling the system shade live; made on the first such swipe. */
     @Nullable private com.termux.app.launcher.home.ShadePullInjector mShadePull;
     /** What the launcher keeps about its layout; built on the preferences when first asked. */
@@ -788,7 +788,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mInAppKeyboard;
     }
     /** True while the travel pre-rolls the keyboard, which opens below the screen. */
-    private boolean mKeyboardOpensBelowScreen;
+    boolean mKeyboardOpensBelowScreen;
 
     /**
      * The panes' grid is held from the stop until the layout the launcher returns to has come, so
@@ -5523,47 +5523,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The AI page's place on the wall, as the Dock, the Switcher, Overview and every door reach it. */
     @NonNull
     private com.termux.app.wall.AiPagePlace aiPagePlace() {
-        if (mAiPagePlace == null) mAiPagePlace = new com.termux.app.wall.AiPagePlace(new AiPagePlaceHost());
+        if (mAiPagePlace == null) mAiPagePlace = new com.termux.app.wall.AiPagePlace(new AiPagePlaceHost(this));
         return mAiPagePlace;
-    }
-
-    /** The wall, the setting and the asks behind {@link #aiPagePlace()}. */
-    private final class AiPagePlaceHost implements com.termux.app.wall.AiPagePlace.Host {
-        @Override public boolean settingOn() {
-            return mPreferences != null && mPreferences.isTrmxAiPageEnabled();
-        }
-        @Override public boolean opensFirst() {
-            return com.termux.app.assistant.AssistantFirstStart.isFirst(TermuxActivity.this);
-        }
-        @Override public void turnSettingOn() {
-            if (mPreferences != null) mPreferences.setTrmxAiPageEnabled(true);
-        }
-        @Override public boolean laidOut() {
-            return mPaneWallController != null && mPaneWallController.laysOutAssistant();
-        }
-        @Override public boolean inFront() { return mInFront.assistant(); }
-        @Override public boolean behind() {
-            return mInFront.behind() == com.termux.app.page.PageKind.ASSISTANT;
-        }
-        @Override public boolean besideWorkspace() {
-            return mTilingDesktop != null && mTilingDesktop.assistantStandsBy() > 0;
-        }
-        @Override public boolean goToPage(boolean animate) {
-            if (mPaneWallController == null || mTilingDesktop == null) return false;
-            mPaneWallController.refreshPages();
-            if (mTilingDesktop.goToAssistant()) return true;
-            // From Home's own row, or a Workspace beside Home: the row comes forward and turns.
-            mTilingDesktop.home();
-            return mPaneWallController.goToAssistantPage(animate && isVisible());
-        }
-        @Override public void offerToTurnOn(@NonNull Runnable turnOn) {
-            new com.google.android.material.dialog.MaterialAlertDialogBuilder(TermuxActivity.this)
-                .setTitle(R.string.trmx_ai_page_offer_title)
-                .setMessage(R.string.trmx_ai_page_offer_message)
-                .setPositiveButton(R.string.trmx_ai_page_offer_turn_on, (dialog, which) -> turnOn.run())
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-        }
     }
 
     @Nullable private com.termux.app.assistant.AssistantDock mAssistantDock;
@@ -8530,7 +8491,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * keyboard's lift, and a slide between pages holding it below its laid-out place. Each writes
      * its own share and the renderer sums them, so neither undoes the other.
      */
-    private void applyKeyboardTranslation() {
+    void applyKeyboardTranslation() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             Trace.setCounter("Wall.keyboardTravelPx", Math.round(mKeyboardTravelPx));
         mKeyboardRenderer.setTravel(mKeyboardTravelPx, mDockImeLiftPx);
@@ -19236,41 +19197,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public float dpToPx(float dp) { return TermuxActivity.this.dpToPx(dp); }
     }
 
-    private final class KeyboardMover implements com.termux.app.place.PageSlide.Keyboard,
-            com.termux.app.place.KeyboardTravel.Views {
-        @Override public void translate(float px) {
-            mKeyboardTravelPx = px;
-            applyKeyboardTranslation();
-        }
-        @Override public void sides(boolean fromHome, boolean toHome, float progress,
-                                    int leavesDirection) {
-            mKeyboardRenderer.setEnds(fromHome, toHome, progress, leavesDirection);
-        }
-        @Override public void endSides() { mKeyboardRenderer.clearEnds(); }
-        @Override public void cover(int px) {
-            if (mPaneController != null) mPaneController.setTravelBottomCoverPx(px);
-        }
-        @Override public void bringUp(@NonNull com.termux.app.page.PageKind place) {
-            if (mInAppKeyboard == null) return;
-            mQuietKeyboardChange = true;
-            // Held below the screen by the travel: its reveal is not gated on its backdrop
-            // (KeyboardGeometryChoreographer#onVisibilityRequested).
-            mKeyboardOpensBelowScreen = true;
-            try {
-                // The place keeps the system IME until the travel lands: the flag change that takes
-                // it back relayouts the whole window.
-                mInAppKeyboard.showForTravel(place == com.termux.app.page.PageKind.TERMINAL
-                    ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason
-                        .TERMINAL_TAP
-                    : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason
-                        .KEYBOARD_ACTION);
-            } finally {
-                mQuietKeyboardChange = false;
-                mKeyboardOpensBelowScreen = false;
-            }
-        }
-    }
-
     /**
      * The wall came to rest on {@code page}: the slide's transforms are put back, and what it showed
      * becomes the layout, the keyboard the page wants and the content's room among it.
@@ -20498,7 +20424,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** What the user sees, a Workspace or a page of Home's row. */
-    @NonNull private final com.termux.app.page.InFront mInFront = new com.termux.app.page.InFront(
+    @NonNull final com.termux.app.page.InFront mInFront = new com.termux.app.page.InFront(
         this::currentWallPage, () -> this.mTilingDesktop != null && this.mTilingDesktop.isWorkspaceInFront());
 
     /**
@@ -24044,7 +23970,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The tiling desktop: built as this activity starts. Null before it is built and after
      * teardown: every hook that reads it does nothing.
      */
-    @Nullable private com.termux.app.tiling.desktop.TilingDesktop mTilingDesktop;
+    @Nullable com.termux.app.tiling.desktop.TilingDesktop mTilingDesktop;
 
     @Nullable private com.termux.app.tiling.desktop.PaneLookSettings mPaneLook;
 
