@@ -154,7 +154,6 @@ assumes 2.1 and 2.2 are done; 2.3 and 2.4 take a further 181 off it.
 
 **Found in 2.3a, for the rest of 2.3:** what each class names of the layers above, to be cut before it moves.
 
-- 2.3c: `WindowStateMark` names `ShellPhaseTracker` and `PaneAttention` of the terminal's.
 - 2.3d: the dock's model names `ControlBarTool`, `ControlBarToolOrder`, `ReadingKind`, `AzFold` and `LauncherToolRegistry` (2.4).
   In its own package it names `DockLimits`, `DockCells`, `DockTrim`, `StatusItems`, `FrequentShow`, `PinnedLook` and
   `MediaLook`, which may have to come along. `boundaries.py` shows neither `DockLayouts`, which a comment of `DockLayoutKind` links to,
