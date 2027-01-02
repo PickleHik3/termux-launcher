@@ -326,6 +326,9 @@ and you stay where you are unless you ask it to take you there.
   The chat says "Looked at Home": tap that step to see the picture the model got. Home goes to the model's server as it is, with
   its widgets. Your terminals are empty in the picture unless you share them, and no other app is ever in it. You stay where you
   are, and the launcher stands still for a moment.
+- **It can show you pictures.** A picture it made or found on the phone stands in its answer; more than one stand in a row that you
+  swipe. Tap one to open its file. It can show how Home or a Workspace would look with another Dock or layout before anything changes, and a
+  question can have a picture over each answer. Pictures from the web are not loaded: they are links.
 - **It asks before it changes what is yours.** Changing, moving or deleting a file of yours, or changing
   the launcher, waits for your **Run** or **Don't run**. **Always allow** lasts for that chat until the
   launcher restarts. What only looks, such as reading a file of yours, goes ahead, and so does work in the

@@ -38,12 +38,30 @@ SCRIPTS = {
         call("bash", command="launcherctl screenshot home home.png; launcherctl screenshot workspace:99 no.png; ls -l *.png"),
         "I looked at Home, your Workspace and this chat.",
     ],
+    # Layouts shown in the answer, and over the answers of a question; the second is asked with the first's pictures.
+    "pictures": [
+        call("bash", command="echo 'bar.home.row.1 = search' > calm.conf; "
+             "printf 'bar.home.row.1 = apps*60%% notifications assistant:status\\nbar.home.row.2 = search\\n' > rows.conf; "
+             "for each in calm rows; do launcherctl layout picture home $each.conf $each.png; done; launcherctl screenshot home now.png; ls *.png"),
+        "Three ways Home could look:\n\n![As it is now](now.png)\n![Calm: search and nothing else](calm.png)\n"
+        "![Everything in reach, on two rows](rows.png)\n\nNothing is changed yet.",
+    ],
+    "choose": [
+        call("bash", command="echo 'bar.home.row.1 = search' > calm.conf; "
+             "printf 'bar.home.row.1 = apps*60%% notifications assistant:status\\nbar.home.row.2 = search\\n' > rows.conf; "
+             "for each in calm rows; do launcherctl layout picture home $each.conf $each.png; done; launcherctl screenshot home now.png; ls *.png"),
+        call("ask_user", question="Which of them is closest?", options=[
+            {"label": "Calm", "description": "Search and nothing else", "picture": "calm.png"},
+            {"label": "Two rows", "description": "Everything in reach", "picture": "rows.png"},
+            {"label": "As it is", "picture": "now.png"}, {"label": "None of these"}]),
+        "That one it is.",
+    ],
     # What changes the launcher (ADR 0107): one yes for the chat, a card under each answer, Undo and Put everything back.
     "one": [
         call("launcher", action="settings_set", id="home.label_size", value="large"),
         "The names are larger now.",
     ],
-    # The wallpaper of both screens, then Home's alone; "home" asks for Home's alone once more.
+    # The wallpaper of both screens, then Home's alone; "home" asks for Home's alone once more, "lockscreen" for the lock screen's.
     "walls": [
         call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | sed -n 1p)"),
         call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | sed -n 2p) --home"),
@@ -52,6 +70,10 @@ SCRIPTS = {
     "home": [
         call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | sed -n 3p) --home"),
         "Home has another one.",
+    ],
+    "lockscreen": [
+        call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | sed -n 2p) --lock"),
+        "The lock screen has another one.",
     ],
     "makeover": [
         call("bash", command="launcherctl config set theme.mode dark; launcherctl config set look.margin 16; launcherctl look set corners 30; "

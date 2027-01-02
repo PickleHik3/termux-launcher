@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.place.layout.KindLayout;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutStore;
+import com.termux.app.place.layout.Layouts;
 import com.termux.app.place.layout.LayoutsJson;
 import com.termux.app.place.layout.Sizes;
 
@@ -60,6 +61,16 @@ public final class LayoutCommand {
         return kind == null ? null : LayoutsJson.write(store.current().kind(kind));
     }
 
+    /** The document in {@code said}: itself, or what {@code launcherctl layout get} printed of {@code name}; null for another's. */
+    @Nullable
+    public static org.json.JSONObject document(@NonNull String name, @NonNull org.json.JSONObject said) {
+        org.json.JSONObject inside = said.has(LayoutsJson.VERSION) ? null : said.optJSONObject("layout");
+        if (inside == null) return said;
+        LayoutKind is = kind(said.optString("kind")), asked = kind(name);
+        boolean same = is == null || asked == null ? said.optString("kind", name).equals(name) : is.live() == asked.live();
+        return same ? inside : null;
+    }
+
     /**
      * Why {@code json} may not replace the document {@code name} names, or null when it may. Run
      * before {@link #set}, off the main thread if need be: it writes nothing.
@@ -77,6 +88,12 @@ public final class LayoutCommand {
     private static String withReplaceNote(@Nullable String error) {
         return error == null ? null : error
             + " (set replaces the whole document; fields left out fall back to defaults)";
+    }
+
+    /** {@code layouts} with {@code json}, which {@link #refusal} has nothing against, as the document {@code name} names. */
+    @NonNull
+    public static Layouts with(@NonNull Layouts layouts, @NonNull String name, @NonNull String json) throws JSONException {
+        return SIZES.equals(name) ? layouts.withSizes(LayoutsJson.parseSizes(json)) : layouts.withKind(kind(name).live(), LayoutsJson.parseKind(json));
     }
 
     /**

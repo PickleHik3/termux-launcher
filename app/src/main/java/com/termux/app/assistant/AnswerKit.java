@@ -143,6 +143,13 @@ final class AnswerKit {
         }
     }
 
+    /** Whether {@code line} of a settings file says what the launcher is set to already, or nothing. */
+    boolean isSetAlready(@NonNull String line) {
+        if (line.trim().startsWith("#")) return true;
+        int is = line.indexOf('=');
+        return is > 0 && registry != null && line.substring(is + 1).trim().equals(registry.get().get(line.substring(0, is).trim()));
+    }
+
     /** Where the chat keeps its pictures; null for nowhere. */
     @Nullable
     File imagesOf(long chatId) {

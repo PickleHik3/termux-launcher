@@ -630,13 +630,22 @@ launcherctl layout - where things sit on each kind of page
 Usage:
   launcherctl layout get home|terminal|sizes
   launcherctl layout set home|terminal|sizes FILE
+  launcherctl layout picture PLACE FILE... OUT.png
 
 sizes are those every page shares; the display's layout is the terminal's. get prints the layout
 as JSON. set replaces all of it with FILE, and a field left out goes back to its default, so
 start from what get prints. A FILE with a wrong value is refused with the field named.
 
+picture shows PLACE as it would look with FILE, and puts nothing on: the person's screen and
+settings stay as they are. PLACE is home, home:N, workspace, workspace:N or display. FILE is a
+layout as get prints it, or lines of the Dock as config export prints them (bar.home.row.1 = ...);
+other lines may be in it where they say what is set already. Another widget grid for Home is not
+drawn. Terminals in it are empty.
+
   launcherctl layout get home > home.json
   launcherctl layout set home home.json
+  echo 'bar.home.row.1 = apps*100%' > wide.conf
+  launcherctl layout picture home wide.conf wide.png
 EOF
       ;;
     state) cat <<'EOF'
@@ -1532,7 +1541,7 @@ config() {
     export) count "$#" 0 0 "it takes no words" ;;
     apply)
       count "$#" 1 1 "one file"
-      if [ "$1" = - ]; then field text "$(json_str)"; else
+      if [ "$1" = - ]; then if [ -n "$piped" ]; then field text "$(json "$piped")"; else field text "$(json_str)"; fi; else
         [ -f "$1" ] && [ -r "$1" ] || mistake "cannot read $1"
         field text "$(json_str < "$1")"
       fi
@@ -1570,11 +1579,25 @@ look() {
   text element "$opt_element"
   post /v1/look
 }
+layout_picture() {
+  text op picture
+  text place "$1"
+  shift
+  files=
+  while [ "$#" -gt 1 ]; do
+    [ -f "$1" ] && [ -r "$1" ] || mistake "cannot read $1"
+    files="$files${files:+,}$(json "$(cat "$1")")"
+    shift
+  done
+  field files "[$files]"
+  picture /v1/layout "$1"
+}
 layout() {
   case "$SUB" in
     get) count "$#" 1 1 "one kind: home, terminal or sizes" ;;
     set) count "$#" 2 2 "a kind and a file" ;;
-    *) mistake "get or set" ;;
+    picture) count "$#" 3 99 "a place, the file with the layout, and the picture, which ends in .png"; layout_picture "$@"; return ;;
+    *) mistake "get, set or picture" ;;
   esac
   [ -n "$1" ] || mistake "a kind: home, terminal or sizes"
   text op "$SUB"
@@ -1610,16 +1633,20 @@ state() {
 screenshot() {
   count "$#" 1 2 "which file? It ends in .png"
   if [ "$#" -eq 2 ]; then text place "$1"; shift; fi
-  case "$1" in *.png) ;; *) mistake "the file comes last and ends in .png, not: $1" ;; esac
+  picture /v1/screenshot "$1"
+}
+# picture PATH FILE.png: has PATH make a picture of the launcher, and puts it at FILE.png.
+picture() {
+  case "$2" in *.png) ;; *) mistake "the file comes last and ends in .png, not: $2" ;; esac
   text caller "${TERMUX_LAUNCHER_PANE:-${LAUNCHERCTL_CALLER:-}}"
   text format text
   # A launcher that is being touched is waited for.
   API_MAX_TIME=20
-  answer=$(post /v1/screenshot) || refused "$answer"
+  answer=$(post "$1") || refused "$answer"
   taken="${answer%%"$nl"*}"
-  cp -- "$taken" "$1" || { rm -f -- "$taken"; exit 1; }
+  cp -- "$taken" "$2" || { rm -f -- "$taken"; exit 1; }
   rm -f -- "$taken"
-  printf '%s: %s\n' "$1" "${answer#*"$nl"}"
+  printf '%s: %s\n' "$2" "${answer#*"$nl"}"
 }
 motion_log() {
   case "$SUB" in
@@ -1727,7 +1754,17 @@ esac
 case "${1:-}" in
   -h|--help) if group_help "$GROUP"; then exit 0; fi ;;
 esac
-may_go "$GROUP" "$@"
+piped= held=
+if [ -n "${LAUNCHERCTL_CALLER:-}" ] && [ "$GROUP ${1:-}" = 'config apply' ]; then
+  for word in "$@"; do [ "$word" != - ] || held=1; done
+fi
+if [ -n "$held" ]; then
+  # What the person is asked about is what is set: it is read once.
+  piped=$(cat)
+  may_go "$GROUP" "$@" "$piped"
+else
+  may_go "$GROUP" "$@"
+fi
 # Those with commands of their own: the first word is one, and without it they explain themselves.
 case "$GROUP" in
   browser|workspace|window|pane|agent|clipboard|keyboard|wallpaper|root|action|config|settings|look|layout|state|motion-log|x11|media)

@@ -523,11 +523,7 @@ public final class DockEditorCards {
     /** The app {@code act} opens; null when none is installed or the apps have not loaded. */
     @Nullable
     static com.termux.app.launcher.model.LauncherAppEntry appOf(@NonNull Context context, @NonNull DockAct act) {
-        com.termux.app.launcher.data.LauncherAppDataProvider provider =
-            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(context);
-        com.termux.app.launcher.model.LauncherAppEntry entry = act.activity() == null ? null
-            : provider.findByRef(new com.termux.app.launcher.model.AppRef(act.packageName(), act.activity()));
-        return entry != null ? entry : provider.findDefaultByPackage(act.packageName());
+        return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(context).find(act.packageName(), act.activity());
     }
 
     /** Whether {@code act} opens one of the launcher's own entries or a Linux app, which no Android package stands behind. */

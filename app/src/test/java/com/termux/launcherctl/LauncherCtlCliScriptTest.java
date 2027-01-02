@@ -632,6 +632,32 @@ public class LauncherCtlCliScriptTest {
     }
 
     @Test
+    public void aLayoutIsDrawnFromItsFiles() throws Exception {
+        Files.write(new File(work, "rows.conf").toPath(), "bar.home.row.1 = \"a\" search\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(work, "home.json").toPath(), "{\"version\":1}".getBytes(StandardCharsets.UTF_8));
+        File taken = folder.newFile("drawn.png");
+        Files.write(taken.toPath(), new byte[] {1, 2, 3});
+        server.answer(200, "text/plain; charset=utf-8", taken.getPath() + "\n720 x 1600 pixels\n");
+        Run result = run("p7", "layout", "picture", "home", "rows.conf", "home.json", "out.png");
+        assertEquals(result.err, 0, result.code);
+        assertEquals("out.png: 720 x 1600 pixels\n", result.out);
+        Request sent = server.requests.poll();
+        assertEquals("POST /v1/layout", sent.line);
+        org.json.JSONObject body = new org.json.JSONObject(sent.body);
+        assertEquals("picture", body.getString("op"));
+        assertEquals("home", body.getString("place"));
+        assertEquals("bar.home.row.1 = \"a\" search", body.getJSONArray("files").getString(0).trim());
+        assertEquals("{\"version\":1}", body.getJSONArray("files").getString(1));
+        assertEquals(3, new File(work, "out.png").length());
+        for (String wrong : new String[] {"", "home", "home rows.conf", "home none.conf out.png", "home rows.conf out.txt"}) {
+            Run mistake = run("p7", ("layout picture " + wrong).trim().split(" "));
+            assertEquals(wrong, 2, mistake.code);
+            assertTrue(mistake.err, mistake.err.contains("usage: launcherctl layout "));
+        }
+        assertTrue(server.requests.isEmpty());
+    }
+
+    @Test
     public void aStateIsSavedListedAndPutBack() throws Exception {
         server.answer(200, "application/json", "{\"ok\":true}");
         assertEquals(0, run("p7", "state", "save", "before", "the \"blue\" theme").code);
@@ -674,6 +700,18 @@ public class LauncherCtlCliScriptTest {
         Request asked = server.asked.poll();
         assertEquals("POST /v1/ask?caller=assistant-4&cwd=" + work.getCanonicalPath(), decoded(asked.line));
         assertEquals("run\0tests\0--\0rm -rf 'a b'\nls\0", asked.body);
+        server.requests.clear();
+
+        // Settings from a pipe are asked about with what came, and that is what is set.
+        File piped = folder.newFile("piped.conf");
+        Files.write(piped.toPath(), "look = prism\nbar.home.row.1 = \"a\" search\n".getBytes(StandardCharsets.UTF_8));
+        server.answer(200, "application/json", "{\"ok\":true}");
+        assertEquals(0, runReading(piped, null, "config", "apply", "-").code);
+        assertEquals("config\0apply\0-\0look = prism\nbar.home.row.1 = \"a\" search\0", server.asked.poll().body);
+        assertEquals("look = prism\nbar.home.row.1 = \"a\" search", new org.json.JSONObject(server.requests.poll().body).getString("text").trim());
+        server.answer(200, "application/json", "{\"ok\":true}");
+        runReading(piped, null, "config", "apply", "--json", "-");
+        assertTrue(server.asked.poll().body.endsWith("search\0"));
         server.requests.clear();
 
         server.answer(200, "text/plain; charset=utf-8", "In front: Home 1\n0 \n");

@@ -83,6 +83,7 @@ final class CodingAgentAnswer {
             piece -> { }, agent.activated(g.chatId)).keepingImagesIn(kit.imagesOf(g.chatId));
         if (project != null) context = context.startingIn(new File(project));
         context.asks = turn::asksWithin;
+        context.settled = kit::isSetAlready;
         return context;
     }
 

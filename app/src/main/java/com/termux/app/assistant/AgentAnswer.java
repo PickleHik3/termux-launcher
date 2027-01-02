@@ -141,6 +141,7 @@ final class AgentAnswer {
         if (project != null) context = context.startingIn(new File(project));
         if (boxed) context = agent.intoSandbox(context, project == null ? null : new File(project));
         context.asks = turn::asksWithin;
+        context.settled = kit::isSetAlready;
         return context;
     }
 

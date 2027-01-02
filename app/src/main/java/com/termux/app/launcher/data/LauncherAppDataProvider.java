@@ -1003,6 +1003,13 @@ public final class LauncherAppDataProvider {
         return entry;
     }
 
+    /** The entry of {@code activity}; the package's default one where that is null or gone. */
+    @Nullable
+    public LauncherAppEntry find(@NonNull String packageName, @Nullable String activity) {
+        LauncherAppEntry entry = activity == null ? null : findByRef(new AppRef(packageName, activity));
+        return entry != null ? entry : findDefaultByPackage(packageName);
+    }
+
     @Nullable
     public synchronized LauncherAppEntry findFirstByPackage(@NonNull String packageName) {
         LauncherAppEntry entry = cachedFirstByPackage.get(packageName);

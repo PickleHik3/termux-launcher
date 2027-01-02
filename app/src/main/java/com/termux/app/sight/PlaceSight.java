@@ -52,6 +52,8 @@ public final class PlaceSight {
         @Nullable View root();
         /** What keeps it from standing elsewhere now and ends by itself, in words for who asks; null for nothing. */
         @Nullable String busy();
+        /** Whether it is being built or dressed anew, as after a change of the theme, and is not yet as it will be. */
+        boolean comes();
         /** What keeps {@code place} from being seen until somebody closes it, in words for who asks; null for nothing. */
         @Nullable String covered(@NonNull SightPlace place);
         /** Goes to {@code place}, at once; false where there is none. */
@@ -64,6 +66,12 @@ public final class PlaceSight {
         void glassAnew();
         /** What draws a terminal's text, or an app's, that the one who asks may not read: in sight or not. */
         @NonNull Collection<View> unread(@NonNull Predicate<TerminalSession> mayRead);
+    }
+
+    /** Something the launcher is drawn with for the length of a look, and not before or after. */
+    public interface Trial {
+        void on();
+        void off();
     }
 
     /** Where the user was when a look began. */
@@ -114,12 +122,22 @@ public final class PlaceSight {
     /** {@code done} hears it once, on any thread. */
     public static void look(@NonNull Context context, @NonNull SightPlace place, @NonNull Predicate<TerminalSession> mayRead,
                             @NonNull Consumer<Seen> done) {
-        long until = SystemClock.uptimeMillis() + WAIT_MS;
-        new Handler(Looper.getMainLooper()).post(() -> look(context.getApplicationContext(), place, mayRead, done, until));
+        look(context, place, null, mayRead, done);
     }
 
-    private static void look(Context context, SightPlace place, Predicate<TerminalSession> mayRead, Consumer<Seen> done, long until) {
+    /** {@code trial}: what the place, which is not {@link SightPlace.Kind#FRONT}, is seen with; null as it is. */
+    public static void look(@NonNull Context context, @NonNull SightPlace place, @Nullable Trial trial, @NonNull Predicate<TerminalSession> mayRead,
+                            @NonNull Consumer<Seen> done) {
+        long until = SystemClock.uptimeMillis() + WAIT_MS;
+        new Handler(Looper.getMainLooper()).post(() -> look(context.getApplicationContext(), place, trial, mayRead, done, until));
+    }
+
+    private static void look(Context context, SightPlace place, Trial trial, Predicate<TerminalSession> mayRead, Consumer<Seen> done, long until) {
         Launcher launcher = sLauncher;
+        if (launcher != null && launcher.comes() && SystemClock.uptimeMillis() < until) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> look(context, place, trial, mayRead, done, until), AGAIN_MS);
+            return;
+        }
         View root = launcher == null ? null : launcher.root();
         if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0 || !root.isAttachedToWindow()) {
             done.accept(Seen.none("The launcher is not open."));
@@ -128,7 +146,7 @@ public final class PlaceSight {
         String busy = launcher.busy();
         if (busy != null) {
             if (SystemClock.uptimeMillis() >= until) done.accept(Seen.none(busy));
-            else new Handler(Looper.getMainLooper()).postDelayed(() -> look(context, place, mayRead, done, until), AGAIN_MS);
+            else new Handler(Looper.getMainLooper()).postDelayed(() -> look(context, place, trial, mayRead, done, until), AGAIN_MS);
             return;
         }
         String covered = launcher.covered(place);
@@ -137,12 +155,12 @@ public final class PlaceSight {
             return;
         }
         long began = SystemClock.uptimeMillis();
-        AtOnce.run(() -> visit(context, launcher, root, place, mayRead, done));
+        AtOnce.run(() -> visit(context, launcher, root, place, trial, mayRead, done));
         // All the launcher stood still for, the way back with it.
         if (MotionLog.enabled) MotionLog.log("sight", "place=" + place.kind + place.number + " ms=" + (SystemClock.uptimeMillis() - began));
     }
 
-    private static void visit(Context context, Launcher launcher, View root, SightPlace place, Predicate<TerminalSession> mayRead,
+    private static void visit(Context context, Launcher launcher, View root, SightPlace place, Trial trial, Predicate<TerminalSession> mayRead,
                               Consumer<Seen> done) {
         float scale = Math.min(1f, (float) MOST_PX / Math.max(root.getWidth(), root.getHeight()));
         Unread unread = new Unread(launcher, mayRead);
@@ -161,6 +179,7 @@ public final class PlaceSight {
         if (root instanceof ViewGroup) ((ViewGroup) root).setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         Stand stand = launcher.stand();
         try {
+            if (trial != null) trial.on();
             if (!launcher.go(place)) {
                 done.accept(Seen.none("There is no such place now."));
                 return;
@@ -172,6 +191,7 @@ public final class PlaceSight {
             record(context, root, scale, unread, done);
         } finally {
             unread.show();
+            if (trial != null) trial.off();
             stand.back();
             layOut(launcher, root, null);
             stand.landed();

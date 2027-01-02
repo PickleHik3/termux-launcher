@@ -31,6 +31,7 @@ How the Assistant answers and how models run now, for someone changing that code
 | `AssistantShells`, `CommandShell` | Which terminal is whose, and a shell that takes one command at a time |
 | `web/`, `phone/` | The browser of a chat, and other apps under a Stop button. Both judge a button by the same words (`act/`) |
 | `AssistantLookTool`, `app/sight/` | A picture of a place for the model, in front or not; `launcherctl screenshot` is the same look ([0106](../adr/0106-an-agent-sees-the-launcher-as-the-launcher-draws-it.md)) |
+| `AssistantPicturesView`, `AssistantPictures` | Pictures in an answer and over a question's answers, files of this phone only ([0108](../adr/0108-a-chat-shows-pictures-from-the-phone.md)) |
 | `AssistantChanges`, `app/state/` | What the chats change of the launcher: saved before, on the card after, and the way back ([0107](../adr/0107-what-a-chat-changes-of-the-launcher-can-go-back.md)) |
 | `AssistantAnswers` | Whether a chat works, asks or has ended. All who show it read it here |
 | `AssistantChatStore` | The chats, in a database no other app can read |

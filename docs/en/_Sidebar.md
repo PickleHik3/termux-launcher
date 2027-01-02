@@ -12,6 +12,7 @@
 - [Home screen and apps](Home_Screen_And_Apps.md)
 - [The Dock](Dock.md)
 - [Edit mode](Edit_Mode.md)
+- [Change it by command](Change_The_Launcher.md)
 - [Widgets](Widgets.md)
 - [Notifications](Notifications.md)
 - [Layout and full screen](Layout_And_Full_Screen.md)

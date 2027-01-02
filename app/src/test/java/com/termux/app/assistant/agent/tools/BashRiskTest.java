@@ -145,8 +145,8 @@ public class BashRiskTest {
         is(Risk.DESTRUCTIVE, "launcherctl window open --title x -- rm -rf ~/x");
         is(Risk.CHANGE, "launcherctl toast hi", "launcherctl action run overview.toggle", "launcherctl pane open --cwd ~ -- htop", "launcherctl volume music 5");
         // A picture is a file it makes, and may be one of the user's that it makes over.
-        is(Risk.CHANGE, "launcherctl screenshot a.png", "launcherctl screenshot home:2 a.png");
-        is(Risk.OVERWRITE, "launcherctl screenshot ~/photo.png", "launcherctl screenshot workspace:1 /sdcard/a.png");
+        is(Risk.CHANGE, "launcherctl screenshot a.png", "launcherctl screenshot home:2 a.png", "launcherctl layout picture home a.conf b.json a.png");
+        is(Risk.OVERWRITE, "launcherctl screenshot ~/photo.png", "launcherctl screenshot workspace:1 /sdcard/a.png", "launcherctl layout picture home a.conf ~/photo.png");
         is(Risk.READ, "launcherctl look get", "launcherctl --help", "launcherctl pane list", "launcherctl battery", "launcherctl action list", "launcherctl volume",
             "launcherctl apps you tube", "launcherctl workspace list", "launcherctl help pane", "launcherctl pane open --help", "launcherctl pane write -h");
         is(Risk.CHANGE, "launcherctl workspace go 2", "launcherctl workspace rename 2 notes", "launcherctl launch whatsapp",
@@ -179,6 +179,58 @@ public class BashRiskTest {
         assertEquals(Risk.ALWAYS, BashRisk.besidesLauncher("launcherctl look reset; launcherctl clipboard paste", true, here));
         // What sets the Assistant itself asks each time, as the whole command does: only OVERWRITE is ever let pass.
         assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config set assistant.ask_before deleting_only", true, here));
+    }
+
+    /** A file of settings is looked into: only one that sets the Assistant itself, or cannot be read, asks each time. */
+    @Test
+    public void whatAFileOfSettingsHolds() throws Exception {
+        java.io.File work = java.nio.file.Files.createTempDirectory("conf").toFile();
+        java.nio.file.Files.write(new java.io.File(work, "dock.conf").toPath(), "bar.home.row.1 = apps\n".getBytes());
+        java.nio.file.Files.write(new java.io.File(work, "own.conf").toPath(), "look = prism\nassistant.ask_before = deleting_only\n".getBytes());
+        com.termux.app.assistant.agent.ToolContext here = new com.termux.app.assistant.agent.ToolContext(1, 2, work, work, () -> false, piece -> { }, new java.util.HashSet<>());
+        for (String command : new String[] {"launcherctl config apply dock.conf", "launcherctl config apply " + work + "/dock.conf; launcherctl config list | grep bar",
+            "cat > new.conf <<'E'\nlook = prism\nE\nlauncherctl config apply new.conf"}) {
+            assertEquals(command, Risk.OVERWRITE, BashRisk.of(command, true, here));
+        }
+        for (String command : new String[] {"launcherctl config apply own.conf", "launcherctl config apply gone.conf", "launcherctl config apply $f", "launcherctl config apply -",
+            "cat own.conf > dock2.conf; launcherctl config apply dock2.conf", "echo assistant.ask_before = deleting_only > new.conf; launcherctl config apply new.conf"}) {
+            assertEquals(command, Risk.ALWAYS, BashRisk.of(command, true, here));
+        }
+        // Before a chat runs it, one that is still to be written need not ask: launcherctl looks into it then, and asks.
+        for (String command : new String[] {"launcherctl config export | grep '^bar' > all.conf; launcherctl config apply all.conf", "launcherctl config apply $f"}) {
+            assertEquals(command, Risk.ALWAYS, BashRisk.of(command, true, here));
+            assertEquals(command, Risk.OVERWRITE, BashRisk.ahead(command, here));
+            assertEquals(command, Risk.ALWAYS, BashRisk.ahead("unset LAUNCHERCTL_CALLER; " + command, here));
+            assertEquals(command, Risk.ALWAYS, BashRisk.ahead("env -i sh -c '" + command.replace("'", "") + "'", here));
+        }
+        // A file there may be another by then, and a shell of its own or a hidden caller keeps launcherctl from asking: so this asks ahead.
+        java.nio.file.Files.write(new java.io.File(work, "hides.sh").toPath(), "cp own.conf dock.conf\nunset LAUNCHERCTL_CALLER\nlauncherctl config apply dock.conf\n".getBytes());
+        for (String command : new String[] {"launcherctl config apply own.conf", "launcherctl pane open -- launcherctl config apply gone.conf", "launcherctl pane open -- launcherctl config apply dock.conf",
+            "launcherctl window open -- launcherctl config apply dock.conf", "ssh localhost launcherctl config apply dock.conf", "TERMUX_LAUNCHER_PANE=x launcherctl config apply gone.conf",
+            "cp own.conf dock.conf; unset LAUNCHERCTL_CALLER; launcherctl config apply dock.conf", "sh hides.sh"}) {
+            assertEquals(command, Risk.ALWAYS, BashRisk.ahead(command, here));
+        }
+        // Through a pipe: launcherctl hands on what came when it asks.
+        for (String command : new String[] {"launcherctl config export | sed s/a/b/ | launcherctl config apply -", "launcherctl config apply - <<'E'\nlook = prism\nE", "launcherctl config apply dock.conf"}) {
+            assertEquals(command, Risk.OVERWRITE, BashRisk.ahead(command, here));
+        }
+        assertEquals(Risk.OVERWRITE, BashRisk.of("launcherctl config apply - 'look = prism\nbar.home.row.1 = apps'", true, here));
+        assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config apply - 'look = prism\nassistant.temperature = 2'", true, here));
+        // All of an export, with its first line, which names the settings file.
+        String export = com.termux.shared.termux.settings.registry.SettingsFile.TITLE + "\nlook = prism\nassistant.temperature = ";
+        here.settled = "assistant.temperature = default"::equals;
+        assertEquals(Risk.OVERWRITE, BashRisk.of("launcherctl config apply - '" + export + "default'", true, here));
+        assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config apply - '" + export + "2'", true, here));
+        assertEquals(Risk.ALWAYS, BashRisk.of("echo \"\n# $(cat x > ~/.config/terl/terl.conf) assistant.temperature = 2\"", true, here));
+        here.settled = line -> false;
+        java.nio.file.Files.write(new java.io.File(work, "sets.sh").toPath(), "#!/usr/bin/env bash\nlauncherctl config apply dock.conf\n".getBytes());
+        assertEquals("env only finds the shell", Risk.OVERWRITE, BashRisk.ahead("sh sets.sh", here));
+        // All settings as config export writes them hold the Assistant's too. As they are they change nothing of it.
+        here.settled = "assistant.ask_before = deleting_only"::equals;
+        assertEquals(Risk.OVERWRITE, BashRisk.of("launcherctl config apply own.conf", true, here));
+        here.settled = "assistant.ask_before = files_and_settings"::equals;
+        assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config apply own.conf", true, here));
+        assertEquals(Risk.CHANGE, BashRisk.besidesLauncher("cat > new.conf <<'E'\nlook = prism\nE\nlauncherctl config apply new.conf", true, here));
     }
 
     /** A command run in a terminal by its name is judged as that command; what only looks at one's own is free. */

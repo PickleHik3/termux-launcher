@@ -25,6 +25,7 @@ behaviour: how things look and where they sit is changed in edit mode (`docs/Edi
 
 ## Home screen, dock, widgets and look
 
+- `docs/Change_The_Launcher.md` — Everything of the launcher that can be changed by command: settings, the Dock's lines, layouts, colours, fonts, keys; how to see it, draw it first and go back.
 - `docs/Edit_Mode.md` — How do I change how the launcher looks and where things sit: the glass, colours, wallpaper, Home's pages, icons, widgets, the Dock, the keyboard's size.
 - `docs/Dock.md` — What the Dock holds (pinned apps, A–Z, status items, the old extra keys as Dock buttons), how it moves you around, how to arrange it.
 - `docs/Home_Screen_And_Apps.md` — How do I use Home pages, app icons and folders, the app drawer and the Terminal entry, search apps from the prompt, bind an app to a key.

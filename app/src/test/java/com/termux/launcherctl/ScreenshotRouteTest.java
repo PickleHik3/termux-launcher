@@ -48,5 +48,12 @@ public class ScreenshotRouteTest {
         JSONObject none = ScreenshotRoute.take(RuntimeEnvironment.getApplication(), new JSONObject().put("place", "kitchen"));
         assertFalse(none.getBoolean("ok"));
         assertTrue(none.toString(), none.toString().contains("home"));
+        for (String place : new String[] {"kitchen", "front"}) {
+            JSONObject ahead = ScreenshotRoute.ahead(RuntimeEnvironment.getApplication(), new JSONObject().put("place", place).put("files", new org.json.JSONArray().put("bar.home.row.1 = search")));
+            assertFalse(ahead.getBoolean("ok"));
+            assertTrue(ahead.toString(), ahead.toString().contains("workspace:N"));
+        }
+        JSONObject nothing = ScreenshotRoute.ahead(RuntimeEnvironment.getApplication(), new JSONObject().put("place", "home"));
+        assertTrue(nothing.toString(), nothing.toString().contains("nothing in the file to draw"));
     }
 }

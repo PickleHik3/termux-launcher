@@ -5,8 +5,6 @@ import android.content.Context;
 import android.content.pm.ProviderInfo;
 import android.content.res.ColorStateList;
 import android.database.Cursor;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Outline;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
@@ -15,7 +13,6 @@ import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.text.TextUtils;
-import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -36,7 +33,6 @@ import androidx.core.graphics.ColorUtils;
 import androidx.core.widget.ImageViewCompat;
 
 import com.termux.R;
-import com.termux.app.assistant.agent.AgentImage;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.io.File;
@@ -70,12 +66,9 @@ final class AssistantAttachments {
     private static final long KEPT_MS = 24L * 60 * 60 * 1000;
 
     private final Context app;
-    private final Executor io;
     private final int px;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final LruCache<String, Bitmap> held = new LruCache<String, Bitmap>(12 << 20) {
-        @Override protected int sizeOf(String path, Bitmap bitmap) { return bitmap.getByteCount(); }
-    };
+    private final AssistantPictures pictures;
     /** The files on their way, and the view that shows each once it is there; main only. */
     private final Set<String> taking = new HashSet<>();
     private final Map<String, ImageView> waiting = new HashMap<>();
@@ -87,7 +80,7 @@ final class AssistantAttachments {
     AssistantAttachments(@NonNull Context context, int px, @NonNull Executor io) {
         app = context.getApplicationContext();
         this.px = px;
-        this.io = io;
+        pictures = new AssistantPictures(io);
     }
 
     // ------------------------------------------------------------------------------- picking
@@ -132,7 +125,7 @@ final class AssistantAttachments {
         if (picker != null) picker.unregister();
         picker = null;
         waiting.clear();
-        held.evictAll();
+        pictures.letGo();
     }
 
     /**
@@ -276,42 +269,24 @@ final class AssistantAttachments {
         return PICTURES.contains(path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT));
     }
 
-    /** The picture at {@code path} in {@code view}: at once when it is held, else once it is read. */
+    /** The picture at {@code path} in {@code view}: at once when it is held, else once it is taken and read. */
     void show(@NonNull ImageView view, @NonNull String path) {
-        view.setTag(path);
-        Bitmap now = held.get(path);
-        view.setImageBitmap(now);
-        if (now != null) return;
-        if (taking.contains(path)) {
-            waiting.put(path, view);
-            return;
-        }
-        io.execute(() -> {
-            Bitmap read = read(path);
-            if (read == null) return;
-            main.post(() -> {
-                held.put(path, read);
-                if (path.equals(view.getTag())) view.setImageBitmap(read);
-            });
-        });
+        show(view, path, px, false);
     }
 
-    @Nullable
-    private Bitmap read(@NonNull String path) {
-        BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(path, options);
-        int least = Math.min(options.outWidth, options.outHeight), sample = 1;
-        if (least <= 0) return null;
-        while (least / (sample * 2) >= px) sample *= 2;
-        options.inJustDecodeBounds = false;
-        options.inSampleSize = sample;
-        try {
-            Bitmap read = BitmapFactory.decodeFile(path, options);
-            return read == null ? null : AgentImage.upright(read, new File(path));
-        } catch (OutOfMemoryError e) {
-            return null;
+    /** The same for one shown whole, {@code highPx} high. */
+    void show(@NonNull ImageView view, @NonNull String path, int highPx) {
+        show(view, path, highPx, true);
+    }
+
+    private void show(@NonNull ImageView view, @NonNull String path, int px, boolean whole) {
+        if (!taking.contains(path)) {
+            pictures.show(view, path, px, whole);
+            return;
         }
+        view.setTag(path);
+        view.setImageBitmap(null);
+        waiting.put(path, view);
     }
 
     /** An empty picture of {@code dp} a side with round corners. */
