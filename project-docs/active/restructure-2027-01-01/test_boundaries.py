@@ -67,7 +67,7 @@ class Check(unittest.TestCase):
         return r.returncode, r.stdout + r.stderr
 
     def test_what_is_listed_passes(self):
-        self.assertEqual((0, "boundaries: 1 out of bounds, 1 listed\n"), self.run_it("--check"))
+        self.assertEqual((0, "boundaries: 1 in the tree, 1 listed\n"), self.run_it("--check"))
 
     def test_a_new_reference_fails_and_cannot_be_written_in(self):
         self.java("core/notice/src/main", "app/notice/Notice", "com.termux.app.dock.Dock d;")

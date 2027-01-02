@@ -90,21 +90,26 @@ def report(files,refs):
     for a in sorted(to,key=lambda m:(rank(m),-sum(to[m].values()))):
         print(f'\n{a}: {sum(to[a].values())} refs out-of-bounds -> '+', '.join(f'{b.split(":")[-1]} {n}' for b,n in to[a].most_common(9)))
         print('    classes: '+', '.join(f'{t}({n})' for t,n in tcls[a].most_common(8)))
-def main(args):
-    root=subprocess.run(['git','-C',HERE,'rev-parse','--show-toplevel'],capture_output=True,text=True,check=True).stdout.strip()
-    files=read(root); refs=list(references(files)); listed=os.path.join(HERE,'boundaries.txt')
-    if not args: return report(files,refs)
-    now=sorted(f'{a} {s} -> {b} {t}' for a,s,b,t,out in refs if out)
+def hold(what,now,args,kind=lambda line:'',why='NEW breaks the layering of plan.md: reach the class another way'):
+    """Holds the lines against what.txt beside this file. kind sorts them into counts of which none may rise."""
+    listed=os.path.join(HERE,what+'.txt'); C=collections.Counter
     held=open(listed).read().splitlines() if os.path.exists(listed) else []
-    new=collections.Counter(now)-collections.Counter(held); gone=collections.Counter(held)-collections.Counter(now)
-    for l in new.elements(): print('NEW  ',l)
+    new=C(now)-C(held); gone=C(held)-C(now); had=C(map(kind,held))
+    for l,n in new.items(): print('NEW  ',l,*([f'({n} times)'] if n>1 else []))
     if '--write' in args:
-        if new and '--raise' not in args and ('--moved' not in args or len(now)>len(held)):
-            sys.exit(f'boundaries: {len(now)} out of bounds, {len(held)} listed: nothing written, for NEW is not let in (--moved, --raise: see the top of this file)')
-        open(listed,'w').write(''.join(l+'\n' for l in now)); return print(f'boundaries: {len(held)} to {len(now)}')
-    for l in gone.elements(): print('GONE ',l)
-    if new: print('boundaries: NEW breaks the layering of plan.md: reach the class another way')
-    if gone: print('boundaries: GONE is no longer in the tree: run boundaries.py --write and commit boundaries.txt')
-    print(f'boundaries: {len(now)} out of bounds, {len(held)} listed')
+        up=[k for k,n in C(map(kind,now)).items() if n>had[k]]
+        if new and '--raise' not in args and ('--moved' not in args or up):
+            sys.exit(f'{what}: {len(now)} in the tree, {len(held)} listed: nothing written, for NEW is not let in (--moved, --raise: see the top of boundaries.py)')
+        open(listed,'w').write(''.join(l+'\n' for l in sorted(now))); return print(f'{what}: {len(held)} to {len(now)}')
+    for l,n in gone.items(): print('GONE ',l,*([f'({n} times)'] if n>1 else []))
+    if new: print(f'{what}: {why}')
+    if gone: print(f'{what}: GONE is no longer in the tree: run {what}.py --write and commit {what}.txt')
+    print(f'{what}: {len(now)} in the tree, {len(held)} listed')
     return 1 if new or gone else 0
+def tree():
+    return read(subprocess.run(['git','-C',HERE,'rev-parse','--show-toplevel'],capture_output=True,text=True,check=True).stdout.strip())
+def main(args):
+    files=tree(); refs=list(references(files))
+    if not args: return report(files,refs)
+    return hold('boundaries',[f'{a} {s} -> {b} {t}' for a,s,b,t,out in refs if out],args)
 if __name__=='__main__': sys.exit(main(sys.argv[1:]))
