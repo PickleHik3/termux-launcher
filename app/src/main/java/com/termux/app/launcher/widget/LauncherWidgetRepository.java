@@ -827,6 +827,35 @@ public final class LauncherWidgetRepository {
         return placed != null ? placed.cell : record.cell;
     }
 
+    /** This Home as it stands, apart from it: what is done to the copy is kept nowhere and seen by nobody. */
+    @NonNull public synchronized LauncherWidgetRepository copy() {
+        String[] held = {storage.read()};
+        return new LauncherWidgetRepository(new Storage() {
+            @Override public String read() { return held[0]; }
+            @Override public boolean write(@NonNull String value) {
+                held[0] = value;
+                return true;
+            }
+        }, null);
+    }
+
+    /**
+     * Has {@code work} find, and change, the arrangement that is kept: held sideways on a grid of its own, Home wears a
+     * reflow of it. False, with nothing changed, where that is not to be had now or {@code work} says so.
+     */
+    public synchronized boolean inKept(@NonNull java.util.function.BooleanSupplier work) {
+        String worn = orientation;
+        OrientationLayout kept = KEPT_ORIENTATION.equals(worn) ? null : layouts.get(KEPT_ORIENTATION);
+        if (kept == null) return work.getAsBoolean();
+        WidgetGridDefinition wornGrid = grid;
+        if (!applyOrientation(KEPT_ORIENTATION, kept.grid)) return false;
+        try {
+            return work.getAsBoolean();
+        } finally {
+            applyOrientation(worn, wornGrid);
+        }
+    }
+
     /** The orientation whose arrangement wins (ADR 0020 §3): the portrait one. */
     static final String KEPT_ORIENTATION = "portrait";
 
@@ -2230,7 +2259,7 @@ public final class LauncherWidgetRepository {
     }
 
     /** {@code writeKind}: a v6 payload, where every record names its kind. */
-    private static JSONObject encodeRecord(LauncherWidgetRecord record, boolean writeKind)
+    static JSONObject encodeRecord(LauncherWidgetRecord record, boolean writeKind)
         throws JSONException {
         JSONObject value = new JSONObject();
         value.put("id", record.appWidgetId);
@@ -2262,7 +2291,7 @@ public final class LauncherWidgetRepository {
      * it names one and an app widget otherwise, exactly as those versions read it.
      */
     @Nullable
-    private static LauncherWidgetRecord decodeRecord(JSONObject value, boolean hasCell,
+    static LauncherWidgetRecord decodeRecord(JSONObject value, boolean hasCell,
                                                      int legacyColumn, int legacyRow)
         throws JSONException {
         ComponentName provider = ComponentName.unflattenFromString(value.getString("provider"));

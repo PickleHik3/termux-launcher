@@ -22611,6 +22611,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void confirmWidgetRemoval(int appWidgetId, @NonNull Runnable remove) {
                     mTerminalWidgets.confirmRemoval(TermuxActivity.this, appWidgetId, remove);
                 }
+                @Override public boolean widgetRuns(int appWidgetId) { return mTerminalWidgets.isRunning(appWidgetId); }
+                @Override public void syncWidgetGrid() { applyWidgetGridPreference(); }
                 // Home's swipe between Home pages pans the wallpaper over the row, per frame; a
                 // Home page added or removed lands here too as the page re-renders at rest.
                 @Override public void onHomePageShifted() {

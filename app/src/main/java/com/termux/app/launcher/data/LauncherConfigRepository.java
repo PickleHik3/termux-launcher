@@ -146,6 +146,51 @@ public final class LauncherConfigRepository {
         persistAndPublish(dock, folders, currentOverrides());
     }
 
+    /**
+     * Has exactly {@code pinnedItems} pinned, in one write. A folder that was the dock's alone and is not among them goes
+     * from the store too. False, with nothing changed, where it was not written.
+     */
+    public synchronized boolean replacePinnedItems(@NonNull List<PinnedItem> pinnedItems) {
+        LauncherConfigSnapshot before = loadSnapshot();
+        LinkedHashMap<String, PinnedFolderItem> folders = cloneFolders(before.folders);
+        for (PinnedItem item : before.dockItems) {
+            if (item instanceof PinnedFolderItem && ((PinnedFolderItem) item).dockOnly) folders.remove(((PinnedFolderItem) item).id);
+        }
+        List<PinnedItem> dock = new ArrayList<>();
+        for (PinnedItem item : pinnedItems) {
+            if (item instanceof PinnedAppItem) dock.add(cloneApp((PinnedAppItem) item));
+            if (!(item instanceof PinnedFolderItem)) continue;
+            PinnedFolderItem folder = cloneFolder((PinnedFolderItem) item);
+            folders.put(folder.id, folder);
+            dock.add(folder);
+        }
+        LauncherFolderMutator.normalize(dock, folders);
+        return persistAndPublish(dock, folders, currentOverrides());
+    }
+
+    /** What is pinned, as a text that is the same for the same pins. */
+    @NonNull
+    public synchronized String pinnedText() {
+        LauncherConfigSnapshot now = loadSnapshot();
+        LinkedHashMap<String, PinnedFolderItem> folders = new LinkedHashMap<>();
+        for (PinnedItem item : now.dockItems) {
+            if (item instanceof PinnedFolderItem) folders.put(((PinnedFolderItem) item).id, (PinnedFolderItem) item);
+        }
+        try {
+            return encoded(now.dockItems, folders, new JSONArray()).toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** What {@link #pinnedText} wrote. */
+    @NonNull
+    public List<PinnedItem> readPinned(@NonNull String text) throws JSONException {
+        Parsed parsed = parseRoot(new JSONObject(text));
+        if (!parsed.valid) throw new JSONException("No pinned apps in it");
+        return parsed.dockItems;
+    }
+
     /** Creates a shared drawer entity without silently pinning it. */
     public synchronized MutationResult createFolder(long expectedRevision, @NonNull String folderId,
                                                      @NonNull PinnedAppItem target,
@@ -501,29 +546,8 @@ public final class LauncherConfigRepository {
                           @NonNull JSONArray overrides) {
         String previous = preferences.getPinnedItemsV2();
         int previousSchema = preferences.getPinnedItemsSchemaVersion();
-        JSONObject root = new JSONObject();
-        JSONArray items = new JSONArray();
-        JSONArray folderArray = new JSONArray();
         try {
-            for (PinnedItem item : dock) {
-                if (item instanceof PinnedAppItem) {
-                    JSONObject raw = new JSONObject();
-                    raw.put("type", "app");
-                    putApp(raw, (PinnedAppItem) item);
-                    items.put(raw);
-                } else if (item instanceof PinnedFolderItem) {
-                    JSONObject ref = new JSONObject();
-                    ref.put("type", "folderRef");
-                    ref.put("folderId", ((PinnedFolderItem) item).id);
-                    items.put(ref);
-                }
-            }
-            for (PinnedFolderItem folder : folders.values()) folderArray.put(folderToJson(folder));
-            root.put("schemaVersion", SCHEMA_VERSION);
-            root.put("items", items);
-            root.put("folders", folderArray);
-            root.put("appIconOverrides", overrides);
-            String encoded = root.toString(); // Build completely before touching persistent state.
+            String encoded = encoded(dock, folders, overrides).toString(); // Build completely before touching persistent state.
             if (preferences.commitPinnedItems(encoded, SCHEMA_VERSION)) return true;
             preferences.commitPinnedItems(previous == null ? "" : previous, previousSchema);
             return false;
@@ -630,6 +654,26 @@ public final class LauncherConfigRepository {
         override.put("drawableName", iconOverride.drawableName);
         override.put("displayLabel", iconOverride.displayLabel);
         target.put("iconOverride", override);
+    }
+
+    @NonNull
+    private static JSONObject encoded(@NonNull List<PinnedItem> dock, @NonNull Map<String, PinnedFolderItem> folders,
+                                      @NonNull JSONArray overrides) throws JSONException {
+        JSONArray items = new JSONArray();
+        for (PinnedItem item : dock) {
+            if (item instanceof PinnedAppItem) {
+                JSONObject raw = new JSONObject();
+                raw.put("type", "app");
+                putApp(raw, (PinnedAppItem) item);
+                items.put(raw);
+            } else if (item instanceof PinnedFolderItem) {
+                items.put(new JSONObject().put("type", "folderRef").put("folderId", ((PinnedFolderItem) item).id));
+            }
+        }
+        JSONArray folderArray = new JSONArray();
+        for (PinnedFolderItem folder : folders.values()) folderArray.put(folderToJson(folder));
+        return new JSONObject().put("schemaVersion", SCHEMA_VERSION).put("items", items).put("folders", folderArray)
+            .put("appIconOverrides", overrides);
     }
 
     @NonNull

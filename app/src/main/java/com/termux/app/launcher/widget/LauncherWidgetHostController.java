@@ -299,9 +299,23 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         if (id != null && !heldForUndo.contains(id) && repository.releasing().contains(id)) release(id);
     }
 
-    /** Whether an Undo still on offer may bring {@code appWidgetId} back to Home. */
+    /** Widgets a command took off Home since the launcher started: what it changed is saved only after that. */
+    private final Set<Integer> takenByCommand = new HashSet<>();
+
+    /** Puts {@code next} on Home. The host ID of a widget that goes stays with the launcher, for a saved state to bring it back. */
+    boolean arrange(@NonNull HomeArrangement next) {
+        List<LauncherWidgetRecord> before = repository.records();
+        if (!next.putOn(repository)) return false;
+        for (LauncherWidgetRecord was : before) {
+            if (was.hasPlatformId() && repository.get(was.appWidgetId) == null) takenByCommand.add(was.appWidgetId);
+        }
+        return true;
+    }
+
+    /** Whether an Undo still on offer, or a saved state, may bring {@code appWidgetId} back to Home. */
     private boolean waitsForUndo(int appWidgetId) {
-        return heldForUndo.contains(appWidgetId)
+        return heldForUndo.contains(appWidgetId) || takenByCommand.contains(appWidgetId)
+            || WidgetsInStates.holds(activity, appWidgetId)
             || removedForUndo != null && removedForUndo == appWidgetId;
     }
 

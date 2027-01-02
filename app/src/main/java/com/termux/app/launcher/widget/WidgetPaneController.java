@@ -176,6 +176,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         default void confirmWidgetRemoval(int appWidgetId, @NonNull Runnable remove) {
             remove.run();
         }
+        /** Whether widget {@code appWidgetId} is a terminal whose shell is running something, which ends as it is removed. */
+        default boolean widgetRuns(int appWidgetId) { return false; }
+        /** Puts the grid on Home that the settings say now: one may have been written just before. */
+        default void syncWidgetGrid() { }
         /**
          * A hold on a Home app icon: the App menu for {@code entry}, anchored on {@code anchor},
          * the card the dock and the drawer open in its Home form (no Add to home), whose Remove
@@ -254,6 +258,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             new BuiltinWidgetServices(pane.getContext(),
                 builtinHost != null ? builtinHost : new InertBuiltinHost()),
             host::builtinWidgetNumerals);
+        desk = new PaneHomeDesk(this, pane, widgets, builtins, host);
         pane.grid().setBuiltinFactory(builtins);
         appIcons = new HomeAppIconFactory(pane.getContext(), new HomeAppIconFactory.Listener() {
             @Override public void onUnavailableAppTapped(int id) {
@@ -856,6 +861,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     public void destroy() {
         destroyed = true;
+        HomeDesk.closed(desk);
         hold = null;
         hideDropTargets();
         if (folderPopup != null) folderPopup.dismissImmediate();
@@ -2413,6 +2419,25 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             break;
         }
         trimPages();
+        render();
+    }
+
+    /** Home as commands and saved states arrange it. */
+    private final HomeDesk desk;
+
+    /** What has Home in hand, so that nothing else can be put on it, in words; null for nothing. */
+    @Nullable String takenBy() {
+        if (destroyed) return "The launcher is closing. Try again in a moment.";
+        if (wantedRows <= 0) return "Home is not laid out yet. Try again in a moment.";
+        if (inEditMode() || edit != null) return "The user is editing Home, so nothing else is put on it. Try again when they are done.";
+        if (inHand != null || hold != null) return "The user is moving something on Home. Try again in a moment.";
+        return widgets.repository().pending() == null ? null : "A widget is being added to Home. Try again in a moment.";
+    }
+
+    /** Home holds other things than it did, put there from outside: shown, on the grid the settings say. */
+    void arranged() {
+        dismissFolderPopup();
+        host.syncWidgetGrid();
         render();
     }
 
