@@ -102,6 +102,11 @@ public final class HomeOnDesk {
         return platform.deleted;
     }
 
+    /** What is taken off Home goes back to Android once the launcher has started anew, but for what may still return. */
+    public void startedAnew() {
+        new LauncherWidgetHostController(activity, repository, platform).releasePending();
+    }
+
     public void end() {
         controller.destroy();
     }

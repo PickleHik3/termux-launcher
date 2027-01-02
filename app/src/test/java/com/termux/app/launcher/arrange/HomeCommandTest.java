@@ -137,6 +137,7 @@ public class HomeCommandTest {
         assertEquals("one that is not said to go elsewhere stays", 3, item(now, 7).getInt("row"));
         assertEquals("moved to the other page", -1, items(now, 1).getJSONObject(0).getInt("id"));
         assertEquals("[{\"id\":\"f1\",\"folder\":\"Social\",\"apps\":[\"com.app6\",\"com.app7\"]},\"com.app2\"]", now.getJSONArray("pinned").toString());
+        assertTrue("its own look is kept", ((PinnedFolderItem) pins.loadPinnedItems().get(0)).dockOnly);
         assertTrue("" + home.undrawn(), home.undrawn().isEmpty());
         // What was set is a default again with null.
         set("{\"pages\":[{\"id\":" + home.repository.pageIdAt(0) + ",\"items\":[{\"id\":-3,\"options\":{\"face\":null,\"glass\":null,\"glass_opacity\":null,\"zone1\":\"\"}}]}]}");
@@ -203,6 +204,27 @@ public class HomeCommandTest {
     private static String named(JSONObject answer) throws JSONException {
         assertTrue(answer.toString(), answer.getBoolean("ok"));
         return answer.getJSONArray("added") + " " + answer.getJSONArray("pinned");
+    }
+
+    /** The example of the guide's page is a file that Home takes, as far as its apps are there. */
+    @Test
+    public void theGuidesExampleIsTaken() throws Exception {
+        String page = null;
+        for (String at : new String[] {"docs/en/Change_The_Launcher.md", "../docs/en/Change_The_Launcher.md"}) {
+            java.io.File file = new java.io.File(at);
+            if (file.isFile()) page = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        java.util.regex.Matcher example = java.util.regex.Pattern.compile("```\n(\\{\"pages\".*?)```", java.util.regex.Pattern.DOTALL).matcher(page);
+        assertTrue(example.find());
+        String file = example.group(1);
+        List<LauncherAppEntry> named = new ArrayList<>();
+        java.util.regex.Matcher app = java.util.regex.Pattern.compile("\"((?:com|org)\\.[a-zA-Z.]+)\"").matcher(file);
+        while (app.find()) named.add(new LauncherAppEntry(new AppRef(app.group(1), "Main"), app.group(1), null));
+        assertEquals(6, named.size());
+        JSONObject answer = HomeCommand.answer(home.activity, "set", new JSONObject(file), new AppIds(named));
+        assertTrue(answer.toString(), answer.getBoolean("ok"));
+        assertEquals("[\"clock\",\"Work\",\"org.mozilla.firefox\",\"weather\"]", answer.getJSONArray("added").toString());
+        assertEquals("flip", items(get(), 0).getJSONObject(0).getJSONObject("options").getString("face"));
     }
 
     /** {@code home} without its ids. */

@@ -11,6 +11,7 @@ import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.widget.HomeArrangement;
 import com.termux.app.launcher.widget.HomeDesk;
 import com.termux.app.launcher.widget.HomeOnDesk;
+import com.termux.app.launcher.widget.WidgetsInStates;
 import com.termux.app.settings.LayoutSettingsAdapter;
 
 import org.junit.After;
@@ -97,6 +98,20 @@ public class HomeGoesBackTest {
         assertEquals(was, text());
         assertEquals(pinned, pins.pinnedText());
         assertEquals(Collections.emptyList(), home.givenBack());
+    }
+
+    @Test
+    public void aWidgetOfAnotherAppIsKeptForAsLongAsAStateNamesIt() throws Exception {
+        states.by(5, 1, false, this::clear);
+        WidgetsInStates.are(home.activity, HomeArrangement.widgetsIn(homes));
+        home.startedAnew();
+        assertEquals(Collections.emptyList(), home.givenBack());
+        states.undo(5, 1);
+        assertTrue(HomeDesk.open().now().items().containsKey(7));
+        clear();
+        WidgetsInStates.are(home.activity, Collections.emptyList());
+        home.startedAnew();
+        assertEquals(Collections.singletonList(7), home.givenBack());
     }
 
     @Test

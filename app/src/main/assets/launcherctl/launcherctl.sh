@@ -638,7 +638,7 @@ have in the Dock. Columns and rows count from 0. An item is one of:
 
   {"app": "org.mozilla.firefox"}
   {"folder": "Work", "apps": ["com.slack", "org.mozilla.firefox"]}
-  {"widget": "clock", "options": {"analog": true}}
+  {"widget": "clock", "options": {"face": "analog"}}
   {"app_widget": ...} and {"shortcut": ...}, of other apps
 
 set takes the same file back and has Home hold what stands in it, all at once. Items are matched
@@ -687,9 +687,9 @@ Usage:
   launcherctl state list [--json]
   launcherctl state restore STATE
 
-A state holds the settings, the Dock, the layouts, the wallpapers and the files under ~/.termux
-and ~/.config/terl that say how the launcher looks. It holds no chats, models or accounts, and none
-of the Assistant's own settings.
+A state holds the settings, the Dock, the pinned apps, what is on Home's pages, the layouts, the
+wallpapers and the files under ~/.termux and ~/.config/terl that say how the launcher looks. It
+holds no chats, models or accounts, and none of the Assistant's own settings.
 
 save keeps all of it under NAME, in place of a state with that name. In a chat of the Assistant's
 that is not needed: the launcher is saved by itself before the chat changes it, whichever command
