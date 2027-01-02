@@ -1,10 +1,12 @@
 package com.termux.app.window;
 
+import android.app.Activity;
 import android.app.Application;
 import android.view.View;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
@@ -45,10 +47,13 @@ public class AtOnceTest {
 
     @Test
     public void elsewhereItIsPostedAsEver() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setContentView(view);
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         AtOnce.post(view, () -> done.add("later"));
         assertFalse(AtOnce.afterLayout());
-        // Onto a view in no window: it waits there, as View.post has it.
+        assertTrue(done.isEmpty());
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        assertTrue(done.isEmpty() || done.equals(Arrays.asList("later")));
+        assertEquals(Arrays.asList("later"), done);
     }
 }

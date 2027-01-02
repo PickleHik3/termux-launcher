@@ -76,12 +76,12 @@ public class PlaceSightTest {
     }
 
     private final class Two implements PlaceSight.Launcher {
-        @Nullable String busy, covered;
+        @Nullable String busy, covered, inFront;
         int asksForLayout;
 
         @Override public View root() { return root; }
         @Override public String busy() { return busy; }
-        @Override public String covered() { return covered; }
+        @Override public String covered(@NonNull SightPlace place) { return place.kind == SightPlace.Kind.FRONT ? inFront : covered; }
 
         @Override
         public boolean go(@NonNull SightPlace place) {
@@ -245,9 +245,14 @@ public class PlaceSightTest {
         assertFalse(seen.problem.isEmpty());
         assertTrue("and the user is back", log.contains("back"));
 
-        launcher.covered = "Overview is open.";
-        assertEquals("Overview is open.", look(THERE, false).problem);
+        launcher.covered = "The app drawer is open.";
+        assertEquals("The app drawer is open.", look(THERE, false).problem);
         assertNotNull("what covers the places is in front itself", look(FRONT, false).picture);
+
+        log.clear();
+        launcher.inFront = "Overview is open.";
+        assertEquals("its cards are pictures of every terminal", "Overview is open.", look(FRONT, false).problem);
+        assertTrue(log.isEmpty());
 
         launcher.busy = "The user is moving something.";
         assertEquals("The user is moving something.", look(FRONT, false).problem);

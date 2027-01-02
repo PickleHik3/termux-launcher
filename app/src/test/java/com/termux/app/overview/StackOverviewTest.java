@@ -570,6 +570,22 @@ public class StackOverviewTest {
         assertFalse("Back with it closed is not spent", mController.onBack());
     }
 
+    /** Its cards are pictures of the panes: a picture of the launcher waits until they have faded out. */
+    @Test public void aClosedSheetIsOnTheScreenUntilItHasFaded() {
+        mMotion = com.termux.app.chrome.GlassMotion.CLASSIC;
+        assertFalse(mController.isOnScreen());
+        mController.open();
+        idle();
+        assertTrue(mController.isOnScreen());
+        mController.close();
+        assertFalse(mController.isOpen());
+        assertEquals("the sheet still fades", 1, mSheets.getChildCount());
+        assertTrue(mController.isOnScreen());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
+        assertEquals(0, mSheets.getChildCount());
+        assertFalse(mController.isOnScreen());
+    }
+
     /** The sheet built while the finger was down shows what is there as it lifts, not as it landed. */
     @Test public void aSheetMadeReadyShowsWhatChangedSince() {
         mController.prepareOpen();

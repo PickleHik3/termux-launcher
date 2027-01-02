@@ -692,7 +692,7 @@ launcherctl wallpaper get
 {"ok": true, "file": "/data/data/com.termux/cache/sight/….png", "width": 720, "height": 1600, "left_out": true}
 ```
 
-`file` is the launcher's own, and goes after an hour; `launcherctl screenshot` moves it to where it was asked for. With `"format": "text"`
+`file` is the launcher's own: take it at once, since a later picture deletes those older than an hour. `launcherctl screenshot` moves it to where it was asked for. With `"format": "text"`
 the answer has the same as `text`. `left_out` says that a terminal or a Linux app was left empty: all are, but
 `caller`'s own pane and those opened with its `launcherctl`. Errors: 400 `bad_request` for a name that is no place, 409
 `no_picture` with the reason in `message`, 504 `no_picture` when it was not made in 12 seconds.

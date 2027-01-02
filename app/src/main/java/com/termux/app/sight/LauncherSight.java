@@ -20,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -29,24 +30,24 @@ public final class LauncherSight implements PlaceSight.Launcher {
     @NonNull private final TilingDesktop mDesktop;
     @NonNull private final PaneWallController mWall;
     @NonNull private final FramePipeline mFrames;
-    @NonNull private final Supplier<String> mCovered;
+    @NonNull private final Function<SightPlace, String> mCovered;
 
     /** Each takes something out of the layout that stands over the places only for now, and gives its way back; null while it is not there. */
     @NonNull private final List<Supplier<Runnable>> mAsides;
-    @NonNull private final BooleanSupplier mKeyboardMoves;
+    @NonNull private final BooleanSupplier mLeaves;
     @NonNull private final Runnable mGlassAnew;
 
-    /** {@code covered}: what stands over every place now, in words; null for nothing. */
+    /** {@code covered}: what keeps a place from being seen now, in words; null for nothing. {@code leaves}: whether something is on its way in or out without the user's finger. */
     public LauncherSight(@NonNull Supplier<View> root, @NonNull TilingDesktop desktop, @NonNull PaneWallController wall,
-                         @NonNull FramePipeline frames, @NonNull Supplier<String> covered, @NonNull List<Supplier<Runnable>> asides,
-                         @NonNull BooleanSupplier keyboardMoves, @NonNull Runnable glassAnew) {
+                         @NonNull FramePipeline frames, @NonNull Function<SightPlace, String> covered, @NonNull List<Supplier<Runnable>> asides,
+                         @NonNull BooleanSupplier leaves, @NonNull Runnable glassAnew) {
         mRoot = root;
         mDesktop = desktop;
         mWall = wall;
         mFrames = frames;
         mCovered = covered;
         mAsides = asides;
-        mKeyboardMoves = keyboardMoves;
+        mLeaves = leaves;
         mGlassAnew = glassAnew;
     }
 
@@ -58,13 +59,13 @@ public final class LauncherSight implements PlaceSight.Launcher {
     @Nullable @Override
     public String busy() {
         boolean moves = mDesktop.pagesAreMoving() || mWall.isTurning() || UserMotion.shared().underWay(SystemClock.uptimeMillis())
-            || mKeyboardMoves.getAsBoolean();
+            || mLeaves.getAsBoolean();
         return moves ? "The user is moving something on the screen. Try again in a moment." : null;
     }
 
     @Nullable @Override
-    public String covered() {
-        return mCovered.get();
+    public String covered(@NonNull SightPlace place) {
+        return mCovered.apply(place);
     }
 
     @Override
@@ -134,6 +135,9 @@ public final class LauncherSight implements PlaceSight.Launcher {
         if (view instanceof TerminalView) {
             TerminalSession session = ((TerminalView) view).getCurrentSession();
             if (session == null || !mayRead.test(session)) out.add(view);
+        } else if (com.termux.app.chrome.PanelBackdrop.holdsStill(view)) {
+            // A blurred picture of the terminals beneath, taken as the panel opened.
+            out.add(view);
         } else if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) addTerminals(group.getChildAt(i), mayRead, out);
