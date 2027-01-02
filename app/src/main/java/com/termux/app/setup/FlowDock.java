@@ -25,8 +25,8 @@ import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.DockShippedLayouts;
 import com.termux.app.controlbar.dock.DockSwitchPolicy;
 import com.termux.app.launcher.model.PinnedItem;
+import com.termux.app.page.UseAs;
 import com.termux.app.settings.UseAsSetting;
-import com.termux.app.wall.UseAs;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.ArrayList;

@@ -7,7 +7,7 @@ import android.app.Application;
 import android.content.Context;
 import android.os.Build;
 
-import com.termux.app.wall.UseAs;
+import com.termux.app.page.UseAs;
 import com.termux.app.wall.WallPagesStore;
 
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;

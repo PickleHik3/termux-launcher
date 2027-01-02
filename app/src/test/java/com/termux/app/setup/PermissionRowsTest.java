@@ -3,7 +3,7 @@ package com.termux.app.setup;
 import static com.termux.app.setup.PermissionRows.Id.*;
 import static org.junit.Assert.assertEquals;
 
-import com.termux.app.wall.UseAs;
+import com.termux.app.page.UseAs;
 
 import org.junit.Test;
 

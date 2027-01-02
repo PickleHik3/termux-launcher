@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import com.termux.app.page.PageKind;
+import com.termux.app.page.UseAs;
 
 /**
  * The wall keys' one source (ADR 0015): a wall key (Home, Terminal, Display) is on the

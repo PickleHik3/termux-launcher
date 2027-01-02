@@ -9,8 +9,8 @@ import android.content.Context;
 import android.content.Intent;
 
 import com.termux.app.install.InstallRun;
+import com.termux.app.page.UseAs;
 import com.termux.app.settings.UseAsSetting;
-import com.termux.app.wall.UseAs;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
 
 import org.junit.Test;

@@ -22,10 +22,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.page.PaneKind;
+import com.termux.app.page.UseAs;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
-import com.termux.app.wall.UseAs;
 
 import org.junit.Before;
 import org.junit.Test;

@@ -10,9 +10,9 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
+import com.termux.app.page.UseAs;
 import com.termux.app.setup.film.Film;
 import com.termux.app.setup.film.FilmView;
-import com.termux.app.wall.UseAs;
 
 import java.util.EnumMap;
 import java.util.Map;

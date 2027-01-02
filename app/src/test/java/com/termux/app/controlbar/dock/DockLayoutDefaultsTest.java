@@ -5,7 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.StatusPlacement;
-import com.termux.app.wall.UseAs;
+import com.termux.app.page.UseAs;
 
 import org.junit.Test;
 

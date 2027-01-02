@@ -3,6 +3,8 @@ package com.termux.app.wall;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.page.UseAs;
+
 /**
  * What the wall reads from the activity and never changes anything with: settings and session
  * facts, each asked fresh when it matters. {@link #NONE} answers what a host with nothing to say

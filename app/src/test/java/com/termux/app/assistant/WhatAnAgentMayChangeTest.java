@@ -19,7 +19,7 @@ import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.DockShippedLayouts;
 import com.termux.app.fragments.settings.trmx.TrmxSettings;
-import com.termux.app.wall.UseAs;
+import com.termux.app.page.UseAs;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutsJson;
 import com.termux.app.settings.LauncherSettings;

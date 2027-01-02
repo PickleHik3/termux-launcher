@@ -10,7 +10,7 @@ import com.termux.app.look.LookStore;
 import com.termux.app.look.PageLook;
 import com.termux.app.page.PageKind;
 import com.termux.app.page.StartInPolicy;
-import com.termux.app.wall.UseAs;
+import com.termux.app.page.UseAs;
 import com.termux.app.wall.WallPages;
 import com.termux.app.wall.WallPages.Page;
 import com.termux.app.wall.WallPagesStore;
