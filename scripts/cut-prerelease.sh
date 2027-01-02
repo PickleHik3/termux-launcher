@@ -626,7 +626,7 @@ INSTALL_PATHS=(app/src/main/java/com/termux/app/upgrade app/src/main/java/com/te
     'app/src/main/java/com/termux/app/Bootstrap*.java' '*/src/main/*Migration.java'
     '*/src/main/*Upgrade.java' '*/src/main/*/AppearanceReset.java')
 # The Trmx edition rewrites what a first install downloads, with code of its own.
-TRMX_PATHS=(repath app/src/main/assets/repath app/src/main/java/com/termux/app/RepathTool.java app/src/main/java/com/termux/app/TermuxInstaller.java)
+TRMX_PATHS=(repath app/src/trmx app/src/main/java/com/termux/app/TermuxInstaller.java)
 installs_since() { # git diff's options: what the install checks cover, plain and Trmx
     local prev_trmx
     [ -z "$prev_drop" ] || git diff "$@" "$prev_drop" "$PRE_HEAD" -- "${INSTALL_PATHS[@]}"

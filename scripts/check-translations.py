@@ -20,8 +20,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODULES = ("app", "termux-shared", "terminal-view")
-CODE = MODULES + ("x11-server", "inapp-keyboard", "wayland-host")
+SOURCES = ("app/src/main", "app/src/trmx", "termux-shared/src/main", "terminal-view/src/main")
+CODE = ("app", "termux-shared", "terminal-view", "x11-server", "inapp-keyboard", "wayland-host")
 LANGUAGES = {
     "pt": {"one", "many", "other"},
     "fr": {"one", "many", "other"},
@@ -31,7 +31,7 @@ LANGUAGES = {
 }
 KINDS = ("string", "plurals", "string-array")
 # Where the app's own words are quoted. Not project-docs, docs/adr and docs/research: records keep the words of their day.
-QUOTING = ("docs/en", "scripts", "*.md", "app/src/main/assets", ":(glob)*/src/main/java/**",
+QUOTING = ("docs/en", "scripts", "*.md", "app/src/main/assets", ":(glob)*/src/*/java/**",
            ":(glob)*/src/main/res/values/*.xml",
            ":!project-docs", ":!docs/adr", ":!docs/research")
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-.\d]*[a-zA-Z]|%%")
@@ -160,8 +160,8 @@ def left_behind(ref):
         print(f"wording: no commit in common with {ref}")
         return
     changed, said_now, kept = {}, set(), []
-    for module in MODULES:
-        folder = f"{module}/src/main/res/values"
+    for source in SOURCES:
+        folder = f"{source}/res/values"
         paths = git("diff", "--name-only", base, "--", folder).split()
         if not paths:
             continue
@@ -205,8 +205,8 @@ def main():
         return 0
     used = used_names()
     count = 0
-    for module in MODULES:
-        res = ROOT / module / "src/main/res"
+    for source in SOURCES:
+        res = ROOT / source / "res"
         english = read(res / "values")
         for language, forms in LANGUAGES.items():
             translated = read(res / f"values-{language}")
@@ -219,10 +219,10 @@ def main():
                     found = []
                 for problem in found:
                     count += 1
-                    print(f"{module} {language} {key[1]}: {problem}")
+                    print(f"{source} {language} {key[1]}: {problem}")
             for key in translated.keys() - english.keys():
                 count += 1
-                print(f"{module} {language} {key[1]}: the English text is gone")
+                print(f"{source} {language} {key[1]}: the English text is gone")
     print(f"translations: {count} problems")
     return 1 if count else 0
 

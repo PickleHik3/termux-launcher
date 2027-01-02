@@ -13,7 +13,7 @@
 #
 #   --regenerate  rewrite the settings corpus and reference first (after adding or changing a
 #                 declaration), and take out of unused-code.txt what is gone or in use, then check
-#   --build       also build both editions' debug APKs
+#   --build       also build both editions' debug APKs, and run the tests of what only the Trmx one has
 #   PATTERN       extra :app test filters, e.g. 'com.termux.app.tiling.*'
 #
 # Prints the failing classes and exits with Gradle's code. A run that passed is written down for the files
@@ -92,7 +92,7 @@ if [ "$regenerate" = 1 ]; then
 fi
 
 tasks=(:termux-shared:testDebugUnitTest "${shared_args[@]}" :app:testTermuxDebugUnitTest "${app_args[@]}")
-[ "$build" = 1 ] && tasks+=(:app:assembleTermuxDebug :app:assembleTrmxDebug)
+[ "$build" = 1 ] && tasks+=(:app:assembleTermuxDebug :app:assembleTrmxDebug :app:testTrmxDebugUnitTest)
 
 # The tree a commit of everything here would have, without touching the index.
 tree_now() {
@@ -113,7 +113,7 @@ import glob, os, sys, xml.etree.ElementTree as E
 root, started = sys.argv[1], int(sys.argv[2])
 bad = []
 unused = []
-for m, task in (('app', 'testTermuxDebugUnitTest'), ('termux-shared', 'testDebugUnitTest')):
+for m, task in (('app', 'testTermuxDebugUnitTest'), ('app', 'testTrmxDebugUnitTest'), ('termux-shared', 'testDebugUnitTest')):
     for p in glob.glob(f'{root}/{m}/build/test-results/{task}/*.xml'):
         if os.path.getmtime(p) < started:  # an earlier run's: this one did not get to its tests
             continue

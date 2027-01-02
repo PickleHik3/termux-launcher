@@ -869,6 +869,14 @@ tasks.withType(Test).configureEach {
     }
 }
 
+// The Trmx edition's run has the tests of what only it has (src/testTrmx); all others are the Termux one's.
+tasks.withType(Test).matching { it.name.startsWith('testTrmx') }.configureEach { run ->
+    fileTree('src/testTrmx/java').matching { include '**/*Test.java' }.visit { file ->
+        if (!file.directory) run.filter.includeTestsMatching(file.relativePath.pathString.replace('/', '.') - '.java')
+    }
+}
+tasks.named('testDebugUnitTest').configure { dependsOn 'testTrmxDebugUnitTest' }
+
 // Gradle packs a build cache entry under one lock for the whole machine, and a build that waits 60 s for that lock
 // fails. These four made 86% of the packing, and 2 to 9% of their entries were ever read again. So a checkout uses the
 // cache for them once, to start from the merge gate's build, and then keeps its own output. The gate (SHARE_BUILD=1)
