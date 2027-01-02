@@ -204,6 +204,13 @@ class FakeTerminalHost implements TerminalHost {
         return homeTerminalWidgetFocused;
     }
 
+    /** A slide between Home and the Workspaces is under way ({@link #placesMove}). */
+    boolean placesMove;
+
+    @Override public boolean placesMove() {
+        return placesMove;
+    }
+
     /** The down time of the touch that moved focus to another pane ({@link #touchMovedFocus}); -1 for none. */
     long focusMovingTouch = -1L;
 
@@ -384,6 +391,7 @@ class FakeTerminalHost implements TerminalHost {
     @Override public void setSoftKeyboardVisibility(@NonNull Runnable showSoftKeyboardRunnable,
                                                     @Nullable View view, boolean visible) {
         record("setSoftKeyboardVisibility");
+        if (visible && view != null) view.postDelayed(showSoftKeyboardRunnable, 500);
     }
 
     // --- Keybind hints ---

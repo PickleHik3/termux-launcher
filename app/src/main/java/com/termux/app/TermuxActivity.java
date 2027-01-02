@@ -1880,6 +1880,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void updateTerminalGlassFrost() {
             TermuxActivity.this.updateTerminalGlassFrost();
+            if (mGlassReveal != null && mChrome.blurCache().allLanded()) {
+                mGlassReveal.signal();
+                mGlassReveal = null;
+            }
         }
 
         @Override public void rejudgeBandInks(
@@ -1948,6 +1952,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         new SameMessageMark(runnable -> mAccessoryRenderHandler.postAtFrontOfQueue(runnable));
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        AppCompatActivityUtils.wearAppNightModeFromTheStart(this);
+        super.attachBaseContext(base);
+    }
+
+    @Override
     public void onCreate(Bundle savedInstanceState) {
         LifecycleTrail.activity("create", "saved=" + (savedInstanceState != null)
             + " intent=" + (getIntent() == null ? null : getIntent().getAction())
@@ -2010,6 +2020,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         sLiveActivity = new java.lang.ref.WeakReference<>(this);
         setContentView(R.layout.activity_termux);
         mFrames.attach(findViewById(R.id.activity_termux_root_view));
+        // Built anew with the wallpaper handed on: the picture before stands until the glass has its blur too.
+        if (mFrames.inKeptWindow() && backdropCarry().holds() && isTerminalPaneGlassActive()) {
+            mGlassReveal = mFrames.holdFirstFrame("relaunch-glass", GLASS_REVEAL_BACKSTOP_MS,
+                com.termux.app.window.Hold.NO_FRAME_LIMIT);
+        }
         mFrames.bind(com.termux.app.window.FrameStep.PAGE_SETTLE, this::flushLandedFrameSettle);
         mFrames.bind(com.termux.app.window.FrameStep.PAGE_FRONT, mPages::applyFront);
         mFrames.bind(com.termux.app.window.FrameStep.GEOMETRY, mGeometryHost::runBookedFrame);
@@ -4815,6 +4830,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Nullable private com.termux.app.chrome.BackdropCarry mBackdropCarry;
+    /** The first frame after such a change, held until the blurred frames are there (ADR 0028 section 4). */
+    @Nullable private com.termux.app.window.Hold mGlassReveal;
+    private static final long GLASS_REVEAL_BACKSTOP_MS = 1500L;
 
     /** The wallpaper frame a configuration-change relaunch hands from one activity to the next. */
     @NonNull
@@ -27390,6 +27408,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean keyboardHandleShown() {
             return mControlBar != null && mControlBar.keyboardHandleShown();
+        }
+
+        @Override public boolean placesMove() {
+            return mTilingDesktop != null && mTilingDesktop.pagesAreMoving();
         }
 
         @Override public boolean isHomeTerminalWidgetFocused() {

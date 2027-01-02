@@ -52,6 +52,15 @@ def gather(results):
     return sorted(faults.values(), key=weight, reverse=True), times
 
 
+def drawing(results):
+    """["flow in look, look"]: the flows that end with the launcher still drawing (measure.drawing_at_rest)."""
+    looks = collections.defaultdict(set)
+    for r in results:
+        for flow in r.get("drawing", {}):
+            looks[flow].add(r["look"])
+    return [f"{flow} in {', '.join(sorted(where))}" for flow, where in sorted(looks.items())]
+
+
 def summary(rounds, period):
     mid = lambda k: statistics.median([r[k] for r in rounds if r[k] is not None] or [0])
     worst = max(rounds, key=lambda r: r["worst"])
@@ -133,13 +142,15 @@ def main():
     title = sys.argv[2] if len(sys.argv) > 2 else "The motion pass"
     left = (root / "left-out.tsv").read_text().splitlines() if (root / "left-out.tsv").exists() else []
     compared = (root / "compare.txt").read_text() if (root / "compare.txt").exists() else ""
-    text, faults, times = page(title, json.loads((root / "results.json").read_text()), sorted(set(left)), compared)
+    results = json.loads((root / "results.json").read_text())
+    text, faults, times = page(title, results, sorted(set(left)), compared)
     (root / "report.html").write_text(text)
     for f in faults[:25]:
         print(f"{f['flow']:30s} {f['kind']:8s} {f['size']:8.0f} at {f['at']:5d} ms  x{f['times']}  {f['source']:5s} {f['view']} {f['axis']}"
               f" +{f['others']}  film {f.get('shown', '-')}")
-    still = sorted({r["batch"] + ": " + flow for r in json.loads((root / "results.json").read_text()) for flow in r["still"]})
+    still = sorted({r["batch"] + ": " + flow for r in results for flow in r["still"]})
     print("-- fewer than four frames drawn, no animation or it did not happen:", ", ".join(still) or "none")
+    print("-- still drawing 300 ms before the next flow, a long animation or frames without end:", "; ".join(drawing(results)) or "none")
     print("-- missed refreshes")
     for (_, flow, look), t in sorted(times.items(), key=lambda kv: -kv[1]["share"])[:25]:
         print(f"{flow:30s} {look:16s} first {t['first']:5.0f} ms  missed {t['missed']:4.0f} ({t['share']:3.0f} %)  idle {t['idle']:3.0f}  longest {t['worst']:4.0f} ms"

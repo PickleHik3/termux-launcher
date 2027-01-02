@@ -50,6 +50,19 @@ public final class SlideFloor {
         return dockCoverPx;
     }
 
+    /** The last part of a place's way out, as a share of its reach, on which it fades. */
+    private static final float FADES_ON = 0.2f;
+
+    /**
+     * How much of a place shows, 0 to 1, {@code offsetYPx} from its rest where a step moves it by {@code reachPx}: all of
+     * it, but on the last part of its way out. Out, its top is at the Dock's and its first lines are behind it: seen
+     * through clear glass, or under a Floating Dock, they stood there over Home till the slide had landed.
+     */
+    public static float shown(float offsetYPx, float reachPx) {
+        if (!(reachPx > 0f)) return 1f;
+        return Math.max(0f, Math.min(1f, (1f - Math.abs(offsetYPx) / reachPx) / FADES_ON));
+    }
+
     /**
      * The room's bottom with the keyboard down, px: the room as laid out ({@code roomTop},
      * {@code roomBottom}) while it is that tall, else the down room's height remembered for the

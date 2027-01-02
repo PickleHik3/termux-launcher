@@ -75,6 +75,12 @@ public final class SeparateTerminalActivity extends AppCompatActivity implements
     }
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        com.termux.shared.activity.media.AppCompatActivityUtils.wearAppNightModeFromTheStart(this);
+        super.attachBaseContext(base);
+    }
+
+    @Override
     protected void onCreate(@Nullable Bundle state) {
         TermuxThemeManager.wearLauncherTheme(this);
         super.onCreate(state);

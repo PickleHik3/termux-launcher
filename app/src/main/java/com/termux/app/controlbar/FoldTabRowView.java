@@ -359,11 +359,20 @@ final class FoldTabRowView extends FrameLayout {
         invalidate();
     }
 
-    /** Glass cut for the pill's size is ready after its first layout; until then a plain tint. */
+    /** Glass cut for the pill's size is ready after its first layout; until then a plain tint its words read on. */
     @NonNull
     private Drawable plain() {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(0x66000000);
+        GradientDrawable d = new GradientDrawable() {
+            private int mTint;
+
+            @Override
+            public void draw(@NonNull Canvas canvas) {
+                // The bar is told its ink after the first pills are made.
+                int tint = mKit.capsuleBacking;
+                if (tint != mTint) setColor(mTint = tint);
+                super.draw(canvas);
+            }
+        };
         d.setCornerRadius(cornerFor(mHeightPx));
         return d;
     }

@@ -4599,6 +4599,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     @Override
     public void onRoomChanging() {
+        mRoomBack = false;
         mRoomAheadPx = 0;
         mRoomAheadWidthPx = mRoomAheadLeftPx = 0;
         // The pass resizing the desktop lays the panes out at the last render's size, and the
@@ -4609,6 +4610,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     @Override
     public void onRoomChanged() {
+        mRoomBack = false;
         mRoomAheadPx = 0;
         mRoomAheadWidthPx = mRoomAheadLeftPx = 0;
         try {
@@ -5622,6 +5624,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 fullScreen != null && fullScreen.isFloat(), viewport);
             PageShown before = drawn.page;
             drawn.page = now;
+            boolean unsized = before != null && before.unsized();
             if (number == current && Float.isNaN(slid) && !mView.isResizingGap() && !mGapLetGo
                 && before != null && (!workspace.isDisplayPlace() || now.turnsFull(before))
                 && now.movesFrom(before, bareFrontPage() == current)) {
@@ -5654,7 +5657,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     TilingLivePolicy.showsNewTerminal(number, oneNumber, one != null && one.isEmpty() && noPane),
                     workspace.isDisplayPlace() && noPane),
                 live, number == current && !mView.isResizingGap()
-                    && fullScreen == null && !leftFullScreen && Float.isNaN(slid));
+                    && fullScreen == null && !leftFullScreen && !unsized && Float.isNaN(slid));
             // A swipe holds the strip under the finger: what shows follows its offset, not the rest's. Asked once the
             // page is laid out: a pane that closed under the finger, or another mode, ended it.
             float heldScroll = page.heldSwipeScroll();
@@ -6538,6 +6541,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * keyboard ({@link #keyboardMoveFrame}), each terminal resized once. Panes that fold into tabs fold at once.
      */
     public void beginKeyboardMove(boolean opening, int travelPx, int roomChangePx) {
+        // The move before went back, and the view has not had its room since: the panes start from what it has.
+        if (mRoomBack) onRoomChanged();
         mKeyboardMoveTravelPx = Math.max(0, travelPx);
         mKeyboardMoveOpening = opening;
         if (!mDestroyed && !mNavigating && !mView.isResizingGap()
@@ -6637,11 +6642,45 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mView.setKeyboardTakesRoom(keyboardTakesRoom());
         mKeyboardMoveTravelPx = 0;
         mView.endKeyboardRide(open == mKeyboardMoveOpening);
+        boolean known = (open ? mKeyboardUpRoomWidth : mKeyboardDownRoomWidth) == mRoom.width();
+        boolean back = known && open != mKeyboardMoveOpening;
+        // Before the shells may hear of a new size, so they hear of one.
+        boolean laid = back && renderForRoomBack(open);
         TerminalPaneController panes = mHost.panes();
         if (panes != null) panes.releaseGridForRide();
         // The first keyboard put away after a start with it up: the room it leaves is learnt here.
-        boolean known = (open ? mKeyboardUpRoomWidth : mKeyboardDownRoomWidth) == mRoom.width();
-        if (mRoomAheadPx != 0 || !known) AtOnce.post(mView, this::onRoomChanged);
+        boolean ahead = mRoomAheadPx != 0;
+        // And so is the room of a move that turned back before the view had the other one: no size of its tells of it.
+        if (!known || ahead && !back || laid && !ahead) AtOnce.post(mView, this::onRoomChanged);
+        else if (ahead) {
+            // The view has that room a pass or two from now, and says so (onRoomChanging).
+            mRoomBack = true;
+            mView.removeCallbacks(mRoomBackLate);
+            mView.postDelayed(mRoomBackLate, ROOM_BACK_LATE_MS);
+        }
+    }
+
+    /** A view that never had the room the panes were laid out for ({@link #renderForRoomBack}): they take the one it has. */
+    private static final long ROOM_BACK_LATE_MS = 1000L;
+    private final Runnable mRoomBackLate = this::roomBackLate;
+    private boolean mRoomBack;
+
+    private void roomBackLate() {
+        if (!mDestroyed && mRoomBack) onRoomChanged();
+    }
+
+    /**
+     * The keyboard went back where it came from: the panes are laid out for the room of there now, and the view
+     * has it a pass or two from now, once the Dock stands at its rest. Told by the view's new size they came a
+     * frame after it: at the height of the room they left, with the bare wallpaper between them and the Dock.
+     * Whether they were not laid out for it yet.
+     */
+    private boolean renderForRoomBack(boolean open) {
+        int more = Math.round((open ? keyboardUpRoomBottom() : keyboardDownRoomBottom()) - mRoom.bottom);
+        // The view may not have had the room of the way there yet: that one is taken off again.
+        if (more == 0) return false;
+        renderForRoomAhead(mRoomAheadPx + more);
+        return true;
     }
 
     /** The pane menu's Rename: asks for {@code paneId}'s name and gives it; an empty one takes its own title back. */

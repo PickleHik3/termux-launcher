@@ -142,7 +142,7 @@ public final class FramePipeline {
 
     /**
      * Hooks the window's root: the pipeline's one pre-draw listener goes on it. A root not yet
-     * attached has its first frame ahead, which the pipeline may hold; null unhooks.
+     * laid out has its first frame ahead, which the pipeline may hold; null unhooks.
      */
     public void attach(@Nullable View root) {
         if (mRoot == root) return;
@@ -152,9 +152,20 @@ public final class FramePipeline {
             mFirstFrameDrawn = true;
             return;
         }
-        mFirstFrameDrawn = root.isAttachedToWindow();
+        // A relaunch keeps the window: its new root is attached at once, and has been drawn nowhere yet.
+        mFirstFrameDrawn = root.isLaidOut();
         // A detached view hands out its floating observer, which the window adopts on attach.
         root.getViewTreeObserver().addOnPreDrawListener(mPreDraw);
+    }
+
+    /**
+     * Whether the root is new in a window that still shows the screen before it: Android keeps the window where the
+     * activity in sight asks to be built anew. Where the phone changed (its own dark mode) the window goes, and a held
+     * first frame would only lengthen the black.
+     */
+    public boolean inKeptWindow() {
+        View root = mRoot;
+        return root != null && !mFirstFrameDrawn && root.isAttachedToWindow();
     }
 
     /** Records that {@code step} has work and asks for a frame. */

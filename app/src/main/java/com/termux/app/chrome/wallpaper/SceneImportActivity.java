@@ -102,6 +102,12 @@ public final class SceneImportActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        com.termux.shared.activity.media.AppCompatActivityUtils.wearAppNightModeFromTheStart(this);
+        super.attachBaseContext(base);
+    }
+
+    @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         // The launcher's own colours and night mode: the card wears them, and the still set on the
         // phone's Home and Lock is drawn from this activity's theme (ShaderLook).

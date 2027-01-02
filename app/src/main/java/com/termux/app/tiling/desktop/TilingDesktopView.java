@@ -1794,6 +1794,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         if (mPinnedHost.getTranslationX() != x) mPinnedHost.setTranslationX(x);
         if (mPinnedHost.getTranslationY() != y) mPinnedHost.setTranslationY(y);
+        fade(mPinnedHost, y);
     }
 
     /**
@@ -1828,8 +1829,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float y = mStep.offsetYPx(level, mPosition, reachPx(), mAxis);
         if (page.getTranslationX() != x) page.setTranslationX(x);
         if (page.getTranslationY() != y) page.setTranslationY(y);
+        fade(page, y);
         int visibility = mStep.shows(level, mPosition, mAxis) ? VISIBLE : INVISIBLE;
         if (page.getVisibility() != visibility) page.setVisibility(visibility);
+    }
+
+    /**
+     * {@code place} shows as much as it does {@code y} from its rest, on the way to and from Home
+     * ({@link SlideFloor#shown}). Two Workspaces stand edge to edge, with nothing behind them to fade to, and one above
+     * the Assistant comes in at the top, where no Dock hides it.
+     */
+    private void fade(@NonNull View place, float y) {
+        boolean behindDock = mPosition < 1f && mStep.side != PlaceSide.ABOVE;
+        float shown = behindDock ? SlideFloor.shown(y, reachPx()) : 1f;
+        if (place.getAlpha() != shown) place.setAlpha(shown);
     }
 
     /** At rest on Home nothing of it shows, so it neither draws nor takes Home's touches. */
@@ -6910,7 +6923,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * Allocation-free.
          */
         boolean aimIfMoved() {
-            if (!wearsGlassPicture() || !isShown()) return false;
+            // Folded away behind a tab it is not drawn (draw), so it would ask again in every frame.
+            if (!wearsGlassPicture() || !isShown() || hiddenByCover()) return false;
             getLocationOnScreen(mAimNow);
             if (mAimNow[0] == mAimedAt[0] && mAimNow[1] == mAimedAt[1]) return false;
             // Out of sight it waits: it is aimed in the frame that brings it into sight. A bar of

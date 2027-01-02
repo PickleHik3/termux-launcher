@@ -23,7 +23,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
-# Each: the place it starts at, what must be there ("asks": only with the owner's word), the steps, the source files whose motion it plays.
+# Each: the place it starts at, what must be there ("asks": only with the owner's word; "on": with this setting on), the steps, the source files whose motion it plays.
 BATCHES = {
     "home-pages": dict(place="home:1", needs="two Home pages", steps="""
 = page-next
@@ -152,7 +152,7 @@ move {ws.handle.half} 300
 move {ws.handle} 300
 up
 wait 1000
-""", covers="KeyboardGeometryChoreographer TermuxInAppKeyboard"),
+""", covers="KeyboardGeometryChoreographer TermuxInAppKeyboard TilingDesktop"),
 
     "keyboard-and-pages": dict(place="workspace:1", needs="", steps="""
 = keyboard-open-then-home
@@ -507,7 +507,7 @@ keyboard hide
 wait 900
 """, covers="FloatingKeyboardController TermuxInAppKeyboard KeyboardColours KeyboardGeometryChoreographer"),
 
-    "assistant": dict(place="home:1", films="private", needs="the Assistant's page turned on; sends no question", steps="""
+    "assistant": dict(place="home:1", on="home.ai_page", films="private", needs="the Assistant's page turned on; sends no question", steps="""
 = assistant-open
 action run wall.assistant
 wait 1500
