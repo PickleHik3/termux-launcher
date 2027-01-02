@@ -7,6 +7,7 @@ import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
+import com.termux.app.assistant.agent.tools.OwnTerms;
 import com.termux.launcherctl.StateRoutes;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingsApplier;
@@ -87,8 +88,13 @@ public final class AssistantLauncherTool implements AgentTool {
         if (!SET.equals(args.optString("action"))) return Risk.READ;
         // A change the setting refuses is told to the model, not asked of the user.
         SettingsRegistry settings = registry.get();
-        for (Asked asked : asked(args)) if (plan(settings, asked).change != null) return Risk.OVERWRITE;
-        return Risk.READ;
+        Risk risk = Risk.READ;
+        for (Asked asked : asked(args)) {
+            if (plan(settings, asked).change == null) continue;
+            if (OwnTerms.unlocks(asked.id, asked.value)) return Risk.ALWAYS;
+            risk = Risk.OVERWRITE;
+        }
+        return risk;
     }
 
     /** What the user is asked about: each change as Settings names it, never an id. */

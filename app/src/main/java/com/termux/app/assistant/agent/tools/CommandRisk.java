@@ -336,7 +336,7 @@ final class CommandRisk {
             case "home":
                 return verb.equals("get") || verb.equals("widgets") ? Risk.READ : Risk.OVERWRITE;
             case "state":
-                return verb.equals("restore") ? Risk.OVERWRITE : verb.equals("save") ? Risk.CHANGE : Risk.READ;
+                return verb.equals("restore") ? OwnTerms.homeIsLocked(here.look) ? Risk.ALWAYS : Risk.OVERWRITE : verb.equals("save") ? Risk.CHANGE : Risk.READ;
             case "clipboard":
                 return verb.equals("paste") ? Risk.ALWAYS : Risk.CHANGE;
             case "agent":

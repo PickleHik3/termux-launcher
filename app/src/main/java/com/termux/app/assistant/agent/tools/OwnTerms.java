@@ -10,12 +10,14 @@ import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import java.io.File;
 
 /**
- * What the user has set for the Assistant itself: when it asks, and whether it runs at all. Changing
+ * What the user has set for the Assistant itself: when it asks, and whether it runs at all, and that Home is locked. Changing
  * that asks in every mode, so a model cannot loosen its own leash by a command or a file.
  */
-final class OwnTerms {
+public final class OwnTerms {
     /** How the names of the Assistant's own settings begin. */
     private static final String SETTINGS = "assistant.";
+    /** The user's lock on Home's pages, which holds for an agent too: each time it is taken off, they are asked. */
+    private static final String LOCK = SettingDeclarations.HOME_LOCK_LAYOUT.id;
     /** The folder Android keeps the app's settings in. */
     private static final String STORE = "shared_prefs";
     /** The settings file, in which any of them can stand. */
@@ -28,7 +30,7 @@ final class OwnTerms {
     static boolean named(@NonNull String command) {
         String text = command.replaceAll("[\"'\\\\]", "");
         return text.contains(SettingDeclarations.ASSISTANT_ASK_BEFORE.id) || text.contains(STORE)
-            || text.contains(CONF) && text.contains(SETTINGS);
+            || text.contains(CONF) && names(text);
     }
 
     /** Whether {@code launcherctl config set} with these words may change them: it names one, or hides what it sets. */
@@ -37,7 +39,8 @@ final class OwnTerms {
             String word = words[i].replaceAll("[\"']", "");
             if (!word.equals("set")) continue;
             String id = i + 1 < words.length ? words[i + 1].replaceAll("[\"'\\\\]", "") : "";
-            return id.isEmpty() || id.contains("$") || id.startsWith(SETTINGS);
+            String to = i + 2 < words.length ? words[i + 2].replaceAll("[\"'\\\\]", "") : "";
+            return id.isEmpty() || id.contains("$") || id.startsWith(SETTINGS) || unlocks(id, to);
         }
         return false;
     }
@@ -46,13 +49,23 @@ final class OwnTerms {
     static boolean applies(@Nullable String text, @NonNull Ground.Look look) {
         if (text == null) return true;
         // All of the settings as config export wrote them hold these too, as they are.
-        for (String line : lines(text)) if (!look.settled(line)) return true;
+        for (String line : lines(text)) if (!look.settled(line) && !line.replace(" ", "").equals(LOCK + "=true")) return true;
         return false;
+    }
+
+    /** Whether the user has locked Home: then also a saved state, with the Home it has, is put back only on a yes of its own. */
+    static boolean homeIsLocked(@NonNull Ground.Look look) {
+        return look.settled(LOCK + " = true");
+    }
+
+    /** Whether setting {@code id} to {@code value} takes the lock off Home. */
+    public static boolean unlocks(@NonNull String id, @NonNull String value) {
+        return id.equals(LOCK) && !value.equals("true");
     }
 
     /** Whether saving {@code text} to {@code file} sets one of them. */
     static boolean sets(@NonNull File file, @NonNull String text, @NonNull ToolContext context) {
-        return holds(file) || LauncherFiles.isConf(context.home, file) && text.contains(SETTINGS);
+        return holds(file) || LauncherFiles.isConf(context.home, file) && names(text);
     }
 
     /** Whether {@code now} in place of {@code was} changes a line of {@code file} that sets one of them. */
@@ -63,8 +76,12 @@ final class OwnTerms {
     @NonNull
     private static java.util.List<String> lines(@NonNull String text) {
         java.util.List<String> lines = new java.util.ArrayList<>();
-        for (String line : text.split("\n")) if (line.contains(SETTINGS)) lines.add(line.trim());
+        for (String line : text.split("\n")) if (names(line)) lines.add(line.trim());
         return lines;
+    }
+
+    private static boolean names(@NonNull String text) {
+        return text.contains(SETTINGS) || text.contains(LOCK);
     }
 
     static boolean holds(@NonNull File file) {

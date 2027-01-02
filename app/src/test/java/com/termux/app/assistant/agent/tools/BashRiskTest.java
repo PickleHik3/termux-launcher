@@ -1,6 +1,8 @@
 package com.termux.app.assistant.agent.tools;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.termux.app.assistant.agent.Risk;
 
@@ -181,6 +183,18 @@ public class BashRiskTest {
         assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config set assistant.ask_before deleting_only", true, here));
     }
 
+    @Test
+    public void homeIsReadFreelyAndArrangedOnTheChatsOneYes() {
+        is(Risk.READ, "launcherctl home get > /dev/null", "launcherctl home widgets | head", "launcherctl home --help");
+        is(Risk.OVERWRITE, "launcherctl home set home.json", "launcherctl home put");
+        // What the user has locked is theirs to unlock, each time; to lock it is a change as any other.
+        is(Risk.ALWAYS, "launcherctl config set home.lock_layout false", "launcherctl settings set 'home.lock_layout' default", "launcherctl home set h.json; launcherctl config set home.lock_layout no",
+            "echo home.lock_layout = false > ~/.config/terl/terl.conf");
+        is(Risk.OVERWRITE, "launcherctl config set home.lock_layout true", "launcherctl state restore before");
+        assertTrue(BashRisk.setsLauncher("launcherctl home set home.json"));
+        assertFalse(BashRisk.setsLauncher("launcherctl home get"));
+    }
+
     /** A file of settings is looked into: only one that sets the Assistant itself, or cannot be read, asks each time. */
     @Test
     public void whatAFileOfSettingsHolds() throws Exception {
@@ -209,6 +223,11 @@ public class BashRiskTest {
         assertEquals(Risk.OVERWRITE, BashRisk.of("launcherctl config apply own.conf", true, here));
         here.settled = "assistant.ask_before = files_and_settings"::equals;
         assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config apply own.conf", true, here));
+        here.settled = "home.lock_layout = true"::equals;
+        for (String command : new String[] {"launcherctl state restore before", "echo home.lock_layout = false > new.conf; launcherctl config apply new.conf"}) {
+            assertEquals(command, Risk.ALWAYS, BashRisk.of(command, true, here));
+        }
+        assertEquals(Risk.OVERWRITE, BashRisk.of("echo home.lock_layout = true > new.conf; launcherctl config apply new.conf", true, here));
         assertEquals(Risk.CHANGE, BashRisk.besidesLauncher("cat > new.conf <<'E'\nlook = prism\nE\nlauncherctl config apply new.conf", true, here));
     }
 

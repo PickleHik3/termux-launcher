@@ -194,9 +194,9 @@ final class HomeText {
                 refused.add(at + ": a page is {\"id\": …, \"items\": […]}; a new one has no id");
                 continue;
             }
-            int id = has(page, "id") ? page.optInt("id", -1) : 0;
-            if (id != 0 && !pageAt.containsKey(id)) refused.add(at + ": Home has no page " + id + "; a new page has no id");
-            else if (id != 0 && !usedPages.add(id)) refused.add(at + ": page " + id + " is in the file twice");
+            // One that Home no longer has is made anew, so that what was printed once can be set again.
+            int id = pageAt.containsKey(page.optInt("id")) ? page.optInt("id") : 0;
+            if (id != 0 && !usedPages.add(id)) refused.add(at + ": page " + id + " is in the file twice");
             List<Placed> read = new ArrayList<>();
             for (int j = 0; j < items.length(); j++) {
                 Placed each = item(at + ", item " + (j + 1), items.optJSONObject(j), id == 0 ? -1 : pageAt.getOrDefault(id, -1), standing, usedItems, fresh, refused);
@@ -244,14 +244,9 @@ final class HomeText {
             refused.add(at + ": is not an object");
             return null;
         }
-        LauncherWidgetRecord was = null;
-        if (has(said, "id")) {
-            int id = said.optInt("id", 0);
-            was = standing.get(id);
-            if (was == null) refused.add(at + ": nothing on Home has the id " + said.opt("id") + "; a new item has no id");
-            else if (!used.add(id)) refused.add(at + ": " + id + " is in the file twice");
-            if (was == null) return null;
-        }
+        // One whose id is gone is a new one, if it says what it is.
+        LauncherWidgetRecord was = has(said, "id") ? standing.get(said.optInt("id", 0)) : null;
+        if (was != null && !used.add(was.appWidgetId)) refused.add(at + ": " + was.appWidgetId + " is in the file twice");
         String kind = null;
         for (String each : KINDS) {
             if (!has(said, each)) continue;
@@ -263,7 +258,7 @@ final class HomeText {
         }
         if (kind == null && was != null) kind = kindOf(was);
         if (kind == null) {
-            refused.add(at + ": a new item says what it is: app, folder with its apps, or widget");
+            refused.add(at + (has(said, "id") ? ": nothing on Home has the id " + said.opt("id") + ", and" : ":") + " a new item says what it is: app, folder with its apps, or widget");
             return null;
         }
         Placed set = new Placed(at);
@@ -283,7 +278,7 @@ final class HomeText {
                 // Another app's: nobody but the user can put one on Home.
                 if (was != null && kind.equals(kindOf(was))) set.item = was;
                 else refused.add(at + ": only the user can add " + (kind.equals(APP_WIDGET) ? "a widget of another app, in Home's own menu: hold an empty place there"
-                    : "a shortcut, from the app it belongs to"));
+                    : "a shortcut, from the app it belongs to") + (has(said, "id") ? ". One that was there is brought back by launcherctl state restore" : ""));
         }
         for (Iterator<String> keys = said.keys(); keys.hasNext(); ) {
             String name = keys.next();
@@ -485,9 +480,7 @@ final class HomeText {
         PinnedFolderItem was = null;
         if (has(said, "id")) {
             was = folders.get(said.optString("id"));
-            if (was == null) refused.add(at + ": no pinned folder has the id " + said.optString("id") + "; a new one has no id");
-            else if (!used.add(was.id)) refused.add(at + ": the folder " + was.id + " is in the file twice");
-            if (was == null) return null;
+            if (was != null && !used.add(was.id)) refused.add(at + ": the folder " + was.id + " is in the file twice");
         }
         String name = HomeFolderPolicy.name(has(said, FOLDER) ? said.optString(FOLDER) : null, was == null ? "" : was.title);
         if (name.isEmpty()) refused.add(at + ": a folder has a name");

@@ -11,6 +11,7 @@ import android.os.Build;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
 import com.termux.app.controlbar.dock.DockBlock;
@@ -93,6 +94,19 @@ public class WhatAnAgentMayChangeTest {
         ToolResult own = sets("assistant.ask_before", "deleting_only");
         assertTrue(own.text, own.error && own.text.contains("Only the user can change this one"));
         assertEquals("files_and_settings", registry.get("assistant.ask_before"));
+    }
+
+    @Test
+    public void theLockOnHomeIsTakenOffOnAYesOfItsOwn() throws Exception {
+        assertEquals(Risk.OVERWRITE, tool.risk(asks("home.lock_layout", "true"), call()));
+        sets("home.lock_layout", "true");
+        assertEquals(Risk.ALWAYS, tool.risk(asks("home.lock_layout", "false"), call()));
+        assertEquals("one that is set already asks nothing", Risk.READ, tool.risk(asks("home.lock_layout", "true"), call()));
+    }
+
+    @NonNull
+    private static JSONObject asks(@NonNull String id, @NonNull String value) throws Exception {
+        return new JSONObject().put("action", "settings_set").put("id", id).put("value", value);
     }
 
     @Test
