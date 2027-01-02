@@ -28,16 +28,22 @@ final class MotdScript {
             + assignment("links", context.getString(R.string.motd_links,
                 "<" + context.getString(R.string.motd_guide) + ">",
                 "<" + context.getString(R.string.motd_report) + ">"))
-            + assignment("motion", motionDir.getPath())
-            + assignment("termux_guides", context.getString(R.string.motd_termux_guides));
+            + assignment("motion", motionDir.getPath());
         String script = template.replace(": # @dark@", header(asset(context, "motd/dark.png")))
             .replace(": # @light@", header(asset(context, "motd/light.png")))
-            .replace("# @labels@", labels);
+            .replace("# @labels@", labels)
+            .replace("# @edition@", EditionMotd.lines(context));
         return new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8));
     }
 
     private static String assignment(String key, String value) {
-        return key + "='" + value.replace("'", "'\\''") + "'\n";
+        return key + "=" + quoted(value) + "\n";
+    }
+
+    /** {@code text} as one word of a shell script. */
+    @NonNull
+    static String quoted(@NonNull String text) {
+        return "'" + text.replace("'", "'\\''") + "'";
     }
 
     private static byte[] asset(Context context, String name) throws IOException {

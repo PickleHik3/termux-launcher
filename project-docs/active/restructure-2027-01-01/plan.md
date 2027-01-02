@@ -117,6 +117,7 @@ First, because every later move would otherwise be merged into `trmx-edition` as
 | 1.1 | Merge `trmx-edition` into `restructure`, keeping `com.termux` as the identity, so the edition's files are in the tree for 1.2 to 1.5 to sort. From then on a change on `trmx-edition` is carried over by hand. | The merge, held against the same merge with `trmx-edition` winning every line, differs only in identity and in what `v2-redesign` rewrote since; and every hook `trmx-edition` added to shared code is followed to its caller (`DECISIONS.md`, 2 January). |
 | 1.2 | Add the flavor dimension `edition` with `termux` (`com.termux`) and `trmx` (`io.trmx.tl`): application id, manifest placeholders, ABI splits (trmx builds x86_64 and arm64 only, no universal APK). | `assembleTermuxDebug` and `assembleTrmxDebug` both build here. |
 | 1.3 | Move Trmx-only files to `app/src/trmx/`: `assets/repath/`, `RepathTool`, `MadeForTermuxNotice`, `strings_made_for_termux.xml`, the icon, `shortcuts.xml`, the store and motd differences. Code both editions call gets a no-op twin in `src/termux/`. | No `if (edition)` was added to shared code for these. |
+| 1.3b | The Made for Termux notice comes in a separate terminal's window too. | A command that fails on a `com.termux` path there shows the notice, by a test that was red before; and on a device once the Trmx edition runs (1.8). |
 | 1.4 | `TermuxConstants.TERMUX_PACKAGE_NAME` (134 uses) comes from a per-flavor generated constant in `termux-shared`, still a compile-time constant. Audit the 50 literal `"com.termux"` strings in main code. | The trmx APK has no `com.termux` path except where it runs Termux's own packages. |
 | 1.5 | The four `terminal-emulator` files that differ are hooks, not identity: take them on trunk for both. | The emulator module has no flavor. |
 | 1.6 | `AppEdition` reads `BuildConfig`; the `NIX` and `VAJ` values, their 11 main and 14 test files' branches, the Nix and VAJ guides, and their CI and script paths are deleted. Nothing is kept for taking over from a retired edition. | `grep -ri 'nix\|vaj'` finds only history and release notes. |
@@ -129,8 +130,8 @@ First, because every later move would otherwise be merged into `trmx-edition` as
   then `testTermuxDebugUnitTest`; `touched-tests.sh` and `suite-summary.py` see that by themselves.
 - 1.3: `assets/repath/` (about 1 MB) is in the `com.termux` APK until then. The page `Termux_Guides.md` and its line in
   `SPECIAL_PAGES` are the Trmx edition's too.
-- 1.3: a shell in a separate terminal (`SeparateTerminalScreen`) gets no Made for Termux notice; `trmx-edition` had no such
-  screen. Share the activity client's delayed check, and ask the developer whether it is wanted there.
+- 1.3b: a shell in a separate terminal (`SeparateTerminalScreen`) gets no Made for Termux notice; `trmx-edition` had no such
+  screen. The developer wants it there (`DECISIONS.md`, 2 January): share the activity client's delayed check.
 - 1.4: `RepathToolTest.theCompiledToolsAreForThisApp` compares with a literal, for the constant is `com.termux` here. Give it
   the flavor's id again, or an id changed without `repath/build.sh` passes.
 - 1.7: the workflows, `cut-prerelease.sh` and its test still name `app/build/outputs/apk/<type>/`, which is

@@ -44,7 +44,7 @@ public class MotdScriptTest {
 
     private static final String GUIDE = "https://picklehik3.github.io/termux-launcher-site/guide/";
     private static final String ISSUES = "https://github.com/PickleHik3/termux-launcher/issues";
-    private static final String[] LANGUAGES = {"en", "pt", "fr", "ru", "es", "de"};
+    static final String[] LANGUAGES = {"en", "pt", "fr", "ru", "es", "de"};
 
     /** Enough rows that the whole welcome stays on screen at the narrowest width tried. */
     private static final int ROWS = 120;
@@ -53,7 +53,7 @@ public class MotdScriptTest {
 
     private File script;
     private File home;
-    private File bin;
+    File bin;
     /** Where the logo's animation is installed. */
     private File motion;
     private boolean welcome;
@@ -73,7 +73,7 @@ public class MotdScriptTest {
         bin = folder.newFolder("bin");
     }
 
-    private void install(@NonNull String language) throws IOException {
+    void install(@NonNull String language) throws IOException {
         RuntimeEnvironment.setQualifiers(language);
         try (InputStream in = MotdScript.open(RuntimeEnvironment.getApplication(), motion)) {
             Files.copy(in, script.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -208,23 +208,6 @@ public class MotdScriptTest {
             "Read the guide or report a problem."), lines(run(41)));
     }
 
-    /** The link is for the edition with its own name, and breaks like every other line there. */
-    @Test public void theTermuxGuidesLinkIsOnlyWhereAsTermuxIs() throws Exception {
-        assertFalse(run(43).contains("Following a Termux guide?"));
-        File asTermux = new File(bin, "as-termux");
-        Files.write(asTermux.toPath(), "#!/bin/sh\n".getBytes(StandardCharsets.UTF_8));
-        assertTrue(asTermux.setExecutable(true));
-        for (String language : LANGUAGES) {
-            install(language);
-            String guides = RuntimeEnvironment.getApplication().getString(com.termux.R.string.motd_termux_guides);
-            for (int columns : new int[] {18, 41, 200}) {
-                List<String> rows = lines(run(columns));
-                for (String row : rows) assertTrue(columns + ": [" + row + "]", width(row) <= columns);
-                assertTrue(language + " at " + columns, String.join(" ", rows).endsWith(guides));
-            }
-        }
-    }
-
     /** A narrowing and a widening back, step by step as a drag does, or past the print width. */
     @Test public void widerAgainTheWelcomeReadsAsPrinted() throws Exception {
         for (int printedAt : new int[] {40, 53, 80}) {
@@ -241,7 +224,7 @@ public class MotdScriptTest {
         }
     }
 
-    private static int width(@NonNull String line) {
+    static int width(@NonNull String line) {
         return line.codePointCount(0, line.length());
     }
 
@@ -265,7 +248,7 @@ public class MotdScriptTest {
 
     /** The printed lines with the script's escapes (colours, the guide's link) taken out. */
     @NonNull
-    private static List<String> lines(@NonNull String output) {
+    static List<String> lines(@NonNull String output) {
         String text = output
             .replaceAll("\u001b\\]8;;[^\u001b]*\u001b\\\\", "")
             .replaceAll("\u001b\\[[0-9;]*m", "");
@@ -280,7 +263,7 @@ public class MotdScriptTest {
     }
 
     /** What the script writes at {@code columns}, escapes and all. */
-    @NonNull private String run(int columns) throws Exception {
+    @NonNull String run(int columns) throws Exception {
         return run(columns, false);
     }
 

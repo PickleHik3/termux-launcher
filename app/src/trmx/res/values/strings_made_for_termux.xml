@@ -5,4 +5,6 @@
     <string name="made_for_termux_run_again">Tap to retry as Termux</string>
     <string name="made_for_termux_failed_title">Failed as Termux</string>
     <string name="made_for_termux_report">Tap to copy the details and report it</string>
+    <!-- In the terminal's welcome: a link to the page about such guides. -->
+    <string name="motd_termux_guides">Following a Termux guide?</string>
 </resources>

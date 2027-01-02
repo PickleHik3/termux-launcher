@@ -48,7 +48,9 @@ public class UnusedCodeTest {
         Set<String> whole = new TreeSet<>();
         entryPoints(made, whole);
         code.follow(made, whole);
-        Set<String> unused = code.unreached(sources("src/main/java"));
+        Set<String> ours = sources("src/main/java");
+        ours.addAll(sources("src/termux/java"));
+        Set<String> unused = code.unreached(ours);
 
         Path list = find("src/test/resources/unused-code.txt");
         List<String> lines = Files.readAllLines(list, StandardCharsets.UTF_8);

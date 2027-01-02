@@ -5,8 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
-import com.termux.shared.termux.TermuxConstants;
-
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -62,18 +60,6 @@ public class RepathToolTest {
         assertEquals("stock am", read("bin/am.distrib"));
         assertFalse("the next start has nothing to do",
             RepathTool.refresh(prefix, PREFIX, "installed 2", name -> { throw new IOException("read again"); }));
-    }
-
-    /** com.termux runs its own packages as they are, and has no tool for a 32-bit phone. */
-    @Test
-    public void termuxItselfIsLeftAsItIs() throws Exception {
-        org.junit.Assume.assumeTrue(TermuxConstants.TERMUX_PACKAGE_NAME.equals("com.termux"));
-        write("bin/dpkg-deb.distrib", "diverted by the user");
-        RepathTool.moveBootstrap(null, prefix, prefix.getPath());
-        RepathTool.recordChecksums(prefix.getPath());
-        RepathTool.refreshAtStart(null);
-        assertEquals("stock dpkg-deb", read("bin/dpkg-deb"));
-        assertFalse(new File(prefix, "libexec").exists());
     }
 
     /** A prefix from before the app stood in for am: its am names com.termux, and Android refuses it. */
@@ -133,7 +119,7 @@ public class RepathToolTest {
     @Test
     public void noScriptTheAppShipsIsTakenForOneMadeForTermux() throws IOException {
         List<String> taken = new ArrayList<>();
-        try (Stream<Path> assets = Files.walk(Paths.get("src/main/assets"))) {
+        for (String from : new String[]{"src/main/assets", "src/trmx/assets"}) try (Stream<Path> assets = Files.walk(Paths.get(from))) {
             for (Path asset : (Iterable<Path>) assets.filter(Files::isRegularFile)::iterator) {
                 // It is the disguise, so it names the folder it stands in for.
                 if (asset.endsWith("repath/as-termux")) continue;
@@ -151,7 +137,7 @@ public class RepathToolTest {
     public void theCompiledToolsAreForThisApp() throws IOException {
         String folder = PREFIX.substring(0, PREFIX.indexOf("files/"));
         for (String abi : new String[]{"arm64-v8a", "x86_64"}) for (String tool : new String[]{"tl-repath", "libtl-as-termux.so"}) {
-            byte[] file = Files.readAllBytes(Paths.get("src/main/assets/repath", abi, tool));
+            byte[] file = Files.readAllBytes(Paths.get("src/trmx/assets/repath", abi, tool));
             assertTrue(abi + "/" + tool, new String(file, StandardCharsets.ISO_8859_1).contains(folder));
         }
     }
@@ -168,7 +154,7 @@ public class RepathToolTest {
             + "com.termux.api.TermuxApiReceiver\0/data/data/com.termux/files/usr/bin/am\0";
         write("lib/libtermux-api.so", compiled);
         File tool = new File(prefix, "tl-repath");
-        Files.copy(Paths.get("src/main/assets/repath/x86_64/tl-repath"), tool.toPath());
+        Files.copy(Paths.get("src/trmx/assets/repath/x86_64/tl-repath"), tool.toPath());
         assertTrue(tool.setExecutable(true));
 
         assertEquals(0, new ProcessBuilder(tool.getPath(), "--tree", new File(prefix, "lib").getPath())

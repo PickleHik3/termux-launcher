@@ -104,3 +104,7 @@ once a picture has landed, and need an interface. Other modules for the two gave
 
 **2027-01-02 · `AtOnce` goes to `core:platform` with step 2.1** (found in the same review). `ReducedMotion` and
 `AnimationSpeed` ask it, and from `core:model` the two modules would need each other. It imports nothing of the app's.
+
+**2027-01-02 · The Made for Termux notice also comes in a separate terminal's window.** The developer's answer. A
+command from a Termux guide fails there just as it does in the launcher, and until now only the launcher's
+terminals offered to run it again. It is new behaviour, so it is a step of its own, 1.3b, after the move.
