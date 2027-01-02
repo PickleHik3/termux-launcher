@@ -339,6 +339,21 @@ by a full-screen program that wants the keyboard out of its way while it runs. 4
 `activity_not_running` if the launcher isn't there at all; 409 `unavailable` if the in-app
 keyboard is off. 240 requests/min each.
 
+## A picture of the launcher
+
+```sh
+launcherctl screenshot [PLACE] FILE.png   # front (default), home, home:N, workspace, workspace:N or display
+```
+
+The place need not be in front, and the user stays where they are. Any place but `front` is as it is with the keyboard
+down and no chat in its Dock. It prints the file and its size in pixels, and whether something was left out.
+
+- Terminals and Linux apps are empty in it, but for the terminal this runs in and the ones you opened. Home is as it is.
+- It is of the launcher alone: no other app, no dialog, no status bar of Android's. The Assistant's page is seen only as `front`.
+- 409 `no_picture`, with the reason: the launcher is not open, there is no such place, or Overview is open. While edit
+  mode, the app drawer, Search, help, a menu of the Dock or Android's own keyboard is open, only `front` can be seen.
+  30 requests/min.
+
 ## Settings, the look and layouts
 
 Change these only when the user asks; they change the user's launcher at once.

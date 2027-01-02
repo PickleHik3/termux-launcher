@@ -76,6 +76,7 @@ final class DeviceControlRoutes {
             case "/v1/look":
             case "/v1/layout":
             case "/v1/config":
+            case "/v1/screenshot":
                 return "POST".equals(method);
             case "/v1/root/lock":
             case "/v1/root/reboot":
@@ -130,6 +131,8 @@ final class DeviceControlRoutes {
                 return motionPlaces(path.endsWith("/go") ? arguments.optString("place", "") : null);
             case "/v1/motion-log/probe":
                 return motionProbe(arguments.optBoolean("on"));
+            case "/v1/screenshot":
+                return ScreenshotRoute.take(context, arguments);
             case "/v1/look":
                 return look(context, arguments);
             case "/v1/layout":

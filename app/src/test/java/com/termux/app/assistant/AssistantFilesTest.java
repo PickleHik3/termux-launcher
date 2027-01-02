@@ -87,6 +87,10 @@ public class AssistantFilesTest {
         }
         assertTrue(AssistantFiles.opens(context, home));
         assertFalse("the app's own", AssistantFiles.opens(context, settings));
+        File signedIn = new File(context.getFilesDir(), "assistant/agents/sign-in");
+        signedIn.getParentFile().mkdirs();
+        Files.write(signedIn.toPath(), "a".getBytes(StandardCharsets.UTF_8));
+        assertFalse("and the Assistant's", AssistantFiles.opens(context, signedIn));
         assertFalse("Android's", AssistantFiles.opens(context, other));
         assertFalse("not there", AssistantFiles.opens(context, new File(home.getParentFile(), "b.md")));
     }
@@ -135,6 +139,13 @@ public class AssistantFilesTest {
         assertEquals("org.editor", opens.getComponent().getPackageName());
         assertEquals("text/plain", opens.getType());
         assertTrue((opens.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0 && (opens.getFlags() & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0);
+        // A step's picture is the chat's: to look at only.
+        File seen = new File(context.getFilesDir(), "assistant/images/4/a.txt");
+        seen.getParentFile().mkdirs();
+        Files.write(seen.toPath(), "a".getBytes(StandardCharsets.UTF_8));
+        AssistantFiles.open(context, seen);
+        opens = Shadows.shadowOf((Application) context).getNextStartedActivity();
+        assertTrue((opens.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0 && (opens.getFlags() & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == 0);
         takesText("org.viewer");
         AssistantFiles.open(context, file);
         opens = Shadows.shadowOf((Application) context).getNextStartedActivity();

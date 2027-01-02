@@ -143,6 +143,58 @@ public class TilingDesktopTest {
         assertSame(widget, host.panes.hostedFloatFor(HostedOwner.terminalWidget(firstBuiltinWidgetId)));
     }
 
+    /** What a picture leaves out of every pane, the ones out of sight too, but of a terminal that may be read. */
+    @Test public void everyPanesContentIsKnownButOfTheTerminalsThatMayBeRead() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        assertEquals(3, desktop.contentsBut(shell -> false).size());
+        assertEquals(0, desktop.contentsBut(shell -> true).size());
+        com.termux.terminal.TerminalSession one = host.panes.hostedFloatFor(HostedOwner.workspacePane(first)).shell();
+        assertNotNull(one);
+        List<View> others = desktop.contentsBut(shell -> shell == one);
+        assertEquals(2, others.size());
+        desktop.goTo(com.termux.app.tiling.Place.home(0));
+        idle();
+        assertEquals("from Home as well", 3, desktop.contentsBut(shell -> false).size());
+    }
+
+    /** A look at another Workspace, or at Home, leaves "the Workspace you were last in" and the Home page as they were. */
+    @Test public void aLookElsewhereLeavesNothingBehind() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        idle();
+        desktop.goTo(com.termux.app.tiling.Place.workspace(1));
+        idle();
+        int[] walls = new int[1];
+        Runnable back = desktop.stand(() -> walls[0]++);
+        com.termux.app.window.AtOnce.run(() -> desktop.unseen(() -> desktop.goTo(com.termux.app.tiling.Place.workspace(2))));
+        assertEquals(com.termux.app.tiling.Place.workspace(2), desktop.front());
+        assertEquals("the place itself counts it as visited", 2, desktop.lastWorkspace());
+        com.termux.app.window.AtOnce.run(() -> desktop.unseen(back));
+        assertEquals(com.termux.app.tiling.Place.workspace(1), desktop.front());
+        assertEquals(1, desktop.lastWorkspace());
+        assertEquals(1, walls[0]);
+
+        desktop.goTo(com.termux.app.tiling.Place.home(0));
+        idle();
+        int page = desktop.stack().homePage();
+        Runnable home = desktop.stand(() -> walls[0]++);
+        com.termux.app.window.AtOnce.run(() -> {
+            desktop.unseen(() -> desktop.goTo(com.termux.app.tiling.Place.workspace(2)));
+            desktop.unseen(home);
+        });
+        assertTrue(desktop.front().isHome());
+        assertEquals("going to the Workspaces still leads to the first", 1, desktop.lastWorkspace());
+        assertEquals(page, desktop.stack().homePage());
+    }
+
     /**
      * The seam the widget bug came through: a render re-decided focus from the stack's own record.
      * The stack names pane 1 and its float is on screen, so every render found "pane 1 should

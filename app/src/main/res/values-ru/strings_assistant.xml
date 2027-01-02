@@ -77,6 +77,12 @@
     <string name="assistant_folder_none">Нет папок</string>
     <string name="assistant_folder_refused">Чат не может работать в этой папке</string>
     <string name="assistant_folder_pill">Папка проекта, %1$s</string>
+    <string name="assistant_looked_front">Посмотрел на экран</string>
+    <string name="assistant_looked_home">Посмотрел главный экран</string>
+    <string name="assistant_looked_home_page">Посмотрел главный экран, страница %1$d</string>
+    <string name="assistant_looked_workspace">Посмотрел ваш Workspace</string>
+    <string name="assistant_looked_workspace_n">Посмотрел Workspace %1$d</string>
+    <string name="assistant_looked_display">Посмотрел дисплей</string>
     <string name="assistant_picture">Изображение</string>
     <string name="assistant_file_off">Убрать %1$s</string>
     <string name="assistant_files_failed">Не удалось прочитать файл</string>

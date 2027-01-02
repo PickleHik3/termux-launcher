@@ -25,6 +25,7 @@ import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.editor.DockEditorStage;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.window.AtOnce;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -838,14 +839,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         });
         // The card wears the keyboard's glass as soon as it has a size.
         mKeyboardPeek.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyleSized);
+            if (r - l != or - ol || b - t != ob - ot) AtOnce.post(v, this::restyleSized);
         });
         // The pill is dressed as soon as it has a size, the first time the handle shows.
         mHandle.pill().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyleSized);
+            if (r - l != or - ol || b - t != ob - ot) AtOnce.post(v, this::restyleSized);
         });
         // The folded tabs' pills wear the bar's glass, cut for each once it has a size.
-        mView.setFoldPillsListener(() -> mHandler.post(this::restylePills));
+        mView.setFoldPillsListener(() -> AtOnce.post(mView, this::restylePills));
         // A touch on the raised bar keeps it up another idle time; the bar still takes it.
         mView.setOnTouchListener((v, event) -> {
             if (mFull.mode() == FullScreenBar.Mode.RAISED) scheduleIdle();
@@ -853,7 +854,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         });
         mView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             // A new size needs glass cut for it; posted, never from inside the layout pass.
-            if (r - l != or - ol || b - t != ob - ot) v.post(this::restyleSized);
+            if (r - l != or - ol || b - t != ob - ot) AtOnce.post(v, this::restyleSized);
             // An open folder popup follows its tile to where the bar is laid out now.
             if ((t != ot || b != ob || l != ol || r != or) && mFolderAnchor != null) {
                 v.post(this::followFolder);
@@ -1165,6 +1166,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private static void fadeAside(@NonNull View view, float alpha, @Nullable Runnable then, long fadeMs) {
         view.animate().cancel();
+        if (AtOnce.on()) view.setAlpha(alpha);
         if (view.getAlpha() == alpha) {
             if (then != null) then.run();
             return;
@@ -2139,7 +2141,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** What stands over the rows of {@code kind}'s Dock: the page's field on its own page, else the line. */
     @Nullable
     private DockFieldHolder fieldOf(@NonNull DockLayoutKind kind) {
-        return kind == DockLayoutKind.ASSISTANT ? mField : mPlaceLine;
+        return kind == DockLayoutKind.ASSISTANT ? mField : mLineAway ? null : mPlaceLine;
+    }
+
+    /** The place in front is being pictured ({@code app/sight}): it is seen without the chat or line that is there only now. */
+    private boolean mLineAway;
+
+    /** Takes what stands over the rows of a place's Dock away and lays the card out without it; gives its way back, null with none. */
+    @Nullable
+    public Runnable standLineAside() {
+        if (mPlaceLine == null || !mPlaceLine.isLent() || mLineAway) return null;
+        lineStands(false);
+        return () -> lineStands(true);
+    }
+
+    private void lineStands(boolean stands) {
+        mLineAway = !stands;
+        syncButtonRows();
+        syncField();
     }
 
     @NonNull
@@ -2262,12 +2281,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mPlaceLine == null || !mPlaceLine.isLent()) return;
         if (isSaidBelow(mDockKind, mTyping)) mPlaceLine.cut();
         // Once the line is as tall as what it says now: the card goes from one height to the next once.
-        mView.post(this::fieldSized);
+        AtOnce.post(mView, this::fieldSized);
     }
 
     private void syncLine() {
         // In the editor the board is the Dock as it is with nothing going on.
-        if (mPlaceLine != null) mPlaceLine.show(mStageKind == null && mDockKind != DockLayoutKind.ASSISTANT && takesField()
+        if (mPlaceLine != null) mPlaceLine.show(mStageKind == null && mDockKind != DockLayoutKind.ASSISTANT && takesField() && !mLineAway
             && !isSaidBelow(mDockKind, mTyping), mView.getVisibility(), asideAsked());
     }
 
@@ -2278,7 +2297,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public boolean assistantLineSays() {
-        return mPlaceLine != null && mPlaceLine.isLent() && !isSaidBelow(mDockKind, mTyping);
+        return mPlaceLine != null && mPlaceLine.isLent() && !mLineAway && !isSaidBelow(mDockKind, mTyping);
     }
 
     private boolean foldsRows(@NonNull DockLayoutKind kind) {
@@ -2287,7 +2306,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Whether {@code kind}'s Dock has no rows of its own under what stands in it, in front or not, while {@code typing}. */
     private boolean foldsRows(@NonNull DockLayoutKind kind, boolean typing) {
-        if (kind != DockLayoutKind.ASSISTANT) return mLineTakesRows && takesField();
+        if (kind != DockLayoutKind.ASSISTANT) return mLineTakesRows && !mLineAway && takesField();
         return mField != null && takesField() && (mFieldFolds && !typing || standsFree());
     }
 
@@ -4662,7 +4681,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // done, or the old row's band is told and every bare shell is resized there and back.
             if (!mTitleLinePosted) {
                 mTitleLinePosted = true;
-                bar.post(() -> {
+                AtOnce.post(bar, () -> {
                     mTitleLinePosted = false;
                     mTitleLineAfterLayout = true;
                     try {
@@ -4747,7 +4766,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             && !mTitleLineSizePosted) {
             // Its layout params ask for a pass, so they follow in the next step.
             mTitleLineSizePosted = true;
-            line.post(() -> {
+            AtOnce.post(line, () -> {
                 mTitleLineSizePosted = false;
                 TitleLine.Place now = line.place();
                 android.view.ViewGroup.LayoutParams p = line.getLayoutParams();
@@ -4845,7 +4864,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             TitleLineView made = line;
             // Out of this layout pass: adding a child asks for one.
-            dock.post(() -> {
+            AtOnce.post(dock, () -> {
                 if (made.getParent() != null || !(mView.getParent() instanceof ViewGroup)) return;
                 ViewGroup host = (ViewGroup) mView.getParent();
                 host.addView(made, host.indexOfChild(mView), new ViewGroup.LayoutParams(0, 0));
@@ -4897,7 +4916,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void sizeLine(@NonNull TitleLineView line, @NonNull TitleLine.Place place) {
         ViewGroup.LayoutParams params = line.getLayoutParams();
         if (params == null || (params.width == place.width() && params.height == place.height())) return;
-        line.post(() -> {
+        AtOnce.post(line, () -> {
             TitleLine.Place now = line.place();
             ViewGroup.LayoutParams p = line.getLayoutParams();
             if (now == null || p == null || (p.width == now.width() && p.height == now.height())) return;
@@ -5554,6 +5573,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public boolean closeSheet() {
         boolean menu = closePaneMenu();
         return closeReadingCard() || menu;
+    }
+
+    /** Whether the matches of a search typed in a terminal stand in the bar. */
+    public boolean showsSearch() {
+        return mView.searchShown();
     }
 
     /** Whether a pane's menu is open. */

@@ -5325,8 +5325,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Boolean held = mReducedMotion;
         if (held != null) return held;
         boolean enabled = com.termux.app.ReducedMotion.isEnabled(this);
-        // Held only while an observer will say when it moves; without one, every ask reads.
-        if (ensureReducedMotionObserver()) mReducedMotion = enabled;
+        // Held only while an observer will say when it moves; without one, every ask reads. Within a look at
+        // another place nothing moves, which is no answer for after it.
+        if (!com.termux.app.window.AtOnce.on() && ensureReducedMotionObserver()) mReducedMotion = enabled;
         return enabled;
     }
 
@@ -9101,6 +9102,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             && ((MotionPlaces) com.termux.app.chrome.MotionLog.places()).owner() == this) {
             com.termux.app.chrome.MotionLog.setPlaces(null);
         }
+        com.termux.app.sight.PlaceSight.drop(mSight);
         // A window made after this one may already have taken the steps.
         com.termux.app.memory.MemoryBudget.of(this).dropSteps(mMemorySteps);
         com.termux.app.x11.GraphicsBenchmarkOnHome.detach();
@@ -17890,6 +17892,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * which comes up for it, and never the phone's.
      */
     private void onPageFieldFocus(boolean focused) {
+        if (com.termux.app.window.AtOnce.on()) return;
         // With the launcher's keyboard turned off the phone's is the only one there is: the field
         // takes it as any text field does.
         boolean inApp = isInAppKeyboardEnabled();
@@ -19064,6 +19067,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** {@link #applyPlaceKeyboard}; {@code keepUp}: a keyboard up for the page's own raiser stays. */
     private void applyPlaceKeyboard(@NonNull com.termux.app.page.PageKind page, boolean keepUp) {
+        if (com.termux.app.window.AtOnce.on()) return;
         // The phone's keyboard belongs to the terminal's text; anywhere else it is put away, and a
         // place that wants one raises it again through its own focus.
         if (page != com.termux.app.page.PageKind.TERMINAL) {
@@ -20608,7 +20612,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // already travelled there with the slide; this is where what they showed
         // becomes the layout.
         settlePlaceChrome(page);
-        if (page == com.termux.app.page.PageKind.HOME) showNoticesOnHomeArrival();
+        if (page == com.termux.app.page.PageKind.HOME && !com.termux.app.window.AtOnce.on()) showNoticesOnHomeArrival();
         restoreInAppKeyboardTypingClaim();
         syncKeyTarget();
         // The layered photo's sheet reads which kind of page it lies on.
@@ -24411,6 +24415,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mHomePagesDrag;
         });
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
+        mSight = new com.termux.app.sight.LauncherSight(() -> isDestroyed() ? null : getWindow().peekDecorView(), mTilingDesktop,
+            mPaneWallController, mFrames, this::coversPlace, java.util.Arrays.asList(
+                () -> mInAppKeyboard == null ? null : mInAppKeyboard.standAside(), () -> mControlBar == null ? null : mControlBar.standLineAside()), () -> mKeyboardMoving || mOverview != null && !mOverview.isOpen() && mOverview.isOnScreen(), mGlass::startLiveOver);
+        com.termux.app.sight.PlaceSight.set(mSight);
         com.termux.app.chrome.MotionProbe.watch(mWallpaperParallax);
         mShellWatch = newShellWatch();
         if (mIsVisible) mShellWatch.start();
@@ -26905,7 +26913,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The tiling desktop committed {@code front} in front ({@link com.termux.app.tiling.desktop.TilingDesktop.CommitListener}). */
     private void onFrontCommitted(@NonNull com.termux.app.tiling.Place front, boolean fromHome) {
-        if (mAssistantDock != null) mAssistantDock.closeChat();
+        // A place in front for a picture of it is no arrival: the chat that asked may be the one open here.
+        boolean arrives = !com.termux.app.window.AtOnce.on();
+        if (arrives && mAssistantDock != null) mAssistantDock.closeChat();
         // Home arrives without the keyboard, put down once Home is committed,
         // so a drag toward Home that is let go back leaves the Workspace's keyboard (pong, 11-28).
         // It slides down as the one move and is only away for Home: the Workspace coming back
@@ -26920,7 +26930,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // So does a widget edited in place: the edit is kept, as Done keeps it.
         if (!home && mWidgetPaneController != null) mWidgetPaneController.closeInPlaceEditNow();
         // The wall never left Home under the Workspace, so its settle does not bring the cards.
-        if (home && !fromHome) showNoticesOnHomeArrival();
+        if (arrives && home && !fromHome) showNoticesOnHomeArrival();
         // Nor does it tell of a page Home was turned to out of sight: the keyboard is that page's from here on.
         if (home && !fromHome) mResting.turnTo(mHomeSeam.pageInFront());
         if (mInAppKeyboard == null) return;
@@ -28987,6 +28997,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void syncKeyTarget() {
         mKeyTarget.sync(mResting.kind(),
             mPaneController != null && mPaneController.focusedHomeFloat() != null, mExtraKeyModifiers);
+    }
+
+    /** The launcher's places for a picture of them. */
+    @Nullable private com.termux.app.sight.PlaceSight.Launcher mSight;
+
+    /**
+     * What keeps a look from {@code place}, in words for who asks; null for nothing. What stands over every place hides it,
+     * and some of that would be closed by going there and back.
+     */
+    @Nullable
+    private String coversPlace(@NonNull com.termux.app.sight.SightPlace place) {
+        // Its cards are pictures of everyone's panes.
+        if (mOverview != null && mOverview.isOpen()) return "The user has Overview open, which shows pictures of their terminals. Wait until it is closed.";
+        if (place.kind == com.termux.app.sight.SightPlace.Kind.FRONT) return null;
+        String what = mEditMode.isOpen() || mPicker.isOpen() ? "edit mode"
+            : mWidgetPaneController != null && mWidgetPaneController.inPlaceEditOpen() ? "a widget's editor"
+            : mSheets.isAppDrawerEngaged() ? "the app drawer" : mSheets.isCommandPaletteOpen() ? "Search"
+            : mHelpController != null && mHelpController.isShowing() ? "help"
+            : mControlBar != null && mControlBar.isSheetOpen() ? "a menu of the Dock" : mControlBar != null && mControlBar.showsSearch() ? "a search in the Dock" : null;
+        if (what != null) return "The user has " + what + " open, which hides or belongs to the place in front. Ask for the place \"front\" to see it, or wait until it is closed.";
+        // Only Android can take its own keyboard away, and no launcher under one is laid out as it is without it.
+        return mLastDispatchedImeBottomPx > 0 && (mInAppKeyboard == null || !mInAppKeyboard.isVisible())
+            ? "The user types on Android's keyboard, which takes a part of every place. Ask for the place \"front\" to see it, or wait until it is closed." : null;
     }
 
     /**

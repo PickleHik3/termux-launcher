@@ -40,6 +40,8 @@ public final class AssistantJob {
         PHONE,
         /** Something done on a web page, told as {@link #PHONE} is. */
         WEB,
+        /** A look at a place of the launcher: {@link Step#path} is the picture. */
+        SIGHT,
         /** Something read or searched: it changes nothing and shows no output. */
         LOOK,
         /** The checklist of the work, as it stood then: a line on where it is, and one for each step. */
@@ -79,7 +81,7 @@ public final class AssistantJob {
         public final long tookMs;
         /** How many lines a change to a file gave it and took from it; -1 where nobody counted. */
         final int plus, minus;
-        /** The file it makes or changes, wherever the chat works by now; null for any other step, and where nobody said. */
+        /** The file it makes or changes, wherever the chat works by now, or the picture it took; null for any other step, and where nobody said. */
         @Nullable final String path;
         /** What the file it changed was before; null where that is not kept. */
         @Nullable final Earlier earlier;
@@ -407,8 +409,13 @@ public final class AssistantJob {
     /** The newest step makes or changes the file {@code path}. */
     @NonNull
     AssistantJob lastIn(@NonNull String path) {
+        return in(steps.size() - 1, path);
+    }
+
+    /** Step {@code index} is about the file {@code path}: it makes or changes it, or took it as a picture. */
+    @NonNull
+    AssistantJob in(int index, @NonNull String path) {
         List<Step> next = new ArrayList<>(steps);
-        int index = next.size() - 1;
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
             step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier, path, step.whole));
@@ -476,7 +483,7 @@ public final class AssistantJob {
         java.util.Map<String, Change> changes = new java.util.LinkedHashMap<>();
         for (int i = 0; i < steps.size(); i++) {
             Step step = steps.get(i);
-            if (step.path == null || step.state != State.DONE || step.failed()) continue;
+            if (step.path == null || step.kind == Kind.SIGHT || step.state != State.DONE || step.failed()) continue;
             Change so = changes.get(step.path);
             changes.put(step.path, (so != null ? so : new Change(step.path, 0, 0, "", Collections.emptyList(), Collections.emptyList())).and(step, i));
         }

@@ -70,6 +70,7 @@ public final class AnimationSpeed {
 
     /** The multiplier in effect: 1.5, 1, 0.67, or 0 for Off. */
     public static float multiplier(@NonNull Context context) {
+        if (com.termux.app.window.AtOnce.on()) return 0f;
         return multiplierFor(get(context));
     }
 

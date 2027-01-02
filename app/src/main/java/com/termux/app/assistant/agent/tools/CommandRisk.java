@@ -341,6 +341,8 @@ final class CommandRisk {
                 return verb.equals("list") ? Risk.READ : Risk.CHANGE;
             case "action":
                 return verb.equals("list") ? Risk.READ : Risk.CHANGE;
+            case "screenshot":
+                return max(Risk.CHANGE, here.writes(named.get(named.size() - 1)));
             case "volume":
                 return named.size() > 2 ? Risk.CHANGE : Risk.READ;
             case "apps":

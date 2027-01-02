@@ -43,6 +43,7 @@ import com.termux.app.launcher.items.Payload;
 import com.termux.app.launcher.items.carry.DockDropPolicy;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.tiling.PaneKind;
+import com.termux.app.window.AtOnce;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1305,7 +1306,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             && before.homePageMarks() == after.homePageMarks();
         // The page in front changed: a row of numbers a finger scrolled goes back to it.
         boolean moved = lit != mPillThumb.lit();
-        if (!samePill || mThumbLandsAtOnce || !isAttachedToWindow() || getHeight() <= 0) {
+        if (!samePill || mThumbLandsAtOnce || com.termux.app.window.AtOnce.on() || !isAttachedToWindow() || getHeight() <= 0) {
             mPillThumb.snap(lit);
             if (moved || !samePill) mPageScroll.follow();
             return;
@@ -1374,7 +1375,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private final PageRowScroll mPageScroll = new PageRowScroll();
     /** A side Dock's own scroll, for when it is too short for its buttons. */
     @NonNull private final RailScroll mRail = new RailScroll(this, this::railMoved,
-        () -> post(this::tellRailMoved));
+        () -> AtOnce.post(this, this::tellRailMoved));
 
     /** The rail's content moved: the letters' view stands over its cells, so it goes along. */
     private void railMoved() {
@@ -5511,7 +5512,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mClockArt != null) mClockArt.setInk(mKit.keptInk(mRestInk));
         int kept = mKit.keptAccent();
         // Told after this frame: the field's views may ask for a layout, and this may be a draw.
-        if (mFieldInks != null && (mFieldInk != fieldInk() || mFieldAccent != kept)) post(this::tellFieldInks);
+        if (mFieldInks != null && (mFieldInk != fieldInk() || mFieldAccent != kept)) AtOnce.post(this, this::tellFieldInks);
         if (kept == mDeckAccent) return;
         mDeckAccent = kept;
         // The bead and the plain dot wear the accent: the deck is recorded again.
@@ -6076,6 +6077,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     private void beginPlaceMove() {
         mPlaceStartMs = -1L;
+        if (com.termux.app.window.AtOnce.on()) {
+            mSnapShown = false;
+            return;
+        }
         if (mRows == null || mKit.form.isRail()) {
             snapshotForMorph();
             return;
@@ -6247,7 +6252,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mTopSpot != null) mTopSpot.dressGlass();
         place();
         // After this pass: what the Dock says over its rows is asked for by how wide an item is.
-        if (w != oldw) post(mListener::onDockWidth);
+        if (w != oldw) AtOnce.post(this, mListener::onDockWidth);
     }
 
     @Nullable private Runnable mPlacedListener;

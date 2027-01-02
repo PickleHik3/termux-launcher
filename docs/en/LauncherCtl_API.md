@@ -83,7 +83,7 @@ remote page points its own hostname at `127.0.0.1` so the browser treats the API
 ## Endpoint Reference
 <!-- asked: how do i see all available api routes | i cannot find a route to restart the launcher | api route list -->
 
-The complete route surface is below. Besides the On-device AI routes there are app launch, the command palette's actions, the terminals by name, the web page of an agent's chat, the pane and window routes, the on-screen keyboard, the three signal routes (notification, progress, clipboard), the notification history routes, the device routes (vibrate, torch, battery, volume, toast, wallpaper), agent status, the display's GPU probe and the media helper's reports. There are no resource, event, MCP or restart routes.
+The complete route surface is below. Besides the On-device AI routes there are app launch, the command palette's actions, the terminals by name, the web page of an agent's chat, the pane and window routes, the on-screen keyboard, the three signal routes (notification, progress, clipboard), the notification history routes, the device routes (vibrate, torch, battery, volume, toast, wallpaper), a picture of a place, agent status, the display's GPU probe and the media helper's reports. There are no resource, event, MCP or restart routes.
 
 ### Health and discovery
 <!-- asked: how do i test that the server is reachable | the health check endpoint returns an error | server health check -->
@@ -682,6 +682,21 @@ launcherctl wallpaper set ~/pics/a.jpg --lock   # --home | --lock | --both (defa
 launcherctl wallpaper get
 ```
 
+### A picture of a place
+<!-- asked: screenshot of the launcher through the api | no_picture | picture of home from a program -->
+
+`POST /v1/screenshot` takes `{"place": "home:1", "caller": "PANE-ID"}`, both optional. `place` is `front` (the default), `home`, `home:N`,
+`workspace`, `workspace:N` or `display`. It answers
+
+```json
+{"ok": true, "file": "/data/data/com.termux/cache/sight/….png", "width": 720, "height": 1600, "left_out": true}
+```
+
+`file` is the launcher's own: take it at once, since a later picture deletes those older than an hour. `launcherctl screenshot` moves it to where it was asked for. With `"format": "text"`
+the answer has the same as `text`. `left_out` says that a terminal or a Linux app was left empty: all are, but
+`caller`'s own pane and those opened with its `launcherctl`. Errors: 400 `bad_request` for a name that is no place, 409
+`no_picture` with the reason in `message`, 504 `no_picture` when it was not made in 12 seconds.
+
 ### Root system routes: lock, reboot, wifi, data, airplane, dnd
 <!-- asked: how do i reboot the phone through the api | i get root unavailable when trying to toggle wifi | root reboot -->
 
@@ -1057,6 +1072,7 @@ Limits are per-route, not global, so heavy generation traffic does not starve un
 | `POST /v1/vibrate`, `POST /v1/torch` | 30 each |
 | `GET /v1/battery`, `GET /v1/volume` | 120 each |
 | `POST /v1/volume`, `POST /v1/toast` | 60 each |
+| `POST /v1/screenshot` | 30 |
 | `POST /v1/wallpaper` | 6 |
 | `GET /v1/wallpaper` | 30 |
 | `POST /v1/root/lock`, `/wifi`, `/data`, `/airplane`, `/dnd` | 30 each |

@@ -377,7 +377,7 @@ final class AssistantComposer extends FrameLayout {
             }
         });
         field.setOnFocusChangeListener((v, hasFocus) -> {
-            if (moving) return;
+            if (moving || com.termux.app.window.AtOnce.on()) return;
             // They write now: what was over the line goes, and the field's own words are back while it is empty.
             if (hasFocus && work != null) writes = true;
             if (hasFocus) openPlan(false);

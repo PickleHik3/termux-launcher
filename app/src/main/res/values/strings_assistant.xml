@@ -81,6 +81,12 @@
     <string name="assistant_folder_none">No folders</string>
     <string name="assistant_folder_refused">The chat can’t work in this folder</string>
     <string name="assistant_folder_pill">Project folder, %1$s</string>
+    <string name="assistant_looked_front">Looked at the screen</string>
+    <string name="assistant_looked_home">Looked at Home</string>
+    <string name="assistant_looked_home_page">Looked at Home, page %1$d</string>
+    <string name="assistant_looked_workspace">Looked at your Workspace</string>
+    <string name="assistant_looked_workspace_n">Looked at Workspace %1$d</string>
+    <string name="assistant_looked_display">Looked at the Display</string>
     <string name="assistant_picture">Picture</string>
     <string name="assistant_file_off">Remove %1$s</string>
     <string name="assistant_files_failed">A file could not be read</string>

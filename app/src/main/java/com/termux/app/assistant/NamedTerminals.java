@@ -317,6 +317,13 @@ public final class NamedTerminals implements TerminalsByName {
         return AssistantLauncherTool.found(settings, query);
     }
 
+    @NonNull
+    @Override
+    public java.util.function.Predicate<com.termux.terminal.TerminalSession> readableBy(@NonNull String caller) {
+        long owner = owner(caller);
+        return shell -> !caller.isEmpty() && caller.equals(shell.mHandle) || shells.reads(owner, shell);
+    }
+
     // ---- who asks ----
 
     /** The number {@code caller}'s terminals are kept under: a chat's own; for any other one below every chat's. */

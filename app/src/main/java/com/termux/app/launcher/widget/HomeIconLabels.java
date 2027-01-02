@@ -65,7 +65,7 @@ final class HomeIconLabels {
             label.setMaxLines(lines);
             return;
         }
-        owner.post(() -> {
+        com.termux.app.window.AtOnce.post(owner, () -> {
             int now = linesFor(label, owner.getWidth(), owner.getHeight(), style, density);
             if (label.getMaxLines() != now) label.setMaxLines(now);
         });

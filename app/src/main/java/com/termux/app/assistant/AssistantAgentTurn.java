@@ -369,7 +369,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         types = place != null && !AssistantTerminalTools.READ.equals(tool.name());
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool || tool instanceof AgentChatHost.Other && risk != Risk.READ ? AssistantJob.Kind.PROGRAM
-            : tool instanceof OtherAgentTools.Tool ? AssistantJob.Kind.AGENT : tool instanceof PhoneTool ? AssistantJob.Kind.PHONE : tool instanceof WebTool ? AssistantJob.Kind.WEB : tool instanceof PlanTool ? AssistantJob.Kind.PLAN
+            : tool instanceof OtherAgentTools.Tool ? AssistantJob.Kind.AGENT : tool instanceof PhoneTool ? AssistantJob.Kind.PHONE : tool instanceof WebTool ? AssistantJob.Kind.WEB : tool instanceof AssistantLookTool ? AssistantJob.Kind.SIGHT : tool instanceof PlanTool ? AssistantJob.Kind.PLAN
             : tool instanceof AskTool ? AssistantJob.Kind.CHOICE : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
         called = callId;
         runs.put(callId, risk);
@@ -541,6 +541,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantShells.Worked in = last.kind != AssistantJob.Kind.PROGRAM ? null : AssistantShells.shared().workedIn(chatId, last.startedMs);
         if (in != null) job = job.worksIn(at, in.name, in.pane);
         if (result.chat > 0L) job = job.about(at, result.chat);
+        if (last.kind == AssistantJob.Kind.SIGHT && !result.images.isEmpty()) job = job.in(at, result.images.get(0).path);
         return job.became(at, state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
             last.kind == AssistantJob.Kind.CHOICE ? last.output : !shown ? "" : result.printed != null ? result.printed : result.text);
     }

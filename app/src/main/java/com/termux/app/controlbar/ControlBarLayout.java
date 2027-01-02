@@ -960,6 +960,10 @@ public final class ControlBarLayout {
 
     /** Asks for {@link #sync} after this frame, once. */
     public void post() {
+        if (com.termux.app.window.AtOnce.on()) {
+            com.termux.app.window.AtOnce.post(mBar.view(), mSync);
+            return;
+        }
         if (mSyncPosted) return;
         mSyncPosted = true;
         mLauncher.post(mSync);

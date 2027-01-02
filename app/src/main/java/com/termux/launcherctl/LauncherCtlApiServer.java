@@ -1971,6 +1971,8 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/linux-apps/open", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/dns", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/dns/sync", new SimpleRateLimiter(30, 60_000));
+        // The launcher stands still for each, for a moment.
+        rateLimiters.put("POST:/v1/screenshot", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/motion-log", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:/v1/motion-log/clear", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/motion-log/places", new SimpleRateLimiter(60, 60_000));
