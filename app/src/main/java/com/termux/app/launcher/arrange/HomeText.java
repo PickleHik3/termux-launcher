@@ -94,6 +94,14 @@ final class HomeText {
             .put("grid", new JSONObject().put("columns", home.grid.columns).put("rows", home.grid.rows)).put("pages", pages).put("pinned", pins);
     }
 
+    /** The pages of {@code home} without what is on them. */
+    @NonNull
+    static JSONArray pages(@NonNull HomeArrangement home) throws JSONException {
+        JSONArray pages = new JSONArray();
+        for (HomeArrangement.Page page : home.pages) pages.put(new JSONObject().put("id", page.id).putOpt("name", page.name));
+        return pages;
+    }
+
     @NonNull
     private JSONObject of(@NonNull LauncherWidgetRecord item) throws JSONException {
         JSONObject out = new JSONObject().put("id", item.appWidgetId);

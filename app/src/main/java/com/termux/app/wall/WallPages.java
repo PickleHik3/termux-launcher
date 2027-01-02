@@ -465,12 +465,18 @@ public final class WallPages {
         return temporary;
     }
 
-    /** Names a page; null or blank goes back to its default name. */
+    /** Names a page, one that is set aside too; null or blank goes back to its default name. */
     @NonNull
     public Result rename(int id, @Nullable String name) {
         Page page = page(id);
-        if (page == null) return refuse(Error.UNKNOWN_PAGE);
         String value = name == null || name.trim().isEmpty() ? null : name.trim();
+        if (page == null) {
+            for (Page p : detached) if (p.id == id) page = p;
+            if (page == null) return refuse(Error.UNKNOWN_PAGE);
+            List<Page> kept = new ArrayList<>(detached);
+            kept.set(kept.indexOf(page), page.withName(value));
+            return new Result(copy(all, pending, kept, homeId, nextId, homeIsDisplayWindow), ChangeType.RENAMED, page.withName(value), null, -1, -1);
+        }
         return replace(page, page.withName(value), ChangeType.RENAMED);
     }
 

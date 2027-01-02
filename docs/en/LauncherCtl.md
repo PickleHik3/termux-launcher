@@ -706,7 +706,7 @@ launcherctl home get > home.json
 launcherctl home set home.json
 ```
 
-`set` answers with the names of what was `added`, `removed` and `changed`, and with `pinned` if that changed. Where anything in the
+`set` answers with the names of what was `added`, `removed` and `changed`, with `pages` if their order, names or number changed, and with `pinned` if that changed. Where anything in the
 file can't be done, nothing is, and `message` names all of it. The answer is `locked` while **Lock Home layout** is on and the file
 changes the pages, and `busy` while you have something on Home in hand.
 

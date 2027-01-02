@@ -85,6 +85,8 @@ public final class HomeCommand {
         if (next != null) now.to(desk.now(), came, went, changed);
         JSONObject done = new JSONObject().put("ok", true).put("added", names(desk, desk.now(), came)).put("removed", names(desk, now, went))
             .put("changed", names(desk, desk.now(), changed));
+        String pages = HomeText.pages(desk.now()).toString();
+        if (!pages.equals(HomeText.pages(now).toString())) done.put("pages", new JSONArray(pages));
         return wasPinned.equals(pins.pinnedText()) ? done : done.put("pinned", names(pins.loadPinnedItems(), apps));
     }
 

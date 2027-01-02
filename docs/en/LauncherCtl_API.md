@@ -631,7 +631,7 @@ What is on Home's pages, and the pinned apps. Body `{"op":"get"}` answers `{"ok"
 and `{"op":"widgets"}` the launcher's own widgets with their sizes and options. Body `{"op":"set","home":{"pages":[…],"pinned":[…]}}` has Home hold what it
 says; either of the two can be left out. The items are described under [Home's pages and the pinned apps](Change_The_Launcher.md#homes-pages-and-the-pinned-apps).
 
-`set` answers `{"ok":true,"added":["Chrome"],"removed":[],"changed":["clock"]}`, with `"pinned":[…]` if those changed. What it refuses it leaves as it was:
+`set` answers `{"ok":true,"added":["Chrome"],"removed":[],"changed":["clock"]}`, with `"pages":[{"id":1,"name":"Work"}]` if their order, names or number changed and `"pinned":[…]` if those changed. What it refuses it leaves as it was:
 400 `bad_home`, with everything that is wrong in `message`; 409 `locked` while **Lock Home layout** is on and the pages would change; 409 `busy` while the user
 has something on Home in hand or Home is not laid out yet; 503 `not_open` without the launcher. 60 requests a minute.
 

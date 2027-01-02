@@ -20,6 +20,7 @@ import com.termux.app.launcher.widget.HomeDesk;
 import com.termux.app.launcher.widget.HomeOnDesk;
 import com.termux.app.launcher.widget.LauncherWidgetRecord;
 import com.termux.app.launcher.widget.WidgetsInStates;
+import com.termux.app.wall.WallPages;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -288,6 +289,13 @@ public class HomeCommandTest {
         assertTrue(HomeDesk.open().put(HomeArrangement.read(was)));
         assertEquals("workspace", home.pages.current().startIn());
         assertEquals(was, HomeDesk.open().now().text());
+        // Under Terminal only the pages are set aside, and keep their names all the same.
+        set("{\"pages\":[{\"items\":[{\"app\":\"com.app9\"}]}]}");
+        home.pages.edit(WallPages::detachHomes);
+        assertTrue(HomeDesk.open().put(HomeArrangement.read(was)));
+        assertEquals(was, HomeDesk.open().now().text());
+        home.pages.edit(WallPages::attachDetached);
+        assertEquals(was, HomeDesk.open().now().text());
         // A new page has the name it was given.
         now = get();
         now.getJSONArray("pages").put(new JSONObject("{\"name\":\"Play\",\"items\":[{\"app\":\"com.app9\"}]}"));
@@ -296,7 +304,8 @@ public class HomeCommandTest {
         // A name can be given and taken.
         set("{\"pages\":[{\"id\":" + named + ",\"name\":\"Work\",\"items\":[{\"app\":\"com.app9\"}]}]}");
         assertEquals("Work", home.pages.current().homePage(named).name);
-        set("{\"pages\":[{\"id\":" + named + ",\"name\":null,\"items\":[{\"app\":\"com.app9\"}]}]}");
+        assertEquals("[{\"id\":" + named + "}]",
+            set("{\"pages\":[{\"id\":" + named + ",\"name\":null,\"items\":[{\"app\":\"com.app9\"}]}]}").getJSONArray("pages").toString());
         assertNull(home.pages.current().homePage(named).name);
     }
 
