@@ -57,6 +57,16 @@
     <string name="assistant_card_undo">Rückgängig</string>
     <string name="assistant_card_undone">Rückgängig gemacht</string>
     <string name="assistant_card_changed_since">Seit dem Anwenden geändert</string>
+    <string name="assistant_card_undo_chat">Alles zurücksetzen</string>
+    <string name="assistant_card_more">%1$d weitere</string>
+    <string name="assistant_card_left">Seitdem erneut geändert und daher unverändert: %1$s</string>
+    <string name="assistant_card_part_dock">Dock</string>
+    <string name="assistant_card_part_home">Layout der Startseite</string>
+    <string name="assistant_card_part_workspaces">Layout der Workspaces</string>
+    <string name="assistant_card_part_sizes">Größen von Dock und Tastatur</string>
+    <string name="assistant_card_part_wallpaper">Hintergrundbild</string>
+    <string name="assistant_card_part_lock">Hintergrundbild des Sperrbildschirms</string>
+    <string name="assistant_card_part_other">Andere Launcher-Einstellungen</string>
     <string name="assistant_card_no_match">Keine passende Einstellung</string>
     <string name="assistant_card_dots_access">Punkte erscheinen erst mit Zugriff auf Benachrichtigungen</string>
     <string name="assistant_card_search_settings">Einstellungen durchsuchen</string>
@@ -123,6 +133,7 @@
     <string name="assistant_job_run">Ausführen</string>
     <string name="assistant_job_refuse">Nicht ausführen</string>
     <string name="assistant_job_allow_chat">Immer</string>
+    <string name="assistant_job_allow_launcher">In diesem Chat erlauben</string>
     <string name="assistant_job_open">Im Workspace öffnen</string>
     <string name="assistant_job_go">Zu „%1$s“ wechseln</string>
     <string name="assistant_job_show">Anzeigen</string>
@@ -347,4 +358,18 @@
     <string name="assistant_first_dock">Den Assistenten auf dein Dock legen?</string>
     <string name="assistant_first_dock_note">Dann öffnet er sich über jedem Bildschirm.</string>
     <string name="assistant_first_dock_full">Auf deinem Dock ist kein Platz dafür. Entferne dort zuerst etwas.</string>
+
+    <!-- The saved states of the launcher: Settings > System > Backup and restore, and launcherctl state. -->
+    <string name="launcher_state_before_back">Vor der Rückkehr: %1$s</string>
+    <string name="launcher_state_before_chat">Vor dem Chat „%1$s“</string>
+    <string name="launcher_state_deleted_chat">Ein gelöschter Chat</string>
+    <string name="launcher_state_not_back">Konnte nicht zurückgesetzt werden: %1$s</string>
+    <string name="launcher_state_gone">Das lässt sich nicht mehr rückgängig machen. Der Launcher behält die zehn neuesten Stände.</string>
+    <string name="launcher_state_category">Frühere Stände</string>
+    <string name="launcher_state_category_summary">Der Launcher sichert sich, bevor ein Chat des Assistenten ihn ändert.</string>
+    <string name="launcher_state_confirm_title">Zu diesem Stand zurückkehren?</string>
+    <string name="launcher_state_confirm_chat">Was dieser Chat geändert hat, wird zurückgesetzt. Was seitdem erneut geändert wurde, bleibt.</string>
+    <string name="launcher_state_confirm_all">Einstellungen, Dock, Layouts und Hintergrundbild werden wie damals, auch was du seitdem selbst geändert hast.</string>
+    <string name="launcher_state_confirm_action">Zurückkehren</string>
+    <string name="launcher_state_done">Der Launcher ist wieder wie zuvor</string>
 </resources>

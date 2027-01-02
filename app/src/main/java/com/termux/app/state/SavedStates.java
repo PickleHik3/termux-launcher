@@ -92,7 +92,7 @@ public final class SavedStates {
 
         /** All entries {@code answer} changed. */
         @NonNull
-        Collection<String> touched(long answer) {
+        public Collection<String> touched(long answer) {
             Collection<String> touched = new TreeSet<>();
             for (Step each : steps) if (each.answer == answer) touched.addAll(each.changes.keySet());
             return touched;

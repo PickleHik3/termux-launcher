@@ -98,6 +98,8 @@ public final class AssistantRows {
         @Nullable public Conversation.Waits waits;
         /** What the card looked like when the row was built, so a later state change reads as a change. */
         @NonNull private String cardSignature = "";
+        /** It is the newest of the cards whose changes stand, and not the only one: the chat's changes can all go back from here. */
+        boolean putsAllBack;
 
         Row(@NonNull Type type, long messageId, @NonNull String text, boolean streaming, boolean stopped,
             boolean copyShare, boolean retry, @Nullable ErrorKind error, boolean offerE2b, @NonNull String key) {
@@ -154,10 +156,11 @@ public final class AssistantRows {
 
         /** What an answer changed, or offers to change. */
         @NonNull
-        static Row ofCard(long messageId, @NonNull String text, @NonNull SettingsCard card, @NonNull String key) {
+        static Row ofCard(long messageId, @NonNull String text, @NonNull SettingsCard card, @NonNull String key, long putsAllBack) {
             Row row = new Row(Type.CARD, messageId, text, false, false, false, false, null, false, key);
             row.card = card;
-            row.cardSignature = card.signature();
+            row.putsAllBack = messageId == putsAllBack;
+            row.cardSignature = card.signature() + row.putsAllBack;
             return row;
         }
 
@@ -347,6 +350,19 @@ public final class AssistantRows {
     private AssistantRows() {
     }
 
+    /** The newest answer whose changes to the launcher stand, where an earlier one's do too; 0 for none. */
+    private static long putsAllBack(@NonNull List<AssistantMessage> messages, @NonNull Context context) {
+        long newest = 0L;
+        int stand = 0;
+        for (AssistantMessage m : messages) {
+            SettingsCard card = m.isUser() || context.cards == null ? null : context.cards.get(m.id);
+            if (card == null || !card.recorded || card.state() != SettingsCard.State.APPLIED) continue;
+            newest = m.id;
+            stand++;
+        }
+        return stand > 1 ? newest : 0L;
+    }
+
     /**
      * @param cutIndex the index of the first message the model sees when older ones are left out;
      *     -1 for none ({@link #cutIndex})
@@ -356,6 +372,7 @@ public final class AssistantRows {
         List<Row> rows = new ArrayList<>(messages.size() + 2);
         int last = messages.size() - 1;
         String day = context.today;
+        long putsAllBack = putsAllBack(messages, context);
         for (int i = 0; i <= last; i++) {
             AssistantMessage m = messages.get(i);
             // An answer is of its question's day, though it may end in the next one.
@@ -392,13 +409,13 @@ public final class AssistantRows {
                 case AssistantMessage.STATE_STOPPED:
                     rows.add(new Row(Type.ANSWER, m.id, text, false, true, !text.isEmpty(), newest, null, false, key,
                         speedDuration(m, text), speedTtft(m, text), speedTokens(m)));
-                    if (changed) rows.add(Row.ofCard(m.id, text, card, "c" + m.id));
+                    if (changed) rows.add(Row.ofCard(m.id, text, card, "c" + m.id, putsAllBack));
                     break;
                 case AssistantMessage.STATE_ERROR:
                     if (!text.isEmpty() || !thinking.isEmpty()) {
                         rows.add(new Row(Type.ANSWER, m.id, text, false, false, false, false, null, false, key));
                     }
-                    if (changed) rows.add(Row.ofCard(m.id, text, card, "c" + m.id));
+                    if (changed) rows.add(Row.ofCard(m.id, text, card, "c" + m.id, putsAllBack));
                     if (m.id == context.saidInField) break;
                     ErrorKind kind = errorKind(m.errorCode);
                     // An error row's text is its code, for what a kind's words need (a limit's time).
@@ -415,9 +432,9 @@ public final class AssistantRows {
                         if (!text.isEmpty() && (!job.isEmpty() || !text.equals(card.summary()))) {
                             rows.add(new Row(Type.ANSWER, m.id, text, false, false, true, newest, null, false, key,
                                 speedDuration(m, text), speedTtft(m, text), speedTokens(m)));
-                            rows.add(Row.ofCard(m.id, text, card, "c" + m.id));
+                            rows.add(Row.ofCard(m.id, text, card, "c" + m.id, putsAllBack));
                         } else {
-                            rows.add(Row.ofCard(m.id, text, card, key));
+                            rows.add(Row.ofCard(m.id, text, card, key, putsAllBack));
                         }
                         break;
                     }

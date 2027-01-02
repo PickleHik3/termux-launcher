@@ -24,6 +24,9 @@ public final class AssistantJob {
     /** Where a step is. {@link #ASKING} waits for the user's word. */
     public enum State { ASKING, RUNNING, DONE, REFUSED, STOPPED }
 
+    /** How far a yes to a step goes: the user picks between this once and the chat, it is for this once, or it is for the chat. */
+    public enum Yes { EITHER, ONCE, CHAT }
+
     /** What a step is, for the words it is asked about and the icon it stands with. */
     public enum Kind {
         /** A command line in a terminal. */
@@ -70,8 +73,8 @@ public final class AssistantJob {
         final long chat;
         /** What it does to what the user has, as it was judged before it ran; null where nobody said. */
         @Nullable public final Risk risk;
-        /** Asked about each time: a yes for the whole chat is not offered. Not kept. */
-        final boolean once;
+        /** How far a yes to it goes. Not kept. */
+        @NonNull final Yes yes;
         /** How long the answer's words were when it was taken: it stands after those. -1 where nobody said. */
         final int at;
         /** The model wants the user to watch it: the terminal opens for it. Not kept. */
@@ -91,7 +94,7 @@ public final class AssistantJob {
         @Nullable com.termux.app.assistant.agent.tools.Removal takes;
 
         private Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
-             @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, @Nullable Risk risk, int at,
+             @Nullable String workspace, int pane, boolean usersOwn, @NonNull Yes yes, @NonNull Kind kind, @Nullable Risk risk, int at,
              boolean shown, long startedMs, long tookMs, long chat, int plus, int minus, @Nullable Earlier earlier, @Nullable String path, @Nullable String whole) {
             this.whole = whole;
             this.path = path;
@@ -102,7 +105,7 @@ public final class AssistantJob {
             this.shown = shown;
             this.startedMs = startedMs;
             this.tookMs = tookMs;
-            this.once = once;
+            this.yes = yes;
             this.kind = kind;
             this.risk = risk;
             this.at = at;
@@ -299,14 +302,14 @@ public final class AssistantJob {
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn,
                       @NonNull Kind kind, @Nullable Risk risk, int at, boolean shown) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, risk, at, shown, System.currentTimeMillis(), -1L, 0L, -1, -1, null, null, null));
+        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, Yes.EITHER, kind, risk, at, shown, System.currentTimeMillis(), -1L, 0L, -1, -1, null, null, null));
         return new AssistantJob(next);
     }
 
-    /** The newest step waits for the user's word; {@code once}: for this step alone; {@code takes}: what it would delete. */
+    /** The newest step waits for the user's word; {@code yes}: how far theirs goes; {@code takes}: what it would delete. */
     @NonNull
-    AssistantJob lastAsks(boolean once, @Nullable com.termux.app.assistant.agent.tools.Removal takes) {
-        AssistantJob asks = lastBecame(State.ASKING, null, "", once);
+    AssistantJob lastAsks(@NonNull Yes yes, @Nullable com.termux.app.assistant.agent.tools.Removal takes) {
+        AssistantJob asks = lastBecame(State.ASKING, null, "", yes);
         if (asks != this) asks.last().takes = takes;
         return asks;
     }
@@ -314,20 +317,20 @@ public final class AssistantJob {
     /** The newest step moved on. */
     @NonNull
     AssistantJob lastBecame(@NonNull State state, @Nullable Integer exitCode, @NonNull String output) {
-        return lastBecame(state, exitCode, output, false);
+        return lastBecame(state, exitCode, output, Yes.EITHER);
     }
 
-    private AssistantJob lastBecame(State state, Integer exitCode, String output, boolean once) {
-        return became(steps.size() - 1, state, exitCode, output, once);
+    private AssistantJob lastBecame(State state, Integer exitCode, String output, @NonNull Yes yes) {
+        return became(steps.size() - 1, state, exitCode, output, yes);
     }
 
     /** Step {@code index} moved on: a tool that calls a tool has its step before the newest. */
     @NonNull
     AssistantJob became(int index, @NonNull State state, @Nullable Integer exitCode, @NonNull String output) {
-        return became(index, state, exitCode, output, false);
+        return became(index, state, exitCode, output, Yes.EITHER);
     }
 
-    private AssistantJob became(int index, State state, Integer exitCode, String output, boolean once) {
+    private AssistantJob became(int index, State state, Integer exitCode, String output, @NonNull Yes yes) {
         if (index < 0 || index >= steps.size()) return this;
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
@@ -338,7 +341,7 @@ public final class AssistantJob {
         long started = state == State.RUNNING && step.state != State.RUNNING ? now : step.startedMs;
         // Of one read back from the store nobody knows when it began.
         boolean timed = started >= 0L && step.state == State.RUNNING && (state == State.DONE || state == State.STOPPED);
-        next.set(index, new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.risk, step.at,
+        next.set(index, new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, yes, step.kind, step.risk, step.at,
             step.shown, started, timed ? Math.max(0L, now - started) : -1L, step.chat, step.plus, step.minus, step.earlier, step.path, step.whole));
         return new AssistantJob(next);
     }
@@ -348,7 +351,7 @@ public final class AssistantJob {
     AssistantJob worksIn(int index, @NonNull String workspace, int pane) {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
-        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, workspace, pane, step.usersOwn, step.once,
+        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, workspace, pane, step.usersOwn, step.yes,
             step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier, step.path, step.whole));
         return new AssistantJob(next);
     }
@@ -358,7 +361,7 @@ public final class AssistantJob {
     AssistantJob does(int index, @NonNull String said, @NonNull Kind kind, @NonNull Risk risk) {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
-        next.set(index, new Step(said, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
+        next.set(index, new Step(said, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.yes,
             kind, risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier, step.path, step.whole));
         return new AssistantJob(next);
     }
@@ -368,7 +371,7 @@ public final class AssistantJob {
     AssistantJob about(int index, long chat) {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
-        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
+        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.yes,
             step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, chat, step.plus, step.minus, step.earlier, step.path, step.whole));
         return new AssistantJob(next);
     }
@@ -378,7 +381,7 @@ public final class AssistantJob {
     AssistantJob earlier(int index, @NonNull Earlier earlier) {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
-        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
+        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.yes,
             step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, earlier, step.path, step.whole));
         return new AssistantJob(next);
     }
@@ -401,7 +404,7 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         int index = next.size() - 1;
         Step step = next.get(index);
-        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
+        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.yes,
             step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, plus, minus, step.earlier, step.path, whole));
         return new AssistantJob(next);
     }
@@ -417,7 +420,7 @@ public final class AssistantJob {
     AssistantJob in(int index, @NonNull String path) {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
-        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
+        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.yes,
             step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier, path, step.whole));
         return new AssistantJob(next);
     }
@@ -540,7 +543,7 @@ public final class AssistantJob {
                 JSONObject each = stored.getJSONObject(i);
                 steps.add(new Step(each.getString("command"), State.valueOf(each.getString("state")),
                     each.has("exit") ? each.getInt("exit") : null, each.optString("output", ""),
-                    each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false, false,
+                    each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false, Yes.EITHER,
                     each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND,
                     each.has("risk") ? Risk.valueOf(each.getString("risk")) : null, each.optInt("at", -1),
                     false, -1L, each.optLong("ms", -1L), each.optLong("chat", 0L), each.optInt("plus", -1), each.optInt("minus", -1), Earlier.fromJson(each.optJSONObject("earlier")),

@@ -278,10 +278,12 @@ public final class AssistantCards {
             || (state != SettingsCard.State.APPLIED && state != SettingsCard.State.CHANGED_SINCE)) return false;
         boolean same = true;
         for (SettingsCard.Item item : card.items) {
-            if (item.written == null) continue;
-            if (!item.written.equals(registry.get(item.id))) same = false;
+            if (item.written == null || item.isPart()) continue;
+            if (!card.recorded && !item.written.equals(registry.get(item.id))) same = false;
             item.missing = missing.computeIfAbsent(item.id, id -> registry.missing(id) != null);
         }
+        // Whether the saved launcher can still go back is looked at once the user taps Undo.
+        if (card.recorded) return false;
         SettingsCard.State next = same ? SettingsCard.State.APPLIED : SettingsCard.State.CHANGED_SINCE;
         if (next == state) return false;
         card.setState(next);

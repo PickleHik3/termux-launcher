@@ -34,7 +34,6 @@ import java.util.TreeSet;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = android.app.Application.class)
 public class LauncherStatesTest {
-    private static final LauncherStates.Listener NOBODY = what -> { };
     private static final String CONF = "file/.config/terl/terl.conf";
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
@@ -92,7 +91,7 @@ public class LauncherStatesTest {
 
     private void changes(long chat, long answer, String entry, @Nullable String value) {
         try {
-            states.by(chat, answer, entry.startsWith("wallpaper/"), NOBODY, () -> {
+            states.by(chat, answer, entry.startsWith("wallpaper/"), () -> {
                 set(entry, value);
                 return null;
             });
@@ -175,7 +174,7 @@ public class LauncherStatesTest {
     @Test
     public void aStepThatFailsIsKeptForWhatItDid() {
         try {
-            states.by(7, 70, false, NOBODY, () -> {
+            states.by(7, 70, false, () -> {
                 set("main/size", "half");
                 throw new IllegalStateException("no");
             });
@@ -254,9 +253,9 @@ public class LauncherStatesTest {
             Setup before = states.files();
             Files.write(file.toPath(), (late ? "text = 9\n" : "text = 2\n").getBytes(StandardCharsets.UTF_8));
             held.put(CONF, new KeptFiles(folder.newFolder()).keep(file));
-            if (late) states.byFiles(7, 70, before, NOBODY);
+            if (late) states.byFiles(7, 70, before);
             states.byConf(file, () -> set("main/size", "2"));
-            if (!late) states.byFiles(7, 70, before, NOBODY);
+            if (!late) states.byFiles(7, 70, before);
             everything(7);
             assertEquals("late " + late, "1", held.get("main/size"));
             assertFalse(held.containsKey(CONF));

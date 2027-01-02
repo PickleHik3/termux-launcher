@@ -16,6 +16,19 @@ import java.util.TreeSet;
  * part and its name there, as {@code dock/bar.home.row.1}; what it holds is that part's own text.
  */
 public final class Setup {
+    /** Settings in the launcher's main store. */
+    public static final String MAIN = "main";
+    /** One field of a page's layout, as {@code layout/home/portrait/dress.status_bar}. */
+    public static final String LAYOUT = "layout";
+    /** All rows of one of the Dock's layouts, or one button of the user's. */
+    public static final String DOCK = "dock";
+    /** One property of termux.properties. */
+    public static final String PROPERTY = "property";
+    /** A file of the user's under their home folder, by its path there. */
+    public static final String FILE = "file";
+    /** The pictures on the home and the lock screen. */
+    public static final String WALLPAPER = "wallpaper";
+
     /** What one entry held and holds: null where there is none. */
     public static final class Change {
         @Nullable public final String before, after;
@@ -117,14 +130,19 @@ public final class Setup {
 
     /** The part an entry belongs to: {@code dock} of {@code dock/bar.home.row.1}. */
     @NonNull
-    static String part(@NonNull String entry) {
+    public static String part(@NonNull String entry) {
         int slash = entry.indexOf('/');
         return slash < 0 ? entry : entry.substring(0, slash);
     }
 
+    /** Whether the setting {@code id} is one line of a part that is changed as a whole: a row of the Dock, a number of a layout. */
+    public static boolean isInPart(@NonNull String id) {
+        return id.startsWith("layout.") || id.matches("bar\\.(home|assistant|terminal|button)\\..*");
+    }
+
     /** Its name there. */
     @NonNull
-    static String name(@NonNull String entry) {
+    public static String name(@NonNull String entry) {
         return entry.substring(entry.indexOf('/') + 1);
     }
 }

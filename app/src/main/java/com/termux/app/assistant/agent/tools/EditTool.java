@@ -98,6 +98,10 @@ public final class EditTool implements AgentTool {
         }
     }
 
+    @Nullable @Override public Risk besidesLauncher(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return WriteTool.ofLauncher(args.optString("path"), context) ? Risk.READ : null;
+    }
+
     /** Outside the chat's folder it is the user's own file that is written over. */
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object path = args.opt("path");

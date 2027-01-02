@@ -85,7 +85,7 @@ final class AgentAnswer {
         });
         ToolContext[] made = new ToolContext[1];
         AssistantAgentTurn turn = new AssistantAgentTurn(kit.approvals, g.chatId, g.live.messageId(), g.live::stopped,
-            g.live::worked, g.live::stepSaid, g.live::forgetThought, () -> made[0]).answersFor(agent::mode).keepsIn(kit.earlier)
+            g.live::worked, g.live::stepSaid, g.live::forgetThought, () -> made[0]).answersFor(agent::mode).keepsIn(kit.earlier).changesIn(kit.changes)
             .hears(() -> !g.sent.isEmpty());
         g.live.works(turn);
         String project = kit.store.folder(g.chatId);

@@ -500,7 +500,11 @@ public class LauncherCtlApiServer {
                 return;
             }
 
-            HttpResponse response = routeRequest(context, request);
+            // What a chat has launcherctl change is known for its doing, and can go back (ADR 0107).
+            HttpResponse response = com.termux.app.assistant.AssistantChanges.mayChange(request.method, request.path, request.body)
+                ? com.termux.app.assistant.AssistantChanges.byCommand(context, request.headers.get(com.termux.app.assistant.AssistantChanges.CALLER),
+                    request.path, () -> routeRequest(context, request))
+                : routeRequest(context, request);
             writeResponse(output, response, origin);
 
         } catch (Exception e) {
@@ -772,6 +776,11 @@ public class LauncherCtlApiServer {
                 // A text answer (config list's lines) goes out as text/plain, as print-id does.
                 HttpResponse text = textAnswer(result);
                 return text != null ? text : launcherResponse(result);
+            } else if (StateRoutes.handles(request.method, request.path)) {
+                if ("GET".equals(request.method) && !"json".equals(queryParameters(request.query).get("format"))) {
+                    return plainText(StateRoutes.text(context));
+                }
+                return launcherResponse(StateRoutes.handle(context, request.method, request.path, request.body));
             } else if (ActionRoutes.handles(request.method, request.path)) {
                 if ("POST".equals(request.method)) return launcherResponse(ActionRoutes.run(request.body));
                 if ("json".equals(queryParameters(request.query).get("format"))) {

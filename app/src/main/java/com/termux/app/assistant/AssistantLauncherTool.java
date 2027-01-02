@@ -36,9 +36,17 @@ public final class AssistantLauncherTool implements AgentTool {
     @NonNull private final Supplier<SettingsRegistry> registry;
     @NonNull private final Supplier<SettingsApplier> applier;
     @NonNull private final AssistantCards cards;
+    /** Keeps what it changes, for the way back; null where nobody does. */
+    @Nullable private final AssistantChanges changes;
 
     AssistantLauncherTool(@NonNull Supplier<SettingsRegistry> registry, @NonNull Supplier<SettingsApplier> applier,
                           @NonNull AssistantCards cards) {
+        this(registry, applier, cards, null);
+    }
+
+    AssistantLauncherTool(@NonNull Supplier<SettingsRegistry> registry, @NonNull Supplier<SettingsApplier> applier,
+                          @NonNull AssistantCards cards, @Nullable AssistantChanges changes) {
+        this.changes = changes;
         this.registry = registry;
         this.applier = applier;
         this.cards = cards;
@@ -74,6 +82,10 @@ public final class AssistantLauncherTool implements AgentTool {
         return "settings";
     }
 
+    @Nullable @Override public Risk besidesLauncher(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return SET.equals(args.optString("action")) ? Risk.READ : null;
+    }
+
     /** A setting is the user's own, as a file of theirs is: changing it asks in Ask and Auto. */
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         if (!SET.equals(args.optString("action"))) return Risk.READ;
@@ -102,7 +114,7 @@ public final class AssistantLauncherTool implements AgentTool {
         return out.length() == 0 ? NAME + " " + action : out.toString();
     }
 
-    @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
+    @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
         SettingsRegistry settings = registry.get();
         switch (args.optString("action")) {
             case SEARCH:
@@ -110,7 +122,8 @@ public final class AssistantLauncherTool implements AgentTool {
             case GET:
                 return get(settings, args.optString("id").trim());
             case SET:
-                return set(settings, asked(args), context.answerId);
+                return changes == null ? set(settings, asked(args), context.answerId)
+                    : changes.by(context.chatId, context.answerId, () -> set(settings, asked(args), context.answerId));
             default:
                 return ToolResult.error("action must be one of " + SEARCH + ", " + GET + ", " + SET + ".");
         }

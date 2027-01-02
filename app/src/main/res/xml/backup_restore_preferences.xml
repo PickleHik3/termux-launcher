@@ -8,4 +8,6 @@
         app:title="@string/settings_backup_export_models_title" app:summary="@string/settings_backup_export_models_summary" />
     <Preference app:key="settings_backup_import_models" app:persistent="false"
         app:title="@string/settings_backup_import_models_title" app:summary="@string/settings_backup_import_models_summary" />
+    <PreferenceCategory app:key="launcher_states" app:title="@string/launcher_state_category" app:summary="@string/launcher_state_category_summary"
+        app:isPreferenceVisible="false" />
 </PreferenceScreen>

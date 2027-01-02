@@ -227,7 +227,7 @@ public class AssistantAgentTurnTest {
         assertEquals(0, LauncherctlBrowser.does(43, web, buy, () -> false).exit);
         assertEquals("click @e3", shop.done.get(1));
         assertEquals("click [Buy now]\ndoes [BUYS, shop.example]", asked.get(0).command);
-        assertEquals("the whole chat is not offered", true, asked.get(0).once);
+        assertEquals("the whole chat is not offered", true, asked.get(0).yes == AssistantJob.Yes.ONCE);
         assertEquals(2, turn.job().steps.size());
         assertEquals(AssistantJob.State.RUNNING, turn.job().last().state);
         turn.onResult("b", ToolResult.ok("done"));

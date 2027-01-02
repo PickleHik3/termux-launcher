@@ -81,10 +81,15 @@ public final class SettingsCard {
             return !along || !oldValue.equals(newValue);
         }
 
+        /** It is no setting with a value to show: the Dock, a page's layout, the wallpaper, a file. */
+        boolean isPart() {
+            return AssistantChanges.isPart(id);
+        }
+
         /** "Text size: 100 → 120". */
         @NonNull
         public String line() {
-            return title + ": " + oldLabel + " → " + newLabel;
+            return isPart() ? title : title + ": " + oldLabel + " → " + newLabel;
         }
     }
 
@@ -110,11 +115,21 @@ public final class SettingsCard {
     @NonNull public final List<Item> items;
     @NonNull public final List<Link> links;
     private volatile State state = State.PROPOSED;
+    /** The launcher was saved before these changes ({@code LauncherStates}): Undo puts back what was there, and may leave some. */
+    public final boolean recorded;
+    /** What was not put back, by id: it was changed again since. */
+    @NonNull public final List<String> left;
 
     private SettingsCard(@NonNull Kind kind, @NonNull List<Item> items, @NonNull List<Link> links) {
+        this(kind, items, links, false, Collections.emptyList());
+    }
+
+    private SettingsCard(@NonNull Kind kind, @NonNull List<Item> items, @NonNull List<Link> links, boolean recorded, @NonNull List<String> left) {
         this.kind = kind;
         this.items = Collections.unmodifiableList(items);
         this.links = Collections.unmodifiableList(links);
+        this.recorded = recorded;
+        this.left = Collections.unmodifiableList(left);
     }
 
     @NonNull
@@ -143,6 +158,14 @@ public final class SettingsCard {
         return card;
     }
 
+    /** What an answer changed of the launcher, which was saved before; {@code left} is what stayed when it was put back. */
+    @NonNull
+    static SettingsCard recorded(@NonNull State state, @NonNull List<Item> items, @NonNull List<Link> links, @NonNull List<String> left) {
+        SettingsCard card = new SettingsCard(Kind.CHANGES, new ArrayList<>(items), new ArrayList<>(links), true, new ArrayList<>(left));
+        card.state = state;
+        return card;
+    }
+
     /** The card as stored with its message. */
     @NonNull
     public String toJson() {
@@ -164,7 +187,7 @@ public final class SettingsCard {
                 linkArray.put(new JSONObject().put("id", link.id).put("title", link.title).put("query", link.query));
             }
             return new JSONObject().put("v", 1).put("kind", kind.name()).put("state", state.name())
-                .put("items", itemArray).put("links", linkArray).toString();
+                .put("items", itemArray).put("links", linkArray).put("recorded", recorded).put("left", new JSONArray(left)).toString();
         } catch (JSONException e) {
             return "";
         }
@@ -194,7 +217,11 @@ public final class SettingsCard {
                 JSONObject e = linkArray.getJSONObject(i);
                 links.add(new Link(e.optString("id"), e.getString("title"), e.getString("query")));
             }
-            return restore(kind, state, items, links);
+            if (!o.optBoolean("recorded")) return restore(kind, state, items, links);
+            List<String> left = new ArrayList<>();
+            JSONArray leftArray = o.optJSONArray("left");
+            for (int i = 0; leftArray != null && i < leftArray.length(); i++) left.add(leftArray.getString(i));
+            return recorded(state, items, links, left);
         } catch (JSONException | IllegalArgumentException e) {
             return null;
         }
@@ -236,7 +263,7 @@ public final class SettingsCard {
     /** What makes the row draw differently: kind, state, size, and what is missing. */
     @NonNull
     public String signature() {
-        StringBuilder out = new StringBuilder(kind + "/" + state + "/" + items.size() + "/" + links.size());
+        StringBuilder out = new StringBuilder(kind + "/" + state + "/" + items.size() + "/" + links.size() + "/" + left.size());
         for (Item item : items) if (isMissing(item)) out.append("/").append(item.id);
         return out.toString();
     }

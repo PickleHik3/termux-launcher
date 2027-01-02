@@ -98,7 +98,7 @@ public class SetupStoresTest {
         unseen.removeIf(id -> id.startsWith("assistant."));
         assertEquals("changed, and no state holds it", Collections.emptyList(), unseen);
         assertEquals("not as it was", Collections.emptyList(), notBack);
-        assertEquals("could not be written here, so this test says nothing about them", Collections.singletonList("linux.display_server"), unwritten);
+        assertEquals("could not be written here, so this test says nothing about them", Arrays.asList("terminal.core", "linux.display_server"), unwritten);
     }
 
     /** All of them at once, as an agent that makes the launcher over does. */

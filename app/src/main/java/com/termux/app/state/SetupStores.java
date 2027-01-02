@@ -53,19 +53,6 @@ import java.util.TreeSet;
 final class SetupStores implements LauncherStates.Stores {
     private static final String LOG_TAG = "SetupStores";
 
-    /** Settings in the launcher's main store. */
-    static final String MAIN = "main";
-    /** One field of a page's layout, as {@code layout/home/portrait/dress.status_bar}. */
-    static final String LAYOUT = "layout";
-    /** All rows of one of the Dock's layouts, or one button of the user's. */
-    static final String DOCK = "dock";
-    /** One property of termux.properties. */
-    static final String PROPERTY = "property";
-    /** A file of the user's under their home folder, by its path there. */
-    static final String FILE = "file";
-    /** The pictures on the home and the lock screen. */
-    static final String WALLPAPER = "wallpaper";
-
     private static final String BUTTON = "button.";
     private static final String DOCK_LINE = "bar.";
 
@@ -76,13 +63,6 @@ final class SetupStores implements LauncherStates.Stores {
     /** Steps an update takes once: putting one back would have it taken again. */
     private static final List<String> ONCE = Arrays.asList("migrat", "_dropped", "dock_sets", "_cues_shown", "_tips_done", "_nudged");
 
-    /** The user's own files that say how the launcher looks and acts, under their home folder. */
-    private static final List<String> FILES = Collections.unmodifiableList(Arrays.asList(
-        ".termux/colors.properties", ".termux/font.ttf", ".termux/font-italic.ttf", ".termux/fonts.conf", ".termux/termux-launcher-bindings.conf",
-        ".termux/launcher-theme.properties", ".termux/app-categories.conf", ".termux/keyboard/layout.xml", ".config/terl/terl.conf"));
-    private static final List<String> FOLDERS = Collections.unmodifiableList(Arrays.asList(".termux/fonts.d", ".termux/theme-templates"));
-    /** The launcher writes this one itself. */
-    private static final String OWN_FONTS = ".termux/fonts.d/10-launcher.conf";
     private static final int FILES_MOST = 200;
 
     @NonNull private final Context app;
@@ -133,16 +113,16 @@ final class SetupStores implements LauncherStates.Stores {
         Map<String, String> entries = new TreeMap<>();
         for (String path : paths()) {
             String held = kept.keep(new File(home, path));
-            if (held != null) entries.put(FILE + "/" + path, held);
+            if (held != null) entries.put(Setup.FILE + "/" + path, held);
         }
         return entries;
     }
 
     @NonNull
     private List<String> paths() {
-        List<String> paths = new ArrayList<>(FILES);
-        for (String folder : FOLDERS) walk(folder, paths);
-        paths.remove(OWN_FONTS);
+        List<String> paths = LauncherFiles.single();
+        for (String folder : LauncherFiles.FOLDERS) walk(folder, paths);
+        paths.remove(LauncherFiles.OWN_FONTS);
         return paths;
     }
 
@@ -164,13 +144,13 @@ final class SetupStores implements LauncherStates.Stores {
         Map<String, String> entries = new TreeMap<>();
         for (Map.Entry<String, ?> each : prefs().getAll().entrySet()) {
             String value = carries(each.getKey()) ? SettingsBackupFormat.encoded(each.getValue()) : null;
-            if (value != null) entries.put(MAIN + "/" + each.getKey(), value);
+            if (value != null) entries.put(Setup.MAIN + "/" + each.getKey(), value);
         }
         for (Map.Entry<String, String> each : LayoutStore.documents(LayoutStore.shared(app).current()).entrySet()) {
             // Kept for an older version: no page wears it, and no command sets it.
             if (!LayoutCommand.isName(each.getKey())) continue;
             try {
-                flatten(LAYOUT + "/" + each.getKey(), new JSONObject(each.getValue()), entries);
+                flatten(Setup.LAYOUT + "/" + each.getKey(), new JSONObject(each.getValue()), entries);
             } catch (JSONException e) {
                 Logger.logWarn(LOG_TAG, "The layout " + each.getKey() + " cannot be read: " + e.getMessage());
             }
@@ -186,16 +166,16 @@ final class SetupStores implements LauncherStates.Stores {
 
     private void properties(@NonNull Map<String, String> into) {
         Properties properties = TermuxPropertiesFile.load(app);
-        for (String name : properties.stringPropertyNames()) into.put(PROPERTY + "/" + name, properties.getProperty(name));
+        for (String name : properties.stringPropertyNames()) into.put(Setup.PROPERTY + "/" + name, properties.getProperty(name));
     }
 
     /** {@code dock/home} of {@code bar.home.row.1}, {@code dock/button.deploy} of {@code bar.button.deploy}. */
     @NonNull
     private static String dockEntry(@NonNull String line) {
         String name = line.startsWith(DOCK_LINE) ? line.substring(DOCK_LINE.length()) : line;
-        if (name.startsWith(BUTTON)) return DOCK + "/" + name;
+        if (name.startsWith(BUTTON)) return Setup.DOCK + "/" + name;
         int dot = name.indexOf('.');
-        return DOCK + "/" + (dot < 0 ? name : name.substring(0, dot));
+        return Setup.DOCK + "/" + (dot < 0 ? name : name.substring(0, dot));
     }
 
     private static void flatten(@NonNull String under, @NonNull JSONObject document, @NonNull Map<String, String> into) throws JSONException {
@@ -224,7 +204,11 @@ final class SetupStores implements LauncherStates.Stores {
     @NonNull
     private Map<String, LauncherStates.Value> settings() {
         Map<String, LauncherStates.Value> values = new LinkedHashMap<>();
-        for (SettingsRegistry.Entry each : registry().list()) values.put(each.declaration.id, new LauncherStates.Value(each.declaration, each.value));
+        SettingsRegistry registry = registry();
+        for (SettingsRegistry.Entry each : registry.list()) {
+            String shown = registry.shown(each.declaration.id);
+            values.put(each.declaration.id, new LauncherStates.Value(each.declaration, each.value, shown == null ? each.value : shown));
+        }
         return values;
     }
 
@@ -246,24 +230,24 @@ final class SetupStores implements LauncherStates.Stores {
         for (Map.Entry<String, String> each : writes.entrySet()) {
             parts.computeIfAbsent(Setup.part(each.getKey()), part -> new TreeMap<>()).put(Setup.name(each.getKey()), each.getValue());
         }
-        Map<String, String> files = part(parts, FILE), pictures = part(parts, WALLPAPER);
+        Map<String, String> files = part(parts, Setup.FILE), pictures = part(parts, Setup.WALLPAPER);
         // First: a picture that is set switches on that the launcher shows the phone's, which a setting may say otherwise.
-        if (!pictures.isEmpty()) for (String each : SetupWallpaper.write(app, kept, pictures)) failed.add(WALLPAPER + "/" + each);
-        for (Map.Entry<String, String> each : files.entrySet()) if (!writeFile(each.getKey(), each.getValue())) failed.add(FILE + "/" + each.getKey());
+        if (!pictures.isEmpty()) for (String each : SetupWallpaper.write(app, kept, pictures)) failed.add(Setup.WALLPAPER + "/" + each);
+        for (Map.Entry<String, String> each : files.entrySet()) if (!writeFile(each.getKey(), each.getValue())) failed.add(Setup.FILE + "/" + each.getKey());
         Boolean wrote = onMain(() -> {
             Map<String, LauncherStates.Value> before = settings();
-            for (Map.Entry<String, String> each : part(parts, PROPERTY).entrySet()) {
+            for (Map.Entry<String, String> each : part(parts, Setup.PROPERTY).entrySet()) {
                 if (each.getValue() == null) TermuxPropertiesFile.remove(app, each.getKey());
                 else TermuxPropertiesFile.write(each.getKey(), each.getValue());
             }
-            writeMain(part(parts, MAIN), failed);
-            writeLayouts(part(parts, LAYOUT), failed);
-            writeDock(part(parts, DOCK), failed);
-            refresh(before, !files.isEmpty() || parts.containsKey(PROPERTY) || parts.containsKey(MAIN));
+            writeMain(part(parts, Setup.MAIN), failed);
+            writeLayouts(part(parts, Setup.LAYOUT), failed);
+            writeDock(part(parts, Setup.DOCK), failed);
+            refresh(before, !files.isEmpty() || parts.containsKey(Setup.PROPERTY) || parts.containsKey(Setup.MAIN));
             return true;
         });
         if (wrote == null) {
-            for (String entry : writes.keySet()) if (!entry.startsWith(FILE + "/") && !entry.startsWith(WALLPAPER + "/")) failed.add(entry);
+            for (String entry : writes.keySet()) if (!entry.startsWith(Setup.FILE + "/") && !entry.startsWith(Setup.WALLPAPER + "/")) failed.add(entry);
         }
         return failed;
     }
@@ -275,13 +259,12 @@ final class SetupStores implements LauncherStates.Stores {
 
     private boolean writeFile(@NonNull String path, @Nullable String held) {
         // Only what would have been read from there: a state is a file that someone may have edited.
-        boolean known = FILES.contains(path);
-        for (String folder : FOLDERS) known |= path.startsWith(folder + "/") && !path.contains("/../") && !path.endsWith("/..");
+        boolean known = LauncherFiles.isOne(path);
         if (!known) return false;
         File file = new File(home, path);
         try {
             if (held == null) return !file.exists() || file.delete();
-            if (path.equals(FILES.get(FILES.size() - 1))) TrmxConfWatcher.takeAsApplied(app, kept.text(held));
+            if (path.equals(LauncherFiles.CONF)) TrmxConfWatcher.takeAsApplied(app, kept.text(held));
             kept.putBack(held, file);
             return true;
         } catch (IOException | RuntimeException e) {
@@ -297,7 +280,7 @@ final class SetupStores implements LauncherStates.Stores {
             Object value = each.getValue() == null ? null : SettingsBackupFormat.decoded(each.getValue());
             SettingDeclaration setting = SettingDeclarations.forPreferenceKey(each.getKey());
             if (!carries(each.getKey()) || value == null && each.getValue() != null || value != null && setting != null && !setting.acceptsStored(value)) {
-                failed.add(MAIN + "/" + each.getKey());
+                failed.add(Setup.MAIN + "/" + each.getKey());
             } else {
                 SettingsBackupFormat.put(editor, each.getKey(), value);
             }
@@ -333,7 +316,7 @@ final class SetupStores implements LauncherStates.Stores {
             }
             if (refused == null) continue;
             Logger.logWarn(LOG_TAG, "The layout " + each.getKey() + " was not put back: " + refused);
-            for (String field : each.getValue().keySet()) failed.add(LAYOUT + "/" + each.getKey() + "/" + field);
+            for (String field : each.getValue().keySet()) failed.add(Setup.LAYOUT + "/" + each.getKey() + "/" + field);
         }
     }
 
@@ -350,7 +333,7 @@ final class SetupStores implements LauncherStates.Stores {
             String refused = store.putLines(lines(store, Collections.singletonMap(name, layouts.get(name))));
             if (refused == null) continue;
             Logger.logWarn(LOG_TAG, "The Dock's " + name + " was not put back: " + refused);
-            failed.add(DOCK + "/" + name);
+            failed.add(Setup.DOCK + "/" + name);
         }
     }
 

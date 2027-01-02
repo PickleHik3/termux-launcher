@@ -26,16 +26,19 @@ import java.util.concurrent.Callable;
  * for another's. Nothing here may be called on the main thread: a look asks it for the stores.
  */
 public final class LauncherStates {
-    private static final String CONF = SetupStores.FILE + "/.config/terl/terl.conf";
+    private static final String CONF = Setup.FILE + "/" + LauncherFiles.CONF;
 
     /** How a setting reads in Settings, for the words of a change. */
     public static final class Value {
         @NonNull public final SettingDeclaration setting;
         @NonNull public final String value;
+        /** What its row shows: off for a switch another setting holds off. */
+        @NonNull public final String shown;
 
-        Value(@NonNull SettingDeclaration setting, @NonNull String value) {
+        public Value(@NonNull SettingDeclaration setting, @NonNull String value, @NonNull String shown) {
             this.setting = setting;
             this.value = value;
+            this.shown = shown;
         }
     }
 
@@ -67,16 +70,16 @@ public final class LauncherStates {
         @NonNull public final Map<String, Setup.Change> changes;
         @NonNull public final Map<String, Value> before, after;
 
-        Changed(@NonNull Map<String, Setup.Change> changes, @NonNull Map<String, Value> before, @NonNull Map<String, Value> after) {
+        public Changed(@NonNull Map<String, Setup.Change> changes, @NonNull Map<String, Value> before, @NonNull Map<String, Value> after) {
             this.changes = changes;
             this.before = before;
             this.after = after;
         }
     }
 
-    /** Hears what was changed, still within the stretch of work: on its thread. */
-    public interface Listener {
-        void changed(@NonNull Changed what);
+    /** Hears what an answer of a chat changed, once it is saved, still within the stretch of work: on its thread. */
+    public interface Heard {
+        void changed(long chat, long answer, @NonNull Changed what);
     }
 
     /** What putting back came to. */
@@ -94,9 +97,10 @@ public final class LauncherStates {
     @NonNull private final Stores stores;
     @NonNull private final SavedStates saved;
     private final Object oneAtATime = new Object();
+    @Nullable private volatile Heard heard;
     /** What the settings file changed when it was last applied, and the file's name among the kept ones: whoever wrote it did that. */
     @Nullable private String confWritten;
-    @NonNull private Map<String, Setup.Change> confChanged = Collections.emptyMap();
+    @Nullable private Changed confChanged;
 
     @NonNull
     public static synchronized LauncherStates of(@NonNull Context context) {
@@ -115,6 +119,11 @@ public final class LauncherStates {
         this.saved = saved;
     }
 
+    /** {@code heard} is told of every change from now on. */
+    public void hear(@NonNull Heard heard) {
+        this.heard = heard;
+    }
+
     /** What is saved. Read from any thread. */
     @NonNull
     public SavedStates saved() {
@@ -123,17 +132,17 @@ public final class LauncherStates {
 
     /**
      * Does {@code work} for {@code answer} of {@code chat} and keeps what it changed. {@code pictures}: it may set a
-     * wallpaper. {@code heard} is told of it, where there is anything.
+     * wallpaper.
      */
     @WorkerThread
-    public <T> T by(long chat, long answer, boolean pictures, @NonNull Listener heard, @NonNull Callable<T> work) throws Exception {
+    public <T> T by(long chat, long answer, boolean pictures, @NonNull Callable<T> work) throws Exception {
         synchronized (oneAtATime) {
             Look before = stores.read(pictures);
             try {
                 return work.call();
             } finally {
                 Look after = stores.read(pictures);
-                keep(chat, answer, new Changed(before.setup.to(after.setup), before.settings, after.settings), heard);
+                keep(chat, answer, new Changed(before.setup.to(after.setup), before.settings, after.settings));
             }
         }
     }
@@ -148,25 +157,26 @@ public final class LauncherStates {
     /** {@code answer} of {@code chat} wrote files itself since {@code before}; gives what they hold now. */
     @WorkerThread
     @NonNull
-    public Setup byFiles(long chat, long answer, @NonNull Setup before, @NonNull Listener heard) {
+    public Setup byFiles(long chat, long answer, @NonNull Setup before) {
         synchronized (oneAtATime) {
             Setup now = stores.readFiles();
-            keep(chat, answer, new Changed(before.to(now), Collections.emptyMap(), Collections.emptyMap()), heard);
+            keep(chat, answer, new Changed(before.to(now), Collections.emptyMap(), Collections.emptyMap()));
             return now;
         }
     }
 
-    private void keep(long chat, long answer, @NonNull Changed changed, @NonNull Listener heard) {
-        Map<String, Setup.Change> all = changed.changes;
-        Setup.Change conf = all.get(CONF);
-        if (conf != null && conf.after != null && conf.after.equals(confWritten)) {
-            all = Setup.joined(confChanged, all);
+    private void keep(long chat, long answer, @NonNull Changed changed) {
+        Changed all = changed;
+        Setup.Change conf = all.changes.get(CONF);
+        if (conf != null && conf.after != null && conf.after.equals(confWritten) && confChanged != null) {
+            all = new Changed(Setup.joined(confChanged.changes, all.changes), confChanged.before, confChanged.after);
             confWritten = null;
-            confChanged = Collections.emptyMap();
+            confChanged = null;
         }
-        if (all.isEmpty()) return;
-        saved.changed(chat, answer, all);
-        heard.changed(new Changed(all, changed.before, changed.after));
+        if (all.changes.isEmpty()) return;
+        saved.changed(chat, answer, all.changes);
+        Heard told = heard;
+        if (told != null) told.changed(chat, answer, all);
     }
 
     /**
@@ -178,20 +188,22 @@ public final class LauncherStates {
         synchronized (oneAtATime) {
             Look before = stores.read(false);
             work.run();
-            Map<String, Setup.Change> changes = before.setup.to(stores.read(false).setup);
+            Look after = stores.read(false);
+            Map<String, Setup.Change> changes = before.setup.to(after.setup);
             String held = stores.keep(file);
             changes.remove(CONF);
             if (held == null || changes.isEmpty()) return;
+            Changed changed = new Changed(changes, before.settings, after.settings);
             for (SavedStates.State each : saved.list()) {
                 for (long answer : each.answers()) {
                     Setup.Change wrote = each.changes(answer).get(CONF);
                     if (wrote == null || !held.equals(wrote.after)) continue;
-                    saved.changed(each.chat, answer, changes);
+                    keep(each.chat, answer, changed);
                     return;
                 }
             }
             confWritten = held;
-            confChanged = changes;
+            confChanged = changed;
         }
     }
 
@@ -242,7 +254,7 @@ public final class LauncherStates {
     @NonNull
     private Back back(@NonNull Map<String, Setup.Change> changes) {
         boolean pictures = false;
-        for (String entry : changes.keySet()) pictures |= Setup.part(entry).equals(SetupStores.WALLPAPER);
+        for (String entry : changes.keySet()) pictures |= Setup.part(entry).equals(Setup.WALLPAPER);
         Setup.Way way = stores.read(pictures).setup.back(changes);
         Back back = write(way);
         for (String entry : changes.keySet()) if (!back.failed.contains(entry) && !back.kept.contains(entry)) back.back.add(entry);
@@ -256,7 +268,7 @@ public final class LauncherStates {
         if (way.writes.isEmpty()) return back;
         back.failed.addAll(stores.write(new TreeMap<>(way.writes)));
         boolean pictures = false;
-        for (String entry : way.writes.keySet()) pictures |= Setup.part(entry).equals(SetupStores.WALLPAPER);
+        for (String entry : way.writes.keySet()) pictures |= Setup.part(entry).equals(Setup.WALLPAPER);
         Map<String, String> now = stores.read(pictures).setup.entries;
         for (Map.Entry<String, String> each : way.writes.entrySet()) {
             if (back.failed.contains(each.getKey())) continue;

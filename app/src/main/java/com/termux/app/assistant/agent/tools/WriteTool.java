@@ -7,6 +7,7 @@ import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
+import com.termux.app.state.LauncherFiles;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -67,6 +68,15 @@ public final class WriteTool implements AgentTool {
             // What cannot be read is not compared.
         }
         return LineDiff.of(before, args.optString("content"));
+    }
+
+    /** Whether {@code path} is a file that says how the launcher looks and nothing else: its colours, its fonts, the keyboard's layout. */
+    static boolean ofLauncher(@NonNull String path, @NonNull ToolContext context) {
+        return !path.isEmpty() && LauncherFiles.isLook(context.home, context.resolve(path));
+    }
+
+    @Nullable @Override public Risk besidesLauncher(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return ofLauncher(args.optString("path"), context) ? Risk.READ : null;
     }
 
     /** A new file is a change wherever it lies; replacing one outside the chat's folder changes the user's own. */

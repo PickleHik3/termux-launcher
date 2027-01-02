@@ -182,7 +182,7 @@ final class AssistantInboxRow extends LinearLayout {
     static boolean answeredHere(@NonNull AssistantInbox.Row row) {
         AssistantJob.Step what = row.asked == null ? null : row.asked.what;
         // One for a Workspace is asked with its name, in the chat.
-        return what != null && !what.once && !what.usersOwn && what.workspace == null
+        return what != null && what.yes == AssistantJob.Yes.EITHER && !what.usersOwn && what.workspace == null
             && (what.kind == AssistantJob.Kind.COMMAND || what.kind == AssistantJob.Kind.PROGRAM)
             && what.command.length() <= SHORT_CHARS && what.command.trim().indexOf('\n') < 0;
     }

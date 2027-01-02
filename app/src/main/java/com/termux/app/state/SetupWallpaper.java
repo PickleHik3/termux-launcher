@@ -54,9 +54,9 @@ final class SetupWallpaper {
         else if (held == null) home = ELSEWHERE + ":" + NONE + ":" + ManagedWallpaper.currentSystemWallpaperId(app);
         else if (layered != null && !layered.isEmpty()) home = LAYERED + ":" + held + ":" + layered;
         else home = (slots.appOnly ? OWN : PHOTO) + ":" + held;
-        entries.put(SetupStores.WALLPAPER + "/" + HOME, home);
+        entries.put(Setup.WALLPAPER + "/" + HOME, home);
         String lock = slots.lock.photoFile == null ? null : kept.keep(slots.lock.photoFile);
-        entries.put(SetupStores.WALLPAPER + "/" + LOCK, slots.lock.sameAsHome ? SAME
+        entries.put(Setup.WALLPAPER + "/" + LOCK, slots.lock.sameAsHome ? SAME
             : lock == null ? ELSEWHERE + ":" + NONE + ":" + ManagedWallpaper.currentLockWallpaperId(app) : PHOTO + ":" + lock);
         return entries;
     }
