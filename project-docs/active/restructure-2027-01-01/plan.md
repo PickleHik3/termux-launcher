@@ -150,7 +150,7 @@ assumes 2.1 and 2.2 are done; 2.3 and 2.4 take a further 181 off it.
 | 2.3 | `PaneKind`, `UseAs`, `WindowStateMark`, `X11Apps`, and the dock's model (`DockLayout`, `DockItem`, `DockRow`, `DockAct`, `DockBlock`, `DockButton`, `DockLayoutKind`) | `core:model` | 148 |
 | 2.4 | `LauncherToolRegistry` becomes a registry in `core` that features add tools to | `core:model` | 33 |
 | 2.5 | The questions that 3 or more host interfaces ask under the same name (30 in #564's baseline) become a few shared interfaces: context, preferences, reduced motion, glass, ink | `core:platform`, `ui:look` | #564 part 10's second box |
-| 2.6 | `core:platform`, `core:model`, `core:notice` become Gradle modules (16 references to cut between them and the layers above) | | They compile alone. |
+| 2.6 | `core:platform`, `core:model`, `core:notice` become Gradle modules (18 references to cut between them and the layers above) | | They compile alone. |
 
 **Found in 2.3:** `DockBlock`, in `core:model` now, names the app's own `R` in 16 lines, for the names and glyphs of the dock's items. A module of its
 own does not have them: 2.6 takes them along, as it does the tools' texts.

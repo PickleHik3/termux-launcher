@@ -59,7 +59,7 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 - [x] 2.3d2 The dock's model to `core:model`, free of `AzFold` first · needs 2.3d1, 2.4a
       done: 2554be1bf7 · the seventeen classes are in `app/controlbar/dock/model`, which `boundaries.py` counts as `core:model`, and name nothing of the app's but each other, `LauncherToolRegistry` and `R` · a pure move by `moves.py` · boundaries 1682 to 1562, structure 2170 as before · `WindowSourceRulesTest` has a node for a feature's `model` package; its lists did not change · `contract-tests.sh --build` passes · touched tests 2,998 in the Termux edition, 33 in the Trmx edition, 94 in `termux-shared`, 0 failed · not on a device
 - [x] 2.3d The dock's model to `core:model` · needs 2.3d1, 2.3d2
-      done: the 120 references to the dock's model are in bounds
+      done: 120 references fewer, 119 to the dock's model and its own one to `AzFold`
 - [x] 2.3 `PaneKind`, `UseAs`, `WindowStateMark`, `X11Apps`, the dock's model to `core:model` · needs 2.3a, 2.3b, 2.3c, 2.3d
       done: 2.3a to 2.3d · boundaries 1782 to 1562 with 2.4a's 34 · the modules come with 2.6
 - [x] 2.4a `LauncherToolRegistry` whole to `core:model` · needs 0.1, 0.3
