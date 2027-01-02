@@ -9,6 +9,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "moves.py"
 SRC = "src/main/java/com/termux/app/"
+MARKED = "move the Dock\n\nRestructure: 2.2\nMove: pure\n\nCo-Authored-By: Someone <s@s>"   # as commits are written here
 DOCK = """/* A licence. */
 package com.termux.app.dock;
 
@@ -62,7 +63,7 @@ class Moves(unittest.TestCase):
         return r.returncode, r.stdout + r.stderr
 
     def refused(self, *said):
-        self.commit("move the Dock\n\nMove: pure")
+        self.commit(MARKED)
         code, out = self.check()
         self.assertEqual(1, code, out)
         for s in said:
@@ -71,7 +72,7 @@ class Moves(unittest.TestCase):
     def test_paths_packages_and_imports_are_a_move(self):
         self.move(DOCK.replace("import android.view.View;\n", "import android.view.View;\n\nimport com.termux.app.dock.Left;\n"))
         (self.root / "app/icon.png").rename(self.root / "feature/dock/icon.png")
-        self.commit("move the Dock\n\nMove: pure")
+        self.commit(MARKED)
         self.assertEqual((0, "moves: 1 looked at, 0 not pure\n"), self.check())
 
     def test_one_edited_line_is_not(self):
@@ -95,6 +96,44 @@ class Moves(unittest.TestCase):
     def test_nor_is_an_import_of_another_class_of_the_same_name(self):
         self.move(DOCK.replace("android.view.View", "my.own.View"))
         self.refused("View was android.view.View and is my.own.View")
+
+    def test_nor_is_another_wildcard(self):
+        self.write("app/" + SRC + "dock/Dock.java", DOCK.replace("view.View", "view.*"))
+        self.commit("a wildcard")
+        self.write("app/" + SRC + "dock/Dock.java", DOCK.replace("view.View", "text.*"))
+        self.refused("* was android.view.* and is android.text.*")
+
+    def test_a_wildcard_follows_a_package_that_moved(self):
+        self.git("checkout", "-q", "trunk")
+        self.write("scripts/Talk.java", "import com.termux.app.dock.*;\nclass Talk { Dock d; }\n")
+        self.commit("a user of the whole package")
+        self.git("checkout", "-q", "-B", "work")
+        self.move()
+        self.write("scripts/Talk.java", "import com.termux.app.bar.*;\nclass Talk { Dock d; }\n")
+        self.commit(MARKED)
+        self.assertEqual(0, self.check()[0])
+
+    def test_a_commit_without_a_message_is_no_trouble(self):
+        self.git("commit", "-q", "--allow-empty", "--allow-empty-message", "-m", "")
+        self.assertEqual((0, "moves: 0 looked at, 0 not pure\n"), self.check())
+
+    def test_a_moved_file_takes_the_resources_of_its_new_module(self):
+        self.write("app/" + SRC + "page/Page.java", USER.replace("import", "import com.termux.R;\nimport"))
+        self.write("app/" + SRC + "dock/Dock.java", DOCK.replace("import android", "import com.termux.R;\nimport android"))
+        self.git("checkout", "-q", "trunk")
+        self.commit("resources")
+        self.git("checkout", "-q", "-B", "work")
+        self.move(DOCK.replace("import android", "import com.termux.dock.R;\nimport android"), USER.replace("import", "import com.termux.R;\nimport"))
+        self.commit(MARKED)
+        self.assertEqual((0, "moves: 1 looked at, 0 not pure\n"), self.check())
+        self.write("app/" + SRC + "page/Page.java", USER.replace("import", "import com.termux.dock.R;\nimport"))
+        self.refused("R was com.termux.R and is com.termux.dock.R")
+
+    def test_what_comes_in_with_the_release_branch_is_not_this_branchs(self):
+        self.move()
+        self.commit("a rename over there")
+        self.git("update-ref", "refs/remotes/origin/v2-redesign", "HEAD")
+        self.assertEqual((0, "moves: 0 looked at, 0 not pure\n"), self.check())
 
     def test_nor_is_a_mode(self):
         self.move()
