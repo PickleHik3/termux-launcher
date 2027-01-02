@@ -580,7 +580,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     final com.termux.app.place.PageSlide mPageSlide =
         new com.termux.app.place.PageSlide(mKeyboardMover);
     private final com.termux.app.place.PageSlideController mPageSlides =
-        new com.termux.app.place.PageSlideController(mPageSlide, new PageSlideHost());
+        new com.termux.app.place.PageSlideController(mPageSlide, new PageSlideHost(this));
     /** The keyboard sliding up or down on a page that stands still. */
     private final com.termux.app.place.KeyboardTravel mKeyboardTravel =
         new com.termux.app.place.KeyboardTravel(mKeyboardMover);
@@ -591,12 +591,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.place.RestRoom mRestRoom =
         new com.termux.app.place.RestRoom(new RestRoomHost(this));
     /** The sheets' own code ({@link com.termux.app.chrome.sheets.SheetsController}). */
-    private final com.termux.app.chrome.sheets.SheetsController mSheets =
+    final com.termux.app.chrome.sheets.SheetsController mSheets =
         new com.termux.app.chrome.sheets.SheetsController(new SheetsControllerHost());
     /** Something was moved or faded during this slide, so settle has transforms to put back. */
-    private boolean mChromeTravelMoved;
+    boolean mChromeTravelMoved;
     /** How far below its laid-out place a slide between pages holds the keyboard. */
-    private float mKeyboardTravelPx;
+    float mKeyboardTravelPx;
     /** The share that the system IME's lift owns (applyDockImeOffset); the two are summed. */
     private float mDockImeLiftPx;
     /** Who owns the system keyboard's insets and how its animation moves the stack. */
@@ -944,7 +944,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         new com.termux.app.surfaces.SurfaceLongPress(new SurfaceLongPressHost());
 
     /** The first launch's wallpaper picker, on a page of its own. Edit mode's card builds its own. */
-    private final com.termux.app.chrome.wallpaper.WallpaperPickerSurface mPicker =
+    final com.termux.app.chrome.wallpaper.WallpaperPickerSurface mPicker =
         new com.termux.app.chrome.wallpaper.WallpaperPickerSurface(new PickerSurfaceHost());
 
     /**
@@ -5349,7 +5349,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Live blur's recorder, made the first time a surface goes live. */
     @Nullable private com.termux.app.chrome.LiveBackdrop mLiveBackdrop;
 
-    private boolean isReducedMotionEnabled() {
+    boolean isReducedMotionEnabled() {
         Boolean held = mReducedMotion;
         if (held != null) return held;
         boolean enabled = com.termux.app.ReducedMotion.isEnabled(this);
@@ -10963,7 +10963,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** The store stands down while a crossing runs; read from the crossing itself, so it cannot stick. */
-    private void syncLegibilityCrossing() {
+    void syncLegibilityCrossing() {
         com.termux.app.glass.LegibilityStore store = mGlass.legibility();
         if (store.crossing() == mPageSlide.running()) return;
         if (mPageSlide.running()) store.beginCrossing();
@@ -10981,7 +10981,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * of flipping at the landing. Without a kept face for both ends nothing drifts and the
      * landing's re-dress inks as it always did; nothing is measured either way.
      */
-    private void beginLegendBlend(@NonNull com.termux.app.wall.PageRef here,
+    void beginLegendBlend(@NonNull com.termux.app.wall.PageRef here,
                                   @NonNull com.termux.app.wall.PageRef there) {
         endLegendBlend();
         if (mChrome == null) return;
@@ -11035,7 +11035,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @androidx.annotation.ColorInt private int mBarTintThere;
     private boolean mKeyboardBlendOn;
 
-    private void legendBlend(float share) {
+    void legendBlend(float share) {
         if (mBarInkBlendOn && mControlBar != null) {
             mControlBar.showInk(com.termux.app.controlbar.ControlBarLegibility.blend(mBarInkHere,
                 mBarInkThere, share));
@@ -11153,7 +11153,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setKeyboardHostBackground(surfaceHost, mKeyboardLookBlend);
     }
 
-    private void endLegendBlend() {
+    void endLegendBlend() {
         if (mBarInkBlendOn) {
             mBarInkBlendOn = false;
             // Landed: the ink the page in front keeps at rest.
@@ -13888,7 +13888,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * launcher shows ({@link #shownPageId}).
      */
     @NonNull
-    private com.termux.app.wall.PageRef endpointPageOf(
+    com.termux.app.wall.PageRef endpointPageOf(
             @NonNull com.termux.app.page.PageKind page) {
         // While a Home crossing holds, the end it began on.
         com.termux.app.wall.PageRef held = mPageSlide.heldPage(page);
@@ -14628,7 +14628,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** The keyboard's keys' height (its foot not counted) the container is laid out taller by, with the foot, while it is down. */
-    private int mKeyboardDownLaidOutPx;
+    int mKeyboardDownLaidOutPx;
     /**
      * How far the open drawer slides the keyboard band down on its current frame (its scroll
      * sending the keyboard away), -1 while it slides none: the control bar rides on it.
@@ -19153,7 +19153,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Whether {@code place}'s own rest has its keyboard up (its keyboard as it is while in front, else as it wants it):
      * what a slide toward it reads.
      */
-    private boolean sideRestKeyboardUp(@NonNull com.termux.app.page.PageKind place) {
+    boolean sideRestKeyboardUp(@NonNull com.termux.app.page.PageKind place) {
         boolean front = place == mResting.kind();
         return front ? committedKeyboardVisible() : restWantsKeyboard(place);
     }
@@ -19193,7 +19193,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** The room the stack last took from the content root; -1 until the first pass. */
-    private int appliedContentReservationPx() {
+    int appliedContentReservationPx() {
         return mAppliedRoom == null ? -1 : mAppliedRoom.contentReservationPx;
     }
 
@@ -19241,7 +19241,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The keyboard's keys' height as the stack lays it out; 0 while it is down or floating. What
      * the travel slides: the foot below the keys is the keyboard's own and goes with the cut.
      */
-    private int travelKeyboardLaidOutPx() {
+    int travelKeyboardLaidOutPx() {
         if (!isInAppKeyboardShown() || isKeyboardFloating()) return 0;
         return inAppKeyboardKeysPx(Math.max(0, mKeyboardGeometry.desiredHeightPx()));
     }
@@ -19332,41 +19332,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mKeyboardOpensBelowScreen = false;
             }
         }
-    }
-
-    private final class PageSlideHost implements com.termux.app.place.PageSlideController.Host {
-        @Nullable @Override public com.termux.app.wall.PaneWallController walls() { return mPaneWallController; }
-        @NonNull @Override public com.termux.app.page.PageKind front() { return mResting.kind(); }
-        @Override public boolean mayMove() {
-            return !mKeyboardSwipeTravel && !isReducedMotionEnabled() && !mSheets.isAppDrawerEngaged()
-                && !mPicker.isOpen() && appliedContentReservationPx() >= 0;
-        }
-        @Override public boolean moved() { return mChromeTravelMoved; }
-        @Override public void setMoved() { mChromeTravelMoved = true; }
-        @Override public boolean restsWithKeyboard(@NonNull com.termux.app.page.PageKind page) {
-            return sideRestKeyboardUp(page);
-        }
-        @Override public int keyboardPx() {
-            return Math.max(0, isInAppKeyboardShown() ? travelKeyboardLaidOutPx() : mKeyboardDownLaidOutPx);
-        }
-        @Override public float keyboardDownPx() { return mKeyboardTravelPx; }
-        @NonNull @Override public com.termux.app.place.PageSlide.End endOf(
-                @NonNull com.termux.app.page.PageKind page) {
-            return new com.termux.app.place.PageSlide.End(endpointPageOf(page), pageLayoutOf(page));
-        }
-        @Override public int layoutsRevision() { return pageLayoutsRevision(); }
-        @Override public void onBegan(@NonNull com.termux.app.wall.PageRef here,
-                                      @NonNull com.termux.app.wall.PageRef there) {
-            mKeyboardRenderer.setWindowEndKeyboard(here.isHome(), there.isHome(),
-                sideRestKeyboardUp(there.kind));
-            endLegendBlend();
-            syncLegibilityCrossing();
-            beginLegendBlend(here, there);
-            // The bands keep the even-out they stand on while the ground moves under them; the
-            // landing lets it go after its own frame (runLandingSettle).
-            if (mChrome != null) mChrome.holdEvenOut();
-        }
-        @Override public void inks(float share) { legendBlend(share); }
     }
 
     /**
@@ -19845,7 +19810,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     // states are the two ends, and the finger, then its settle, says how far between them.
 
     /** A keyboard swipe owns the chrome's travel: from its claim until its settle lands. */
-    private boolean mKeyboardSwipeTravel;
+    boolean mKeyboardSwipeTravel;
     /** Whether the keyboard was up when that swipe began. */
     private boolean mKeyboardSwipeFromOpen;
     /** How much more room the content has with the keyboard where the swipe is taking it. */
@@ -26946,7 +26911,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Saved Workspaces' Linux apps (#431): launched again by the process's relauncher.
         @Override @Nullable public com.termux.app.tiling.desktop.TilingDesktop.SavedLinuxApps savedLinuxApps() {
             if (!com.termux.app.wayland.WaylandSupport.available()) return null;
-            if (mSavedLinuxApps == null) mSavedLinuxApps = new SavedLinuxAppsHost();
+            if (mSavedLinuxApps == null) mSavedLinuxApps = new SavedLinuxAppsHost(TermuxActivity.this);
             return mSavedLinuxApps;
         }
     }
@@ -27002,37 +26967,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     };
 
     @Nullable private SavedLinuxAppsHost mSavedLinuxApps;
-
-    /**
-     * The Linux side of saved Workspaces (#431): the Wayland runner's launch keys, and the
-     * process's relauncher, which finds each app in the Linux app catalogue and launches it as a
-     * window of its own.
-     */
-    private final class SavedLinuxAppsHost implements com.termux.app.tiling.desktop.TilingDesktop.SavedLinuxApps {
-        @NonNull private final com.termux.app.wayland.WaylandAppRunner mRunner =
-            com.termux.app.wayland.WaylandAppRunner.shared(TermuxActivity.this);
-        @NonNull private final com.termux.app.x11.LinuxAppRelauncher mRelauncher =
-            com.termux.app.x11.LinuxAppRelauncher.shared(mRunner::keyFor);
-
-        @Override @Nullable public String launchKey(long linuxId) { return mRunner.keyFor(linuxId); }
-
-        @Override @Nullable public String claimRelaunched(long linuxId) { return mRelauncher.claim(linuxId); }
-
-        @Override public void relaunch(@NonNull List<com.termux.app.tiling.SavedWorkspace.Relaunch> apps,
-                                       @NonNull com.termux.app.tiling.desktop.TilingDesktop.RelaunchAnswer answer) {
-            List<com.termux.app.x11.LinuxAppRelauncher.Request> requests = new ArrayList<>(apps.size());
-            for (com.termux.app.tiling.SavedWorkspace.Relaunch app : apps) {
-                requests.add(new com.termux.app.x11.LinuxAppRelauncher.Request(app.paneId, app.key, app.appId));
-            }
-            mRelauncher.relaunch(requests, app -> com.termux.app.launcher.LauncherAppLauncher.launchEntryNewWindow(
-                    TermuxActivity.this, new com.termux.app.launcher.model.LauncherAppEntry(
-                        X11Apps.ref(app.id), app.name, null)),
-                new com.termux.app.x11.LinuxAppRelauncher.Answer() {
-                    @Override public void launched(long token, @NonNull String key) { answer.launched(token, key); }
-                    @Override public void notFound(long token) { answer.notFound(token); }
-                });
-        }
-    }
 
     /**
      * Closes a shell's pane or window through {@code close}, asking first when the shell runs a
