@@ -74,7 +74,16 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         /** The configuration orientation the next capture would be taken in. */
         int orientation();
 
-        /** Captures the unblurred wallpaper region for {@code frameRect}. */
+        /**
+         * What the frames are cut with beside the identity above: the picture's framing, the density a radius is
+         * measured in. None of it moves while one cache lives without a clear, so only a cache that is offered another's
+         * frames asks ({@link #takeOver}). A value with {@code equals}.
+         */
+        @NonNull
+        default Object cut() {
+            return "";
+        }
+
         /**
          * Main thread. Everything a capture of {@code frameRect} needs: a bitmap already in hand,
          * or a decode the blur worker runs. Null when nothing can be captured right now.
@@ -329,6 +338,12 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
     @Nullable private final Executor mWorker;
     @Nullable private final MainThread mMainThread;
     @Nullable private final Runnable mOnFrameReady;
+    /** What the resident frames were cut with ({@link Source#cut}). */
+    @NonNull private Object mCut = "";
+    /** The frames of the launcher built before this one, until a request shows that they are still right. */
+    @Nullable private HandOver mHandedOver;
+    /** The resident frames are all ones it was handed; false from its own first frame, or a clear, on. */
+    private boolean mWearsHandedOver;
     /** Radii a worker job is out for; a second request for one of them waits, it does not queue. */
     @NonNull private final Set<Integer> mPending = new HashSet<>();
     /** Bumped by every clear; a result that comes back from an older generation is dropped. */
@@ -1178,17 +1193,22 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         boolean sameSource = sourceStillMatches(frameRect, managedSource, systemWallpaperId,
             managedLastModified, managedLength);
         boolean sourceValid = sameSource && vibrancy == mVibrancy;
-        if (sourceValid) {
-            Bitmap cached = mByRadius.get(blurRadiusDp);
-            if (cached != null && !cached.isRecycled()) {
-                return cached;
-            }
-        } else if (!mByRadius.isEmpty() || !mPending.isEmpty()) {
+        if (!sourceValid && (!mByRadius.isEmpty() || !mPending.isEmpty())) {
             // Only a cache holding frames of another source needs emptying. Right after a clear the
             // recorded source is blank and nothing is resident, and clearing again would throw
             // away the crossfade marks the wallpaper-change clear has just set. A re-bake (same
             // picture, a new Vibrancy) keeps the capture to blur again.
             doClear(false, sameSource);
+        }
+        if (!sourceValid && mHandedOver != null) {
+            sourceValid = wearHandedOver(frameRect, managedSource, systemWallpaperId, managedLastModified,
+                managedLength, vibrancy);
+        }
+        if (sourceValid) {
+            Bitmap cached = mByRadius.get(blurRadiusDp);
+            if (cached != null && !cached.isRecycled()) {
+                return cached;
+            }
         }
         if (mWorker != null && mMainThread != null && mPending.contains(blurRadiusDp)) {
             return null;
@@ -1201,6 +1221,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         }
         final Rect frameRectCopy = new Rect(frameRect);
         mVibrancy = vibrancy;
+        mCut = mSource.cut();
         capture.users++;
         if (mWorker == null || mMainThread == null) {
             Bitmap blurred = captureAndBlur(capture, blurRadiusDp, vibrancy);
@@ -1680,6 +1701,9 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
                        int orientation, boolean managedSource, int systemWallpaperId,
                        long managedLastModified, long managedLength) {
         if (blurredBitmap == capture.bitmap()) capture.handedOut = true;
+        // This launcher has a picture of its own: what it was handed was not of this source.
+        mHandedOver = null;
+        mWearsHandedOver = false;
         mByRadius.put(blurRadiusDp, blurredBitmap);
         if (MotionLog.enabled) {
             MotionLog.log("glass-cache", "frame r=" + blurRadiusDp + " f=" + MotionLog.tag(blurredBitmap)
@@ -1768,6 +1792,81 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         return mCrossfadedRadii.contains(blurRadiusDp);
     }
 
+    // ---- From one launcher to the next ------------------------------------------------------------
+
+    /**
+     * The photo's frames of a cache whose launcher is built anew (dark mode, font size, language), with all they were
+     * cut from. The tint of light and dark lies over a frame and not in it, so the next launcher's glass can wear them
+     * in its first picture, where it showed the sharp wallpaper until they were blurred again.
+     */
+    public static final class HandOver {
+        @NonNull private final LinkedHashMap<Integer, Bitmap> mFrames;
+        @NonNull private final Rect mFrameRect;
+        private final int mOrientation;
+        private final boolean mManagedSource;
+        private final int mSystemId;
+        private final long mManagedLastModified;
+        private final long mManagedLength;
+        private final int mVibrancy;
+        @NonNull private final Object mCut;
+
+        private HandOver(@NonNull WallpaperBlurCache from) {
+            mFrames = new LinkedHashMap<>(from.mByRadius);
+            mFrameRect = new Rect(from.mFrameRect);
+            mOrientation = from.mOrientation;
+            mManagedSource = from.mManagedSource;
+            mSystemId = from.mSystemId;
+            mManagedLastModified = from.mManagedLastModified;
+            mManagedLength = from.mManagedLength;
+            mVibrancy = from.mVibrancy;
+            mCut = from.mCut;
+        }
+    }
+
+    /** The resident frames for the launcher that comes next, or null while there are none. Before the clear of onDestroy. */
+    @Nullable
+    public HandOver handOver() {
+        return mByRadius.isEmpty() ? null : new HandOver(this);
+    }
+
+    /**
+     * Keeps {@code from} until the first request for the very source it was cut from, which wears it. A start asks
+     * for other rects too before its window has one, so a request that does not fit leaves it kept; a clear, or the
+     * first frame of this cache's own, lets it go.
+     */
+    public void takeOver(@Nullable HandOver from) {
+        mHandedOver = from;
+    }
+
+    /**
+     * The wallpaper's file has been read, for a radius nobody had: a new picture, as {@link #clearForWallpaperChange}
+     * says, unless every frame here was handed over and cut from that very file, which then stay.
+     */
+    public void pictureLanded() {
+        if (mWearsHandedOver && sourceIsCurrent() && mCut.equals(mSource.cut())) return;
+        clearForWallpaperChange();
+    }
+
+    private boolean wearHandedOver(@NonNull Rect frameRect, boolean managedSource, int systemWallpaperId,
+                                   long managedLastModified, long managedLength, int vibrancy) {
+        HandOver from = mHandedOver;
+        int orientation = mSource.orientation();
+        if (from == null || from.mVibrancy != vibrancy || from.mOrientation != orientation
+                || from.mManagedSource != managedSource || from.mSystemId != systemWallpaperId
+                || from.mManagedLastModified != managedLastModified || from.mManagedLength != managedLength
+                || !from.mFrameRect.equals(frameRect) || !from.mCut.equals(mSource.cut())) {
+            return false;
+        }
+        mHandedOver = null;
+        mWearsHandedOver = true;
+        mByRadius.putAll(from.mFrames);
+        mVibrancy = vibrancy;
+        mCut = from.mCut;
+        recordSource(frameRect, orientation, managedSource, systemWallpaperId, managedLastModified, managedLength);
+        if (MotionLog.enabled) MotionLog.log("glass-cache", "handed-over radii=" + from.mFrames.keySet());
+        return true;
+    }
+
     private void recordSource(@NonNull Rect frameRect, int orientation, boolean managedSource,
                               int systemWallpaperId, long managedLastModified, long managedLength) {
         mFrameRect.set(frameRect);
@@ -1798,14 +1897,15 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
      * a decode and a blur per radius on the next frame.
      */
     public void dropIfSourceMoved() {
-        if (mByRadius.isEmpty()) return;
+        if (!mByRadius.isEmpty() && !sourceIsCurrent()) clear();
+    }
+
+    /** {@link #sourceStillMatches} for the source as it is now. */
+    private boolean sourceIsCurrent() {
         boolean managedSource = mSource.useManagedWallpaperSource();
-        if (!sourceStillMatches(mSource.wallpaperFrameRect(), managedSource,
-                mSource.systemWallpaperId(),
-                managedSource ? mSource.managedWallpaperLastModified() : -1L,
-                managedSource ? mSource.managedWallpaperLength() : -1L)) {
-            clear();
-        }
+        return sourceStillMatches(mSource.wallpaperFrameRect(), managedSource, mSource.systemWallpaperId(),
+            managedSource ? mSource.managedWallpaperLastModified() : -1L,
+            managedSource ? mSource.managedWallpaperLength() : -1L);
     }
 
     /**
@@ -1815,6 +1915,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
      * none of those is a picture the viewer should watch fade in.
      */
     public void clear() {
+        mHandedOver = null;
         doClear(false, false);
     }
 
@@ -1824,6 +1925,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
      * of swapping outright — see {@link #isCrossfadedRadius}.
      */
     public void clearForWallpaperChange() {
+        mHandedOver = null;
         doClear(true, false);
     }
 
@@ -1853,6 +1955,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         // Every resident frame was handed out, and the surfaces keep drawing it until the next
         // pass hands them its replacement: dropped, never recycled (the collector reclaims them).
         mByRadius.clear();
+        mWearsHandedOver = false;
         // The composed frames were cut from the same source; the rest they were wanted for still
         // stands, so the next pass re-cuts them once the photo's frames are back.
         mComposed.clear();
