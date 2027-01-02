@@ -1797,6 +1797,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return beginWallpaperFrameCapture(frameRect, wallpaperFrame);
         }
 
+        @NonNull @Override public Object cut() {
+            return java.util.Arrays.asList(mWallpaperFrame, getResources().getDisplayMetrics().densityDpi,
+                effectiveWallpaperRenderZoomPercent());
+        }
+
         @Override public boolean publishesHardwareFrames() {
             // The glass draws the frames as textures uploaded once (HardwareFrame); the switch
             // (setprop debug.tl.hw_frames 0) puts the software frames back for a comparison,
@@ -1880,10 +1885,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void updateTerminalGlassFrost() {
             TermuxActivity.this.updateTerminalGlassFrost();
-            if (mGlassReveal != null && mChrome.blurCache().allLanded()) {
-                mGlassReveal.signal();
-                mGlassReveal = null;
-            }
         }
 
         @Override public void rejudgeBandInks(
@@ -1986,6 +1987,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Load preferences BEFORE setting theme (needed to check wallpaper preference)
         mPreferences = buildPlaceScopedPreferences(false);
+        mChrome.blurCache().takeOver(backdropCarry().takeBlurred());
         // A Look tried and left lets its blur levels go once the choice settles.
         mChrome.blurCache().setOnSettled(this::scheduleBlurRelease);
         // Edit mode's wallpaper: a preview a dead process left is settled (once per process start).
@@ -2020,11 +2022,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         sLiveActivity = new java.lang.ref.WeakReference<>(this);
         setContentView(R.layout.activity_termux);
         mFrames.attach(findViewById(R.id.activity_termux_root_view));
-        // Built anew with the wallpaper handed on: the picture before stands until the glass has its blur too.
-        if (mFrames.inKeptWindow() && backdropCarry().holds() && isTerminalPaneGlassActive()) {
-            mGlassReveal = mFrames.holdFirstFrame("relaunch-glass", GLASS_REVEAL_BACKSTOP_MS,
-                com.termux.app.window.Hold.NO_FRAME_LIMIT);
-        }
+        // Read before a pass wears the glass's frames, which lets the carried one go.
+        boolean wallpaperCarried = backdropCarry().holds();
         mFrames.bind(com.termux.app.window.FrameStep.PAGE_SETTLE, this::flushLandedFrameSettle);
         mFrames.bind(com.termux.app.window.FrameStep.PAGE_FRONT, mPages::applyFront);
         mFrames.bind(com.termux.app.window.FrameStep.GEOMETRY, mGeometryHost::runBookedFrame);
@@ -2380,6 +2379,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } else {
             resumeFirstRunAfterRestart();
         }
+        if (backdropCarry().takeRelaunch()) holdForTerminals(wallpaperCarried);
     }
 
     /**
@@ -4830,9 +4830,42 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Nullable private com.termux.app.chrome.BackdropCarry mBackdropCarry;
-    /** The first frame after such a change, held until the blurred frames are there (ADR 0028 section 4). */
-    @Nullable private com.termux.app.window.Hold mGlassReveal;
-    private static final long GLASS_REVEAL_BACKSTOP_MS = 1500L;
+    /** The longest {@link #holdForTerminals} waits, from the end of onCreate on. */
+    private static final long RELAUNCH_BACKSTOP_MS = 700L;
+    /** The same where Android keeps the window. */
+    private static final long RELAUNCH_KEPT_BACKSTOP_MS = 1500L;
+
+    /**
+     * Built anew for dark mode, a font size or a language, the window's first frame waits until the terminals are back,
+     * so the screen changes once (ADR 0028 section 4). Android shows the picture before until then: in a window it
+     * keeps, for as long as it takes, blurred frames still in the making too; where it takes the window away (the
+     * phone's own dark mode) only for a while.
+     */
+    private void holdForTerminals(boolean wallpaperCarried) {
+        boolean kept = mFrames.inKeptWindow();
+        boolean withGlass = kept && wallpaperCarried && isTerminalPaneGlassActive();
+        com.termux.app.window.Hold hold = mFrames.holdFirstFrame("relaunch-glass",
+            kept ? RELAUNCH_KEPT_BACKSTOP_MS : RELAUNCH_BACKSTOP_MS, com.termux.app.window.Hold.NO_FRAME_LIMIT);
+        if (hold != null) hold.endsWhen(() -> terminalsStand(withGlass));
+    }
+
+    /** Frames in a row {@link #terminalsStand} found everything there. */
+    private int mStandingFrames;
+
+    /**
+     * Asked on each frame held: whether the terminals are back, {@code withGlass} their blur too, and no pass of the
+     * chrome is still to come. Twice in a row, for what the first of them laid out (the bar hears where they stand,
+     * and puts their title line there).
+     */
+    private boolean terminalsStand(boolean withGlass) {
+        // A frame whose wallpaper file is still being read is not pending in the cache yet.
+        boolean stand = mTermuxService != null
+            && (!withGlass || mChrome.blurCache().allLanded() && !mManagedWallpaperSource.isReading())
+            && !mChrome.isRenderSyncPending() && !mChrome.isCommitPending()
+            && (mControlBar == null || !mControlBar.titleLineToCome());
+        mStandingFrames = stand ? mStandingFrames + 1 : 0;
+        return mStandingFrames >= 2;
+    }
 
     /** The wallpaper frame a configuration-change relaunch hands from one activity to the next. */
     @NonNull
@@ -4856,14 +4889,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Hands the frame the backdrop is drawing to the activity a configuration change brings next
-     * (dark mode, font size, language), so its Home is not black while its own frame decodes.
+     * (dark mode, font size, language), so its Home is not black while its own frame decodes, and the
+     * glass's blurred frames, so nothing shows through sharp until they are made again.
      */
     private void carryWallpaperBackdrop() {
+        if (!isChangingConfigurations()) return;
         WallpaperBackdropView backdrop = mWallpaperBackdropView;
-        if (!isChangingConfigurations() || backdrop == null || backdrop.heldFrame() == null) return;
-        Rect rect = new Rect();
-        backdrop.copyHeldFrameRect(rect);
-        backdropCarry().hold(backdrop.heldFrame(), rect);
+        if (backdrop != null && backdrop.heldFrame() != null) {
+            Rect rect = new Rect();
+            backdrop.copyHeldFrameRect(rect);
+            backdropCarry().hold(backdrop.heldFrame(), rect);
+        }
+        backdropCarry().relaunch(mChrome.blurCache().handOver());
     }
 
     /**
@@ -7690,7 +7727,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 refreshWallpaperSourceFacts();
                 // The managed file landing is a new wallpaper picture; tagged the same way, so the
                 // surface that refills each radius crossfades into it instead of swapping outright.
-                mChrome.blurCache().clearForWallpaperChange();
+                // Frames the launcher before this one cut from the same file stay.
+                mChrome.blurCache().pictureLanded();
                 // The panes and the wall's pages hold the frame they were dressed with; they
                 // need the one that now exists, not only the accessory backdrops.
                 updateTerminalGlassFrost();
@@ -25064,8 +25102,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A bare window's title line stands under the top bar; the pane's own bar right under it.
         mControlBar.setTitleLineHeightPx(mTilingDesktop.titleLineHeightPx());
         mControlBar.setTitleLineListener(mTilingDesktop::setTitleLineBand);
-        mTilingDesktop.setTitleLineSink(mControlBar::setTitleLine);
-        mTilingDesktop.setTitleLineShare(mControlBar::followTitleLine);
+        // In the window's first picture it stands there; it fades only into one that was without it.
+        mTilingDesktop.setTitleLineSink((windows, atBottom, atOnce) ->
+            mControlBar.setTitleLine(windows, atBottom, atOnce || mFrames.isBeforeFirstFrame()));
+        mTilingDesktop.setTitleLineShare((share, atOnce) ->
+            mControlBar.followTitleLine(share, atOnce || mFrames.isBeforeFirstFrame()));
         mTilingDesktop.setBareGroundSink(new com.termux.app.tiling.desktop.TilingDesktop.BareGroundSink() {
             @Override
             public void wear(@Nullable com.termux.app.chrome.BareGround ground, boolean bare) {

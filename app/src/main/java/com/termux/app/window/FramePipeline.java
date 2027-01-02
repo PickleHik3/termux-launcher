@@ -160,8 +160,8 @@ public final class FramePipeline {
 
     /**
      * Whether the root is new in a window that still shows the screen before it: Android keeps the window where the
-     * activity in sight asks to be built anew. Where the phone changed (its own dark mode) the window goes, and a held
-     * first frame would only lengthen the black.
+     * activity in sight asks to be built anew. Where the phone changed (its own dark mode) the window goes: Android shows
+     * a picture of it for about a second, and a first frame held longer leaves the screen black or bare.
      */
     public boolean inKeptWindow() {
         View root = mRoot;
@@ -373,6 +373,7 @@ public final class FramePipeline {
         }
         boolean relaunchHeld = false;
         boolean relaunchBackstop = false;
+        boolean holdEnded = false;
         for (int i = mFirstFrameHolds.size() - 1; i >= 0; i--) {
             Hold hold = mFirstFrameHolds.get(i);
             if (hold.isOpen() && hold.onFrame()) {
@@ -384,10 +385,21 @@ public final class FramePipeline {
                 relaunchBackstop = true;
             }
             mFirstFrameHolds.remove(i);
+            holdEnded = true;
         }
         // The one draw a hold cancels: the first frame after a relaunch waits for the surface it
         // carried. Its backstops (frames and time) are on the hold itself.
         if (relaunchHeld) return false;
+        if (holdEnded && mFirstFrameAttempts > FIRST_FRAME_MAX_HELD + 1) {
+            // The frame that draws after a long hold: the whole table again, for a step that waited for it.
+            mInFirstFrame = true;
+            try {
+                mDirty = allSteps();
+                runTable(true, false);
+            } finally {
+                mInFirstFrame = false;
+            }
+        }
         boolean tableLaidOut = !laidOutBefore && root.isLayoutRequested();
         if (!tableLaidOut) {
             releaseFirstFrame(relaunchBackstop ? "backstop relaunch" : "signal");

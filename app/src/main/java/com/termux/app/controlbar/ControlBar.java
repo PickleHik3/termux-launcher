@@ -4742,6 +4742,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (listener != null) listener.onTitleLine(band, corner, false);
     }
 
+    /** Whether the line is still to be placed, or sized, in a step of its own after the layout. */
+    public boolean titleLineToCome() {
+        return mTitleLinePosted || mTitleLineSizePosted;
+    }
+
     /** Whether the line shown is joined under the top bar's left end and its right one. */
     private boolean mLineUnderLeft;
     private boolean mLineUnderRight;

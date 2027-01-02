@@ -376,6 +376,27 @@ public class FramePipelineTest {
         assertFalse(frames.inKeptWindow());
     }
 
+    /** It asks on every frame held, and the frame that hears yes draws, with the whole table run on it once more. */
+    @Test
+    public void aHoldEndsOnTheFrameThatFindsEverythingThere() {
+        View root = newRoot();
+        int[] runs = {0};
+        frames.bind(FrameStep.CHROME_COMMIT, () -> runs[0]++);
+        frames.attach(root);
+        root.layout(0, 0, 10, 10);
+        boolean[] there = {false};
+        Hold hold = frames.holdFirstFrame("relaunch-glass", 300L, Hold.NO_FRAME_LIMIT);
+        hold.endsWhen(() -> there[0]);
+
+        for (int i = 0; i < 6; i++) assertFalse(draws(root));
+        int before = runs[0];
+        there[0] = true;
+        assertTrue(draws(root));
+        assertEquals(Hold.SIGNAL, hold.releaseReason());
+        assertEquals("a step that waited for the first frame gets its turn", before + 1, runs[0]);
+        assertFalse(frames.isBeforeFirstFrame());
+    }
+
     @Test
     public void aRelaunchHoldNeverOutlastsItsFrameBackstop() {
         View root = newRoot();
