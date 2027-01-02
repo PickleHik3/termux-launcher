@@ -52,8 +52,8 @@ public final class PlaceSight {
         @Nullable View root();
         /** What keeps it from standing elsewhere now and ends by itself, in words for who asks; null for nothing. */
         @Nullable String busy();
-        /** What covers every place until somebody closes it, in words for who asks; null for nothing. */
-        @Nullable String covered();
+        /** What keeps {@code place} from being seen until somebody closes it, in words for who asks; null for nothing. */
+        @Nullable String covered(@NonNull SightPlace place);
         /** Goes to {@code place}, at once; false where there is none. */
         boolean go(@NonNull SightPlace place);
         /** Remembers where the user is, and takes away what stands over the places only while they type. */
@@ -131,7 +131,7 @@ public final class PlaceSight {
             else new Handler(Looper.getMainLooper()).postDelayed(() -> look(context, place, mayRead, done, until), AGAIN_MS);
             return;
         }
-        String covered = place.kind == SightPlace.Kind.FRONT ? null : launcher.covered();
+        String covered = launcher.covered(place);
         if (covered != null) {
             done.accept(Seen.none(covered));
             return;

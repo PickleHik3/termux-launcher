@@ -5575,6 +5575,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return closeReadingCard() || menu;
     }
 
+    /** Whether the matches of a search typed in a terminal stand in the bar. */
+    public boolean showsSearch() {
+        return mView.searchShown();
+    }
+
     /** Whether a pane's menu is open. */
     public boolean isPaneMenuOpen() {
         return mPaneMenu != null && mPaneMenu.isOpen();

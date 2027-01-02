@@ -120,6 +120,16 @@ public class PanelBackdropSoftwareSnapshotTest {
         assertEquals(2, mBackdrop.snapshotsTaken());
     }
 
+    /** It holds a copy of the terminals beneath, which a picture for an agent leaves out with them. */
+    @Test
+    public void aSnapshotIsKnownByTheViewThatShowsIt() {
+        assertFalse(PanelBackdrop.holdsStill(mSurface));
+        assertTrue(mBackdrop.open(20f));
+        assertTrue(PanelBackdrop.holdsStill(mSurface));
+        mBackdrop.close();
+        assertFalse(PanelBackdrop.holdsStill(mSurface));
+    }
+
     @Test
     public void movingTakesNoneAndComingToRestTakesOne() {
         assertTrue(mBackdrop.open(20f));

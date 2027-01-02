@@ -16,8 +16,8 @@ An agent that changes the launcher has to see what it changed, on a place the us
    wallpaper. The launcher stands still for it, 0.05 to 0.25 seconds on a phone.
 3. **The place is pictured as it is at rest**: without the keyboard and the chat that stand there only now. They are back with the cursor where it was, and no program
    in a terminal hears of a size or a focus meanwhile.
-4. **What a terminal or a Linux app shows is left out**, unless the user shared that terminal or the asker opened it. Glass over it is recorded anew, since it holds a copy. Home is shown as it
-   is. Whoever asks is told that something was left out.
+4. **What a terminal or a Linux app shows is left out**, unless the user shared that terminal or the asker opened it. Glass over it is recorded anew, since it holds a copy; a panel's still picture of it is
+   left out too, and there is no look at all while Overview shows its pictures of the panes. Home is shown as it is. Whoever asks is told that something was left out.
 5. **The user sees what the model saw**: the step in the chat opens the picture.
 
 ## Rejected

@@ -5325,8 +5325,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Boolean held = mReducedMotion;
         if (held != null) return held;
         boolean enabled = com.termux.app.ReducedMotion.isEnabled(this);
-        // Held only while an observer will say when it moves; without one, every ask reads.
-        if (ensureReducedMotionObserver()) mReducedMotion = enabled;
+        // Held only while an observer will say when it moves; without one, every ask reads. Within a look at
+        // another place nothing moves, which is no answer for after it.
+        if (!com.termux.app.window.AtOnce.on() && ensureReducedMotionObserver()) mReducedMotion = enabled;
         return enabled;
     }
 
@@ -24415,7 +24416,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
         mSight = new com.termux.app.sight.LauncherSight(() -> isDestroyed() ? null : getWindow().peekDecorView(), mTilingDesktop,
-            mPaneWallController, mFrames, this::coversPlaces, java.util.Arrays.asList(
+            mPaneWallController, mFrames, this::coversPlace, java.util.Arrays.asList(
                 () -> mInAppKeyboard == null ? null : mInAppKeyboard.standAside(), () -> mControlBar == null ? null : mControlBar.standLineAside()), () -> mKeyboardMoving, mGlass::startLiveOver);
         com.termux.app.sight.PlaceSight.set(mSight);
         com.termux.app.chrome.MotionProbe.watch(mWallpaperParallax);
@@ -29001,13 +29002,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The launcher's places for a picture of them. */
     @Nullable private com.termux.app.sight.PlaceSight.Launcher mSight;
 
-    /** What stands over every place until it is closed, for a look at a place it hides; null for nothing. */
+    /**
+     * What keeps a look from {@code place}, in words for who asks; null for nothing. What stands over every place hides it,
+     * and some of that would be closed by going there and back.
+     */
     @Nullable
-    private String coversPlaces() {
-        String what = mEditMode.isOpen() || mPicker.isOpen() ? "edit mode" : mOverview != null && mOverview.isOpen() ? "Overview"
+    private String coversPlace(@NonNull com.termux.app.sight.SightPlace place) {
+        // Its cards are pictures of everyone's panes.
+        if (mOverview != null && mOverview.isOpen()) return "The user has Overview open, which shows pictures of their terminals. Wait until it is closed.";
+        if (place.kind == com.termux.app.sight.SightPlace.Kind.FRONT) return null;
+        String what = mEditMode.isOpen() || mPicker.isOpen() ? "edit mode"
             : mWidgetPaneController != null && mWidgetPaneController.inPlaceEditOpen() ? "a widget's editor"
-            : mSheets.isAppDrawerEngaged() ? "the app drawer" : mSheets.isCommandPaletteOpen() ? "Search" : null;
-        if (what != null) return "The user has " + what + " open, which covers every place. Ask for the place \"front\" to see it, or wait until it is closed.";
+            : mSheets.isAppDrawerEngaged() ? "the app drawer" : mSheets.isCommandPaletteOpen() ? "Search"
+            : mHelpController != null && mHelpController.isShowing() ? "help"
+            : mControlBar != null && mControlBar.isSheetOpen() ? "a menu of the Dock" : mControlBar != null && mControlBar.showsSearch() ? "a search in the Dock" : null;
+        if (what != null) return "The user has " + what + " open, which hides or belongs to the place in front. Ask for the place \"front\" to see it, or wait until it is closed.";
         // Only Android can take its own keyboard away, and no launcher under one is laid out as it is without it.
         return mLastDispatchedImeBottomPx > 0 && (mInAppKeyboard == null || !mInAppKeyboard.isVisible())
             ? "The user types on Android's keyboard, which takes a part of every place. Ask for the place \"front\" to see it, or wait until it is closed." : null;

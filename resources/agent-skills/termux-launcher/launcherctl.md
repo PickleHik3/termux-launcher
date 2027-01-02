@@ -350,8 +350,9 @@ down and no chat in its Dock. It prints the file and its size in pixels, and whe
 
 - Terminals and Linux apps are empty in it, but for the terminal this runs in and the ones you opened. Home is as it is.
 - It is of the launcher alone: no other app, no dialog, no status bar of Android's. The Assistant's page is seen only as `front`.
-- 409 `no_picture`, with the reason: the launcher is not open, there is no such place, or Overview, edit mode, the app
-  drawer, Search or Android's own keyboard covers the places. 30 requests/min.
+- 409 `no_picture`, with the reason: the launcher is not open, there is no such place, or Overview is open. While edit
+  mode, the app drawer, Search, help, a menu of the Dock or Android's own keyboard is open, only `front` can be seen.
+  30 requests/min.
 
 ## Settings, the look and layouts
 

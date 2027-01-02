@@ -24,6 +24,16 @@ final class AssistantSightView extends ImageView {
         setClipToOutline(true);
     }
 
+    /** One of a phone held sideways is as high as its width leaves it. */
+    @Override
+    protected void onMeasure(int widthSpec, int heightSpec) {
+        super.onMeasure(widthSpec, heightSpec);
+        android.graphics.drawable.Drawable picture = getDrawable();
+        if (picture == null || picture.getIntrinsicWidth() <= 0) return;
+        int high = Math.round(getMeasuredWidth() * (float) picture.getIntrinsicHeight() / picture.getIntrinsicWidth());
+        if (high < getMeasuredHeight()) setMeasuredDimension(getMeasuredWidth(), high);
+    }
+
     @NonNull
     static AssistantSightView of(@NonNull Context context) {
         return new AssistantSightView(context);
