@@ -154,10 +154,11 @@ assumes 2.1 and 2.2 are done; 2.3 and 2.4 take a further 181 off it.
 
 **Found in 2.3a, for the rest of 2.3:** what each class names of the layers above, to be cut before it moves.
 
-- 2.3d: the dock's model names `ControlBarTool`, `ControlBarToolOrder`, `ReadingKind`, `AzFold` and `LauncherToolRegistry` (2.4).
-  In its own package it names `DockLimits`, `DockCells`, `DockTrim`, `StatusItems`, `FrequentShow`, `PinnedLook` and
-  `MediaLook`, which may have to come along. `boundaries.py` shows neither `DockLayouts`, which a comment of `DockLayoutKind` links to,
-  nor the app's own `R`, which `DockBlock` names in 16 lines and a module of its own would not have.
+- 2.3d: seventeen classes go together, since they name each other: the seven of the table, `FrequentShow`, `PinnedLook`, `MediaLook`,
+  `DockCells`, `DockTrim`, `DockGroup` and `DockDivider` beside them, and `ControlBarTool`, `ControlBarToolOrder` and `ReadingKind` of
+  `app/controlbar`. None imports Android. What ties them to another part is `AzFold.MIN_CELLS`, a number that `DockBlock` asks for, and
+  the app's own `R`, which `DockBlock` names in 16 lines and a module of its own would not have. `DockLayouts` stays: it asks for the
+  layouts as shipped. 677 lines name one of the seventeen or `DockLayouts` in full, which has to end before the move (rule 1).
 
 **Found before 2.4:** the registry names nothing of the app's but the app's own `R`, in 199 places, and links to
 `TerminalActionDispatcher` in comments.
