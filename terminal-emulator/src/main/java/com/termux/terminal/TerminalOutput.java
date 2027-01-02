@@ -121,6 +121,14 @@ public abstract class TerminalOutput {
     public void onProgramStatusChanged(@NonNull List<ProgramStatus> raised) {
     }
 
+    /**
+     * The shell reported a command's end (OSC 133;D), with its exit status or
+     * {@link TerminalEmulator#COMMAND_EXIT_CODE_UNKNOWN}. Called while its output is still being
+     * parsed: what reads the screen waits for the turn to end.
+     */
+    public void onCommandFinished(int exitCode) {
+    }
+
     /** Take down the notification the program named, if it is still up. */
     public void onKittyNotificationClose(String id) {
     }

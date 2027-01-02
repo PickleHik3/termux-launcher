@@ -28,7 +28,8 @@ final class MotdScript {
             + assignment("links", context.getString(R.string.motd_links,
                 "<" + context.getString(R.string.motd_guide) + ">",
                 "<" + context.getString(R.string.motd_report) + ">"))
-            + assignment("motion", motionDir.getPath());
+            + assignment("motion", motionDir.getPath())
+            + assignment("termux_guides", context.getString(R.string.motd_termux_guides));
         String script = template.replace(": # @dark@", header(asset(context, "motd/dark.png")))
             .replace(": # @light@", header(asset(context, "motd/light.png")))
             .replace("# @labels@", labels);

@@ -32,6 +32,7 @@
 - [Touch, links and clipboard](Touch_Links_And_Clipboard.md)
 - [Terminal fonts](Terminal_Fonts.md)
 - [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md)
+- [Following a Termux guide](Termux_Guides.md)
 - [Programs and agents inside the terminal](Programs_Inside_The_Terminal.md)
 - [Agent status](Agent_Status.md)
 - [Config files](Config_Files.md)

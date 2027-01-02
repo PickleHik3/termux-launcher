@@ -7,6 +7,7 @@
 tools='Type <tlstore> to add tools.'
 links='Read the <guide> or <report a problem>.'
 motion=''
+termux_guides='Following a Termux guide?'
 # @labels@
 
 cols=$COLUMNS
@@ -106,4 +107,8 @@ fi
 say "$tools" tlstore
 say "$links" 'https://picklehik3.github.io/termux-launcher-site/guide/' \
   'https://github.com/PickleHik3/termux-launcher/issues'
+# Only in the edition that runs Termux's packages under a name of its own.
+if command -v as-termux >/dev/null 2>&1; then
+  say "<$termux_guides>" 'https://github.com/PickleHik3/termux-launcher/blob/trmx-edition/docs/en/Termux_Guides.md'
+fi
 printf '\n'

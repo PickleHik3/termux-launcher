@@ -4,4 +4,5 @@
     <string name="motd_links">Lee la %1$s o %2$s.</string>
     <string name="motd_guide">guía</string>
     <string name="motd_report">informa de un problema</string>
+    <string name="motd_termux_guides">¿Sigues una guía de Termux?</string>
 </resources>

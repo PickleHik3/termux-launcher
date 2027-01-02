@@ -57,6 +57,7 @@ The first updates the Termux package environment. The second asks Android for sh
 - [Touch, links and clipboard](Touch_Links_And_Clipboard.md): touch as a mouse, links, scrollback, clipboard history.
 - [Terminal fonts](Terminal_Fonts.md): the font store, Nerd Fonts, ligatures, `fonts.conf`.
 - [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md): kitty and Sixel graphics, text sizing, OSC escapes, cursor trail styles.
+- [Following a Termux guide](Termux_Guides.md): scripts and guides written for the Termux app, and what to do when one fails.
 - [Programs and agents inside the terminal](Programs_Inside_The_Terminal.md) and [Agent status](Agent_Status.md): what scripts and AI agents can rely on.
 - [Config files](Config_Files.md): every file the launcher reads under `~/.termux` and `~/.config`.
 - [Settings reference](Settings_Reference.md): every setting `launcherctl config` can change, with its values and default.

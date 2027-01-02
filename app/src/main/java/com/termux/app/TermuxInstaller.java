@@ -322,7 +322,7 @@ public final class TermuxInstaller {
                             String[] parts = line.split("←");
                             if (parts.length != 2)
                                 throw new RuntimeException("Malformed symlink line: " + line);
-                            String oldPath = parts[0];
+                            String oldPath = RepathTool.moved(parts[0], context.getPackageName());
                             String newPath = TERMUX_STAGING_PREFIX_DIR_PATH + "/" + parts[1];
                             symlinks.add(Pair.create(oldPath, newPath));
                             error = ensureDirectoryExists(new File(newPath).getParentFile());
@@ -356,6 +356,7 @@ public final class TermuxInstaller {
             }
             if (symlinks.isEmpty())
                 throw new RuntimeException("No SYMLINKS.txt encountered");
+            RepathTool.moveBootstrap(context, TERMUX_STAGING_PREFIX_DIR, TERMUX_PREFIX_DIR_PATH);
             for (Pair<String, String> symlink : symlinks) {
                 Os.symlink(symlink.first, symlink.second);
             }
@@ -396,6 +397,7 @@ public final class TermuxInstaller {
                 }
             }
 
+            RepathTool.recordChecksums(TERMUX_PREFIX_DIR_PATH);
             Logger.logInfo(LOG_TAG, "Bootstrap packages installed successfully.");
             // Recreate env file since termux prefix was wiped earlier
             TermuxShellEnvironment.writeEnvironmentToFile(context);
