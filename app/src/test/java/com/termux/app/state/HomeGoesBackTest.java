@@ -80,7 +80,7 @@ public class HomeGoesBackTest {
     private Object clear() {
         HomeArrangement now = HomeDesk.open().now();
         HomeArrangement.Page first = now.pages.get(0);
-        assertTrue(HomeDesk.open().put(new HomeArrangement(now.grid, Arrays.asList(new HomeArrangement.Page(first.id, first.items.subList(0, 2)), now.pages.get(1)))));
+        assertTrue(HomeDesk.open().put(new HomeArrangement(now.grid, Arrays.asList(new HomeArrangement.Page(first.id, first.name, first.opens, first.items.subList(0, 2)), now.pages.get(1)))));
         return null;
     }
 
@@ -111,6 +111,21 @@ public class HomeGoesBackTest {
         clear();
         WidgetsInStates.are(home.activity, Collections.emptyList());
         home.startedAnew();
+        assertEquals(Collections.singletonList(7), home.givenBack());
+    }
+
+    /** The user's own Remove leaves it with the launcher too, while a state names it. */
+    @Test
+    public void aWidgetRemovedByHandComesBackWithAState() throws Exception {
+        SavedStates.State whole = states.save("before");
+        WidgetsInStates.are(home.activity, HomeArrangement.widgetsIn(homes));
+        home.removeByHand(7);
+        home.startedAnew();
+        assertEquals(Collections.emptyList(), home.givenBack());
+        states.backTo(whole, null);
+        assertTrue(HomeDesk.open().now().items().containsKey(7));
+        WidgetsInStates.are(home.activity, Collections.emptyList());
+        home.removeByHand(7);
         assertEquals(Collections.singletonList(7), home.givenBack());
     }
 

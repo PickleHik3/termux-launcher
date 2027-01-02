@@ -21772,39 +21772,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mWallPagesStore;
     }
 
-    /**
-     * The widget repository's Home pages are the wall's Home pages: it keys what stands on a page
-     * by the page's id and asks this owner to add, remove or reorder them. The store tells it
-     * back when the pages change by another route ({@link #mWallPagesListener}).
-     */
+    /** The store tells the repository when the pages change by another route ({@link #mWallPagesListener}). */
     @NonNull
     private com.termux.app.launcher.widget.LauncherWidgetRepository.HomePageOwner widgetPageOwner() {
-        return new com.termux.app.launcher.widget.LauncherWidgetRepository.HomePageOwner() {
-            @NonNull @Override public java.util.List<Integer> homePageIds() {
-                return wallPages().homePageIdsForRepository();
-            }
-            @NonNull @Override public java.util.List<Integer> addHomePages(int count) {
-                java.util.List<Integer> before = homePageIds();
-                wallPagesStore().transform(pages -> pages.withHomeCount(before.size() + count));
-                java.util.List<Integer> added = homePageIds();
-                added.removeAll(before);
-                return added;
-            }
-            @Override public void removeHomePages(@NonNull java.util.Collection<Integer> ids) {
-                java.util.List<Integer> held = homePageIds();
-                int[] mapping = new int[held.size()];
-                int next = 0;
-                for (int i = 0; i < mapping.length; i++) {
-                    mapping[i] = ids.contains(held.get(i)) ? -1 : next++;
-                }
-                wallPagesStore().transform(pages -> pages.withHomeMapping(mapping));
-            }
-            @Override public void reorderHomePages(@NonNull java.util.List<Integer> order) {
-                java.util.List<Integer> held = homePageIds();
-                if (held.size() != order.size() || !held.containsAll(order)) return;
-                int[] mapping = new int[held.size()];
-                for (int i = 0; i < mapping.length; i++) mapping[i] = order.indexOf(held.get(i));
-                wallPagesStore().transform(pages -> pages.withHomeMapping(mapping));
+        return new com.termux.app.launcher.widget.WallHomePages(this::wallPagesStore) {
+            @Override public void dressHomePage(int id, @Nullable String name, boolean opens) {
+                super.dressHomePage(id, name, opens);
+                // Its own look was put back before the page was.
+                mGround.refresh();
             }
         };
     }

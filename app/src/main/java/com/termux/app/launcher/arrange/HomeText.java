@@ -79,7 +79,7 @@ final class HomeText {
         for (HomeArrangement.Page page : home.pages) {
             JSONArray items = new JSONArray();
             for (LauncherWidgetRecord item : page.items) items.put(of(item));
-            pages.put(new JSONObject().put("id", page.id).put("items", items));
+            pages.put(new JSONObject().put("id", page.id).putOpt("name", page.name).put("items", items));
         }
         JSONArray pins = new JSONArray();
         for (PinnedItem pin : pinned) {
@@ -194,15 +194,17 @@ final class HomeText {
                 refused.add(at + ": a page is {\"id\": …, \"items\": […]}; a new one has no id");
                 continue;
             }
-            // One that Home no longer has is made anew, so that what was printed once can be set again.
-            int id = pageAt.containsKey(page.optInt("id")) ? page.optInt("id") : 0;
+            // One that Home no longer has is made again, so that what was printed once can be set again.
+            int id = Math.max(0, page.optInt("id"));
             if (id != 0 && !usedPages.add(id)) refused.add(at + ": page " + id + " is in the file twice");
             List<Placed> read = new ArrayList<>();
             for (int j = 0; j < items.length(); j++) {
                 Placed each = item(at + ", item " + (j + 1), items.optJSONObject(j), id == 0 ? -1 : pageAt.getOrDefault(id, -1), standing, usedItems, fresh, refused);
                 if (each != null) read.add(each);
             }
-            pages.add(new HomeArrangement.Page(id, placed(at, read, now, refused)));
+            HomeArrangement.Page stood = pageAt.containsKey(id) ? now.pages.get(pageAt.get(id)) : null;
+            String name = page.has("name") ? page.optString("name").trim() : stood == null || stood.name == null ? "" : stood.name;
+            pages.add(new HomeArrangement.Page(id, name.isEmpty() || page.isNull("name") && page.has("name") ? null : name, stood != null && stood.opens, placed(at, read, now, refused)));
         }
         return refused.isEmpty() ? new HomeArrangement(now.grid, pages) : null;
     }
@@ -373,7 +375,7 @@ final class HomeText {
         Map<String, LauncherWidgetRecord.FolderApp> held = new LinkedHashMap<>();
         if (stood) for (LauncherWidgetRecord.FolderApp app : was.folderApps()) held.put(apps.of(app.app()), app);
         List<LauncherWidgetRecord.FolderApp> in = new ArrayList<>();
-        if (stood && !has(said, "apps")) in.addAll(held.values());
+        if (stood && !has(said, "apps")) in.addAll(was.folderApps());
         else for (String id : members(at, said, Math.max(HomeFolderPolicy.MAX_APPS, held.size()), refused)) {
             LauncherWidgetRecord.FolderApp there = held.get(id);
             LauncherAppEntry app = there == null ? found(at, id, refused) : null;

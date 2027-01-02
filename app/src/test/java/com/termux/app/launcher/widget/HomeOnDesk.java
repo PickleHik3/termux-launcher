@@ -10,6 +10,9 @@ import androidx.annotation.NonNull;
 
 import com.termux.R;
 import com.termux.app.launcher.model.AppRef;
+import com.termux.app.page.PageKind;
+import com.termux.app.wall.WallPages;
+import com.termux.app.wall.WallPagesStore;
 
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
@@ -21,7 +24,9 @@ import java.util.List;
 /** A Home as the launcher shows it, for what reads and arranges it from outside ({@link HomeDesk}). */
 public final class HomeOnDesk {
     public final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-    public final LauncherWidgetRepository repository = WidgetTestFixtures.repository();
+    /** The wall's pages, as the launcher has them: apart from what stands on them. */
+    public final WallPagesStore pages = new WallPagesStore(new WallPagesStore.MemoryStorage());
+    public final LauncherWidgetRepository repository;
     final WidgetTestFixtures.Platform platform = new WidgetTestFixtures.Platform(activity);
     final WidgetPaneView pane;
     final WidgetPaneController controller;
@@ -30,6 +35,17 @@ public final class HomeOnDesk {
 
     /** On page 1 an app, a folder of two, a clock and a widget of another app; page 2 has an app. */
     public HomeOnDesk() {
+        pages.transform(none -> new WallPages(Arrays.asList(new WallPages.Page(1, PageKind.HOME, null, null), new WallPages.Page(2, PageKind.TERMINAL, null, null)),
+            new ArrayList<>(), new ArrayList<>(), 1, 3, false));
+        repository = new LauncherWidgetRepository(new WidgetTestFixtures.Memory(), new WallHomePages(() -> pages));
+        pages.addListener(new WallPagesStore.Listener() {
+            @Override public void onChanged(@NonNull WallPages now) {
+                repository.onHomePagesChanged();
+            }
+            @Override public void onRemoved(@NonNull WallPages.Page page) {
+                repository.pageRemoved(page.id);
+            }
+        });
         activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         pane = new WidgetPaneView(activity);
         activity.setContentView(pane);
@@ -83,6 +99,22 @@ public final class HomeOnDesk {
         }
     }
 
+    /** In Overview the user puts the last page first, names the first one, has Home open on the last, or takes the last one off. */
+    public void overview(int what) {
+        List<WallPages.Page> homes = pages.current().homePages();
+        int last = homes.size() - 1;
+        if (what == 0) pages.edit(now -> now.moveHomePage(last, 0));
+        else if (what == 1) pages.edit(now -> now.rename(homes.get(0).id, "P" + homes.size()));
+        else if (what == 2) pages.edit(now -> now.chooseHomePage(last));
+        else if (last > 0) {
+            LauncherWidgetHostController widgets = new LauncherWidgetHostController(activity, repository, platform);
+            for (LauncherWidgetRecord item : repository.recordsOnPage(last)) widgets.removeWidget(item.appWidgetId);
+            int still = repository.indexOfPage(homes.get(last).id);
+            if (still >= 0) repository.removePage(still);
+        }
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+    }
+
     public void page(int index) {
         controller.setCurrentPage(Math.min(index, repository.pageCount() - 1));
     }
@@ -100,6 +132,13 @@ public final class HomeOnDesk {
     @NonNull
     public List<Integer> givenBack() {
         return platform.deleted;
+    }
+
+    /** Remove in the menu of {@code key}, with its Undo run out. */
+    public void removeByHand(int key) {
+        LauncherWidgetHostController widgets = new LauncherWidgetHostController(activity, repository, platform);
+        widgets.removeForUndo(key);
+        widgets.giveBackRemoved();
     }
 
     /** What is taken off Home goes back to Android once the launcher has started anew, but for what may still return. */

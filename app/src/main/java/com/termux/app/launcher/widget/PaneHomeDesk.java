@@ -41,7 +41,8 @@ final class PaneHomeDesk extends HomeDesk {
         String taken = home.takenBy();
         if (taken != null) return taken;
         for (LauncherWidgetRecord now : widgets.repository().records()) {
-            if (!now.isBuiltin() || next.items().containsKey(now.appWidgetId) || !host.widgetRuns(now.appWidgetId)) continue;
+            LauncherWidgetRecord then = next.items().get(now.appWidgetId);
+            if (!now.isBuiltin() || then != null && HomeArrangement.isSame(now, then) || !host.widgetRuns(now.appWidgetId)) continue;
             return "The terminal on Home (" + now.appWidgetId + ") is running something, which would end. Only the user can remove it.";
         }
         return null;

@@ -33,10 +33,16 @@ public final class HomeArrangement {
     public static final class Page {
         /** Its id on the wall; 0 for one that is to be made. */
         public final int id;
+        /** What the user calls it, or null. */
+        @Nullable public final String name;
+        /** Whether Home opens on it. */
+        public final boolean opens;
         @NonNull public final List<LauncherWidgetRecord> items;
 
-        public Page(int id, @NonNull List<LauncherWidgetRecord> items) {
+        public Page(int id, @Nullable String name, boolean opens, @NonNull List<LauncherWidgetRecord> items) {
             this.id = id;
+            this.name = name;
+            this.opens = opens;
             List<LauncherWidgetRecord> sorted = new ArrayList<>(items);
             sorted.sort(Comparator.comparingInt((LauncherWidgetRecord item) -> item.cell.top).thenComparingInt(item -> item.cell.left));
             this.items = java.util.Collections.unmodifiableList(sorted);
@@ -54,19 +60,22 @@ public final class HomeArrangement {
     /** {@code home} as it stands. */
     @NonNull
     public static HomeArrangement of(@NonNull LauncherWidgetRepository home) {
+        WidgetGridDefinition aside = home.gridKeptAside();
+        if (aside == null) return standing(home, home, home.gridDefinition());
         HomeArrangement[] read = new HomeArrangement[1];
         // A copy, as turning it upright writes.
         LauncherWidgetRepository copy = home.copy();
-        if (!copy.inKept(() -> (read[0] = upright(copy)) != null)) return upright(home);
+        if (!copy.inKept(() -> (read[0] = standing(copy, home, aside)) != null)) return standing(home, home, home.gridDefinition());
         return read[0];
     }
 
+    /** What is on {@code home}, whose pages {@code known} knows by name. */
     @NonNull
-    private static HomeArrangement upright(@NonNull LauncherWidgetRepository home) {
+    private static HomeArrangement standing(@NonNull LauncherWidgetRepository home, @NonNull LauncherWidgetRepository known, @NonNull WidgetGridDefinition grid) {
         List<Page> pages = new ArrayList<>();
         List<Integer> ids = home.pageIds();
-        for (int i = 0; i < ids.size(); i++) pages.add(new Page(ids.get(i), home.recordsOnPage(i)));
-        return new HomeArrangement(home.gridDefinition(), pages);
+        for (int i = 0; i < ids.size(); i++) pages.add(new Page(ids.get(i), known.pageName(ids.get(i)), known.opensOn(ids.get(i)), home.recordsOnPage(i)));
+        return new HomeArrangement(grid, pages);
     }
 
     /** What is on it, by key. */
@@ -87,13 +96,24 @@ public final class HomeArrangement {
     }
 
     private boolean put(@NonNull LauncherWidgetRepository home) {
+        // A page that is gone is the same one again, with the look it had.
+        List<Integer> again = new ArrayList<>();
+        for (Page page : pages) if (page.id > 0 && !home.pageIds().contains(page.id) && home.remakePage(page.id)) again.add(page.id);
+        if (!putItems(home)) {
+            home.dropPages(again);
+            return false;
+        }
+        for (Page page : pages) if (home.pageIds().contains(page.id)) home.dressPage(page.id, page.name, page.opens);
+        return true;
+    }
+
+    private boolean putItems(@NonNull LauncherWidgetRepository home) {
         Map<Integer, LauncherWidgetRecord> put = new LinkedHashMap<>();
         Set<Integer> waiting = home.releasing();
         int fresh = Math.min(home.allocateBuiltinId(), lowest() - 1);
         for (LauncherWidgetRecord item : items().values()) {
             LauncherWidgetRecord now = home.get(item.appWidgetId);
-            boolean same = now != null && now.kind == item.kind && now.provider.equals(item.provider) && now.profileSerial == item.profileSerial;
-            if (same) item = onto(now, item);
+            if (now != null && isSame(now, item)) item = onto(now, item);
             else if (item.hasPlatformId() && (now != null || !waiting.contains(item.appWidgetId))) continue;
             else if (now != null) item = item.withId(fresh--);
             put.put(item.appWidgetId, item);
@@ -114,6 +134,11 @@ public final class HomeArrangement {
         if (!home.restoreLayout(gone, put.values(), order, own)) return false;
         home.trimEmptyPageIds();
         return true;
+    }
+
+    /** Whether {@code item}, under the key of {@code now}, is that very thing, wherever it stands. */
+    static boolean isSame(@NonNull LauncherWidgetRecord now, @NonNull LauncherWidgetRecord item) {
+        return now.kind == item.kind && now.provider.equals(item.provider) && now.profileSerial == item.profileSerial;
     }
 
     /** {@code now}, which is the same thing, where and how {@code item} is. */
@@ -145,7 +170,10 @@ public final class HomeArrangement {
             for (Page page : pages) {
                 JSONArray items = new JSONArray();
                 for (LauncherWidgetRecord item : page.items) items.put(LauncherWidgetRepository.encodeRecord(plain(item), true));
-                on.put(new JSONObject().put("id", page.id).put("items", items));
+                JSONObject each = new JSONObject().put("id", page.id);
+                if (page.name != null) each.put("name", page.name);
+                if (page.opens) each.put("opens", true);
+                on.put(each.put("items", items));
             }
             return new JSONObject().put("columns", grid.columns).put("rows", grid.rows).put("pages", on).toString();
         } catch (JSONException e) {
@@ -169,13 +197,14 @@ public final class HomeArrangement {
         List<Page> pages = new ArrayList<>();
         try {
             for (int i = 0; i < on.length(); i++) {
-                JSONArray each = on.getJSONObject(i).getJSONArray("items");
+                JSONObject page = on.getJSONObject(i);
+                JSONArray each = page.getJSONArray("items");
                 List<LauncherWidgetRecord> items = new ArrayList<>();
                 for (int j = 0; j < each.length(); j++) {
                     LauncherWidgetRecord item = LauncherWidgetRepository.decodeRecord(each.getJSONObject(j), true, 0, 0);
                     if (item != null) items.add(item);
                 }
-                pages.add(new Page(on.getJSONObject(i).getInt("id"), items));
+                pages.add(new Page(page.getInt("id"), page.has("name") ? page.getString("name") : null, page.optBoolean("opens"), items));
             }
             if (pages.isEmpty()) throw new JSONException("Home has a page at least");
             return new HomeArrangement(new WidgetGridDefinition(said.getInt("rows"), said.getInt("columns")), pages);

@@ -9,6 +9,8 @@ import com.termux.app.launcher.model.PinnedItem;
 import com.termux.app.launcher.widget.HomeArrangement;
 import com.termux.app.launcher.widget.HomeDesk;
 import com.termux.app.launcher.widget.LauncherWidgetRepository;
+import com.termux.app.launcher.widget.WallHomePages;
+import com.termux.app.wall.WallPagesStore;
 import com.termux.shared.logger.Logger;
 
 import org.json.JSONException;
@@ -30,10 +32,20 @@ final class SetupHome {
     static Map<String, String> read(@NonNull Context app) {
         Map<String, String> entries = new TreeMap<>();
         HomeDesk desk = HomeDesk.open();
-        HomeArrangement home = desk != null ? desk.now() : HomeArrangement.of(LauncherWidgetRepository.create(app));
+        HomeArrangement home = desk != null ? desk.now() : HomeArrangement.of(LauncherWidgetRepository.create(app, pagesOf(app)));
         entries.put(Setup.HOME + "/" + ITEMS, home.text());
         entries.put(Setup.HOME + "/" + PINNED, LauncherConfigRepository.getInstance(app).pinnedText());
         return entries;
+    }
+
+    /** Home's pages in their order, for a look at them: nothing that is done to these is kept. */
+    @NonNull
+    private static WallHomePages pagesOf(@NonNull Context app) {
+        WallPagesStore.MemoryStorage apart = new WallPagesStore.MemoryStorage();
+        String stored = new WallPagesStore.PrefsStorage(app).read();
+        if (stored != null) apart.write(stored);
+        WallPagesStore store = new WallPagesStore(apart);
+        return new WallHomePages(() -> store);
     }
 
     /** Writes each of {@code texts} under its name, {@link #ITEMS} or {@link #PINNED}; {@code failed} gets the entries that were not written. */

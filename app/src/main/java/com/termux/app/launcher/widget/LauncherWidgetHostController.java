@@ -296,7 +296,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     public void giveBackRemoved() {
         Integer id = removedForUndo;
         removedForUndo = null;
-        if (id != null && !heldForUndo.contains(id) && repository.releasing().contains(id)) release(id);
+        if (id != null && !waitsForUndo(id) && repository.releasing().contains(id)) release(id);
     }
 
     /** Widgets a command took off Home since the launcher started: what it changed is saved only after that. */
@@ -330,6 +330,9 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         if (!record.hasPlatformId()) {
             // No platform ID to give back: the record is the whole of it.
             return repository.removeRecord(appWidgetId) ? AddResult.REMOVED : AddResult.REMOVE_FAILED;
+        }
+        if (WidgetsInStates.holds(activity, appWidgetId)) {
+            return repository.removeReleasing(appWidgetId) ? AddResult.REMOVED : AddResult.REMOVE_FAILED;
         }
         if (!repository.beginRecordDeletion(appWidgetId)) return AddResult.REMOVE_FAILED;
         try {

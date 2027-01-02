@@ -12,7 +12,7 @@ what. A command sees nothing of that.
 
 1. **One file says what Home holds** (`launcherctl home get|set`, `HomeText`). Setting it is one step: all of it is stored and drawn at once, or nothing is and the answer names everything that is wrong.
 2. **An item keeps its id**, so a file needs only what is to change, and a widget that stays keeps what runs in it. An id that is gone since names a new item like the old one, so a file printed
-   earlier can be set again.
+   earlier can be set again. A page that comes back has its id again, and with it its name and its own look (`HomePageOwner.remakeHomePage`).
 3. **Home's own controller puts it there** (`HomeDesk`, `LauncherWidgetHostController.arrange`), by the steps it takes for a finger. While the user has something in hand, or Home is not laid out, it refuses.
 4. **Widgets of other apps are moved and taken off, never added.** Android asks the user for that. One that was taken off is kept with Android while a saved state or Undo may bring it back
    (`WidgetsInStates`).

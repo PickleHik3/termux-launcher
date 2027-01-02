@@ -25,7 +25,9 @@ public final class AppIds {
     @NonNull
     public String of(@NonNull AppRef app) {
         Integer sharing = mSharing.get(app.packageName.toLowerCase(java.util.Locale.US));
-        return sharing != null && sharing > 1 ? app.stableId() : app.packageName;
+        // One that is not listed, such as a hidden app, has its package named only by its whole id: a listed one may go by it.
+        LauncherAppEntry listed = mById.get(app.packageName);
+        return sharing != null && sharing == 1 && listed != null && listed.appRef.stableId().equals(app.stableId()) ? app.packageName : app.stableId();
     }
 
     /** The app that goes by {@code id}, or null. */

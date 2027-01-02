@@ -19,6 +19,7 @@ import com.termux.app.launcher.widget.HomeArrangement;
 import com.termux.app.launcher.widget.HomeDesk;
 import com.termux.app.launcher.widget.HomeOnDesk;
 import com.termux.app.launcher.widget.LauncherWidgetRecord;
+import com.termux.app.launcher.widget.WidgetsInStates;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -187,6 +188,7 @@ public class HomeCommandTest {
     public void aTerminalThatRunsSomethingStays() throws Exception {
         home.runs = -3;
         assertTrue(refused("{\"pages\":[{\"items\":[{\"id\":-1}]}]}").contains("running something"));
+        assertTrue("another widget under its id", refused("{\"pages\":[{\"items\":[{\"id\":-3,\"widget\":\"weather\"}]}]}").contains("running something"));
         assertTrue("moved it goes on running", set("{\"pages\":[{\"id\":" + home.repository.pageIdAt(0) + ",\"items\":[{\"id\":-3,\"column\":1,\"row\":3}]}]}").getBoolean("ok"));
     }
 
@@ -259,6 +261,51 @@ public class HomeCommandTest {
         }
     }
 
+    /** Pages moved in Overview are saved only with the next change of an item. */
+    @Test
+    public void pagesStandAsTheUserPutThem() throws Exception {
+        home.overview(1);
+        home.overview(0);
+        home.overview(2);
+        JSONObject now = get();
+        assertEquals("the second page came first", -4, items(now, 0).getJSONObject(0).getInt("id"));
+        assertEquals("P2", now.getJSONArray("pages").getJSONObject(1).getString("name"));
+        String was = HomeDesk.open().now().text();
+        items(now, 0).put(new JSONObject().put("app", "com.app9"));
+        assertEquals("[\"App 9\"]", set(now).getJSONArray("added").toString());
+        assertEquals(-4, items(get(), 0).getJSONObject(0).getInt("id"));
+        // The page with a name, on which Home opens, goes and comes back.
+        int named = get().getJSONArray("pages").getJSONObject(1).getInt("id");
+        assertTrue(set("{\"pages\":[{\"items\":[{\"app\":\"com.app9\"}]}]}").getBoolean("ok"));
+        assertNull(home.pages.current().homePage(named));
+        assertTrue(HomeDesk.open().put(HomeArrangement.read(was)));
+        assertEquals(was, HomeDesk.open().now().text());
+        assertEquals("P2 " + named, home.pages.current().homePage(named).name + " " + home.pages.current().homeId());
+        // A name can be given and taken.
+        set("{\"pages\":[{\"id\":" + named + ",\"name\":\"Work\",\"items\":[{\"app\":\"com.app9\"}]}]}");
+        assertEquals("Work", home.pages.current().homePage(named).name);
+        set("{\"pages\":[{\"id\":" + named + ",\"name\":null,\"items\":[{\"app\":\"com.app9\"}]}]}");
+        assertNull(home.pages.current().homePage(named).name);
+    }
+
+    @Test
+    public void anEmptyHomeHasItsOwnGrid() throws Exception {
+        assertTrue(home.repository.setGridDefinition(new com.termux.app.launcher.widget.WidgetGridDefinition(6, 5)));
+        assertTrue(set("{\"pages\":[{\"items\":[]}]}").getBoolean("ok"));
+        assertEquals("{\"columns\":5,\"rows\":6}", get().getJSONObject("grid").toString());
+        assertTrue(set("{\"pages\":[{\"items\":[{\"app\":\"com.app9\",\"column\":4,\"row\":5}]}]}").getBoolean("ok"));
+        assertEquals(4, items(get(), 0).getJSONObject(0).getInt("column"));
+    }
+
+    /** An app hidden from the drawer stays pinned, and its clone beside it; each has a name of its own. */
+    @Test
+    public void whatIsHiddenIsNotTakenForWhatIsListed() throws Exception {
+        AppRef clone = new AppRef("com.app2", "com.app2.Main", 11, 11L, true, "Clone");
+        pins.replacePinnedItems(Arrays.asList(new PinnedAppItem(HomeOnDesk.app(2)), new PinnedAppItem(clone)));
+        assertEquals(new JSONArray().put("com.app2").put(clone.stableId()).toString(), get().getJSONArray("pinned").toString());
+        sound("a clone that is not listed");
+    }
+
     @Test
     public void anAppInTheWorkProfileIsTheOneThatIsMeant() throws Exception {
         String work = new AppRef("com.app20", "com.app20.Main", 10, 10L, true, "Work").stableId();
@@ -273,6 +320,8 @@ public class HomeCommandTest {
         for (long seed = 1; seed <= 40; seed++) {
             tearDown();
             setUp();
+            // Each of what stood before is a saved state, as far as the widget of another app goes.
+            WidgetsInStates.are(home.activity, java.util.Collections.singletonList(7));
             Random random = new Random(seed);
             List<String[]> before = new ArrayList<>();
             StringBuilder done = new StringBuilder("seed " + seed + ":");
@@ -291,7 +340,10 @@ public class HomeCommandTest {
                     home.byHand(key, column, row);
                     done.append("\n by hand ").append(key).append(" to ").append(column).append(' ').append(row);
                 } else if (what == 7) {
-                    home.page(random.nextInt(3));
+                    int in = random.nextInt(5);
+                    if (in == 4) home.page(random.nextInt(3));
+                    else home.overview(in);
+                    done.append("\n overview ").append(in);
                 } else if (!before.isEmpty()) {
                     int at = before.size() - 1 - random.nextInt(Math.min(3, before.size()));
                     String[] to = before.get(at);
@@ -299,20 +351,13 @@ public class HomeCommandTest {
                     done.append("\n back to ").append(to[0]);
                     assertTrue(done.toString(), HomeDesk.open().put(HomeArrangement.read(to[0])));
                     assertTrue(done.toString(), pins.replacePinnedItems(pins.readPinned(to[1])));
-                    assertEquals(done.toString(), pageless(to[0]), pageless(HomeDesk.open().now().text()));
+                    assertEquals(done.toString(), to[0], HomeDesk.open().now().text());
                     assertEquals(done.toString(), to[1], pins.pinnedText());
                 }
                 sound(done.toString());
             }
             assertTrue(done + "\n a widget of another app is never given back to Android while it can return", home.givenBack().isEmpty());
         }
-    }
-
-    /** A page that is made again has another id. */
-    private static String pageless(String home) throws JSONException {
-        JSONObject read = new JSONObject(home);
-        for (int i = 0; i < read.getJSONArray("pages").length(); i++) read.getJSONArray("pages").getJSONObject(i).remove("id");
-        return read.toString();
     }
 
     /** Nothing stands on another thing, all of the page in front is drawn, and what is printed changes nothing. */

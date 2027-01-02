@@ -658,6 +658,29 @@ public final class WallPages {
         return afterDrop(list, kept, dropped);
     }
 
+    /** The Home page {@code id}, set aside or not; null where there is none. */
+    @Nullable
+    public Page homePage(int id) {
+        for (Page p : countsDetached() ? detachedHomes() : homePages()) if (p.id == id) return p;
+        return null;
+    }
+
+    /**
+     * The same pages with the Home page {@code id} that is gone made again under its id, after the last one. As it is where
+     * a page has that id, also one whose removal can still be undone, or none ever had.
+     */
+    @NonNull
+    public WallPages withHomePageAgain(int id) {
+        if (id <= 0 || id >= nextId || find(id) != null) return this;
+        for (Page p : detached) if (p.id == id) return this;
+        WallPages grown = withHomeCount(homeCount() + 1);
+        List<Page> list = new ArrayList<>(grown.all), kept = new ArrayList<>(grown.detached);
+        for (List<Page> in : java.util.Arrays.asList(list, kept)) {
+            in.replaceAll(p -> p.id == nextId ? new Page(id, PageKind.HOME, null, null) : p);
+        }
+        return copy(list, pending, kept, homeId, nextId, homeIsDisplayWindow);
+    }
+
     /**
      * The Home pages after the repository renumbered its pages: {@code mapping[i]} is where its
      * page i stands now, or {@link #END} (-1) when it is gone. Gone pages are dropped (never the

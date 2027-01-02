@@ -99,6 +99,14 @@ public final class LauncherWidgetRepository {
         void removeHomePages(@NonNull Collection<Integer> ids);
         /** Puts the same Home pages in this order. */
         void reorderHomePages(@NonNull List<Integer> order);
+        /** Makes a page that is gone again under its id, after the last one. False where that cannot be. */
+        default boolean remakeHomePage(int id) { return false; }
+        /** The name the user gave page {@code id}; null for none. */
+        @Nullable default String nameOf(int id) { return null; }
+        /** Whether Home opens on page {@code id}. */
+        default boolean opensOn(int id) { return false; }
+        /** Names page {@code id}, and has Home open on it if {@code opens}. */
+        default void dressHomePage(int id, @Nullable String name, boolean opens) { }
     }
 
     /** Hears that Home's pages are other ones or stand in another order. */
@@ -130,6 +138,10 @@ public final class LauncherWidgetRepository {
         }
         @Override public void reorderHomePages(@NonNull List<Integer> order) {
             if (order.size() == list.size() && list.containsAll(order)) list = new ArrayList<>(order);
+        }
+        @Override public boolean remakeHomePage(int id) {
+            if (list.contains(id) || id <= 0 || id >= next) return false;
+            return list.add(id);
         }
         void adopt(@NonNull List<Integer> stored) {
             list = new ArrayList<>(stored);
@@ -827,9 +839,41 @@ public final class LauncherWidgetRepository {
         return placed != null ? placed.cell : record.cell;
     }
 
+    /** The grid of the arrangement that is kept, while Home wears another one ({@link #inKept}); else null. */
+    @Nullable synchronized WidgetGridDefinition gridKeptAside() {
+        OrientationLayout kept = KEPT_ORIENTATION.equals(orientation) ? null : layouts.get(KEPT_ORIENTATION);
+        return kept == null ? null : kept.grid;
+    }
+
+    /** The name of Home page {@code id}, or null. */
+    @Nullable String pageName(int id) { return owner.nameOf(id); }
+
+    /** Whether Home opens on page {@code id}. */
+    boolean opensOn(int id) { return owner.opensOn(id); }
+
+    /** Names page {@code id}, and has Home open on it if {@code opens}. */
+    void dressPage(int id, @Nullable String name, boolean opens) { owner.dressHomePage(id, name, opens); }
+
+    /** Makes a Home page that is gone again under its id, empty and after the last one. The next commit carries it. */
+    synchronized boolean remakePage(int id) {
+        ownerBusy = true;
+        boolean made;
+        try { made = owner.remakeHomePage(id); } finally { ownerBusy = false; }
+        onHomePagesChanged();
+        return made;
+    }
+
+    /** Takes pages off again that {@link #remakePage} made and nothing was put on. */
+    synchronized void dropPages(@NonNull List<Integer> made) {
+        if (made.isEmpty()) return;
+        ownerRemove(made);
+        onHomePagesChanged();
+    }
+
     /** This Home as it stands, apart from it: what is done to the copy is kept nowhere and seen by nobody. */
     @NonNull public synchronized LauncherWidgetRepository copy() {
-        String[] held = {storage.read()};
+        // Not what is stored: the pages may stand in another order since.
+        String[] held = {serialize()};
         return new LauncherWidgetRepository(new Storage() {
             @Override public String read() { return held[0]; }
             @Override public boolean write(@NonNull String value) {

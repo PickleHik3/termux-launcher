@@ -124,7 +124,7 @@ file says, all at once. Columns and rows count from 0, and `grid` in the answer 
 ```
 
 - **What is there goes by its `id`:** an item with its id needs only what is to change. One without an id is new. One that is left out is taken
-  off Home, and so is a page. `pages` or `pinned` can be left out as a whole and stay as they are.
+  off Home, and so is a page. `pages` or `pinned` can be left out as a whole and stay as they are. A page may have a `name`, as in Overview.
 - **Place:** an item without `column` and `row` stays where it is, or goes where there is room. Apps and folders take one cell.
 - **An app** goes by its package, as `launcherctl apps` prints it.
 - **The launcher's own widgets** are `clock`, `glance`, `weather` and the others of `launcherctl home widgets`, which prints each with its least size
