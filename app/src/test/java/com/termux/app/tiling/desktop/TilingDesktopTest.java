@@ -2462,8 +2462,8 @@ public class TilingDesktopTest {
             }
             home |= view.position() < 0.1f;
         }
-        if (home) assertTrue("beside Home: " + lowest, lowest < 0.6f);
-        assertTrue("went between the two", view.position() < 2f);
+        assertTrue("went on to Home", home);
+        assertTrue("beside Home: " + lowest, lowest < 0.6f);
     }
 
     private static com.termux.app.tiling.Beyond beyond(TilingDesktop desktop, int direction) {
@@ -4506,6 +4506,31 @@ public class TilingDesktopTest {
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1100));
             assertEquals(mode + ", the room never comes", there, pane.getHeight());
         }
+    }
+
+    /** Caught and let go at once, before the view had the other room: no size of its tells the shells of theirs. */
+    @Test public void aKeyboardCaughtAtOnceLetsTheGridGo() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        up[0] = false;
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        holdTheGridThroughAScheduler();
+        int height = frame(desktop, 2).getHeight();
+        desktop.beginKeyboardMove(true, 800, 0);
+        desktop.keyboardMoveFrame(780f);
+        assertNotNull("held for the room to come",
+            org.robolectric.util.ReflectionHelpers.getField(host.panes, "mRoomHold"));
+        desktop.endKeyboardMove(false);
+        idle();
+        assertNull("let go without its backstop",
+            org.robolectric.util.ReflectionHelpers.getField(host.panes, "mRoomHold"));
+        assertEquals(height, frame(desktop, 2).getHeight());
     }
 
     /** A handle let go back where it came from puts every pane back, either way. */

@@ -1836,10 +1836,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /**
      * {@code place} shows as much as it does {@code y} from its rest, on the way to and from Home
-     * ({@link SlideFloor#shown}). Two Workspaces stand edge to edge, with nothing behind them to fade to.
+     * ({@link SlideFloor#shown}). Two Workspaces stand edge to edge, with nothing behind them to fade to, and one above
+     * the Assistant comes in at the top, where no Dock hides it.
      */
     private void fade(@NonNull View place, float y) {
-        float shown = mPosition < 1f ? SlideFloor.shown(y, reachPx()) : 1f;
+        boolean behindDock = mPosition < 1f && mStep.side != PlaceSide.ABOVE;
+        float shown = behindDock ? SlideFloor.shown(y, reachPx()) : 1f;
         if (place.getAlpha() != shown) place.setAlpha(shown);
     }
 
