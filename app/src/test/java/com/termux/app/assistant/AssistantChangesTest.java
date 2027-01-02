@@ -24,6 +24,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -219,6 +220,65 @@ public class AssistantChangesTest {
         LauncherStates.Back back = waits(after -> changes.undo(CHAT, 70, after));
         assertTrue(AssistantChanges.failed(app, back).contains(AssistantChanges.nameOf(app, "windows.gap", "")));
         assertEquals("it can be tried again", SettingsCard.State.APPLIED, cards.get(70).state());
+    }
+
+    /** A step leaves a file that cannot be read, and the next repairs it: Undo has what was there before both. */
+    @Test
+    public void whatOneStepDamagedAndTheNextRepairedGoesBack() throws Exception {
+        String colors = "file/.termux/colors.properties";
+        AssistantChanges.Steps steps = changes.new Steps(CHAT, 70);
+        steps.goes("a");
+        launcher.set(colors, "broken");
+        launcher.unread.add(colors);
+        steps.ended("a");
+        assertNull("nobody knows yet what it changed", cards.get(70));
+        steps.goes("b");
+        launcher.set(colors, "red");
+        launcher.unread.clear();
+        steps.ended("b");
+        assertEquals(Arrays.asList(colors), lines(cards.get(70)));
+        waits(after -> changes.undo(CHAT, 70, after));
+        assertEquals("blue", launcher.held.get(colors));
+    }
+
+    private void wallpapers(long answer, String home, String lock) throws Exception {
+        states.by(CHAT, answer, true, () -> {
+            launcher.set("wallpaper/home", home);
+            launcher.set("wallpaper/lock", lock);
+            return null;
+        });
+    }
+
+    /** Android gives a lock screen the picture that was on both as its own once Home alone is set: for the user nothing changed there. */
+    @Test
+    public void aLockScreenThatKeptItsPictureIsNotOnTheCard() throws Exception {
+        for (String[] each : new String[][] {{"photo:A", "photo:A:same"}, {"photo:A", "elsewhere:-:9:same"}, {"elsewhere:-:8", "photo:A:same"}}) {
+            launcher.set("wallpaper/home", each[0]);
+            launcher.set("wallpaper/lock", "same");
+            wallpapers(70, "photo:B", each[1]);
+            assertEquals(Arrays.asList("wallpaper/home"), lines(cards.get(70)));
+            // Home's old one cannot be read: the lock screen still shows it.
+            launcher.stuck.add("wallpaper/home");
+            launcher.stuck.add("wallpaper/lock");
+            assertEquals(Collections.singleton("wallpaper/home"), waits(after -> changes.undo(CHAT, 70, after)).failed);
+            assertEquals("it can be tried again", SettingsCard.State.APPLIED, cards.get(70).state());
+            launcher.stuck.clear();
+            waits(after -> changes.undo(CHAT, 70, after));
+            assertEquals(each[0], launcher.held.get("wallpaper/home"));
+            assertEquals("same", launcher.held.get("wallpaper/lock"));
+            cards.remove(70);
+        }
+    }
+
+    @Test
+    public void aLockScreenThatGotAnotherPictureIs() throws Exception {
+        launcher.set("wallpaper/home", "photo:A");
+        launcher.set("wallpaper/lock", "same");
+        wallpapers(70, "photo:B", "same");
+        wallpapers(70, "photo:C", "photo:B:same");
+        assertEquals("it shows B", Arrays.asList("wallpaper/home", "wallpaper/lock"), lines(cards.get(70)));
+        wallpapers(71, "photo:C", "photo:D");
+        assertEquals(Arrays.asList("wallpaper/lock"), lines(cards.get(71)));
     }
 
     /** One of two is put back: the card says which one is not. */

@@ -16,7 +16,8 @@ agent remembers to do.
    or acts (`LauncherFiles`). No chat, model, account or permission. Widgets and icons of Home are not in it yet.
 3. **A look is whole, or nothing is changed.** The launcher may be too busy to say how it is set up, for instance while a new theme has it drawn anew. What it did not say would read as gone, and Undo
    would then take every setting away. So a look waits up to a minute, and where it still fails the change is not made and the agent is told to try again (`Unread`). A file that is there but
-   is not copied, one of more than 64 MB or a folder of more than 200, is known to be there and is never deleted or called put back.
+   is not copied, one of more than 64 MB or a folder of more than 200, is known to be there: it is never called put back, and only the Undo of the chat that put it
+   there deletes it.
 4. **Putting back is by entry, and only where it still reads what the chat made of it.** What the user or another chat changed since stays, and the card names it. What a later answer
    changed again is that answer's to undo. What the launcher reads back in another form than it was written counts as the same.
 5. **The card of an answer is made from what changed**, whichever way it was done: a line for each setting, and one for the Dock, a layout, a wallpaper or a file. Undo is on it. Where the

@@ -316,6 +316,9 @@ public final class LauncherStates {
     /** What read as before all along is back as well. */
     private static void held(@NonNull Map<String, Setup.Change> changes, @NonNull Back back) {
         for (String entry : changes.keySet()) if (!back.failed.contains(entry) && !back.kept.contains(entry)) back.back.add(entry);
+        // With Home's picture not back, the lock screen has what it had all along: no fault to name.
+        if (back.failed.contains(Setup.WALLPAPER + "/" + SetupWallpaper.HOME) && SetupWallpaper.lockKeptItsPicture(changes))
+            back.failed.remove(Setup.WALLPAPER + "/" + SetupWallpaper.LOCK);
     }
 
     @NonNull

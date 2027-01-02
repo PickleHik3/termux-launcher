@@ -99,8 +99,10 @@ public final class Setup {
     public Setup or(@NonNull Setup last) {
         Map<String, String> all = new TreeMap<>(entries);
         for (Map.Entry<String, String> each : last.entries.entrySet()) if (!knows(each.getKey())) all.put(each.getKey(), each.getValue());
-        Collection<String> still = new TreeSet<>(unread);
-        still.retainAll(last.unread);
+        // What neither of them read: one may have got to a folder, and the other to a part of it.
+        Collection<String> still = new TreeSet<>();
+        for (String each : unread) if (!last.knows(each)) still.add(each);
+        for (String each : last.unread) if (!knows(each)) still.add(each);
         return new Setup(all, still);
     }
 

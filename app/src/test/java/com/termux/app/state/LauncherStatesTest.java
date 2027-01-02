@@ -144,6 +144,23 @@ public class LauncherStatesTest {
         assertEquals("1", held.get("file/a"));
     }
 
+    /** One step gets to a folder and the next to a folder in it: what was there all along is nobody's change. */
+    @Test
+    public void whatIsReadBitByBitWasThereBefore() {
+        for (String[] hidden : new String[][] {{"file/a", "file/a/b"}, {"file/a/b", "file/a"}}) {
+            set("file/a/b/x", "user's");
+            set("file/a/y", "user's");
+            launcher.unread.add(hidden[0]);
+            Setup last = states.files();
+            launcher.unread.clear();
+            launcher.unread.add(hidden[1]);
+            last = states.byFiles(7, 70, last);
+            launcher.unread.clear();
+            states.byFiles(7, 70, last);
+            assertNull(states.saved().ofChat(7));
+        }
+    }
+
     /** "same" says whose picture the lock screen shows, and not which: where it got a copy of its own, other states still mean Home's. */
     @Test
     public void thatTheLockScreenShowsHomesPictureStaysSoInEveryState() throws Exception {

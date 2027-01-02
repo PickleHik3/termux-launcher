@@ -90,11 +90,18 @@ public final class SavedStates {
             return last;
         }
 
-        /** All entries {@code answer} changed. */
+        /** All that {@code answer} changed for the user to see, by entry. */
         @NonNull
         public Collection<String> touched(long answer) {
             Collection<String> touched = new TreeSet<>();
-            for (Step each : steps) if (each.answer == answer) touched.addAll(each.changes.keySet());
+            Map<String, Setup.Change> all = new TreeMap<>();
+            for (Step each : steps) {
+                if (each.answer != answer) continue;
+                touched.addAll(each.changes.keySet());
+                all = Setup.joined(all, each.changes);
+            }
+            // Android gave it the old picture as its own; nobody sees a change there.
+            if (SetupWallpaper.lockKeptItsPicture(all)) touched.remove(Setup.WALLPAPER + "/" + SetupWallpaper.LOCK);
             return touched;
         }
 
