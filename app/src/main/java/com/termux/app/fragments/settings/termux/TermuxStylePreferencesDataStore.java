@@ -6,6 +6,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.preference.PreferenceDataStore;
 import com.termux.app.TermuxActivity;
+import com.termux.app.page.StartInPolicy;
 import com.termux.app.theme.LauncherSchemeTheme;
 import com.termux.app.theme.templates.ThemeTemplates;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
@@ -266,8 +267,8 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
             case "app_launcher_start_in": {
                 // Read at the next cold start only; nothing on screen changes. Display also turns
                 // on the display's start with the launcher, without which it would not hold.
-                com.termux.app.wall.StartInPolicy.Choice choice =
-                    com.termux.app.wall.StartInPolicy.choose(value);
+                StartInPolicy.Choice choice =
+                    StartInPolicy.choose(value);
                 if (choice.startsDisplay) mPreferences.setX11DisplayAutostartEnabled(true);
                 // Home lives in the wall's pages; the other holders of the store see it written.
                 final String startIn = choice.startIn;

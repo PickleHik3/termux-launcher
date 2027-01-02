@@ -6,6 +6,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.page.PageKind;
+import com.termux.app.page.StartInPolicy;
 
 import org.junit.Test;
 
@@ -63,26 +64,26 @@ public class UseAsTest {
 
     @Test public void terminalOnlyRowIsTheTerminalAloneWindowOrNot() {
         assertEquals(Collections.singletonList(PageKind.TERMINAL), UseAs.TERMINAL.rowPages());
-        assertEquals(PaneWallPolicy.rowPages(true), UseAs.HOME.rowPages());
+        assertEquals(Arrays.asList(PageKind.HOME, PageKind.TERMINAL), UseAs.HOME.rowPages());
     }
 
     @Test public void terminalOnlyReadsStartInHomeAsTheTerminal() {
-        assertEquals(WallRow.START_IN_TERMINAL, UseAs.TERMINAL.startIn(WallRow.START_IN_HOME));
-        assertEquals(WallRow.START_IN_TERMINAL, UseAs.TERMINAL.startIn(null));
-        assertEquals(WallRow.START_IN_TERMINAL, UseAs.TERMINAL.startIn(WallRow.START_IN_TERMINAL));
-        assertEquals(WallRow.START_IN_DISPLAY, UseAs.TERMINAL.startIn(WallRow.START_IN_DISPLAY));
-        assertEquals(WallRow.START_IN_HOME, UseAs.HOME.startIn(WallRow.START_IN_HOME));
-        assertEquals(WallRow.START_IN_HOME, UseAs.HOME.startIn("nonsense"));
+        assertEquals(StartInPolicy.START_IN_TERMINAL, UseAs.TERMINAL.startIn(StartInPolicy.START_IN_HOME));
+        assertEquals(StartInPolicy.START_IN_TERMINAL, UseAs.TERMINAL.startIn(null));
+        assertEquals(StartInPolicy.START_IN_TERMINAL, UseAs.TERMINAL.startIn(StartInPolicy.START_IN_TERMINAL));
+        assertEquals(StartInPolicy.START_IN_DISPLAY, UseAs.TERMINAL.startIn(StartInPolicy.START_IN_DISPLAY));
+        assertEquals(StartInPolicy.START_IN_HOME, UseAs.HOME.startIn(StartInPolicy.START_IN_HOME));
+        assertEquals(StartInPolicy.START_IN_HOME, UseAs.HOME.startIn("nonsense"));
     }
 
     @Test public void startInDropsHomeOnlyUnderTerminalOnly() {
-        List<String> values = Arrays.asList(WallRow.START_IN_HOME, WallRow.START_IN_TERMINAL,
-            WallRow.START_IN_DISPLAY);
+        List<String> values = Arrays.asList(StartInPolicy.START_IN_HOME, StartInPolicy.START_IN_TERMINAL,
+            StartInPolicy.START_IN_DISPLAY);
         assertEquals(Arrays.asList(0, 1, 2), UseAs.HOME.startInChoices(values));
         assertEquals("Terminal · Display", Arrays.asList(1, 2),
             UseAs.TERMINAL.startInChoices(values));
         assertEquals(Collections.singletonList(1), UseAs.TERMINAL.startInChoices(
-            Arrays.asList(WallRow.START_IN_HOME, WallRow.START_IN_TERMINAL)));
+            Arrays.asList(StartInPolicy.START_IN_HOME, StartInPolicy.START_IN_TERMINAL)));
     }
 
 }

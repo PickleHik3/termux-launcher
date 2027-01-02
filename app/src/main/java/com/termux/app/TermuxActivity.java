@@ -82,6 +82,7 @@ import com.termux.app.chrome.WallpaperPicture;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.app.dock.DockLayoutPolicy;
 import com.termux.app.page.PaneKind;
+import com.termux.app.page.StartInPolicy;
 import com.termux.app.place.BottomInsets;
 import com.termux.app.place.KeyboardOverlayPolicy;
 import com.termux.app.place.PlaceLayout;
@@ -21828,7 +21829,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Start in as it stands, the one value the Home marker and the start-up read. */
     @NonNull
     private String effectiveStartIn() {
-        return com.termux.app.wall.StartInPolicy.effective(wallPages().startIn(),
+        return StartInPolicy.effective(wallPages().startIn(),
             displayStartsWithLauncher());
     }
 

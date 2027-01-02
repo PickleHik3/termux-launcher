@@ -40,29 +40,19 @@ public class PaneWallPolicyTest {
             PaneWallPolicy.availablePages(false, false, true));
     }
 
-    /**
-     * The row is Home, then the Terminal while its row has a window — the display window counts
-     * as one. There is no Display page any more.
-     */
     @Test
-    public void theRowIsHomeThenTheTerminalAndNeverADisplayPage() {
-        assertEquals(List.of(PageKind.HOME, PageKind.TERMINAL),
-            PaneWallPolicy.rowPages(true));
-        // No window: the Terminal is not on the row; Home always is.
-        assertEquals(List.of(PageKind.HOME), PaneWallPolicy.rowPages(false));
-        assertFalse(PaneWallPolicy.rowPages(true).contains(PageKind.DISPLAY));
-        assertEquals("the home press lands on Home", PageKind.HOME,
-            PaneWallPolicy.homePage());
+    public void theHomePressLandsOnHome() {
+        assertEquals(PageKind.HOME, PaneWallPolicy.homePage());
     }
 
     @Test
     public void theSeamFromHomeStopsWithoutAWindow() {
-        assertTrue(PaneWallPolicy.hasNeighbour(PaneWallPolicy.rowPages(true),
+        assertTrue(PaneWallPolicy.hasNeighbour(List.of(PageKind.HOME, PageKind.TERMINAL),
             PageKind.HOME, 1));
-        assertFalse(PaneWallPolicy.hasNeighbour(PaneWallPolicy.rowPages(false),
+        assertFalse(PaneWallPolicy.hasNeighbour(List.of(PageKind.HOME),
             PageKind.HOME, 1));
         assertFalse("nothing before Home page 1", PaneWallPolicy.hasNeighbour(
-            PaneWallPolicy.rowPages(true), PageKind.HOME, -1));
+            List.of(PageKind.HOME, PageKind.TERMINAL), PageKind.HOME, -1));
     }
 
     @Test

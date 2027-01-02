@@ -158,7 +158,8 @@ assumes 2.1 and 2.2 are done; 2.3 and 2.4 take a further 181 off it.
 - 2.3c: `WindowStateMark` names `ShellPhaseTracker` and `PaneAttention` of the terminal's.
 - 2.3d: the dock's model names `ControlBarTool`, `ControlBarToolOrder`, `ReadingKind`, `AzFold` and `LauncherToolRegistry` (2.4).
   In its own package it names `DockLimits`, `DockCells`, `DockTrim`, `StatusItems`, `FrequentShow`, `PinnedLook` and
-  `MediaLook`, which may have to come along.
+  `MediaLook`, which may have to come along. `boundaries.py` shows neither `DockLayouts`, which a comment of `DockLayoutKind` links to,
+  nor the app's own `R`, which `DockBlock` names in 16 lines and a module of its own would not have.
 
 ## Phase 3: settings
 

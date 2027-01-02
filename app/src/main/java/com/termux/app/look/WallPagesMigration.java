@@ -9,12 +9,11 @@ import androidx.annotation.VisibleForTesting;
 import com.termux.app.look.LookStore;
 import com.termux.app.look.PageLook;
 import com.termux.app.page.PageKind;
-import com.termux.app.wall.StartInPolicy;
+import com.termux.app.page.StartInPolicy;
 import com.termux.app.wall.UseAs;
 import com.termux.app.wall.WallPages;
 import com.termux.app.wall.WallPages.Page;
 import com.termux.app.wall.WallPagesStore;
-import com.termux.app.wall.WallRow;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.util.ArrayList;
@@ -145,7 +144,7 @@ public final class WallPagesMigration {
         for (int i = 1; i <= n; i++) homes.add(new Page(i, PageKind.HOME, null, null));
         Page terminal = new Page(n + 1, PageKind.TERMINAL, null, null);
         String start = StartInPolicy.read(startIn);
-        boolean startsDisplay = WallRow.START_IN_DISPLAY.equals(start);
+        boolean startsDisplay = StartInPolicy.START_IN_DISPLAY.equals(start);
         Page display = displayInRow || startsDisplay
             ? new Page(n + 2, PageKind.DISPLAY, null, null) : null;
         int next = n + 2 + (display != null ? 1 : 0);
@@ -161,7 +160,7 @@ public final class WallPagesMigration {
         if (display != null) all.add(display);
         int defaultId = Math.max(0, Math.min(defaultPage, n - 1)) + 1;
         int home = defaultId;
-        if (WallRow.START_IN_TERMINAL.equals(start)) {
+        if (StartInPolicy.START_IN_TERMINAL.equals(start)) {
             home = terminal.id;
         } else if (startsDisplay) {
             home = display.id;

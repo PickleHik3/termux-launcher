@@ -4,8 +4,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.page.PageKind;
+import com.termux.app.page.StartInPolicy;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -73,20 +75,19 @@ public enum UseAs {
     }
 
     /**
-     * The page kinds the wall shows before it has the page list ({@link PaneWallPolicy#rowPages}
-     * with a window): under Terminal only the Terminal alone, so the wall never falls back to a
-     * Home page it does not have.
+     * The page kinds the wall shows before it has the page list: Home and the Terminal, and under
+     * Terminal only the Terminal alone, so the wall never falls back to a Home page it does not have.
      */
     @NonNull
     public List<PageKind> rowPages() {
-        if (this != TERMINAL) return PaneWallPolicy.rowPages(true);
-        return Collections.singletonList(PageKind.TERMINAL);
+        if (this == TERMINAL) return Collections.singletonList(PageKind.TERMINAL);
+        return Collections.unmodifiableList(Arrays.asList(PageKind.HOME, PageKind.TERMINAL));
     }
 
     /** Where the home press lands, and where a page taken away hands the wall. */
     @NonNull
     public PageKind homePage() {
-        return this != TERMINAL ? PaneWallPolicy.homePage() : PageKind.TERMINAL;
+        return this != TERMINAL ? PageKind.HOME : PageKind.TERMINAL;
     }
 
     /**
@@ -97,8 +98,8 @@ public enum UseAs {
     @NonNull
     public String startIn(@Nullable String startIn) {
         String value = StartInPolicy.read(startIn);
-        if (this == TERMINAL && WallRow.START_IN_HOME.equals(value))
-            return WallRow.START_IN_TERMINAL;
+        if (this == TERMINAL && StartInPolicy.START_IN_HOME.equals(value))
+            return StartInPolicy.START_IN_TERMINAL;
         return value;
     }
 
@@ -111,7 +112,7 @@ public enum UseAs {
     public List<Integer> startInChoices(@NonNull List<String> values) {
         List<Integer> kept = new ArrayList<>(values.size());
         for (int i = 0; i < values.size(); i++) {
-            if (this == TERMINAL && WallRow.START_IN_HOME.equals(values.get(i))) continue;
+            if (this == TERMINAL && StartInPolicy.START_IN_HOME.equals(values.get(i))) continue;
             kept.add(i);
         }
         return Collections.unmodifiableList(kept);

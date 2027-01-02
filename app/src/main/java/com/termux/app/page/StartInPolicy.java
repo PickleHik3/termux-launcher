@@ -1,15 +1,27 @@
-package com.termux.app.wall;
+package com.termux.app.page;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
  * Where a cold start and a home press land: the one place Start in is decided. Start in names Home
- * ({@link WallRow#START_IN_HOME}), a Workspace ({@link WallRow#START_IN_TERMINAL}), the Linux
- * display ({@link WallRow#START_IN_DISPLAY}) or the AI page ({@link WallRow#START_IN_ASSISTANT}).
+ * ({@link #START_IN_HOME}), a Workspace ({@link #START_IN_TERMINAL}), the Linux
+ * display ({@link #START_IN_DISPLAY}) or the AI page ({@link #START_IN_ASSISTANT}).
  * Display holds only while the display starts with the launcher, which choosing it turns on. Pure.
  */
 public final class StartInPolicy {
+
+    /** Start in: a cold start shows Home page 1. The default. */
+    public static final String START_IN_HOME = "home";
+    /** Start in: a cold start shows the Terminal, with one fresh shell window if it has none. */
+    public static final String START_IN_TERMINAL = "workspace";
+    /**
+     * Start in: a cold start shows the display window, which starts with the launcher. Only while
+     * that is on; see {@link #effective}.
+     */
+    public static final String START_IN_DISPLAY = "display";
+    /** Start in when the Assistant page is home. */
+    public static final String START_IN_ASSISTANT = "assistant";
 
     private StartInPolicy() {}
 
@@ -28,10 +40,10 @@ public final class StartInPolicy {
     /** A stored value as this version reads it; anything unknown is Home, as it always was. */
     @NonNull
     public static String read(@Nullable String stored) {
-        if (WallRow.START_IN_TERMINAL.equals(stored)) return WallRow.START_IN_TERMINAL;
-        if (WallRow.START_IN_DISPLAY.equals(stored)) return WallRow.START_IN_DISPLAY;
-        if (WallRow.START_IN_ASSISTANT.equals(stored)) return WallRow.START_IN_ASSISTANT;
-        return WallRow.START_IN_HOME;
+        if (START_IN_TERMINAL.equals(stored)) return START_IN_TERMINAL;
+        if (START_IN_DISPLAY.equals(stored)) return START_IN_DISPLAY;
+        if (START_IN_ASSISTANT.equals(stored)) return START_IN_ASSISTANT;
+        return START_IN_HOME;
     }
 
     /**
@@ -42,8 +54,8 @@ public final class StartInPolicy {
     @NonNull
     public static String effective(@Nullable String stored, boolean displayStarts) {
         String startIn = read(stored);
-        if (WallRow.START_IN_DISPLAY.equals(startIn) && !displayStarts) {
-            return WallRow.START_IN_HOME;
+        if (START_IN_DISPLAY.equals(startIn) && !displayStarts) {
+            return START_IN_HOME;
         }
         return startIn;
     }
@@ -52,6 +64,6 @@ public final class StartInPolicy {
     @NonNull
     public static Choice choose(@Nullable String startIn) {
         String value = read(startIn);
-        return new Choice(value, WallRow.START_IN_DISPLAY.equals(value));
+        return new Choice(value, START_IN_DISPLAY.equals(value));
     }
 }

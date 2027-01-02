@@ -1,4 +1,4 @@
-package com.termux.app.wall;
+package com.termux.app.page;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -11,9 +11,9 @@ import org.junit.Test;
  */
 public class StartInPolicyTest {
 
-    private static final String HOME = WallRow.START_IN_HOME;
-    private static final String TERMINAL = WallRow.START_IN_TERMINAL;
-    private static final String DISPLAY = WallRow.START_IN_DISPLAY;
+    private static final String HOME = StartInPolicy.START_IN_HOME;
+    private static final String TERMINAL = StartInPolicy.START_IN_TERMINAL;
+    private static final String DISPLAY = StartInPolicy.START_IN_DISPLAY;
 
     @Test
     public void storedValuesKeepTheirMeaningAndAnythingUnknownIsHome() {

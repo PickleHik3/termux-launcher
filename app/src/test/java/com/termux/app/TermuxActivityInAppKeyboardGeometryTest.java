@@ -16,6 +16,7 @@ import com.termux.R;
 import com.termux.app.launcher.AppShelf;
 import com.termux.app.page.PageKind;
 import com.termux.app.page.PaneKind;
+import com.termux.app.page.StartInPolicy;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.app.place.PlaceLayout;
@@ -913,7 +914,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             @androidx.annotation.NonNull KeyboardOwner.Memory memory) {
         TermuxAppSharedPreferences preferences = prepareActivity(true);
         preferences.setAppLauncherWidgetPaneEnabled(true);
-        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_HOME);
+        preferences.setLauncherStartIn(StartInPolicy.START_IN_HOME);
         SharedPreferences raw = ReflectionHelpers.getField(preferences, "mSharedPreferences");
         raw.edit().putBoolean(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DESKTOP, true).commit();
         ownerStore().write(memory);

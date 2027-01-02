@@ -4,17 +4,17 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.page.StartInPolicy;
 import com.termux.app.terminal.ArrangementRecovery.Saved;
 import com.termux.app.terminal.ArrangementRecovery.Start;
-import com.termux.app.wall.WallRow;
 
 import org.junit.Test;
 
 /** What a start does with the arrangement after a background kill. */
 public class ArrangementRecoveryTest {
 
-    private static final String HOME = WallRow.START_IN_HOME;
-    private static final String WORKSPACE = WallRow.START_IN_TERMINAL;
+    private static final String HOME = StartInPolicy.START_IN_HOME;
+    private static final String WORKSPACE = StartInPolicy.START_IN_TERMINAL;
 
     @Test
     public void liveShellsAreAdoptedWhateverTheAutosaveHolds() {
