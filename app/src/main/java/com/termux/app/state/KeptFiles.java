@@ -21,13 +21,18 @@ import java.util.UUID;
 
 /** What files held, each content once and by its hash, for as long as a state asks for it. */
 final class KeptFiles {
-    private static final long MOST_BYTES = 64L * 1024 * 1024;
+    static final long MOST_BYTES = 64L * 1024 * 1024;
     /** One that no state asks for may belong to a state that is being written. */
     private static final long LOOSE_MS = 24L * 60 * 60 * 1000;
 
     @NonNull private final File folder;
     /** The hash a file had, by its path, time and length: a font is not read again for every step of an agent. */
     @NonNull private final Map<String, String> known = new HashMap<>();
+    /** So many are remembered, the newest. */
+    private static final int MOST_NOTES = 64;
+    private static final String NOTES = "notes";
+    /** Null until they were read. */
+    @Nullable private Map<String, String> notes;
 
     KeptFiles(@NonNull File folder) {
         this.folder = folder;
@@ -49,9 +54,7 @@ final class KeptFiles {
             try (InputStream in = new DigestInputStream(new FileInputStream(file), digest); OutputStream out = new FileOutputStream(staged)) {
                 copy(in, out);
             }
-            StringBuilder name = new StringBuilder();
-            for (byte each : digest.digest()) name.append(String.format(java.util.Locale.ROOT, "%02x", each & 0xff));
-            hash = name.toString();
+            hash = name(digest);
             File at = at(hash);
             if (at.isFile()) staged.delete();
             else if (!staged.renameTo(at)) throw new IOException("It could not be kept");
@@ -63,6 +66,70 @@ final class KeptFiles {
             staged.delete();
             return null;
         }
+    }
+
+    /** The name what {@code file} holds would have here, without keeping it; null where it cannot be read. */
+    @Nullable
+    static String nameOf(@NonNull File file) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (InputStream in = new DigestInputStream(new FileInputStream(file), digest)) {
+                byte[] buffer = new byte[64 * 1024];
+                while (in.read(buffer) >= 0) { }
+            }
+            return name(digest);
+        } catch (IOException | NoSuchAlgorithmException e) {
+            return null;
+        }
+    }
+
+    @NonNull
+    private static String name(@NonNull MessageDigest digest) {
+        StringBuilder name = new StringBuilder();
+        for (byte each : digest.digest()) name.append(String.format(java.util.Locale.ROOT, "%02x", each & 0xff));
+        return name.toString();
+    }
+
+    /** Remembers {@code says} of {@code what}, a line each. No state holds it, as it is not what the user would call a change. */
+    synchronized void note(@NonNull String what, @NonNull String says) {
+        Map<String, String> notes = notes();
+        if (says.equals(notes.remove(what))) {
+            notes.put(what, says);
+            return;
+        }
+        notes.put(what, says);
+        while (notes.size() > MOST_NOTES) notes.remove(notes.keySet().iterator().next());
+        StringBuilder text = new StringBuilder();
+        for (Map.Entry<String, String> each : notes.entrySet()) text.append(each.getKey()).append('\t').append(each.getValue()).append('\n');
+        File staged = new File(folder, "." + UUID.randomUUID());
+        try {
+            Files.createDirectories(folder.toPath());
+            Files.write(staged.toPath(), text.toString().getBytes(StandardCharsets.UTF_8));
+            if (!staged.renameTo(new File(folder, NOTES))) staged.delete();
+        } catch (IOException e) {
+            // It is remembered for as long as the launcher runs.
+            staged.delete();
+        }
+    }
+
+    @Nullable
+    synchronized String noted(@NonNull String what) {
+        return notes().get(what);
+    }
+
+    @NonNull
+    private Map<String, String> notes() {
+        if (notes != null) return notes;
+        notes = new java.util.LinkedHashMap<>();
+        try {
+            for (String line : Files.readAllLines(new File(folder, NOTES).toPath(), StandardCharsets.UTF_8)) {
+                String[] parts = line.split("\t", 2);
+                if (parts.length == 2) notes.put(parts[0], parts[1]);
+            }
+        } catch (IOException e) {
+            // None yet.
+        }
+        return notes;
     }
 
     @NonNull
@@ -102,7 +169,7 @@ final class KeptFiles {
         File[] held = folder.listFiles();
         long now = System.currentTimeMillis();
         for (int i = 0; held != null && i < held.length; i++) {
-            if (!used.contains(held[i].getName()) && now - held[i].lastModified() > LOOSE_MS) held[i].delete();
+            if (!used.contains(held[i].getName()) && !held[i].getName().equals(NOTES) && now - held[i].lastModified() > LOOSE_MS) held[i].delete();
         }
     }
 

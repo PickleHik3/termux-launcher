@@ -101,6 +101,12 @@ public final class PhotoOriginals {
      */
     @WorkerThread
     public boolean adopt(@NonNull File original) {
+        return adopt(original, null);
+    }
+
+    /** As {@link #adopt(File)}; {@code identity}: of one that was kept before and comes back, null for a new one. */
+    @WorkerThread
+    boolean adopt(@NonNull File original, @Nullable String identity) {
         if (!original.isFile() || (!mDir.isDirectory() && !mDir.mkdirs())) return false;
         File staged = new File(mDir, CURRENT + ".tmp");
         try {
@@ -128,7 +134,7 @@ public final class PhotoOriginals {
             return false;
         }
         // A new identity; one that cannot be written now is made on the first read.
-        writeId(currentId, newId());
+        writeId(currentId, identity == null || identity.isEmpty() ? newId() : identity);
         return true;
     }
 

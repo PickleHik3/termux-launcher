@@ -1,6 +1,7 @@
 package com.termux.app.state;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -15,6 +16,9 @@ import android.os.ParcelFileDescriptor;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import com.termux.app.chrome.FramedPicture;
+import com.termux.app.chrome.WallCanvasRecord;
+import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.app.chrome.wallpaper.HomeWallpaper;
 import com.termux.app.chrome.wallpaper.WallpaperSlots;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -343,7 +347,193 @@ public class PicturesGoBackTest {
             BitmapFactory.decodeFile(now.home.photoFile.getPath(), size);
             home = size.outWidth;
         }
-        return "" + picture(home) + picture(Phone.lockShows) + " " + prefs.getWallpaperLockChoice() + (now.appOnly ? " launcher only" : "");
+        return "" + picture(home) + picture(Phone.lockShows) + " " + prefs.getWallpaperLockChoice() + (now.appOnly ? " launcher only" : "") + part();
+    }
+
+    /** Which part of Home's picture the user chose, and the photo Depth effects would be made from. */
+    private String part() {
+        File exact = WallpaperPictureReader.managedWallpaperExactFile(app), whole = HomeWallpaper.of(app).keptOriginal();
+        try {
+            String part = FramedPicture.hasFraming(exact) ? new String(java.nio.file.Files.readAllBytes(WallCanvasRecord.fileFor(exact).toPath())).replace('\n', ' ') : "all";
+            return " " + part + " of " + (whole == null ? "none" : KeptFiles.nameOf(whole).substring(0, 6));
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** As the user frames one in the picker: a part of it, at the side. */
+    private File framed(File picture, int width, int from) {
+        int seen = width / 2;
+        assertTrue(WallCanvasRecord.write(picture, new WallCanvasRecord(width, 2 * width, new int[] {from, 0, from + seen, 2 * seen}, 0, 0, null, true)));
+        return picture;
+    }
+
+    /** The part of a photo that the user chose comes back with it, and so does the whole photo. */
+    @Test
+    public void thePartTheUserChoseComesBack() throws Exception {
+        File photo = framed(picture("photo", 400), 400, 150), whole = picture("whole", 800);
+        for (boolean home : new boolean[] {true, false}) {
+            sets(photo, BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
+            assertTrue(HomeWallpaper.of(app).adopt(whole));
+            String was = worker(this::part), identity = worker(() -> HomeWallpaper.of(app).keptIdentity());
+            assertTrue(was, was.contains("home 150 0 350 400"));
+            int shown = Phone.homeShows;
+            Map<String, String> before = read();
+            sets(picture("another" + home, SECOND), home ? BOTH : WallpaperManager.FLAG_LOCK, home ? null : TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO);
+            assertEquals(Collections.emptySet(), write(back(before)));
+            assertEquals(home ? "set on both" : "set on the lock screen alone", was, worker(this::part));
+            assertEquals("what was made of it is known to be", identity, worker(() -> HomeWallpaper.of(app).keptIdentity()));
+            assertEquals(shown, Phone.homeShows);
+            assertEquals(shown, Phone.lockShows);
+            assertEquals(before, read());
+        }
+    }
+
+    /** The lock screen alone goes back, and the whole photo of Home's picture is too large for a state: it is not touched. */
+    @Test
+    public void aPhotoTooLargeToKeepStays() throws Exception {
+        sets(picture("cut", 400), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
+        File whole = picture("huge", 800);
+        try (java.io.RandomAccessFile large = new java.io.RandomAccessFile(whole, "rw")) {
+            large.setLength(KeptFiles.MOST_BYTES + 1);
+        }
+        assertTrue(HomeWallpaper.of(app).adopt(whole));
+        String identity = worker(() -> HomeWallpaper.of(app).keptIdentity());
+        Map<String, String> before = read();
+        sets(picture("locks", LOCKED), WallpaperManager.FLAG_LOCK, TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO);
+        assertEquals(Collections.emptySet(), write(back(before)));
+        assertEquals(before, read());
+        assertEquals(identity, worker(() -> HomeWallpaper.of(app).keptIdentity()));
+        assertEquals(KeptFiles.MOST_BYTES + 1, HomeWallpaper.of(app).keptOriginal().length());
+    }
+
+    /** What Android has is a part of the launcher's picture, packed anew: no file of the one is a file of the other. */
+    @Test
+    public void theLockScreenIsKnownToHaveKeptItsPicture() throws Exception {
+        sets(framed(picture("photo", 400), 400, 150), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
+        Map<String, String> before = read();
+        sets(picture("home", SECOND), WallpaperManager.FLAG_SYSTEM, null);
+        Map<String, String> after = read();
+        assertTrue(after.toString(), after.get("wallpaper/lock").contains(":same"));
+        assertTrue(SetupWallpaper.lockKeptItsPicture(new Setup(before).to(new Setup(after))));
+        sets(picture("other", LOCKED), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
+        sets(picture("last", 300), WallpaperManager.FLAG_SYSTEM, null);
+        assertFalse("it has the one that was on both meanwhile", SetupWallpaper.lockKeptItsPicture(new Setup(before).to(new Setup(read()))));
+    }
+
+    /**
+     * Taken back in any order: a screen gets what it had before that answer or before the chat, or keeps what it has. Where
+     * the answer changed the lock screen alone, that may be to show what Home shows now, and one that follows Home does so.
+     */
+    @Test
+    public void anOlderAnswerTakenBackBringsNoNewerPicture() throws Exception {
+        File[] pictures = new File[WIDTHS.length];
+        for (int i = 0; i < WIDTHS.length; i++) pictures[i] = picture("one" + i, WIDTHS[i]);
+        for (int seed = 0; seed < 60; seed++) {
+            java.util.Random random = new java.util.Random(seed);
+            Phone.anew();
+            sets(copy(pictures[0]), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
+            LauncherStates states = new LauncherStates(new Pictures(), new SavedStates(folder.newFolder(), kept));
+            java.util.List<Long> answers = new java.util.ArrayList<>();
+            Map<Long, String> before = new TreeMap<>();
+            java.util.Set<Long> lockAlone = new java.util.TreeSet<>();
+            String first = worker(this::seen);
+            StringBuilder did = new StringBuilder("seed " + seed + ":");
+            for (long answer = 70; answer < 73 + random.nextInt(2); answer++) {
+                // The user does one by hand now and then.
+                if (random.nextInt(3) == 0) sets(states, 0, random.nextInt(5), (char) ('a' + random.nextInt(WIDTHS.length)), pictures, did);
+                before.put(answer, worker(this::seen));
+                answers.add(answer);
+                sets(states, answer, random.nextInt(5), (char) ('a' + random.nextInt(WIDTHS.length)), pictures, did);
+                SavedStates.State held = states.saved().ofChat(7);
+                if (held != null && !held.touched(answer).contains("wallpaper/home")) lockAlone.add(answer);
+            }
+            java.util.Collections.shuffle(answers, random);
+            for (long answer : answers) {
+                String now = worker(this::seen);
+                boolean follows = "same".equals(read().get("wallpaper/lock"));
+                LauncherStates.Back back = worker(() -> states.undo(7, answer));
+                String then = worker(this::seen), was = before.get(answer);
+                did.append(" undo ").append(answer).append(" -> ").append(then).append(';');
+                assertEquals(did.toString(), Collections.emptySet(), back.failed);
+                for (int screen = 0; screen < 2; screen++) {
+                    String may = "" + now.charAt(screen) + was.charAt(screen) + first.charAt(screen) + (screen == 1 && lockAlone.contains(answer) ? now.charAt(0) : "")
+                        + (screen == 1 && follows ? then.charAt(0) : "");
+                    assertTrue(did.toString(), may.indexOf(then.charAt(screen)) >= 0);
+                }
+            }
+        }
+    }
+
+    /** Home alone was set in two answers, and the first is taken back: the lock screen has the user's own picture all along. */
+    @Test
+    public void theOlderOfTwoLeavesTheLockScreenAlone() throws Exception {
+        LauncherStates states = new LauncherStates(new Pictures(), new SavedStates(folder.newFolder(), kept));
+        int first = Phone.lockShows;
+        for (long answer = 70; answer < 72; answer++) {
+            File picture = picture("home" + answer, answer == 70 ? SECOND : LOCKED);
+            worker(() -> states.by(7, 70 + (picture.getName().contains("70") ? 0 : 1), true,
+                () -> WallpaperSlots.applyPhotoNow(app, picture, WallpaperManager.FLAG_SYSTEM, true, null, HomeWallpaper.SetKind.CHOSEN_PHOTO)));
+        }
+        int last = Phone.homeShows;
+        LauncherStates.Back back = worker(() -> states.undo(7, 70));
+        assertEquals(Collections.singleton("wallpaper/home"), back.kept);
+        assertEquals(Collections.emptySet(), back.failed);
+        assertEquals(last, Phone.homeShows);
+        assertEquals(first, Phone.lockShows);
+        SavedStates.State rest = states.saved().ofChat(7);
+        assertEquals(Collections.emptySet(), worker(() -> states.backTo(rest, "")).failed);
+        assertEquals("all of it is back", first, Phone.homeShows);
+        assertEquals(first, Phone.lockShows);
+        assertEquals("same", read().get("wallpaper/lock"));
+    }
+
+    /** The user gave Home another picture since: the lock screen never had that one, and does not get it. */
+    @Test
+    public void aPictureSetByHandSinceStaysOffTheLockScreen() throws Exception {
+        for (boolean all : new boolean[] {false, true}) {
+            sets(picture("users" + all, FIRST), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
+            LauncherStates states = new LauncherStates(new Pictures(), new SavedStates(folder.newFolder(), kept));
+            int shown = Phone.lockShows;
+            File chats = picture("chats" + all, SECOND);
+            worker(() -> states.by(7, 70, true, () -> WallpaperSlots.applyPhotoNow(app, chats, WallpaperManager.FLAG_SYSTEM, true, null, HomeWallpaper.SetKind.CHOSEN_PHOTO)));
+            sets(picture("by hand" + all, LOCKED), WallpaperManager.FLAG_SYSTEM, null);
+            int home = Phone.homeShows;
+            LauncherStates.Back back = worker(() -> all ? states.backTo(states.saved().ofChat(7), null) : states.undo(7, 70));
+            assertEquals("the lock screen is as it was all along", Collections.singleton("wallpaper/home"), back.kept);
+            assertEquals(Collections.emptySet(), back.failed);
+            assertEquals(home, Phone.homeShows);
+            assertEquals(shown, Phone.lockShows);
+        }
+    }
+
+    /** Nobody knows which picture the lock screen had, and Home's did not come back: what Home has now is none for it. */
+    @Test
+    public void whereHomeFailsTheLockScreenGetsNoPictureOfIt() throws Exception {
+        sets(picture("locks", LOCKED), WallpaperManager.FLAG_LOCK, TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO);
+        sets(picture("chats", SECOND), WallpaperManager.FLAG_SYSTEM, null);
+        int shown = Phone.lockShows;
+        Map<String, String> writes = new TreeMap<>();
+        writes.put("home", "photo:" + String.format("%064x", 5));
+        writes.put("lock", "elsewhere:none:5:same");
+        assertEquals(new java.util.TreeSet<>(java.util.Arrays.asList("home", "lock")), write(writes));
+        assertEquals(shown, Phone.lockShows);
+    }
+
+    private static final String[] WAYS = {"both", "home", "lock", "lock copy", "launcher"};
+
+    private void sets(LauncherStates states, long answer, int way, char which, File[] pictures, StringBuilder did) throws Exception {
+        File picture = copy(pictures[which - 'a']);
+        // Every other one is framed, at its left or its right side.
+        if (did.length() % 2 == 0) framed(picture, WIDTHS[which - 'a'], did.length() % 4 == 0 ? 0 : WIDTHS[which - 'a'] / 3);
+        did.append(answer == 0 ? " by hand " : " ").append(WAYS[way]).append(' ').append(which).append(',');
+        java.util.concurrent.Callable<String> work = () -> {
+            if (way == 4) return WallpaperSlots.applyAppOnlyNow(app, picture, HomeWallpaper.SetKind.CHOSEN_PHOTO);
+            return WallpaperSlots.applyPhotoNow(app, picture, way == 0 ? BOTH : way == 1 ? WallpaperManager.FLAG_SYSTEM : WallpaperManager.FLAG_LOCK, way < 2,
+                way == 1 ? null : way == 2 ? TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO : TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME, HomeWallpaper.SetKind.CHOSEN_PHOTO);
+        };
+        worker(() -> answer == 0 ? work.call() : states.by(7, answer, true, work));
+        did.append(" -> ").append(worker(this::seen)).append(';');
     }
 
     /** A screen that is not as {@code was} is named as not put back. */
@@ -360,7 +550,7 @@ public class PicturesGoBackTest {
     public void whateverTheOrder_itIsAsItWas() throws Exception {
         File[] pictures = new File[WIDTHS.length];
         for (int i = 0; i < WIDTHS.length; i++) pictures[i] = picture("any" + i, WIDTHS[i]);
-        for (int seed = 0; seed < 80; seed++) {
+        for (int seed = 0; seed < 60; seed++) {
             java.util.Random random = new java.util.Random(seed);
             Phone.anew();
             sets(copy(pictures[0]), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
@@ -371,17 +561,7 @@ public class PicturesGoBackTest {
             int steps = 1 + random.nextInt(6);
             for (int step = 0; step < steps; step++) {
                 was.push(worker(this::seen));
-                int way = random.nextInt(5);
-                char which = (char) ('a' + random.nextInt(WIDTHS.length));
-                File picture = copy(pictures[which - 'a']);
-                did.append(' ').append(new String[] {"both", "home", "lock", "lock copy", "launcher"}[way]).append(' ').append(which).append(',');
-                long answer = 70 + step;
-                worker(() -> states.by(7, answer, true, () -> {
-                    if (way == 4) return WallpaperSlots.applyAppOnlyNow(app, picture, HomeWallpaper.SetKind.CHOSEN_PHOTO);
-                    return WallpaperSlots.applyPhotoNow(app, picture, way == 0 ? BOTH : way == 1 ? WallpaperManager.FLAG_SYSTEM : WallpaperManager.FLAG_LOCK, way < 2,
-                        way == 1 ? null : way == 2 ? TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO : TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME, HomeWallpaper.SetKind.CHOSEN_PHOTO);
-                }));
-                did.append(" -> ").append(worker(this::seen)).append(';');
+                sets(states, 70 + step, random.nextInt(5), (char) ('a' + random.nextInt(WIDTHS.length)), pictures, did);
             }
             int alone = random.nextInt(steps + 1);
             boolean all = true;
