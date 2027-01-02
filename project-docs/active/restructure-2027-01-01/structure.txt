@@ -1481,6 +1481,7 @@ state ControlBarLayout mToldOffRest
 state ControlBarLayout mToldOutlineTopAbovePx
 state ControlBarLayout mToldTopAbovePx
 state ControlBarView drawnAt
+state ControlBarView mDrawnCopies
 state ControlBarView mDrawnMoves
 state ControlBarView mHeldCell
 state ControlBarView mLastRawX
@@ -1705,6 +1706,7 @@ state NoticeSequence mHeldForEditor
 state NoticeSequence mHeldForEditor
 state NotificationsWidgetView drawnNew
 state NotificationsWidgetView shownGroups
+state OverlayRegistry mHeldKeys
 state OverviewDropPolicy heldCard
 state PageLayerRefresh mLastTakenMs
 state PageSlideController wasDown

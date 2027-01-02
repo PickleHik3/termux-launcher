@@ -171,6 +171,21 @@ final class DockEditorOverlay extends View {
     private final List<Boolean> mCellSelected = new ArrayList<>();
     /** {@link #boardOutlines}, gathered once per change so a draw allocates nothing. */
     private final List<RectF> mBoardOutlines = new ArrayList<>();
+    /** The board's items whose kind is drawn in another row, by name: a blank plate is not told from another. */
+    private final List<StandIn> mStandIns = new ArrayList<>();
+
+    /** An item's name in the middle of its plate. */
+    static final class StandIn {
+        @NonNull final String name;
+        final float x;
+        final float y;
+
+        StandIn(@NonNull String name, float x, float y) {
+            this.name = name;
+            this.x = x;
+            this.y = y;
+        }
+    }
     private final List<RectF> mRowHandles = new ArrayList<>();
     private final List<RectF> mRings = new ArrayList<>();
     /** The corner radius each ring is drawn with: the plate's for an item, the cell's for a row. */
@@ -729,6 +744,7 @@ final class DockEditorOverlay extends View {
         }
         mTopLabelShown = false;
         mTypingMarks.clear();
+        mStandIns.clear();
         mTopLine.rewind();
         List<com.termux.app.controlbar.dock.DockRow> layoutRows = mController.layout().rows();
         for (Row row : geometry.rows) {
@@ -772,6 +788,7 @@ final class DockEditorOverlay extends View {
                 cell.inset(mDensity, mDensity);
                 mCellRects.add(cell);
                 mCellSelected.add(selection.contains(item.spot));
+                if (mBoard && item.elsewhere) addStandIn(item, cell);
                 if (selection.contains(item.spot)) {
                     // The ring is the shape the Dock draws for the item (its cap, or its part of a pill),
                     // with that shape's corner; the cells' rect where the Dock names none.
@@ -1049,6 +1066,26 @@ final class DockEditorOverlay extends View {
         canvas.restoreToCount(saved);
     }
 
+    private void addStandIn(@NonNull Item item, @NonNull RectF cell) {
+        com.termux.app.controlbar.dock.DockItem held = mController.itemAt(item.spot);
+        if (held == null || !held.isBlock()) return;
+        CharSequence name = android.text.TextUtils.ellipsize(DockEditorCards.blockName(getContext(), held.block()),
+            new android.text.TextPaint(mTopLabelPaint), cell.width() - 2 * STAND_IN_AIR_DP * mDensity,
+            android.text.TextUtils.TruncateAt.END);
+        mStandIns.add(new StandIn(name.toString(), cell.centerX(),
+            cell.centerY() - (mTopLabelPaint.ascent() + mTopLabelPaint.descent()) / 2f));
+    }
+
+    /** The air a stand-in's name keeps from its plate's sides, dp. */
+    private static final int STAND_IN_AIR_DP = 8;
+
+    /** The names on the board's blank plates, for a test. */
+    @VisibleForTesting
+    @NonNull
+    List<StandIn> standIns() {
+        return mStandIns;
+    }
+
     private void drawLayers(@NonNull Canvas canvas) {
         float radius = CELL_RADIUS_DP * mDensity;
         if (!mBoard) {
@@ -1060,6 +1097,10 @@ final class DockEditorOverlay extends View {
             // are not where these stand: the landing alone is shown.
             List<RectF> outlines = mController.previewing() ? java.util.Collections.<RectF>emptyList() : boardOutlines();
             for (int i = 0; i < outlines.size(); i++) canvas.drawRoundRect(outlines.get(i), radius, radius, mPlatePaint);
+            if (!mController.previewing()) for (int i = 0; i < mStandIns.size(); i++) {
+                StandIn each = mStandIns.get(i);
+                canvas.drawText(each.name, each.x, each.y, mTopLabelPaint);
+            }
         }
         if (!mBoard && mDots.length > 0) canvas.drawPoints(mDots, mDotPaint);
         if (mHasGroupAim) {

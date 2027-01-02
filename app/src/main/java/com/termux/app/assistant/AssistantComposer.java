@@ -383,6 +383,7 @@ final class AssistantComposer extends FrameLayout {
             if (hasFocus) openPlan(false);
             if (!hasFocus) writes = false;
             refreshLine();
+            if (ask.showsPictures()) requestLayout();
             if (listener != null) listener.onFieldFocused(hasFocus);
         });
         field.setOnClickListener(v -> type());
@@ -545,11 +546,17 @@ final class AssistantComposer extends FrameLayout {
         // At its full height first: in a room too low the command would take the buttons' place.
         int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         super.onMeasure(widthSpec, free);
-        int over = column.getMeasuredHeight() - mostPx(heightSpec, alone ? MOST_TYPING : MOST_REST);
-        if (over <= 0 || !ask.giveUp(over)) return;
-        relay();
-        super.onMeasure(widthSpec, free);
+        int most = mostPx(heightSpec, alone && (isTyping() || !ask.showsPictures()) ? MOST_TYPING : MOST_REST);
+        // Lower pictures are narrower, and the words under them may take another line: once more, then the rest is scrolled to.
+        for (int i = 0; i < ROUNDS; i++) {
+            int over = column.getMeasuredHeight() - most;
+            if (over <= 0 || !ask.giveUp(over)) return;
+            relay();
+            super.onMeasure(widthSpec, free);
+        }
     }
+
+    private static final int ROUNDS = 4;
 
     private void relay() {
         capsule.forceLayout();

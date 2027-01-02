@@ -21,11 +21,13 @@ import com.termux.R;
 import com.termux.app.assistant.cursor.CursorView;
 import com.termux.app.controlbar.DockAssistant;
 
+import java.util.List;
+
 /**
  * A step the agent asks the user about, over the text field ({@link AssistantComposer}): its icon, all of it, and the
  * answers in one row, which say what is asked. Over it stands only where it would run, if that is not the
  * Assistant's own terminal. A long command scrolls over the buttons, which stay in view. Where the user is to choose
- * it is the question, and under it a row for each answer.
+ * it is the question, and under it a row for each answer; those with a picture stand side by side, each under its own.
  */
 final class AssistantAskView extends LinearLayout {
 
@@ -65,12 +67,20 @@ final class AssistantAskView extends LinearLayout {
         }
     }
 
+    private static final java.util.concurrent.Executor IO = java.util.concurrent.Executors.newSingleThreadExecutor(r -> AssistantEngine.daemon(r, "assistant-asks"));
+
     /** How far in from its sides the buttons stand, dp. */
     static final int SIDE_DP = 12;
     private static final int MARK_DP = 24, WORDS_DOWN_DP = 2;
     private static final float ANSWER_SP = 14f;
     /** The answers of a choice stand apart from the ends as the buttons do, and this far from each other. */
     private static final int CHOICE_DP = 48, CHOICE_GAP_DP = 3, CHOICE_RADIUS_DP = 12, CHOICE_SIDE_DP = 14, STOP_DP = 40;
+    /** An answer with a picture: how high that is, how low it goes so that its words are in view, and what is round it. */
+    private static final float SHOWN_HIGH_DP = 280f, SHOWN_LEAST_DP = 88f, SHOWN_GAP_DP = 8f, SHOWN_ROUND_DP = 6f;
+    /** What an answer says, beside its picture on a low screen: under it the picture would have half the height. */
+    private static final float SHOWN_BESIDE_DP = 148f;
+    /** As wide as a sentence under a picture needs, or it takes the picture's height in lines of two words. */
+    private static final float SHOWN_SENTENCE_DP = 176f;
     /** So far over the end of the answers it stands over the field's round button, which ends an answer at any other time. */
     private static final float OVER_END_DP = SIDE_DP - (48 - STOP_DP) / 2f;
     /** The next question comes in the last one's place: taps meant for that one do nothing yet. */
@@ -90,6 +100,9 @@ final class AssistantAskView extends LinearLayout {
     private final TextView chooses;
     /** The step's sign, what scrolls, and what it takes. */
     private final LinearLayout asked;
+    private final AssistantPictures pictures = new AssistantPictures(IO);
+    /** The answers that are shown, which scroll sideways; null where they are words. */
+    @Nullable private AssistantPicturesView shown;
     /** Ends the answer, where the round button of the field is the microphone's while the user is to choose. */
     private final ImageButton stop;
     /** The same for a command, a file or a setting, at the end of its first line. */
@@ -218,6 +231,7 @@ final class AssistantAskView extends LinearLayout {
             block.scrollTo(0, 0);
         }
         if (next != null) fill(next);
+        else pictures.letGo();
         return true;
     }
 
@@ -270,7 +284,7 @@ final class AssistantAskView extends LinearLayout {
         // Which place it is for, what a file loses, who sees a page: more than a command and its answers.
         boolean whole = what.kind != AssistantJob.Kind.COMMAND && what.kind != AssistantJob.Kind.PROGRAM && what.kind != AssistantJob.Kind.SETTING
             || q.agent != null || what.builds() || what.kind == AssistantJob.Kind.COMMAND && what.workspace != null;
-        return new DockAssistant.Ask(q.messageId, q.step, what.command.trim(), what.isCommand(), what.takes == null ? "" : takes(c, what), what.loses(),
+        return new DockAssistant.Ask(q.messageId, q.step, what.kind == AssistantJob.Kind.CHOICE ? what.asked() : what.command.trim(), what.isCommand(), what.takes == null ? "" : takes(c, what), what.loses(),
             c.getString(refuses(changes, phone)), c.getString(runs(what)), what.yes != AssistantJob.Yes.EITHER ? "" : c.getString(R.string.assistant_job_allow_chat), whole, above);
     }
 
@@ -307,29 +321,59 @@ final class AssistantAskView extends LinearLayout {
         // With no stop beside it the question ends where the answers do.
         chooses.setPaddingRelative(0, chooses.getPaddingTop(), onStop == null ? AssistantUi.dp(c, OVER_END_DP) : 0, chooses.getPaddingBottom());
         choices.removeAllViews();
+        shown = null;
         if (palette == null) return;
         AssistantUi.typeWeight(chooses, 16f, 22f, 600, palette.onSurface);
         AssistantUi.tint(stop, palette.onSurfaceVariant);
+        List<String> all = q.what.choices();
+        if (all.stream().anyMatch(each -> picture(each) != null)) choices.addView(shown = new AssistantPicturesView(c, 0f, SHOWN_GAP_DP), wide());
         int number = 0;
-        for (String each : q.what.choices()) {
-            String[] said = each.split("\t", 2);
+        for (String each : all) {
+            String[] said = each.split("\t", 3);
+            String means = said.length > 1 ? said[1] : "";
+            LinearLayout words = words(++number, said[0], means);
             LayoutParams lp = wide();
-            lp.topMargin = number == 0 ? 0 : AssistantUi.dp(c, CHOICE_GAP_DP);
-            choices.addView(choice(++number, said[0], said.length > 1 ? said[1] : ""), lp);
+            if (shown != null) {
+                words.setGravity(android.view.Gravity.TOP);
+                shown.add(answers(shown(picture(each), words, !means.isEmpty()), said[0], means, SHOWN_ROUND_DP + AssistantPictureView.CORNER_DP));
+                continue;
+            }
+            lp.topMargin = number == 1 ? 0 : AssistantUi.dp(c, CHOICE_GAP_DP);
+            words.setMinimumHeight(AssistantUi.dp(c, CHOICE_DP));
+            choices.addView(answers(words, said[0], means, CHOICE_RADIUS_DP), lp);
         }
     }
 
+    /** The file of the picture that shows an answer; null where it has none. */
+    @Nullable
+    private static String picture(@NonNull String choice) {
+        String[] said = choice.split("\t", 3);
+        return said.length == 3 ? said[2] : null;
+    }
+
+    /** {@code words}, which may be {@code sentences}, under their picture, or beside it where the screen is low. */
     @NonNull
-    private View choice(int number, @NonNull String says, @NonNull String means) {
+    private AssistantPicturesView.Cell shown(@Nullable String file, @NonNull View words, boolean sentences) {
+        Context c = getContext();
+        AssistantPictureView picture = file == null ? null : new AssistantPictureView(c, SHOWN_HIGH_DP);
+        AssistantPicturesView.Cell cell = new AssistantPicturesView.Cell(c, picture, picture != null && isLow() ? SHOWN_BESIDE_DP : 0f,
+            sentences ? SHOWN_SENTENCE_DP * Math.max(1f, getResources().getConfiguration().fontScale) : AssistantPicturesView.LEAST_DP);
+        int round = AssistantUi.dp(c, SHOWN_ROUND_DP);
+        cell.setPadding(round, round, round, round);
+        cell.addView(words, wide());
+        if (picture == null) return cell;
+        picture.setBackgroundColor(palette.surfaceHigh);
+        pictures.show(picture, file, picture.highPx(), true);
+        return cell;
+    }
+
+    /** What an answer says, with its number. */
+    @NonNull
+    private LinearLayout words(int number, @NonNull String says, @NonNull String means) {
         Context c = getContext();
         LinearLayout row = new LinearLayout(c);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(AssistantUi.dp(c, CHOICE_DP));
-        float round = AssistantUi.dp(c, CHOICE_RADIUS_DP);
-        row.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(
-            androidx.core.graphics.ColorUtils.setAlphaComponent(palette.onSurface, 31)),
-            AssistantUi.fill(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.onSurface, 20), round), null));
-        int side = AssistantUi.dp(c, CHOICE_SIDE_DP), over = AssistantUi.dp(c, 8);
+        int side = AssistantUi.dp(c, shown == null ? CHOICE_SIDE_DP : SHOWN_ROUND_DP), over = AssistantUi.dp(c, 8);
         row.setPaddingRelative(side, over, side, over);
         TextView count = AssistantUi.text(c);
         AssistantUi.type(count, 16f, 22f, false, palette.onSurfaceVariant);
@@ -342,13 +386,34 @@ final class AssistantAskView extends LinearLayout {
         AssistantUi.type(label, 16f, 22f, false, palette.onSurface);
         label.setText(says);
         words.addView(label, wide());
-        if (!means.isEmpty()) {
-            TextView meaning = AssistantUi.text(c);
-            AssistantUi.bodySmall(meaning, palette.onSurfaceVariant);
-            meaning.setText(means);
-            words.addView(meaning, wide());
-        }
         row.addView(words, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (means.isEmpty()) return row;
+        TextView meaning = AssistantUi.text(c);
+        AssistantUi.bodySmall(meaning, palette.onSurfaceVariant);
+        meaning.setText(means);
+        if (shown == null) {
+            words.addView(meaning, wide());
+            return row;
+        }
+        // Under a picture there is no width to spare for standing clear of the number.
+        LinearLayout under = new LinearLayout(c);
+        under.setOrientation(VERTICAL);
+        under.setPaddingRelative(side, over, side, over);
+        row.setPadding(0, 0, 0, 0);
+        row.setGravity(android.view.Gravity.TOP);
+        under.addView(row, wide());
+        LayoutParams below = wide();
+        below.topMargin = AssistantUi.dp(c, 2);
+        under.addView(meaning, below);
+        return under;
+    }
+
+    /** {@code row} as a button that gives the answer {@code says}. */
+    @NonNull
+    private <T extends View> T answers(@NonNull T row, @NonNull String says, @NonNull String means, float roundDp) {
+        row.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(
+            androidx.core.graphics.ColorUtils.setAlphaComponent(palette.onSurface, 31)),
+            AssistantUi.fill(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.onSurface, 20), AssistantUi.dp(this, roundDp)), null));
         row.setContentDescription(means.isEmpty() ? says : says + ". " + means);
         androidx.core.view.ViewCompat.setAccessibilityDelegate(row, new androidx.core.view.AccessibilityDelegateCompat() {
             @Override public void onInitializeAccessibilityNodeInfo(@NonNull View host, @NonNull androidx.core.view.accessibility.AccessibilityNodeInfoCompat info) {
@@ -446,7 +511,8 @@ final class AssistantAskView extends LinearLayout {
     @Override
     protected void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        fitScreen();
+        if (showsPictures()) fill(question);
+        else fitScreen();
     }
 
     void setPalette(@NonNull AssistantUi.Palette p) {
@@ -463,14 +529,28 @@ final class AssistantAskView extends LinearLayout {
         if (question != null) fill(question);
     }
 
-    /** Measured {@code overPx} too tall for its room: the command gives that up, down to its least. */
+    /** Whether its answers have pictures, which are worth the room there is. */
+    boolean showsPictures() {
+        return shown != null && asksToChoose();
+    }
+
+    /** Measured {@code overPx} too tall for its room: pictures give that up first, then the command, each down to its least. */
     boolean giveUp(int overPx) {
+        if (showsPictures()) {
+            int high = shown.highest(), least = AssistantUi.dp(this, SHOWN_LEAST_DP);
+            if (high > least && shown.setHigh(Math.max(least, high - overPx))) {
+                block.relay(shown);
+                return true;
+            }
+        }
         return block.setMost(Math.max(block.leastPx, block.getMeasuredHeight() - overPx));
     }
 
     /** All of the command again, before a measure. */
     boolean takeAll() {
-        return block.setMost(Integer.MAX_VALUE);
+        boolean higher = shown != null && shown.setHigh(Integer.MAX_VALUE);
+        if (higher) block.relay(shown);
+        return higher | block.setMost(Integer.MAX_VALUE);
     }
 
     /** {@code step}'s command, or its panes' under each other with their numbers, each line's rest under its command. */
@@ -514,15 +594,26 @@ final class AssistantAskView extends LinearLayout {
         boolean setMost(int px) {
             if (mostPx == px) return false;
             mostPx = px;
-            for (View at = this; at != AssistantAskView.this; at = (View) at.getParent()) at.forceLayout();
-            AssistantAskView.this.forceLayout();
+            relay(this);
             return true;
+        }
+
+        /** What {@code from} stands in is measured afresh with it. */
+        void relay(@NonNull View from) {
+            for (View at = from; at != AssistantAskView.this; at = (View) at.getParent()) at.forceLayout();
+            AssistantAskView.this.forceLayout();
         }
 
         @Override
         protected void onMeasure(int widthSpec, int heightSpec) {
             super.onMeasure(widthSpec, mostPx == Integer.MAX_VALUE ? heightSpec
                 : MeasureSpec.makeMeasureSpec(mostPx, MeasureSpec.AT_MOST));
+        }
+
+        /** Answers that scroll sideways themselves keep a finger that moves across. */
+        private boolean isOverPictures(@NonNull MotionEvent e) {
+            return shown != null && shown.isShown() && (shown.canScrollHorizontally(1) || shown.canScrollHorizontally(-1))
+                && e.getY() + getScrollY() >= choices.getTop();
         }
 
         /** A finger that moves up or down here scrolls the command and nothing else; one that moves across still turns the page. */
@@ -535,7 +626,7 @@ final class AssistantAskView extends LinearLayout {
                     getParent().requestDisallowInterceptTouchEvent(true);
                 } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
                     float across = Math.abs(e.getX() - downX);
-                    if (across > Math.abs(e.getY() - downY) && across > ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                    if (!isOverPictures(e) && across > Math.abs(e.getY() - downY) && across > ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
                         getParent().requestDisallowInterceptTouchEvent(false);
                     }
                 }

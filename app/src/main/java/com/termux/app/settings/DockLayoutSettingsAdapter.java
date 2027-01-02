@@ -462,6 +462,25 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         mFile.remove();
     }
 
+    /** What the layouts would be with {@code lines}, by id, in place of their own; nothing is stored. */
+    @NonNull
+    public DockLayouts with(@NonNull Map<String, String> lines) throws DockLayoutStore.Refused {
+        synchronized (mStore) {
+            Draft draft = draftNow();
+            SettingsRegistry.Refusal refusal = null;
+            for (Map.Entry<String, String> line : lines.entrySet()) {
+                Target target = parse(line.getKey());
+                if (target == null) refusal = SettingsRegistry.unknown(line.getKey());
+                else refusal = line.getValue().equals(SettingsRegistry.DEFAULT) ? remove(draft, target, line.getKey())
+                    : put(draft, target, line.getKey(), line.getValue());
+                if (refusal != null) throw new DockLayoutStore.Refused(refusal.reason);
+            }
+            Read read = judge(draft.lines, draft.start, null);
+            if (read.layouts == null) throw new DockLayoutStore.Refused(read.refusal.reason);
+            return read.layouts;
+        }
+    }
+
     // ----------------------------------------------------------------------------------------
     // Saving
     // ----------------------------------------------------------------------------------------

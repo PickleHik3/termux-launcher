@@ -63,6 +63,14 @@ public final class OverlayRegistry {
         default boolean isOpen() { return false; }
 
         /**
+         * Whether what is typed stops here while the overlay is up, though it has no use for it
+         * itself: the page under it still has the keys, and a shell behind a surface that covers it
+         * would take them unseen. Its own text fields hold Android's focus and never come this way.
+         * Back is asked through {@link #onBack} as ever.
+         */
+        default boolean holdsTyping() { return false; }
+
+        /**
          * Adds the views this overlay gives to the Home exit, while it is open: they fade and
          * shrink with the other members, and {@code closeImmediately(HOME)} runs at the end. Adds
          * nothing by default: such an overlay closes at once when the exit starts. Every overlay the
@@ -118,6 +126,8 @@ public final class OverlayRegistry {
      * the overlay is closing and would answer no.
      */
     private boolean mClaimedBackDown;
+    /** The keys pressed over an overlay that holds typing: their releases stop there too. */
+    @NonNull private final java.util.BitSet mHeldKeys = new java.util.BitSet();
     /** An unsaved-changes question is up and has not been answered. */
     private boolean mAsking;
     /** The overlays leaving in the Home exit now. */
@@ -164,6 +174,7 @@ public final class OverlayRegistry {
      */
     public boolean consumeKeyDown(int keyCode, @NonNull KeyEvent event) {
         if (phonesOwnKey(keyCode)) return false;
+        if (keyCode >= 0) mHeldKeys.clear(keyCode);
         boolean backDown = keyCode == KeyEvent.KEYCODE_BACK
             && event.getAction() == KeyEvent.ACTION_DOWN;
         if (backDown && finishExitIfRunning()) {
@@ -182,6 +193,9 @@ public final class OverlayRegistry {
             } else if (backDown && overlay.onBack()) {
                 if (MotionLog.enabled) MotionLog.log("back-overlay", "index=" + i + " via=key");
                 mClaimedBackDown = true;
+                return true;
+            } else if (keyCode != KeyEvent.KEYCODE_BACK && overlay.holdsTyping()) {
+                if (keyCode >= 0) mHeldKeys.set(keyCode);
                 return true;
             }
         }
@@ -205,6 +219,10 @@ public final class OverlayRegistry {
             mClaimedBackDown = false;
             return true;
         }
+        if (keyCode >= 0 && mHeldKeys.get(keyCode)) {
+            mHeldKeys.clear(keyCode);
+            return true;
+        }
         for (Overlay overlay : mOverlays)
             if (overlay instanceof TypedOverlay && ((TypedOverlay) overlay).swallowsKeyUp())
                 return true;
@@ -214,8 +232,8 @@ public final class OverlayRegistry {
     /** Text a system IME committed, in the same order as the key channel. */
     public boolean consumeCodePoint(int codePoint, boolean ctrlDown) {
         for (Overlay overlay : mOverlays)
-            if (overlay instanceof TypedOverlay
-                && ((TypedOverlay) overlay).onCodePoint(codePoint, ctrlDown)) return true;
+            if (overlay instanceof TypedOverlay ? ((TypedOverlay) overlay).onCodePoint(codePoint, ctrlDown)
+                : overlay.holdsTyping()) return true;
         return false;
     }
 

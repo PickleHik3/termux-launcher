@@ -4867,6 +4867,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mStandingFrames >= 2;
     }
 
+    private boolean mGoesForAnother;
+
+    @Override
+    public void recreate() {
+        mGoesForAnother = true;
+        super.recreate();
+    }
+
+    /** Whether the launcher on the screen is not yet what it will be: one built anew is on its way, or is still being dressed. */
+    private boolean isComing() {
+        return mGoesForAnother || mFrames.isBeforeFirstFrame() || mTermuxService == null || mManagedWallpaperSource.isReading()
+            || mChrome.blurCache().isMaking() || mChrome.isRenderSyncPending() || mChrome.isCommitPending();
+    }
+
     /** The wallpaper frame a configuration-change relaunch hands from one activity to the next. */
     @NonNull
     private com.termux.app.chrome.BackdropCarry backdropCarry() {
@@ -13827,6 +13841,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyWidgetGridPreference() {
         PlaceLayoutStore store = placeLayoutStore();
         if (mWidgetHostController == null || store == null) return;
+        // Another grid moves the widgets for good, and a layout that is only drawn moves nothing.
+        if (com.termux.app.place.layout.LayoutStore.shared(this).isTriedOn()) return;
         // A Home whose keyboard was always on (1.x) gets back the rows that keyboard took.
         boolean rowsReturned = mWidgetHostController.repository().hasGridRowSnapshot();
         if (rowsReturned) mWidgetHostController.repository().restoreGridRows();
@@ -14757,6 +14773,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Posts {@link #mLayoutsRelayout} unless one is already waiting. */
     private void scheduleLayoutsRelayout() {
+        // For a picture the next message is too late.
+        if (com.termux.app.window.AtOnce.on()) {
+            com.termux.app.window.AtOnce.post(mTermuxActivityRootView, mLayoutsRelayout);
+            return;
+        }
         if (mLayoutsRelayoutPosted.compareAndSet(false, true))
             mLayoutsRelayoutHandler.post(mLayoutsRelayout);
     }
@@ -16132,6 +16153,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mEditMode.isOpen() && mEditMode.onBack();
             }
             @Override public boolean isOpen() {
+                return mEditMode.isOpen();
+            }
+            // With no field of its own focused the page under it still has the keys.
+            @Override public boolean holdsTyping() {
                 return mEditMode.isOpen();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
@@ -21202,7 +21227,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.launcher.drawer.AppDrawerController drawer = drawerHoldingKeyboard();
         // Mouse mode's touchpad stands in the keyboard's frame, and is no keyboard to put down.
         boolean touchpad = mTouchpad.isDisplayTouchpadFrame() && !mFrameContent.isKeyboardContent();
-        boolean keyboardUp = committedKeyboardVisible() && !touchpad
+        // One still rising is the topmost thing too: the press turns it round. Only a finger on it keeps it.
+        boolean rising = mKeyboardMoving && !mKeyboardMoveDragging && mKeyboardMove.opening();
+        boolean keyboardUp = (committedKeyboardVisible() || rising) && !touchpad
             && (drawer == null || !drawer.isKeyboardGoingDown());
         // Its height being set holds the keyboard up: Back is that panel's Cancel.
         if (keyboardUp && settingHeight) {
@@ -21210,6 +21237,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
         if (!keyboardUp) return false;
+        // Let go by the finger it settles on as the hand's own, which refuses a hide: the press is the newer wish.
+        if (rising) mKeyboardMoveByHand = false;
         hideKeyboardByHand();
         mSurfaceLongPress.onKeyboardPutDown();
         if (onHome) rememberPlaceKeyboard(com.termux.app.page.PageKind.HOME, false);
@@ -24473,7 +24502,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
         mSight = new com.termux.app.sight.LauncherSight(() -> isDestroyed() ? null : getWindow().peekDecorView(), mTilingDesktop,
             mPaneWallController, mFrames, this::coversPlace, java.util.Arrays.asList(
-                () -> mInAppKeyboard == null ? null : mInAppKeyboard.standAside(), () -> mControlBar == null ? null : mControlBar.standLineAside()), () -> mKeyboardMoving || mOverview != null && !mOverview.isOpen() && mOverview.isOnScreen(), mGlass::startLiveOver);
+                () -> mInAppKeyboard == null ? null : mInAppKeyboard.standAside(), () -> mControlBar == null ? null : mControlBar.standLineAside()), () -> mKeyboardMoving || mOverview != null && !mOverview.isOpen() && mOverview.isOnScreen(), this::isComing, mGlass::startLiveOver);
         com.termux.app.sight.PlaceSight.set(mSight);
         com.termux.app.chrome.MotionProbe.watch(mWallpaperParallax);
         mShellWatch = newShellWatch();
@@ -25994,11 +26023,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.launcher.model.LauncherAppEntry dockAppEntry(@NonNull String packageName,
                                                                        @Nullable String activity) {
-        com.termux.app.launcher.data.LauncherAppDataProvider provider =
-            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this);
-        com.termux.app.launcher.model.LauncherAppEntry entry = activity == null ? null
-            : provider.findByRef(new com.termux.app.launcher.model.AppRef(packageName, activity));
-        return entry != null ? entry : provider.findDefaultByPackage(packageName);
+        return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this).find(packageName, activity);
     }
 
     /** A Dock App button's tap (ADR 0051): the app opens as a pinned icon's tap opens it. */
@@ -27729,7 +27754,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean assistant(@NonNull String tool) {
-            if (mPaneWallController == null) return false;
+            // With no Home there is no page for it (ADR 0043).
+            if (mPaneWallController == null || !mPaneWallController.aiPageCouldShow()) return false;
             if (com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_CALL.equals(tool)) {
                 callAssistant();
                 return true;

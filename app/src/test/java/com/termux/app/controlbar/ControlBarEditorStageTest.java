@@ -140,6 +140,42 @@ public class ControlBarEditorStageTest {
         assertEquals(rows + 1, stage.geometry().rows.size());
     }
 
+    /**
+     * Apps in a row of its own while typing, beside the Apps that always stands: the board shows both
+     * rows and the Dock draws one of them. The blank one's ring went round the other's icons, and Remove
+     * took the blank one.
+     */
+    @Test public void aSecondCopyOfAWidgetStandsInItsOwnPlace() {
+        DockItem typing = DockItem.block(DockBlock.PINNED_APPS, 0, 5 * C);
+        DockItem always = DockItem.block(DockBlock.PINNED_APPS, 0, DockLayout.UNITS);
+        DockLayout both = DockLayout.of(Arrays.asList(
+            DockRow.of(DockRow.Show.TYPING, true, Collections.singletonList(typing)),
+            DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(always)),
+            DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(DockItem.block(DockBlock.CLOCK, 0, 2 * C),
+                DockItem.block(DockBlock.CLOCK, 5 * C, 2 * C)))));
+        front(Place.home(0), DockLayouts.linked(both, DockLayoutDefaults.terminal()));
+        stage.setBoard(true);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        List<DockEditorStage.Item> apps = new ArrayList<>();
+        List<DockEditorStage.Item> clocks = new ArrayList<>();
+        for (DockEditorStage.Row row : stage.geometry().rows) {
+            for (DockEditorStage.Item item : row.items) (row.index < 2 ? apps : clocks).add(item);
+        }
+        assertEquals(2, apps.size());
+        int drawn = 0;
+        for (DockEditorStage.Item item : apps) {
+            assertTrue("its ring stands in its own row: " + item.drawn + " of " + item.bounds,
+                item.drawn.top >= item.bounds.top && item.drawn.bottom <= item.bounds.bottom);
+            if (!item.elsewhere) drawn++;
+        }
+        assertEquals("the Dock draws one of the two", 1, drawn);
+        assertEquals(2, clocks.size());
+        for (DockEditorStage.Item item : clocks) assertFalse("each status item is drawn", item.elsewhere);
+        stage.clear();
+        stage.setBoard(false);
+    }
+
     /** What was let go sets out from the finger though the Dock lost a row under it; the rest go with the Dock. */
     @Test public void whatWasLetGoStaysUnderTheFingerWhenTheDockMoves() {
         DockItem let = DockItem.button(DockButton.of(DockAct.key("ESC")), 0, C);

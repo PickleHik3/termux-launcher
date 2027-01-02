@@ -68,6 +68,11 @@ final class Ground {
             return false;
         }
 
+        /** Whether this line of a settings file says what is set already. */
+        default boolean settled(@NonNull String line) {
+            return false;
+        }
+
         /** Whether the launcher reads it: a new one changes how it looks. */
         default boolean launchers(@NonNull String path) {
             return false;
@@ -141,6 +146,10 @@ final class Ground {
     boolean away;
     /** Whether it runs in a shell of adb's or root's: there, what is not known asks. */
     boolean phone;
+    /** Whether this is a look ahead: what a file holds may be another by the time it is used. */
+    boolean ahead;
+    /** Whether launcherctl then asks about it once more when it runs, and looks into the file as it is by then. */
+    boolean askedAgain;
     /** Takes the lines of scripts that make the command ask; null when nobody reads them. */
     @Nullable List<String> why;
     /** The files the command itself has written so far, with what stands in them: they are not on the phone yet. */
@@ -172,6 +181,8 @@ final class Ground {
         copy.fed = fed;
         copy.away = away;
         copy.phone = phone;
+        copy.ahead = ahead;
+        copy.askedAgain = askedAgain;
         copy.why = why;
         copy.written = written;
         copy.scripts = scripts;
@@ -218,6 +229,11 @@ final class Ground {
         Ground there = run();
         there.file = named;
         there.stays |= at == null && sure && !fed && !away && look.startsInOwn();
+        if (askedAgain) {
+            String text = text(named);
+            // Its first line may name env, to find the shell.
+            there.askedAgain = text != null && !BashRisk.HIDES_CALLER.matcher(text.replaceFirst("^#![^\\n]*", "")).find();
+        }
         if (at == null) there.at = "";
         return there;
     }
@@ -246,6 +262,8 @@ final class Ground {
         Ground there = within();
         there.closed = own;
         there.fed = !own;
+        // A pane, another machine: a shell of its own, which does not know whose chat it runs for.
+        there.askedAgain &= own;
         return there;
     }
 
@@ -547,6 +565,10 @@ final class Ground {
     static Look look(@NonNull ToolContext context) {
         LastingFiles lasting = new LastingFiles(context.home, context.workDir);
         return new Look() {
+            @Override public boolean settled(@NonNull String line) {
+                return context.settled.test(line);
+            }
+
             @Override public boolean lasting(@NonNull String path) {
                 return !path.isEmpty() && lasting.is(context.resolve(path));
             }

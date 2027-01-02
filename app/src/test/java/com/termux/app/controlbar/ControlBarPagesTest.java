@@ -137,6 +137,20 @@ public class ControlBarPagesTest {
         event.recycle();
     }
 
+    /** A Dock of fewer pages that is only drawn, for a picture, leaves the user's on the page it is on. */
+    @Test public void aDockThatIsOnlyDrawnTurnsNoPage() {
+        show(Arrays.asList(turning(2), stays()));
+        swipe(300, cellOf("tab").centerY(), -250, 100);
+        assertNotNull("on page 2", cellOf("f1"));
+        com.termux.app.window.AtOnce.run(() -> {
+            show(Arrays.asList(turning(1), stays()));
+            assertNull(cellOf("f1"));
+            show(Arrays.asList(turning(2), stays()));
+        });
+        lay();
+        assertNotNull("still on page 2", cellOf("f1"));
+    }
+
     /** A swipe of {@code dx} from ({@code x}, {@code y}) over {@code ms}; then the rows settle. */
     private void swipe(float x, float y, float dx, long ms) {
         event(MotionEvent.ACTION_DOWN, x, y, 0);

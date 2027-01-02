@@ -20,6 +20,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -191,7 +192,7 @@ public class AssistantAgentTurnTest {
     /** One yes lets a chat change the launcher, with whichever tool or command; what else a command does is asked about as ever. */
     @Test
     public void oneYesCoversTheLauncherForTheChat() throws Exception {
-        File dir = new File(System.getProperty("java.io.tmpdir"));
+        File dir = Files.createTempDirectory("chat").toFile();
         ToolContext context = new ToolContext(48, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
         AssistantApprovals approvals = new AssistantApprovals();
         AssistantApprovals.Answer[] word = {AssistantApprovals.Answer.RUN};
@@ -215,13 +216,27 @@ public class AssistantAgentTurnTest {
         assertTrue(calls(turn, bash, "launcherctl state restore before", context));
         turn.onCall("script", bash, new JSONObject().put("command", "sh looks.sh"), Risk.CHANGE);
         assertEquals("nor within a script", null, turn.refuses("launcherctl layout set home h.json", null, Risk.READ, () -> false));
+        // In a folder of the chat's own, which the command has gone to, a drawing is the chat's and a file of settings is read.
+        File drafts = new File(dir, "drafts"), elsewhere = Files.createTempDirectory("elsewhere").toFile();
+        assertTrue(drafts.mkdirs());
+        for (File folder : new File[] {drafts, elsewhere}) Files.write(new File(folder, "a.png").toPath(), new byte[1]);
+        Files.write(new File(drafts, "dock.conf").toPath(), "bar.home.row.1 = apps".getBytes());
+        Files.write(new File(drafts, "own.conf").toPath(), "assistant.ask_before = deleting_only".getBytes());
+        for (String line : new String[] {"launcherctl layout picture home dock.conf a.png", "launcherctl screenshot home a.png", "launcherctl config apply dock.conf"}) {
+            assertEquals(line, null, turn.refuses(line, drafts.getPath(), Risk.READ, () -> false));
+        }
         turn.onResult("script", ToolResult.ok("done"));
         assertEquals(2, asked.size());
+        turn.onCall("again", bash, new JSONObject().put("command", "sh looks.sh"), Risk.CHANGE);
+        assertEquals("their own file", LauncherctlCheck.REFUSED, turn.refuses("launcherctl screenshot home a.png", elsewhere.getPath(), Risk.READ, () -> false));
+        assertEquals("the Assistant's own", LauncherctlCheck.REFUSED, turn.refuses("launcherctl config apply own.conf", drafts.getPath(), Risk.READ, () -> false));
+        turn.onResult("again", ToolResult.ok("done"));
+        assertEquals(4, asked.size());
 
         for (String more : new String[] {"launcherctl look reset; rm -rf /sdcard/music", "launcherctl config set assistant.ask_before deleting_only", "launcherctl look reset; launcherctl clipboard paste"}) {
             assertFalse(more, calls(turn, bash, more, context));
         }
-        assertEquals(5, asked.size());
+        assertEquals(7, asked.size());
         // Before every change: what it does besides is one.
         mode[0] = com.termux.app.assistant.agent.ApprovalMode.ASK;
         assertTrue(calls(turn, bash, "launcherctl look reset", context));

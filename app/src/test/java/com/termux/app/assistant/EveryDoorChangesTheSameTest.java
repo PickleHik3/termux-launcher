@@ -428,9 +428,8 @@ public class EveryDoorChangesTheSameTest {
                     assertTrue(what.toString(), cards.apply(7, registry, LauncherSettings.applier()));
                 }
                 for (String id : wanted) {
-                    // An agent may not change Live blur by itself; it can still move along, and is not in the summary.
                     SettingDeclaration d = registry.declaration(id);
-                    if (d.mayOffer && !registry.get(id).equals(atCall.get(id))) asked.add(d.title);
+                    if ((agent || d.mayOffer) && !registry.get(id).equals(atCall.get(id))) asked.add(d.title);
                 }
             }
             SettingsCard card = cards.get(7);

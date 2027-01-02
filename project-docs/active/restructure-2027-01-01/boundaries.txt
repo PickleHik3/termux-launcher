@@ -43,6 +43,7 @@ core:settings LauncherSettingsAdapters -> ui:look TrmxLooks
 core:settings LayoutCommand -> feature:desktop KindLayout
 core:settings LayoutCommand -> feature:desktop LayoutKind
 core:settings LayoutCommand -> feature:desktop LayoutStore
+core:settings LayoutCommand -> feature:desktop Layouts
 core:settings LayoutCommand -> feature:desktop LayoutsJson
 core:settings LayoutCommand -> feature:desktop Sizes
 core:settings LayoutSettingsAdapter -> feature:desktop IconSize
@@ -102,6 +103,7 @@ core:settings TrmxLookSettingsAdapter -> ui:look TrmxSurface
 core:settings UseAsAdapter -> feature:desktop UseAs
 core:settings UseAsSetting -> feature:desktop UseAs
 core:settings UseAsSetting -> feature:desktop WallPagesStore
+feature:assistant AssistantAgentTurn -> feature:terminal WorkspaceRestore
 feature:assistant AssistantAskView -> feature:dock DockAssistant
 feature:assistant AssistantChanges -> surface:settings-ui TrmxSettings
 feature:assistant AssistantChatActions -> shell ShareFileProvider
@@ -235,6 +237,12 @@ feature:desktop HomePagesDrag -> feature:widgets WidgetPaneController
 feature:desktop KeyboardTravel -> feature:terminal GeometryScheduler
 feature:desktop LandingSlide -> feature:terminal PaneContentFrame
 feature:desktop LayoutReset -> feature:dock DockStyle
+feature:desktop LayoutTrial -> feature:dock DockAct
+feature:desktop LayoutTrial -> feature:dock DockItem
+feature:desktop LayoutTrial -> feature:dock DockLayoutKind
+feature:desktop LayoutTrial -> feature:dock DockLayoutStore
+feature:desktop LayoutTrial -> feature:dock DockLayouts
+feature:desktop LayoutTrial -> feature:dock DockRow
 feature:desktop LayoutsMigration -> feature:home AppearanceLooks
 feature:desktop LayoutsMigration -> feature:home HomeSettings
 feature:desktop LayoutsMigration -> feature:widgets HomeIconSize
@@ -1330,6 +1338,7 @@ surface:launcherctl LinuxAppsRoutes -> feature:home LauncherAppLauncher
 surface:launcherctl LinuxAppsRoutes -> feature:linux LinuxAppCatalog
 surface:launcherctl LinuxAppsRoutes -> feature:linux X11Apps
 surface:launcherctl PaneRoutes -> feature:terminal TerminalActionDispatcher
+surface:launcherctl ScreenshotRoute -> feature:desktop LayoutTrial
 surface:launcherctl ScreenshotRoute -> feature:desktop PlaceSight
 surface:launcherctl ScreenshotRoute -> feature:desktop SightPlace
 surface:launcherctl TerminalRoutes -> feature:terminal TerminalActionDispatcher

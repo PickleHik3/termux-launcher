@@ -367,6 +367,7 @@ public final class DeviceControlRoutes {
             throws JSONException {
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         String op = arguments.optString("op", "get");
+        if ("picture".equals(op)) return ScreenshotRoute.ahead(app, arguments);
         String kind = arguments.optString("kind", "");
         if (!LayoutCommand.isName(kind))
             return error(400, "bad_kind", LayoutCommand.refusal(kind, "{}"));
@@ -379,6 +380,10 @@ public final class DeviceControlRoutes {
         }
         if (!"set".equals(op)) return error(400, "bad_op", "op is get or set");
         Object document = arguments.opt("layout");
+        if (document instanceof JSONObject) {
+            document = LayoutCommand.document(kind, (JSONObject) document);
+            if (document == null) return error(400, "bad_layout", "the file is the layout of another kind than " + kind);
+        }
         String json = document instanceof JSONObject ? document.toString()
             : document instanceof String ? (String) document : null;
         if (json == null) return error(400, "bad_layout", "layout is a JSON object");
