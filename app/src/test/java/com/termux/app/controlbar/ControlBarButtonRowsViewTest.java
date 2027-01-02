@@ -15,7 +15,13 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.page.PaneKind;
 
@@ -52,7 +58,7 @@ public class ControlBarButtonRowsViewTest {
             @Override public void onMark(int index) { heard.add("mark " + index); }
             @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
-            @Override public void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
+            @Override public void onDockAct(@NonNull DockAct act, boolean hold) {
                 heard.add(act.value());
             }
             @Override public void onPlaceSwiped() { heard.add("place swiped"); }
@@ -120,10 +126,10 @@ public class ControlBarButtonRowsViewTest {
         assertEquals(3, view.mButtonCells.size());
         assertEquals("f1", view.mButtonItems.get(0).button().tap().value());
         // A layout whose only key row is marked keyboard down has none while typing.
-        java.util.List<com.termux.app.controlbar.dock.DockRow> rows =
+        java.util.List<DockRow> rows =
             new ArrayList<>(DockLayoutDefaults.terminal().rows());
-        rows.add(DockButtonRowsTest.keyRow(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN));
-        DockButtonRows downOnly = DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(rows),
+        rows.add(DockButtonRowsTest.keyRow(DockRow.Show.KEYBOARD_DOWN));
+        DockButtonRows downOnly = DockButtonRows.of(DockLayout.of(rows),
             ControlBarPlacement.Place.WORKSPACE);
         ControlBarView typing = bar(downOnly, true);
         assertEquals(Math.round(2 * ControlBarPlacement.PAD_DP + APPS_ROW), typing.morphBoundsPx());
@@ -158,17 +164,17 @@ public class ControlBarButtonRowsViewTest {
      */
     @Test
     public void homeSwapsRowsAtKeyboardRest() {
-        java.util.List<com.termux.app.controlbar.dock.DockRow> rows = new ArrayList<>();
+        java.util.List<DockRow> rows = new ArrayList<>();
         // A typing row first, then Home's rows, then a key row with the keyboard down and an F-key
         // row while typing.
-        rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.TYPING,
+        rows.add(DockRow.of(DockRow.Show.TYPING,
             true, Arrays.asList(DockButtonRowsTest.key("pgup", 0), DockButtonRowsTest.key("pgdn", 1))));
         rows.addAll(DockTestHomes.home(true, false, false).rows());
-        rows.add(DockButtonRowsTest.keyRow(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN));
-        rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.TYPING,
+        rows.add(DockButtonRowsTest.keyRow(DockRow.Show.KEYBOARD_DOWN));
+        rows.add(DockRow.of(DockRow.Show.TYPING,
             true, Arrays.asList(DockButtonRowsTest.key("f1", 0), DockButtonRowsTest.key("f2", 1),
                 DockButtonRowsTest.key("f3", 2))));
-        DockButtonRows buttons = DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(rows));
+        DockButtonRows buttons = DockButtonRows.of(DockLayout.of(rows));
 
         ControlBarView view = new ControlBarView(activity, new ControlBarView.Listener() {
             @Override public void onMark(int index) { heard.add("mark " + index); }
@@ -196,7 +202,7 @@ public class ControlBarButtonRowsViewTest {
         assertEquals(typing, view.morphBoundsPx());
         lay(view, typing);
         List<String> shown = new ArrayList<>();
-        for (com.termux.app.controlbar.dock.DockItem item : view.mButtonItems) shown.add(item.button().tap().value());
+        for (DockItem item : view.mButtonItems) shown.add(item.button().tap().value());
         assertEquals(Arrays.asList("pgup", "pgdn", "f1", "f2", "f3"), shown);
         assertFalse(view.mButtonsBand.isEmpty());
         assertInside(view);
@@ -234,15 +240,15 @@ public class ControlBarButtonRowsViewTest {
         return shortRail(DockButtonRowsTest.eightButtons());
     }
 
-    private ControlBarView shortRail(@NonNull com.termux.app.controlbar.dock.DockLayout layout) {
+    private ControlBarView shortRail(@NonNull DockLayout layout) {
         return shortRail(layout, 90);
     }
 
-    private ControlBarView shortRail(@NonNull com.termux.app.controlbar.dock.DockLayout layout, int height) {
+    private ControlBarView shortRail(@NonNull DockLayout layout, int height) {
         return shortRail(layout, height, 1f);
     }
 
-    private ControlBarView shortRail(@NonNull com.termux.app.controlbar.dock.DockLayout layout, int height, float scale) {
+    private ControlBarView shortRail(@NonNull DockLayout layout, int height, float scale) {
         ControlBarView view = bar(DockButtonRows.of(layout, ControlBarPlacement.Place.WORKSPACE), true);
         view.setSwipeNavigates(true);
         view.setKeyTarget(true);
@@ -307,10 +313,10 @@ public class ControlBarButtonRowsViewTest {
      */
     @Test
     public void buttonsScrollBeforeTheyAreTooSmallForAThumb() {
-        com.termux.app.controlbar.dock.DockLayout eight = DockButtonRowsTest.eightButtons();
-        com.termux.app.controlbar.dock.DockLayout six = com.termux.app.controlbar.dock.DockLayout.of(
-            java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
-                com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, eight.rows().get(0).itemsOf(0).subList(0, 6))));
+        DockLayout eight = DockButtonRowsTest.eightButtons();
+        DockLayout six = DockLayout.of(
+            java.util.Collections.singletonList(DockRow.of(
+                DockRow.Show.ALWAYS, true, eight.rows().get(0).itemsOf(0).subList(0, 6))));
         int keyboardUp = 165 + 2 * Math.round(ControlBarView.SIDE_PAD_DP);
         assertTrue("eight scroll", shortRail(eight, keyboardUp).railScrolls());
         assertFalse("six fit", shortRail(six, keyboardUp).railScrolls());
@@ -328,14 +334,14 @@ public class ControlBarButtonRowsViewTest {
     /** Office emulator, 12-25: flicking down the Dock brought the four-arrow button under the finger, and the next flick left the Workspace. */
     @Test
     public void theFourArrowButtonScrollsAShortRailAndStepsSideways() {
-        List<com.termux.app.controlbar.dock.DockItem> items = new ArrayList<>(
+        List<DockItem> items = new ArrayList<>(
             DockButtonRowsTest.eightButtons().rows().get(0).itemsOf(0));
-        com.termux.app.controlbar.dock.DockItem first = items.get(0);
-        items.set(0, com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
-            com.termux.app.controlbar.dock.DockAct.action(ControlBarToolOrder.id(ControlBarTool.NAVIGATION))),
+        DockItem first = items.get(0);
+        items.set(0, DockItem.button(DockButton.of(
+            DockAct.action(ControlBarToolOrder.id(ControlBarTool.NAVIGATION))),
             first.first(), first.width()));
-        ControlBarView view = shortRail(com.termux.app.controlbar.dock.DockLayout.of(java.util.Collections.singletonList(
-            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, items))));
+        ControlBarView view = shortRail(DockLayout.of(java.util.Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, true, items))));
         long t = SystemClock.uptimeMillis();
         for (float x : new float[] {30f, 90f}) {
             int action = x == 30f ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_MOVE;
@@ -352,13 +358,13 @@ public class ControlBarButtonRowsViewTest {
     /** A held mark's card and the pane's menu open at the mark, where it is drawn now. */
     @Test
     public void aMarkIsWhereItIsDrawnOnAScrolledRail() {
-        List<com.termux.app.controlbar.dock.DockItem> items = new ArrayList<>(
+        List<DockItem> items = new ArrayList<>(
             DockButtonRowsTest.eightButtons().rows().get(0).itemsOf(0));
-        com.termux.app.controlbar.dock.DockItem last = items.remove(items.size() - 1);
-        items.add(com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS,
+        DockItem last = items.remove(items.size() - 1);
+        items.add(DockItem.block(DockBlock.MARKS,
             last.first(), last.width()));
-        ControlBarView view = shortRail(com.termux.app.controlbar.dock.DockLayout.of(java.util.Collections.singletonList(
-            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, items))));
+        ControlBarView view = shortRail(DockLayout.of(java.util.Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, true, items))));
         for (int i = 0; i < 5; i++) drag(view, 80f, 10f);
         assertTrue("scrolled", view.contentTopPx() < -60f);
         android.graphics.Rect mark = view.markCell(0);

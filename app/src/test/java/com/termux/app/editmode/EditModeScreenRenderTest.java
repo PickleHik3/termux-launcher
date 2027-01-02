@@ -20,6 +20,13 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.editmode.EditModeController.Card;
 import com.termux.app.place.BottomInsetFrameLayout;
 import com.termux.app.testing.ReportRenders;
@@ -55,7 +62,7 @@ import java.util.Locale;
 public class EditModeScreenRenderTest extends SweepBase {
 
     /** One cell of the shipped ten-cell grid, in units. */
-    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    private static final int C = DockLayout.UNITS / 10;
 
     @Before public void onlyWhenAsked() {
         ReportRenders.assumeRequested();
@@ -151,7 +158,7 @@ public class EditModeScreenRenderTest extends SweepBase {
         boolean typing;
         final android.graphics.RectF card = new android.graphics.RectF();
 
-        @Override public void show(@NonNull com.termux.app.controlbar.dock.DockLayoutKind kind, boolean typing, int page) {
+        @Override public void show(@NonNull DockLayoutKind kind, boolean typing, int page) {
             this.typing = typing;
         }
         @Override public void clear() { mGeometry = Geometry.EMPTY; }
@@ -162,22 +169,22 @@ public class EditModeScreenRenderTest extends SweepBase {
         /** Lays the layout being edited out over {@link #card} (the pane's px), a row per line. */
         void land(@NonNull android.app.Activity activity) {
             // The stored layout: the shot edits nothing.
-            com.termux.app.controlbar.dock.DockLayout layout = com.termux.app.controlbar.dock.DockLayoutStore
-                .shared(activity).current().of(com.termux.app.controlbar.dock.DockLayoutKind.HOME);
-            java.util.List<com.termux.app.controlbar.dock.DockRow> all = layout.rows();
+            DockLayout layout = com.termux.app.controlbar.dock.DockLayoutStore
+                .shared(activity).current().of(DockLayoutKind.HOME);
+            java.util.List<DockRow> all = layout.rows();
             java.util.List<Row> rows = new java.util.ArrayList<>();
             float density = activity.getResources().getDisplayMetrics().density;
             int pad = Math.round(8 * density);
-            int cells = com.termux.app.controlbar.dock.DockLayout.UNITS;
+            int cells = DockLayout.UNITS;
             int width = Math.round(card.width()) - 2 * pad;
             int lineHeight = Math.round(48 * density);
             int top = Math.round(card.top) + pad;
             int left = Math.round(card.left) + pad;
             for (int index = 0; index < all.size(); index++) {
-                com.termux.app.controlbar.dock.DockRow row = all.get(index);
+                DockRow row = all.get(index);
                 if (!row.shows(typing)) continue;
                 java.util.List<Item> items = new java.util.ArrayList<>();
-                for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+                for (DockItem item : row.itemsOf(0)) {
                     items.add(new Item(com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, 0, item.first()),
                         new Box(left + (int) ((long) item.first() * width / cells), top, left + (int) ((long) item.end() * width / cells),
                             top + lineHeight), item.width()));
@@ -198,7 +205,7 @@ public class EditModeScreenRenderTest extends SweepBase {
         final DockStage stage = new DockStage();
         final com.termux.app.controlbar.dock.editor.DockThings things;
         /** The layout of what stands in front, as the launcher would say it. */
-        com.termux.app.controlbar.dock.DockLayoutKind front = com.termux.app.controlbar.dock.DockLayoutKind.HOME;
+        DockLayoutKind front = DockLayoutKind.HOME;
 
         ArrangeRig() {
             this(com.termux.app.controlbar.dock.DockLayouts.linked(sample(), sample()));
@@ -254,9 +261,9 @@ public class EditModeScreenRenderTest extends SweepBase {
                 @Nullable @Override public android.graphics.drawable.Drawable iconOf(
                         @NonNull com.termux.app.things.AddItem item) {
                     if (!(item.payload instanceof com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry)) return null;
-                    com.termux.app.controlbar.dock.DockButton button =
+                    DockButton button =
                         ((com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry) item.payload).button;
-                    if (button == null || button.tap().kind() != com.termux.app.controlbar.dock.DockAct.Kind.ACTION) return null;
+                    if (button == null || button.tap().kind() != DockAct.Kind.ACTION) return null;
                     return com.termux.app.controlbar.ControlBar.toolGlyph(activity, button.tap());
                 }
                 @NonNull @Override public java.util.List<com.termux.app.things.ThingProvider> providers() {
@@ -283,20 +290,20 @@ public class EditModeScreenRenderTest extends SweepBase {
 
     /** A Dock like a phone's: Home and the readings, the drawer, pinned apps and search, a free row below. */
     @NonNull
-    private static com.termux.app.controlbar.dock.DockLayout sample() {
-        return com.termux.app.controlbar.dock.DockLayout.of(java.util.Arrays.asList(
-            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
+    private static DockLayout sample() {
+        return DockLayout.of(java.util.Arrays.asList(
+            DockRow.of(DockRow.Show.ALWAYS, false,
                 java.util.Arrays.asList(
-                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 4 * C, 4 * C))),
-            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
+                    DockItem.block(DockBlock.CPU, 4 * C, 4 * C))),
+            DockRow.of(DockRow.Show.ALWAYS, false,
                 java.util.Arrays.asList(
-                    com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
-                        com.termux.app.controlbar.dock.DockAct.action("drawer")), 0, C),
-                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, C, 5 * C),
-                    com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
-                        com.termux.app.controlbar.dock.DockAct.action("search")), 7 * C, C))),
-            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
-                java.util.Collections.<com.termux.app.controlbar.dock.DockItem>emptyList())));
+                    DockItem.button(DockButton.of(
+                        DockAct.action("drawer")), 0, C),
+                    DockItem.block(DockBlock.PINNED_APPS, C, 5 * C),
+                    DockItem.button(DockButton.of(
+                        DockAct.action("search")), 7 * C, C))),
+            DockRow.of(DockRow.Show.ALWAYS, false,
+                java.util.Collections.<DockItem>emptyList())));
     }
 
     /** Arrange at rest, with nothing selected: the board, the meter, the hint and the shelf. */
@@ -355,13 +362,13 @@ public class EditModeScreenRenderTest extends SweepBase {
     /** A long custom label cuts the name, never the size, at large text. */
     @Config(qualifiers = "w411dp-h891dp-xhdpi", fontScale = 1.3f)
     @Test public void arrangeLongLabelKeepsSizeAtLargeText() throws IOException {
-        com.termux.app.controlbar.dock.DockButton longButton = com.termux.app.controlbar.dock.DockButton.of(
-            com.termux.app.controlbar.dock.DockAct.text("ls", true))
+        DockButton longButton = DockButton.of(
+            DockAct.text("ls", true))
             .withLabel("A very long custom label that cannot possibly fit on the one line").withName("long-label");
-        com.termux.app.controlbar.dock.DockLayout layout = com.termux.app.controlbar.dock.DockLayout.of(
+        DockLayout layout = DockLayout.of(
             java.util.Arrays.asList(
-                com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
-                    java.util.Arrays.asList(com.termux.app.controlbar.dock.DockItem.button(
+                DockRow.of(DockRow.Show.ALWAYS, false,
+                    java.util.Arrays.asList(DockItem.button(
                         longButton, 7 * C, C)))));
         ArrangeRig rig = new ArrangeRig(com.termux.app.controlbar.dock.DockLayouts.linked(layout, layout).withButton(longButton));
         rig.arrange();
@@ -426,7 +433,7 @@ public class EditModeScreenRenderTest extends SweepBase {
         rig.arrange();
         assertNotNull(rig.controller.linkRow());
         org.junit.Assert.assertFalse("not on Home", rig.controller.linkRow().isShown());
-        rig.front = com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL;
+        rig.front = DockLayoutKind.TERMINAL;
         rig.things.chooseWorkspaceLayout(com.termux.app.editmode.DockBoard.LAYOUT_DISPLAY);
         for (int i = 0; i < 3; i++) {
             rig.stage.land(rig.activity);
@@ -443,11 +450,11 @@ public class EditModeScreenRenderTest extends SweepBase {
         com.termux.app.controlbar.dock.editor.ArrangeTestHooks.tapFree(rig.things, 2, 0);
         rig.settle();
         int rows = com.termux.app.controlbar.dock.DockLayoutStore.shared(rig.activity).current()
-            .of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows().size();
+            .of(DockLayoutKind.HOME).rows().size();
         com.termux.app.controlbar.dock.editor.ArrangeTestHooks.removeSelected(rig.things);
         org.junit.Assert.assertEquals("the picked row went", rows - 1,
             com.termux.app.controlbar.dock.DockLayoutStore.shared(rig.activity).current()
-                .of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows().size());
+                .of(DockLayoutKind.HOME).rows().size());
         for (int i = 0; i < 3; i++) {
             rig.stage.land(rig.activity);
             rig.settle();
