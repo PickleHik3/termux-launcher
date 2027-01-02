@@ -103,6 +103,20 @@ class Moves(unittest.TestCase):
         self.write("app/" + SRC + "dock/Dock.java", DOCK.replace("view.View", "text.*"))
         self.refused("* was android.view.* and is android.text.*")
 
+    def test_a_wildcard_follows_a_package_that_moved(self):
+        self.git("checkout", "-q", "trunk")
+        self.write("scripts/Talk.java", "import com.termux.app.dock.*;\nclass Talk { Dock d; }\n")
+        self.commit("a user of the whole package")
+        self.git("checkout", "-q", "-B", "work")
+        self.move()
+        self.write("scripts/Talk.java", "import com.termux.app.bar.*;\nclass Talk { Dock d; }\n")
+        self.commit(MARKED)
+        self.assertEqual(0, self.check()[0])
+
+    def test_a_commit_without_a_message_is_no_trouble(self):
+        self.git("commit", "-q", "--allow-empty", "--allow-empty-message", "-m", "")
+        self.assertEqual((0, "moves: 0 looked at, 0 not pure\n"), self.check())
+
     def test_a_moved_file_takes_the_resources_of_its_new_module(self):
         self.write("app/" + SRC + "page/Page.java", USER.replace("import", "import com.termux.R;\nimport"))
         self.write("app/" + SRC + "dock/Dock.java", DOCK.replace("import android", "import com.termux.R;\nimport android"))

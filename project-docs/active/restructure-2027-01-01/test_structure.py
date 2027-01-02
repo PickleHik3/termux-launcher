@@ -88,6 +88,18 @@ class Structure(unittest.TestCase):
         self.java("app/dock/Dock", DOCK, "feature/dock")
         self.assertEqual(0, self.run_it("--check")[0])
 
+    def test_two_files_of_one_path_both_count(self):
+        for edition in ("termux", "trmx"):
+            path = self.root / "app/src" / edition / "java/com/termux/app/page/Edition.java"
+            path.parent.mkdir(parents=True)
+            path.write_text("class Edition {\n    boolean mWasOpen;\n}\n")
+        code, said = self.run_it("--check")
+        self.assertEqual((1, True), (code, "NEW   state Edition mWasOpen (2 times)" in said), said)
+
+    def test_the_refusal_names_the_count_that_rose(self):
+        self.java("app/page/Page", PAGE.replace("}\n", "    boolean mWasOpen;\n}\n"))
+        self.assertIn("state rose from 1 to 2", self.run_it("--write", "--moved")[1])
+
 
 if __name__ == "__main__":
     unittest.main()

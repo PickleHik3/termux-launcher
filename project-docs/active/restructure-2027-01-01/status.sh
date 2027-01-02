@@ -11,6 +11,7 @@ echo "v2-redesign   $(git rev-list --count HEAD.."$V") commits not merged here y
 if git rev-parse -q --verify refs/tags/v2.0.0 > /dev/null; then echo "v2.0.0        tagged: restructure may be merged into v2-redesign when the developer says"
 else echo "v2.0.0        not tagged: restructure stays apart from v2-redesign"; fi
 echo "boundaries    $(python3 "$HERE/boundaries.py" 2> /dev/null | grep -m1 '^violating refs' || echo 'boundaries.py failed: its module map no longer fits the tree')"
+echo "structure     $(python3 "$HERE/structure.py" 2> /dev/null | awk 'NR<=5{printf "%s%s %s", (NR>1?", ":""), $1, $2}')"
 A=app/src/main/java/com/termux/app/TermuxActivity.java
 if [ -f "$A" ]; then
     echo "activity      $(wc -l < "$A") lines, $(grep -cE '^    [a-z ]*(class|interface|enum) [A-Z]' "$A") nested types; named by $(($(grep -rl --include='*.java' '\bTermuxActivity\b' -- */src/main/java | wc -l) - 1)) other main files"

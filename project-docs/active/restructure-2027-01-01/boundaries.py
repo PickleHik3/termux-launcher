@@ -97,9 +97,9 @@ def hold(what,now,args,kind=lambda line:'',why='NEW breaks the layering of plan.
     new=C(now)-C(held); gone=C(held)-C(now); had=C(map(kind,held))
     for l,n in new.items(): print('NEW  ',l,*([f'({n} times)'] if n>1 else []))
     if '--write' in args:
-        up=[k for k,n in C(map(kind,now)).items() if n>had[k]]
+        up=[f'{k or "the total"} rose from {had[k]} to {n}' for k,n in C(map(kind,now)).items() if n>had[k]]
         if new and '--raise' not in args and ('--moved' not in args or up):
-            sys.exit(f'{what}: {len(now)} in the tree, {len(held)} listed: nothing written, for NEW is not let in (--moved, --raise: see the top of boundaries.py)')
+            sys.exit(f'{what}: nothing written, for NEW is not let in: {"; ".join(up) or "no count rose, so --moved takes it"} (see the top of boundaries.py)')
         open(listed,'w').write(''.join(l+'\n' for l in sorted(now))); return print(f'{what}: {len(held)} to {len(now)}')
     for l,n in gone.items(): print('GONE ',l,*([f'({n} times)'] if n>1 else []))
     if new: print(f'{what}: {why}')

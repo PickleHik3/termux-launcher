@@ -58,6 +58,7 @@ def problems(commit):
         if q: pairs[p] = q; gone.discard(p); added.discard(q)
     full = lambda package, p: (package + '.' if package else '') + name(p).rsplit('.', 1)[0]
     moved = [(full(old[p][2], p), full(new[q][2], q)) for p, q in pairs.items() if SOURCE.search(p)]
+    moved += [tuple(x.rpartition('.')[0] + '.*' for x in m) for m in moved]   # a wildcard follows its package
     follows = lambda a, b: any((a + '.').startswith(o + '.') and b == n + a[len(o):] for o, n in moved)
     out = [f'{p}: gone, and nothing like it is new' for p in sorted(gone)] + [f'{p}: new, and nothing like it went' for p in sorted(added)]
     for p, q in sorted(pairs.items()):
@@ -83,7 +84,7 @@ def main(args):
         if not main_branch: return print('moves: no claude.mainBranch is set, so this branch has no start')
         theirs = ['^' + r for r in RELEASES if subprocess.run(['git', 'rev-parse', '-q', '--verify', r], capture_output=True).returncode == 0]
         for l in git('log', '--no-merges', '--format=%H %B%x00', main_branch + '..HEAD', *theirs).decode(errors='replace').split('\0')[:-1]:
-            commit, message = l.strip().split(' ', 1)
+            commit, _, message = l.strip().partition(' ')
             if MARK.search(message): commits.append(commit)
             elif any(SOURCE.search(p) for p in git('diff-tree', '-r', '-M', '--diff-filter=R', '--name-only', '--no-commit-id', commit).decode(errors='replace').splitlines()):
                 print('moves: not marked as a move, but it renames sources:', git('log', '-1', '--format=%h %s', commit).decode(errors='replace').strip())
