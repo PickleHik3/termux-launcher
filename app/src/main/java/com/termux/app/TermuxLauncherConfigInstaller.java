@@ -11,6 +11,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -168,7 +169,9 @@ final class TermuxLauncherConfigInstaller {
 
     private static byte[] readAsset(Context context, String name) throws IOException {
         try (InputStream input = context.getAssets().open(ASSET_DIRECTORY + "/" + name)) {
-            return readAllBytes(input);
+            // An example that names the home folder names this edition's.
+            return new String(readAllBytes(input), StandardCharsets.UTF_8)
+                .replace("@home@", TermuxConstants.TERMUX_HOME_DIR_PATH).getBytes(StandardCharsets.UTF_8);
         }
     }
 
