@@ -566,9 +566,9 @@ launcherctl state list [--json]
 launcherctl state restore STATE
 ```
 
-Saves the launcher as it is, and puts it back. A state holds the settings, the Dock, the layouts, the wallpapers and the files
-under `~/.termux` and `~/.config/terl` that say how the launcher looks. It holds no chats, models or accounts, and none of the
-Assistant's own settings; the widgets and icons on Home are not in it either.
+Saves the launcher as it is, and puts it back. A state holds the settings, the Dock, the pinned apps, what is on Home's pages,
+the layouts, the wallpapers and the files under `~/.termux` and `~/.config/terl` that say how the launcher looks. It holds no chats, models or accounts,
+and none of the Assistant's own settings.
 
 `save` keeps all of it under a name, in place of an earlier state with that name. Before a chat of the Assistant's changes the
 launcher, the launcher saves itself, so that needs no `save`. The ten newest states are kept, and they are also in **Settings › System › Backup & restore**.
@@ -686,6 +686,29 @@ Values are numbers. A value outside a property's range is held to it.
 launcher redraws at once. `reset` puts the shipped value back; without a property it resets every
 one of them. A property or an element that has moved to `config` is refused, naming the setting to
 use.
+
+## home
+<!-- asked: move home screen icons by command | add a clock widget from the shell | change the pinned apps with launcherctl | home set refused my file -->
+
+```
+launcherctl home get
+launcherctl home set FILE
+launcherctl home widgets
+```
+
+What is on Home's pages, and the pinned apps. `get` prints both as JSON, `set` has Home hold what the file says, and `widgets`
+lists the launcher's own widgets with their sizes and options. What can stand in a file is under
+[Home's pages and the pinned apps](Change_The_Launcher.md#homes-pages-and-the-pinned-apps).
+
+```
+launcherctl home get > home.json
+# move, change, add or take out items in home.json
+launcherctl home set home.json
+```
+
+`set` answers with the names of what was `added`, `removed` and `changed`, with `pages` if their order, names or number changed, and with `pinned` if that changed. Where anything in the
+file can't be done, nothing is, and `message` names all of it. The answer is `locked` while **Lock Home layout** is on and the file
+changes the pages, and `busy` while you have something on Home in hand.
 
 ## layout
 <!-- asked: how do I replace the home layout | layout set rejected my file with a bad field | get home layout | see a dock layout before I use it | picture of a proposed layout -->

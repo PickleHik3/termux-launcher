@@ -3,6 +3,7 @@ package com.termux.launcherctl;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.model.AppIds;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 import org.json.JSONArray;
@@ -10,10 +11,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /** {@code GET /v1/apps}, {@code launcherctl apps}: the apps the drawer lists, each with what opens it. */
 final class AppsRoutes {
@@ -24,9 +23,9 @@ final class AppsRoutes {
     @NonNull
     static String text(@NonNull List<LauncherAppEntry> apps, @Nullable String query) {
         StringBuilder out = new StringBuilder();
-        Map<String, Integer> packages = packages(apps);
+        AppIds ids = new AppIds(apps);
         for (LauncherAppEntry app : matching(apps, query)) {
-            out.append(LinuxAppsRoutes.oneLine(app.label)).append('\t').append(id(app, packages)).append('\n');
+            out.append(LinuxAppsRoutes.oneLine(app.label)).append('\t').append(ids.of(app.appRef)).append('\n');
         }
         return out.toString();
     }
@@ -34,10 +33,10 @@ final class AppsRoutes {
     @NonNull
     static JSONObject json(@NonNull List<LauncherAppEntry> apps, @Nullable String query) throws JSONException {
         JSONArray out = new JSONArray();
-        Map<String, Integer> packages = packages(apps);
+        AppIds ids = new AppIds(apps);
         for (LauncherAppEntry app : matching(apps, query)) {
             out.put(new JSONObject().put("label", app.label)
-                .put("id", id(app, packages))
+                .put("id", ids.of(app.appRef))
                 .put("packageName", app.appRef.packageName)
                 .put("activityName", app.appRef.activityName)
                 .put("clonedProfile", app.appRef.clonedProfile));
@@ -59,19 +58,5 @@ final class AppsRoutes {
             if (all) out.add(app);
         }
         return out;
-    }
-
-    @NonNull
-    private static Map<String, Integer> packages(@NonNull List<LauncherAppEntry> apps) {
-        Map<String, Integer> count = new HashMap<>();
-        for (LauncherAppEntry app : apps) count.merge(app.packageLower, 1, Integer::sum);
-        return count;
-    }
-
-    /** Its package, or its whole id where another app has the same one: a clone, a second icon, a Linux app. */
-    @NonNull
-    private static String id(@NonNull LauncherAppEntry app, @NonNull Map<String, Integer> packages) {
-        Integer sharing = packages.get(app.packageLower);
-        return sharing != null && sharing > 1 ? app.appRef.stableId() : app.appRef.packageName;
     }
 }

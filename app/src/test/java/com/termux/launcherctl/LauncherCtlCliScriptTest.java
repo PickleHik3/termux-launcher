@@ -45,7 +45,7 @@ public class LauncherCtlCliScriptTest {
     private static final String[] GROUPS = {"launch", "apps", "action", "workspace", "pane", "window", "agent", "notify", "progress",
         "clipboard", "notifications", "keyboard", "vibrate", "torch", "battery", "motion-log", "look", "config", "layout", "volume", "toast",
         "wallpaper", "x11", "linux-apps", "linux-app", "dns", "media", "root", "run", "start", "status", "read", "wait", "send", "stop",
-        "show", "settings", "screenshot", "state"};
+        "show", "settings", "screenshot", "state", "home"};
     /** Those the first page names. */
     private static final String[] FIRST = {"run", "start", "status", "read", "wait", "send", "stop", "show", "launch", "notify", "apps",
         "settings", "clipboard", "battery", "volume", "torch", "screenshot"};
@@ -103,7 +103,7 @@ public class LauncherCtlCliScriptTest {
     @Test
     public void aGroupThatNeedsACommandExplainsItselfInsteadOfActing() throws Exception {
         for (String group : new String[]{"launch", "workspace", "root", "pane", "window", "agent", "progress", "clipboard",
-                "keyboard", "torch", "wallpaper", "x11", "linux-app", "media", "config", "layout"}) {
+                "keyboard", "torch", "wallpaper", "x11", "linux-app", "media", "config", "layout", "home"}) {
             Run bare = run(null, group);
             assertEquals(group, 2, bare.code);
             assertEquals(group, "", bare.out);
@@ -627,6 +627,29 @@ public class LauncherCtlCliScriptTest {
             Run mistake = run("p7", ("screenshot " + wrong).trim().split(" "));
             assertEquals(wrong, 2, mistake.code);
             assertTrue(mistake.err, mistake.err.contains("usage: launcherctl screenshot "));
+        }
+        assertTrue(server.requests.isEmpty());
+    }
+
+    @Test
+    public void homeIsSentAsItStandsInTheFile() throws Exception {
+        Files.write(new File(work, "h.json").toPath(), "{\"pinned\":[\"com.a\"]}".getBytes(StandardCharsets.UTF_8));
+        server.answer(200, "application/json", "{\"ok\":true,\"added\":[],\"removed\":[],\"changed\":[]}");
+        Run result = run("p7", "home", "set", "h.json");
+        assertEquals(result.err, 0, result.code);
+        Request sent = server.requests.poll();
+        assertEquals("POST /v1/home", sent.line);
+        org.json.JSONObject body = new org.json.JSONObject(sent.body);
+        assertEquals("set", body.getString("op"));
+        assertEquals("{\"pinned\":[\"com.a\"]}", body.getJSONObject("home").toString());
+        for (String read : new String[] {"get", "widgets"}) {
+            server.answer(200, "application/json", "{\"ok\":true}");
+            assertEquals(0, run("p7", "home", read).code);
+            assertEquals(read, new org.json.JSONObject(server.requests.poll().body).getString("op"));
+        }
+        for (String wrong : new String[] {"set", "set none.json", "set h.json more", "put h.json"}) {
+            Run mistake = run("p7", ("home " + wrong).split(" "));
+            assertEquals(wrong, 2, mistake.code);
         }
         assertTrue(server.requests.isEmpty());
     }

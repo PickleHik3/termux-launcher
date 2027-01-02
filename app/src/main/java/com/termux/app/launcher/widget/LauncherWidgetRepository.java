@@ -99,6 +99,12 @@ public final class LauncherWidgetRepository {
         void removeHomePages(@NonNull Collection<Integer> ids);
         /** Puts the same Home pages in this order. */
         void reorderHomePages(@NonNull List<Integer> order);
+        /** Makes a page that is gone again under its id, after the last one; Home opens on it if it did last. False where that cannot be. */
+        default boolean remakeHomePage(int id) { return false; }
+        /** The name the user gave page {@code id}; null for none. */
+        @Nullable default String nameOf(int id) { return null; }
+        /** Gives page {@code id} a name, or none. */
+        default void nameHomePage(int id, @Nullable String name) { }
     }
 
     /** Hears that Home's pages are other ones or stand in another order. */
@@ -130,6 +136,10 @@ public final class LauncherWidgetRepository {
         }
         @Override public void reorderHomePages(@NonNull List<Integer> order) {
             if (order.size() == list.size() && list.containsAll(order)) list = new ArrayList<>(order);
+        }
+        @Override public boolean remakeHomePage(int id) {
+            if (list.contains(id) || id <= 0 || id >= next) return false;
+            return list.add(id);
         }
         void adopt(@NonNull List<Integer> stored) {
             list = new ArrayList<>(stored);
@@ -825,6 +835,64 @@ public final class LauncherWidgetRepository {
             : layouts.get(KEPT_ORIENTATION);
         Placement placed = kept == null ? null : kept.cells.get(appWidgetId);
         return placed != null ? placed.cell : record.cell;
+    }
+
+    /** The grid of the arrangement that is kept, while Home wears another one ({@link #inKept}); else null. */
+    @Nullable synchronized WidgetGridDefinition gridKeptAside() {
+        OrientationLayout kept = KEPT_ORIENTATION.equals(orientation) ? null : layouts.get(KEPT_ORIENTATION);
+        return kept == null ? null : kept.grid;
+    }
+
+    /** The name of Home page {@code id}, or null. */
+    @Nullable String pageName(int id) { return owner.nameOf(id); }
+
+    /** Gives Home page {@code id} a name, or none. */
+    void namePage(int id, @Nullable String name) { owner.nameHomePage(id, name); }
+
+    /** Makes a Home page that is gone again under its id, empty and after the last one. The next commit carries it. */
+    synchronized boolean remakePage(int id) {
+        ownerBusy = true;
+        boolean made;
+        try { made = owner.remakeHomePage(id); } finally { ownerBusy = false; }
+        onHomePagesChanged();
+        return made;
+    }
+
+    /** Takes pages off again that {@link #remakePage} made and nothing was put on. */
+    synchronized void dropPages(@NonNull List<Integer> made) {
+        if (made.isEmpty()) return;
+        ownerRemove(made);
+        onHomePagesChanged();
+    }
+
+    /** This Home as it stands, apart from it: what is done to the copy is kept nowhere and seen by nobody. */
+    @NonNull public synchronized LauncherWidgetRepository copy() {
+        // Not what is stored: the pages may stand in another order since.
+        String[] held = {serialize()};
+        return new LauncherWidgetRepository(new Storage() {
+            @Override public String read() { return held[0]; }
+            @Override public boolean write(@NonNull String value) {
+                held[0] = value;
+                return true;
+            }
+        }, null);
+    }
+
+    /**
+     * Has {@code work} find, and change, the arrangement that is kept: held sideways on a grid of its own, Home wears a
+     * reflow of it. False, with nothing changed, where that is not to be had now or {@code work} says so.
+     */
+    public synchronized boolean inKept(@NonNull java.util.function.BooleanSupplier work) {
+        String worn = orientation;
+        OrientationLayout kept = KEPT_ORIENTATION.equals(worn) ? null : layouts.get(KEPT_ORIENTATION);
+        if (kept == null) return work.getAsBoolean();
+        WidgetGridDefinition wornGrid = grid;
+        if (!applyOrientation(KEPT_ORIENTATION, kept.grid)) return false;
+        try {
+            return work.getAsBoolean();
+        } finally {
+            applyOrientation(worn, wornGrid);
+        }
     }
 
     /** The orientation whose arrangement wins (ADR 0020 §3): the portrait one. */
@@ -2230,7 +2298,7 @@ public final class LauncherWidgetRepository {
     }
 
     /** {@code writeKind}: a v6 payload, where every record names its kind. */
-    private static JSONObject encodeRecord(LauncherWidgetRecord record, boolean writeKind)
+    static JSONObject encodeRecord(LauncherWidgetRecord record, boolean writeKind)
         throws JSONException {
         JSONObject value = new JSONObject();
         value.put("id", record.appWidgetId);
@@ -2262,7 +2330,7 @@ public final class LauncherWidgetRepository {
      * it names one and an app widget otherwise, exactly as those versions read it.
      */
     @Nullable
-    private static LauncherWidgetRecord decodeRecord(JSONObject value, boolean hasCell,
+    static LauncherWidgetRecord decodeRecord(JSONObject value, boolean hasCell,
                                                      int legacyColumn, int legacyRow)
         throws JSONException {
         ComponentName provider = ComponentName.unflattenFromString(value.getString("provider"));

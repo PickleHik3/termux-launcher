@@ -100,6 +100,7 @@ The launcher itself:
   settings find WORDS | get ID | set ID VALUE       its settings
   config list | get ID | set ID VALUE | export | apply FILE      the same, all at once or as a file
   look | layout                   the glass look; where things sit on a page
+  home get | set FILE | widgets   what stands on Home's pages, and the pinned apps
   state save NAME | list | restore STATE    the launcher as it is now, and a way back to it
   screenshot [PLACE] FILE.png     a picture of a place, in front or not
   x11 | dns | media | motion-log  the Linux display, DNS, media players, diagnostics
@@ -624,6 +625,36 @@ whole FILE first and changes nothing when a line is wrong, naming each one; - re
   launcherctl config get terminal.scrollback
 EOF
       ;;
+    home) cat <<'EOF'
+launcherctl home - the apps, folders and widgets on Home's pages, and the pinned apps
+
+Usage:
+  launcherctl home get
+  launcherctl home set FILE
+  launcherctl home widgets
+
+get prints all of it as JSON: each page with its items, and pinned, the apps in the order they
+have in the Dock. Columns and rows count from 0. An item is one of:
+
+  {"app": "org.mozilla.firefox"}
+  {"folder": "Work", "apps": ["com.slack", "org.mozilla.firefox"]}
+  {"widget": "clock", "options": {"face": "analog"}}
+  {"app_widget": ...} and {"shortcut": ...}, of other apps
+
+set takes the same file back and has Home hold what stands in it, all at once. Items are matched
+by id: one with an id needs only what is to change, a new one has no id, and one that is left out
+is removed. An item without column and row stays where it is, or goes where there is room. pages
+or pinned may be left out and stay as they are. In pinned an app is its name alone. Where anything
+in the file can't be done, nothing is, and the answer names all of it.
+
+widgets lists the launcher's own widgets with their sizes and options. A widget of another app can
+be moved, resized and removed, but only the person can add one. Nothing on the pages changes while
+Lock Home layout is on (home.lock_layout). apps prints the names of the apps.
+
+  launcherctl home get > home.json
+  launcherctl home set home.json
+EOF
+      ;;
     layout) cat <<'EOF'
 launcherctl layout - where things sit on each kind of page
 
@@ -656,9 +687,9 @@ Usage:
   launcherctl state list [--json]
   launcherctl state restore STATE
 
-A state holds the settings, the Dock, the layouts, the wallpapers and the files under ~/.termux
-and ~/.config/terl that say how the launcher looks. It holds no chats, models or accounts, and none
-of the Assistant's own settings.
+A state holds the settings, the Dock, the pinned apps, what is on Home's pages, the layouts, the
+wallpapers and the files under ~/.termux and ~/.config/terl that say how the launcher looks. It
+holds no chats, models or accounts, and none of the Assistant's own settings.
 
 save keeps all of it under NAME, in place of a state with that name. In a chat of the Assistant's
 that is not needed: the launcher is saved by itself before the chat changes it, whichever command
@@ -962,7 +993,7 @@ api() {
 post() {
   # The launcher saves itself around a change, and may first have to finish drawing itself anew.
   case "$1" in
-    /v1/config|/v1/look|/v1/layout|/v1/wallpaper|/v1/actions/run|/v1/state*) [ "$API_MAX_TIME" -ge 180 ] || API_MAX_TIME=180 ;;
+    /v1/config|/v1/look|/v1/layout|/v1/home|/v1/wallpaper|/v1/actions/run|/v1/state*) [ "$API_MAX_TIME" -ge 180 ] || API_MAX_TIME=180 ;;
   esac
   api POST "$1" "{$BODY}"
 }
@@ -1609,6 +1640,20 @@ layout() {
   fi
   post /v1/layout
 }
+home() {
+  case "$SUB" in
+    get|widgets) count "$#" 0 0 "it takes no words" ;;
+    set)
+      count "$#" 1 1 "the file, as home get prints it"
+      [ -f "$1" ] && [ -r "$1" ] || mistake "cannot read $1"
+      home=$(cat "$1")
+      ;;
+    *) mistake "get, set or widgets" ;;
+  esac
+  text op "$SUB"
+  [ "$SUB" != set ] || field home "${home:-null}"
+  post /v1/home
+}
 state() {
   case "$SUB" in
     list)
@@ -1767,7 +1812,7 @@ else
 fi
 # Those with commands of their own: the first word is one, and without it they explain themselves.
 case "$GROUP" in
-  browser|workspace|window|pane|agent|clipboard|keyboard|wallpaper|root|action|config|settings|look|layout|state|motion-log|x11|media)
+  browser|workspace|window|pane|agent|clipboard|keyboard|wallpaper|root|action|config|settings|look|layout|home|state|motion-log|x11|media)
     if [ "$#" -eq 0 ]; then group_help "$GROUP" >&2; exit 2; fi
     SUB="$1"
     shift
@@ -1872,6 +1917,7 @@ case "$GROUP $SUB" in
   'settings '*) args '' settings "$@" ;;
   'look '*) args 'element= page= kind=' look "$@" ;;
   'layout '*) args '' layout "$@" ;;
+  'home '*) args '' home "$@" ;;
   'state '*) args 'json' state "$@" ;;
   'screenshot ') args '' screenshot "$@" ;;
   'motion-log '*) args '' motion_log "$@" ;;

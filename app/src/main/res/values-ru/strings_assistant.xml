@@ -62,6 +62,8 @@
     <string name="assistant_card_left">Изменено позже, поэтому остаётся: %1$s</string>
     <string name="assistant_card_part_dock">Dock</string>
     <string name="assistant_card_part_home">Расположение на главном экране</string>
+    <string name="assistant_card_part_items">Значки и виджеты главного экрана</string>
+    <string name="assistant_card_part_pinned">Закреплённые приложения</string>
     <string name="assistant_card_part_workspaces">Расположение в Workspaces</string>
     <string name="assistant_card_part_sizes">Размеры Dock и клавиатуры</string>
     <string name="assistant_card_part_wallpaper">Обои</string>

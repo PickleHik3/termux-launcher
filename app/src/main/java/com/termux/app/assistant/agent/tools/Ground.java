@@ -232,7 +232,7 @@ final class Ground {
         if (askedAgain) {
             String text = text(named);
             // Its first line may name env, to find the shell.
-            there.askedAgain = text != null && !BashRisk.HIDES_CALLER.matcher(text.replaceFirst("^#![^\\n]*", "")).find();
+            there.askedAgain = text != null && !BashRisk.HIDES_CALLER.matcher(text.replaceFirst("^#!\\S*/env[ \\t]+\\w+(?=\\s|$)", "")).find();
         }
         if (at == null) there.at = "";
         return there;

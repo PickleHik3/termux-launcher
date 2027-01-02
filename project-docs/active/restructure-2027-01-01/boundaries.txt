@@ -35,6 +35,8 @@ core:settings LauncherSettingsAdapters -> feature:dock DockLayoutStore
 core:settings LauncherSettingsAdapters -> ui:look PrefsLookStore
 core:settings LauncherSettingsAdapters -> ui:look StoredTrmxLookStore
 core:settings LauncherSettingsAdapters -> ui:look TrmxLooks
+core:settings LauncherStates -> feature:widgets HomeArrangement
+core:settings LauncherStates -> feature:widgets WidgetsInStates
 core:settings LayoutCommand -> feature:desktop KindLayout
 core:settings LayoutCommand -> feature:desktop LayoutKind
 core:settings LayoutCommand -> feature:desktop LayoutStore
@@ -71,6 +73,12 @@ core:settings SettingsBackupIo -> service:ai TaiSettings
 core:settings SettingsBackupIo -> service:privileged PrivilegedPolicyStore
 core:settings SettingsBackupIo -> ui:glass ManagedWallpaper
 core:settings SettingsBackupIo -> ui:look FontSettings
+core:settings SetupHome -> feature:desktop WallPagesStore
+core:settings SetupHome -> feature:widgets HomeArrangement
+core:settings SetupHome -> feature:widgets HomeDesk
+core:settings SetupHome -> feature:widgets LauncherWidgetRepository
+core:settings SetupHome -> feature:widgets WallHomePages
+core:settings SetupHome -> service:apps LauncherConfigRepository
 core:settings SetupStores -> feature:desktop LayoutStore
 core:settings SetupStores -> feature:dock DockLayoutStore
 core:settings SetupWallpaper -> feature:wallpaper HomeWallpaper
@@ -543,6 +551,10 @@ feature:home FolderRenameController -> feature:terminal ClipboardText
 feature:home FolderTransfer -> feature:widgets HomeFolderPolicy
 feature:home FolderTransfer -> feature:widgets LauncherWidgetRecord
 feature:home GlassReset -> surface:settings-ui AppearanceSettingsStore
+feature:home HomeCommand -> feature:widgets BuiltinWidgetKind
+feature:home HomeCommand -> feature:widgets HomeArrangement
+feature:home HomeCommand -> feature:widgets HomeDesk
+feature:home HomeCommand -> feature:widgets LauncherWidgetRecord
 feature:home HomeGlass -> feature:desktop WidgetPaneFrame
 feature:home HomeGlass -> feature:terminal PaneGlassBackdropView
 feature:home HomePage -> feature:desktop WidgetPaneFrame
@@ -561,6 +573,15 @@ feature:home HomeSettings -> feature:drawer DrawerSettings
 feature:home HomeSettings -> feature:widgets HomeFolderDensity
 feature:home HomeSettings -> feature:widgets HomeIconSize
 feature:home HomeSettings -> feature:widgets HomeIconStyle
+feature:home HomeText -> feature:widgets BuiltinWidgetKind
+feature:home HomeText -> feature:widgets HomeArrangement
+feature:home HomeText -> feature:widgets HomeDesk
+feature:home HomeText -> feature:widgets HomeFolderPolicy
+feature:home HomeText -> feature:widgets LauncherWidgetRecord
+feature:home HomeText -> feature:widgets WidgetCellRect
+feature:home HomeText -> feature:widgets WidgetGridPlacementPolicy
+feature:home HomeText -> feature:widgets WidgetOptions
+feature:home HomeText -> feature:widgets WidgetProviderItem
 feature:home HomeWallSeam -> feature:desktop WallHome
 feature:home HomeWallSeam -> feature:desktop WallPages
 feature:home HomeWallSeam -> feature:widgets WidgetPaneController
@@ -883,6 +904,8 @@ feature:widgets TerminalWidgetView -> feature:terminal PaneRetroEffect
 feature:widgets TerminalWidgetView -> feature:terminal PaneRetroStyle
 feature:widgets TerminalWidgetView -> feature:terminal PaneShape
 feature:widgets TerminalWidgetView -> feature:terminal TerminalSampleTile
+feature:widgets WallHomePages -> feature:desktop WallPages
+feature:widgets WallHomePages -> feature:desktop WallPagesStore
 feature:widgets WeatherLayoutPlanner -> feature:dock WeatherIcons
 feature:widgets WeatherWidgetModel -> feature:dock WeatherController
 feature:widgets WeatherWidgetModel -> feature:dock WeatherIcons
@@ -1128,6 +1151,7 @@ surface:help HelpTargets -> shell AzScrubRowView
 surface:launcherctl ActionRoutes -> feature:terminal TerminalActionDispatcher
 surface:launcherctl ClaudeHooksInstaller -> feature:terminal AgentStatus
 surface:launcherctl DeviceControlRoutes -> feature:desktop LayoutStore
+surface:launcherctl DeviceControlRoutes -> feature:home HomeCommand
 surface:launcherctl DeviceControlRoutes -> feature:terminal TerminalActionDispatcher
 surface:launcherctl DeviceControlRoutes -> feature:wallpaper HomeWallpaper
 surface:launcherctl DeviceControlRoutes -> feature:wallpaper PhotoShaderNotification
