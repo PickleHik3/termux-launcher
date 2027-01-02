@@ -624,6 +624,17 @@ nothing on. `place` is one of [`/v1/screenshot`](#a-picture-of-a-place)'s but `f
 layout document, as `get` answers it, or lines of the Dock as in a settings file. What cannot be drawn answers 400
 `invalid_layout` and says why.
 
+### POST /v1/home
+<!-- asked: arrange my home screen through the api | add a widget through the api | set the pinned apps with the api -->
+
+What is on Home's pages, and the pinned apps. Body `{"op":"get"}` answers `{"ok":true,"locked":false,"grid":{"columns":4,"rows":5},"pages":[…],"pinned":[…]}`,
+and `{"op":"widgets"}` the launcher's own widgets with their sizes and options. Body `{"op":"set","home":{"pages":[…],"pinned":[…]}}` has Home hold what it
+says; either of the two can be left out. The items are described under [Home's pages and the pinned apps](Change_The_Launcher.md#homes-pages-and-the-pinned-apps).
+
+`set` answers `{"ok":true,"added":["Chrome"],"removed":[],"changed":["clock"]}`, with `"pages":[{"id":1,"name":"Work"}]` if their order, names or number changed and `"pinned":[…]` if those changed. What it refuses it leaves as it was:
+400 `bad_home`, with everything that is wrong in `message`; 409 `locked` while **Lock Home layout** is on and the pages would change; 409 `busy` while the user
+has something on Home in hand or Home is not laid out yet; 503 `not_open` without the launcher. 60 requests a minute.
+
 ### Device routes: vibrate, torch, battery, volume, toast, wallpaper
 <!-- asked: how do i change the wallpaper using the api | my torch api request keeps returning an error | set wallpaper -->
 

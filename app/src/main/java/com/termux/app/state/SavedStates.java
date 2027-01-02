@@ -2,6 +2,7 @@ package com.termux.app.state;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.shared.logger.Logger;
 
@@ -14,6 +15,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -23,6 +25,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -33,6 +36,7 @@ import java.util.regex.Pattern;
 public final class SavedStates {
     private static final String LOG_TAG = "SavedStates";
     public static final int MOST = 10;
+    private static final String ITEMS = Setup.HOME + "/" + SetupHome.ITEMS;
     private static final Pattern KEPT = Pattern.compile("[0-9a-f]{64}");
 
     /** What one answer of a chat changed, in the order of the answers. */
@@ -121,12 +125,20 @@ public final class SavedStates {
 
     @NonNull private final File folder;
     @NonNull private final KeptFiles kept;
+    /** Told of each Home that a state holds, after every change: what only they still name is theirs to keep. */
+    @NonNull private final Consumer<Collection<String>> homes;
     /** Null until it was read. */
     @Nullable private List<State> states;
 
-    SavedStates(@NonNull File folder, @NonNull KeptFiles kept) {
+    SavedStates(@NonNull File folder, @NonNull KeptFiles kept, @NonNull Consumer<Collection<String>> homes) {
         this.folder = folder;
         this.kept = kept;
+        this.homes = homes;
+    }
+
+    @VisibleForTesting
+    SavedStates(@NonNull File folder, @NonNull KeptFiles kept) {
+        this(folder, kept, texts -> { });
     }
 
     /** The newest first. */
@@ -244,6 +256,15 @@ public final class SavedStates {
         Collection<String> used = new TreeSet<>();
         for (State each : read()) uses(each, used);
         kept.prune(used);
+        Collection<String> texts = new TreeSet<>();
+        for (State each : read()) {
+            if (each.whole != null && each.whole.entries.containsKey(ITEMS)) texts.add(each.whole.entries.get(ITEMS));
+            for (Step step : each.steps) {
+                Setup.Change home = step.changes.get(ITEMS);
+                if (home != null) texts.addAll(Arrays.asList(home.before, home.after));
+            }
+        }
+        homes.accept(texts);
     }
 
     private static void uses(@NonNull State state, @NonNull Collection<String> into) {

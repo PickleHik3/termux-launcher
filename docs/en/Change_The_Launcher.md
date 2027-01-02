@@ -14,6 +14,7 @@ allowed is refused with the reason, with nothing changed.
 | Every setting: colours, text, glass, corners, gaps, title bars, motion, gestures, keyboard, sound | `launcherctl settings find WORDS`, `launcherctl config list` | `launcherctl settings set ID VALUE`, or many at once with `launcherctl config apply FILE` | [Settings reference](Settings_Reference.md) |
 | The Look, and how opaque and blurred the Dock, the keyboard and the windows are | `config list`, the ids that begin with `look` | `launcherctl config set look frost`; `follow` gives a part back to the Look | [Look and themes](Look_And_Themes.md) |
 | What stands on the Dock, on each of its four layouts and at the top of the screen | `config list`, the ids that begin with `bar.home`, `bar.terminal`, `bar.linux_apps`, `bar.assistant` | `launcherctl config set bar.home.row.1 'apps*80% search*20%'` | [Dock lines](#dock-lines) |
+| What is on Home's pages (apps, folders, widgets), and the pinned apps | `launcherctl home get`; `launcherctl home widgets` lists the launcher's own widgets | `launcherctl home set FILE` | [Home's pages](#homes-pages-and-the-pinned-apps) |
 | Home's grid, the size of its icons, the keyboard's height | `launcherctl layout get home`, `launcherctl layout get sizes` | `launcherctl layout set home FILE` | [Layout fields](#layout-fields) |
 | What the launcher opens on, and whether there is a Home | `settings get home.use_as` | `home`: Home's pages; `terminal_home`: a terminal, with Home a step away; `terminal`: windows only. With `terminal` there is no Home and no Assistant's page either, so a chat and its Undo cannot be opened: the way back is **Settings → System → Use as** or an [earlier state](Launcher_Settings.md#earlier-states) | [Home screen and apps](Home_Screen_And_Apps.md) |
 | The wallpaper of Home and of the lock screen | `launcherctl wallpaper get` | `launcherctl wallpaper set FILE [--home\|--lock]` | [Wallpaper](Wallpaper.md) |
@@ -104,13 +105,43 @@ hold their own values. `layout set` takes what `layout get` prints.
 | `sizes`, in `portrait` or `landscape` | `keyboard_height` | `0.5` to `1.6` of the standard height |
 | `sizes`, in `portrait` or `landscape` | `keyboard_chin` | room under the keyboard, `0` to `48` dp |
 
+## Home's pages and the pinned apps
+<!-- asked: move my home screen icons from a script | put a widget on home by command | change the pinned apps from the shell | arrange my home screen with a file -->
+
+`launcherctl home get` prints what is on each page, and the pinned apps in their order. `launcherctl home set FILE` has Home hold what the
+file says, all at once. Columns and rows count from 0, and `grid` in the answer says how many there are.
+
+```
+{"pages": [
+  {"id": 1, "items": [
+    {"id": -29, "widget": "clock", "options": {"face": "flip"}, "column": 0, "row": 0, "columns": 4, "rows": 2},
+    {"app": "org.mozilla.firefox", "column": 0, "row": 4},
+    {"folder": "Work", "apps": ["com.slack", "com.google.android.gm"]}
+  ]},
+  {"items": [{"widget": "weather"}]}
+ ],
+ "pinned": ["com.android.chrome", {"folder": "Social", "apps": ["com.whatsapp", "org.telegram.messenger"]}]}
+```
+
+- **What is there goes by its `id`:** an item with its id needs only what is to change. One without an id is new. One that is left out is taken
+  off Home, and so is a page. `pages` or `pinned` can be left out as a whole and stay as they are. A page may have a `name`, as in Overview.
+- **Place:** an item without `column` and `row` stays where it is, or goes where there is room. Apps and folders take one cell.
+- **An app** goes by its package, as `launcherctl apps` prints it.
+- **The launcher's own widgets** are `clock`, `glance`, `weather` and the others of `launcherctl home widgets`, which prints each with its least size
+  and its options with the values they take. `glass` is `page` (as the Look has it), `on`, `off` or `bare`.
+- **Widgets and shortcuts of other apps** can be moved, resized and taken off; only you can add one, since Android asks you.
+- While [Lock Home layout](Home_Screen_And_Apps.md#lock-home) is on (`home.lock_layout`), nothing on the pages changes. The pinned apps do.
+- If something in a file can't be done, none of it is, and the answer names everything that is wrong. A Terminal widget that runs something is not taken off.
+
 ## See it, and see it before it is there
 <!-- asked: preview a dock layout before applying it | take a picture of my home screen from the shell | show me options as pictures -->
 
 - `launcherctl screenshot home now.png` makes a picture of Home as it is. `home:2`, `workspace`, `workspace:2`, `display` and `front` are the other
   [places](LauncherCtl.md#screenshot). You stay where you are.
 - `launcherctl layout picture home FILE... OUT.png` draws a place with the Dock lines or the layout in `FILE`, without changing anything. It takes well
-  under a second, so several can be drawn side by side. Settings, colours and wallpapers can't be drawn ahead of time.
+  under a second, so several can be drawn side by side. Settings, colours, wallpapers and what is on Home's pages can't be drawn ahead of time.
+- Those can be set, pictured with `screenshot` and put back with `state restore` or the file from before, about a second for each. You see it
+  happen only while that place is in front.
 - In a chat with the Assistant a picture is shown by a line that is only `![words](file.png)`, more of them under each other as one row. A
   question of the Assistant's can have a picture with each answer.
 
@@ -120,6 +151,7 @@ hold their own values. `layout set` takes what `layout get` prints.
 - In a chat, what each answer changed stands on a card with **Undo**, and **Put everything back** takes back all of the chat. Nobody has to
   save anything for that.
 - `launcherctl state save NAME` keeps the launcher as it is, `launcherctl state list` shows what is kept and `launcherctl state restore NAME`
-  goes back. The newest ten are also in [Settings](Launcher_Settings.md#earlier-states). Settings, the Dock, layouts, wallpapers and the files
-  above are in it; chats, accounts and Home's icons and widgets are not.
+  goes back. The newest ten are also in [Settings](Launcher_Settings.md#earlier-states). Settings, the Dock, the pinned apps, what is on Home's pages,
+  layouts, wallpapers and the files above are in it; chats and accounts are not. Home's pages go back as a whole: if you moved something on them since
+  an answer changed them, **Undo** leaves them as they are and says so.
 - `launcherctl config export > setup.conf` writes the settings and the Dock as lines, and `launcherctl config apply setup.conf` reads them.

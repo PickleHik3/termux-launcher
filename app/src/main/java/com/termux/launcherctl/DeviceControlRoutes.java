@@ -75,6 +75,7 @@ public final class DeviceControlRoutes {
             case "/v1/toast":
             case "/v1/look":
             case "/v1/layout":
+            case "/v1/home":
             case "/v1/config":
             case "/v1/screenshot":
                 return "POST".equals(method);
@@ -137,6 +138,8 @@ public final class DeviceControlRoutes {
                 return look(context, arguments);
             case "/v1/layout":
                 return layout(context, arguments);
+            case "/v1/home":
+                return com.termux.app.launcher.arrange.HomeCommand.handle(context, arguments);
             case "/v1/config":
                 return ConfigCommand.handleInOneHop(LauncherSettings.registry(context, LauncherSettingsAdapters::forDevice),
                     LauncherSettings.applier(), arguments, LayoutSettingsAdapter.DEVICE);

@@ -65,6 +65,8 @@
     <string name="assistant_card_left">Changed again since, so it stays: %1$s</string>
     <string name="assistant_card_part_dock">Dock</string>
     <string name="assistant_card_part_home">Layout of Home</string>
+    <string name="assistant_card_part_items">Home’s icons and widgets</string>
+    <string name="assistant_card_part_pinned">Pinned apps</string>
     <string name="assistant_card_part_workspaces">Layout of the Workspaces</string>
     <string name="assistant_card_part_sizes">Sizes of Dock and keyboard</string>
     <string name="assistant_card_part_wallpaper">Wallpaper</string>

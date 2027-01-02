@@ -13,7 +13,8 @@ agent remembers to do.
 1. **The launcher saves itself** (`app/state`). A look at everything before a stretch of work and one after it give what changed (`Setup`). The first change of a chat makes its state
    (`SavedStates`), and each answer adds a step: entry, before, after. Nobody has to ask for it, and nothing has to be told which setting a command sets.
 2. **A state holds the setup and nothing else**: every setting but the Assistant's own, the rows of the Dock, the layouts, the wallpapers, and the user's files that say how the launcher looks
-   or acts (`LauncherFiles`). No chat, model, account or permission. Widgets and icons of Home are not in it yet.
+   or acts (`LauncherFiles`). No chat, model, account or permission. What is on Home's pages is one entry and the pinned apps are another (ADR 0109): an
+   icon that gives room to another moves with it, so single items could not go back by themselves. If the user moved something on a page since, Home stays as it is, and the card says so.
    A wallpaper is kept with the part of it that the user chose and with the whole photo Depth effects is made from. Where the lock screen showed Home's picture and someone has given Home
    another since, it stays as it is: it never had that one.
 3. **A look is whole, or nothing is changed.** The launcher may be too busy to say how it is set up, for instance while a new theme has it drawn anew. What it did not say would read as gone, and Undo
@@ -31,6 +32,7 @@ agent remembers to do.
    (`besidesLauncher`). Deleting files and the clipboard ask as before. A file the launcher reads changes it also when the file is new, so writing one asks like a setting does.
 8. **Only the Assistant's own settings (`assistant.`) are closed to an agent.** Every other one it may change, and what would change one of those asks each time, in `terl.conf` too. A file for
    `launcherctl config apply` is looked into, and is covered where it leaves them as they are. One that the command is still to write is looked into when it is applied (`BashRisk.ahead`).
+9. **The user's lock on Home holds for an agent too.** To take it off asks each time, and so does going back to a state while it is on (`OwnTerms`).
 
 ## Who did it
 

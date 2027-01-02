@@ -296,12 +296,26 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     public void giveBackRemoved() {
         Integer id = removedForUndo;
         removedForUndo = null;
-        if (id != null && !heldForUndo.contains(id) && repository.releasing().contains(id)) release(id);
+        if (id != null && !waitsForUndo(id) && repository.releasing().contains(id)) release(id);
     }
 
-    /** Whether an Undo still on offer may bring {@code appWidgetId} back to Home. */
+    /** Widgets a command took off Home since the launcher started: what it changed is saved only after that. */
+    private final Set<Integer> takenByCommand = new HashSet<>();
+
+    /** Puts {@code next} on Home. The host ID of a widget that goes stays with the launcher, for a saved state to bring it back. */
+    boolean arrange(@NonNull HomeArrangement next) {
+        List<LauncherWidgetRecord> before = repository.records();
+        if (!next.putOn(repository)) return false;
+        for (LauncherWidgetRecord was : before) {
+            if (was.hasPlatformId() && repository.get(was.appWidgetId) == null) takenByCommand.add(was.appWidgetId);
+        }
+        return true;
+    }
+
+    /** Whether an Undo still on offer, or a saved state, may bring {@code appWidgetId} back to Home. */
     private boolean waitsForUndo(int appWidgetId) {
-        return heldForUndo.contains(appWidgetId)
+        return heldForUndo.contains(appWidgetId) || takenByCommand.contains(appWidgetId)
+            || WidgetsInStates.holds(activity, appWidgetId)
             || removedForUndo != null && removedForUndo == appWidgetId;
     }
 
@@ -316,6 +330,9 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         if (!record.hasPlatformId()) {
             // No platform ID to give back: the record is the whole of it.
             return repository.removeRecord(appWidgetId) ? AddResult.REMOVED : AddResult.REMOVE_FAILED;
+        }
+        if (WidgetsInStates.holds(activity, appWidgetId)) {
+            return repository.removeReleasing(appWidgetId) ? AddResult.REMOVED : AddResult.REMOVE_FAILED;
         }
         if (!repository.beginRecordDeletion(appWidgetId)) return AddResult.REMOVE_FAILED;
         try {

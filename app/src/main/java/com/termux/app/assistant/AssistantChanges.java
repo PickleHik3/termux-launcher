@@ -242,6 +242,10 @@ public final class AssistantChanges implements LauncherStates.Heard {
         switch (id) {
             case DOCK:
                 return "The Dock's buttons";
+            case "home/items":
+                return "Home's icons and widgets";
+            case "home/pinned":
+                return "The pinned apps";
             case "wallpaper/home":
                 return "The wallpaper";
             case "wallpaper/lock":
@@ -264,6 +268,8 @@ public final class AssistantChanges implements LauncherStates.Heard {
             case LAYOUT + "home": name = R.string.assistant_card_part_home; break;
             case LAYOUT + "terminal": name = R.string.assistant_card_part_workspaces; break;
             case LAYOUT + "sizes": name = R.string.assistant_card_part_sizes; break;
+            case "home/items": name = R.string.assistant_card_part_items; break;
+            case "home/pinned": name = R.string.assistant_card_part_pinned; break;
             case "wallpaper/home": name = R.string.assistant_card_part_wallpaper; break;
             case "wallpaper/lock": name = R.string.assistant_card_part_lock; break;
             default: name = R.string.assistant_card_part_other; break;

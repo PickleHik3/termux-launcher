@@ -172,6 +172,7 @@ final class SetupStores implements LauncherStates.Stores {
             String line = each.getKey() + " = " + each.getValue() + "\n";
             entries.merge(entry, line, String::concat);
         }
+        entries.putAll(SetupHome.read(app));
         return entries;
     }
 
@@ -256,6 +257,8 @@ final class SetupStores implements LauncherStates.Stores {
             writeMain(part(parts, Setup.MAIN), failed);
             writeLayouts(part(parts, Setup.LAYOUT), failed);
             writeDock(part(parts, Setup.DOCK), failed);
+            // After the layout, which has its grid.
+            SetupHome.write(app, part(parts, Setup.HOME), failed);
             refresh(before, !files.isEmpty() || parts.containsKey(Setup.PROPERTY) || parts.containsKey(Setup.MAIN));
             return true;
         });

@@ -40,7 +40,7 @@ public final class BashRisk {
     private static final Pattern TAKES = Pattern.compile("(xargs|parallel) (-[0rtpx]*[dnPLsaEjNS]|--(max-args|max-procs|max-chars|max-lines|delimiter|arg-file|jobs|delay))"
         + "|timeout (-[sk]|--signal|--kill-after)|nice (-n|--adjustment)|ionice -[cnp]|env (-[uCS]|--unset|--chdir)|exec -a|time (-[fo]|--format|--output)"
         + "|stdbuf -[ioe]|watch (-n|--interval)");
-    private static final Pattern SETS_LAUNCHER = Pattern.compile("\\blauncherctl\\s+((config|settings|look|layout|wallpaper)\\s+(set|reset|apply)|state\\s+restore)\\b");
+    private static final Pattern SETS_LAUNCHER = Pattern.compile("\\blauncherctl\\s+((config|settings|look|layout|home|wallpaper)\\s+(set|reset|apply)|state\\s+restore)\\b");
     /** What may name a place outside the folder a command runs in, for a variable to hold. */
     private static final Pattern REACHES_OUT = Pattern.compile("~|\\.\\.|(^|[\\s=\"':])/");
     private static final Pattern NAME = Pattern.compile("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)");
