@@ -232,18 +232,27 @@ public final class SavedStates {
         prune();
     }
 
+    /** {@code state} is being put back: its files stay, though one saved meanwhile may take its place among the ten. */
+    synchronized void hold(@NonNull State state) {
+        Collection<String> used = new TreeSet<>();
+        uses(state, used);
+        kept.hold(used);
+    }
+
     private void prune() {
         Collection<String> used = new TreeSet<>();
-        for (State each : read()) {
-            if (each.whole != null) for (String value : each.whole.entries.values()) uses(value, used);
-            for (Step step : each.steps) {
-                for (Setup.Change change : step.changes.values()) {
-                    uses(change.before, used);
-                    uses(change.after, used);
-                }
+        for (State each : read()) uses(each, used);
+        kept.prune(used);
+    }
+
+    private static void uses(@NonNull State state, @NonNull Collection<String> into) {
+        if (state.whole != null) for (String value : state.whole.entries.values()) uses(value, into);
+        for (Step step : state.steps) {
+            for (Setup.Change change : step.changes.values()) {
+                uses(change.before, into);
+                uses(change.after, into);
             }
         }
-        kept.prune(used);
     }
 
     private static void uses(@Nullable String value, @NonNull Collection<String> into) {

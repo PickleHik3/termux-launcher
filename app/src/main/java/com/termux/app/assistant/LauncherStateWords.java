@@ -28,6 +28,13 @@ public final class LauncherStateWords {
         return state.chat == 0L ? state.name : context.getString(R.string.launcher_state_before_chat, chat(context, state.chat));
     }
 
+    /** The name for what is there when one goes back to {@code named}. Back from that again it is the same name: there and back leaves one state, not a row of them. */
+    @NonNull
+    public static String beforeBack(@NonNull Context context, @NonNull String named) {
+        boolean already = named.startsWith(context.getString(R.string.launcher_state_before_back, ""));
+        return already ? named : context.getString(R.string.launcher_state_before_back, named);
+    }
+
     /** When it was saved, or that chat last changed something. */
     @NonNull
     public static String when(@NonNull Context context, @NonNull SavedStates.State state) {

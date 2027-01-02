@@ -70,10 +70,17 @@ public final class FakeLauncher implements LauncherStates.Stores {
         return kept.keep(file);
     }
 
+    /** The copy of {@code held} is {@code days} old. */
+    public void ages(@NonNull String held, int days) {
+        if (!kept.at(held).setLastModified(System.currentTimeMillis() - days * 24L * 60 * 60 * 1000)) throw new AssertionError(held);
+    }
+
     @NonNull @Override public Collection<String> write(@NonNull Map<String, String> writes) {
         Collection<String> failed = new TreeSet<>();
         for (Map.Entry<String, String> each : writes.entrySet()) {
-            if (stuck.contains(each.getKey())) failed.add(each.getKey());
+            String held = each.getValue();
+            // A file goes back from its copy.
+            if (stuck.contains(each.getKey()) || held != null && held.matches("[0-9a-f]{64}") && !kept.at(held).isFile()) failed.add(each.getKey());
             else set(each.getKey(), each.getValue() == null ? null : repacked.getOrDefault(each.getValue(), each.getValue()));
         }
         return failed;

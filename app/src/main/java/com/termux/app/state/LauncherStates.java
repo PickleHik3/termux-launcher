@@ -275,6 +275,7 @@ public final class LauncherStates {
             try {
                 Setup now = stores.read(true).setup;
                 Setup.Way way = state.whole != null ? now.backTo(state.whole) : now.back(state.changes());
+                saved.hold(state);
                 if (before != null && !way.writes.isEmpty()) saved.save(before, now);
                 Back back = write(way);
                 if (state.whole != null) return back;

@@ -1445,7 +1445,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void undoChat(long messageId) {
         long chat = conversation.snapshot().chatId;
-        AssistantChanges.of(context).backAll(chat, messageId, context.getString(R.string.launcher_state_before_back, LauncherStateWords.chat(context, chat)), this::wentBack);
+        AssistantChanges.of(context).backAll(chat, messageId, LauncherStateWords.beforeBack(context, LauncherStateWords.chat(context, chat)), this::wentBack);
     }
 
     private void wentBack(@NonNull com.termux.app.state.LauncherStates.Back back) {

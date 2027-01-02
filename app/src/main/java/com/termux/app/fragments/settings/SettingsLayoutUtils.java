@@ -215,7 +215,8 @@ public final class SettingsLayoutUtils {
             return false;
         }
         if (key != null && key.startsWith(
-                com.termux.app.fragments.settings.termux.DesktopsPreferencesFragment.INSTALL_KEY_PREFIX)) {
+                com.termux.app.fragments.settings.termux.DesktopsPreferencesFragment.INSTALL_KEY_PREFIX)
+                || key != null && key.startsWith(com.termux.app.fragments.settings.termux.BackupRestorePreferencesFragment.STATE_KEY_PREFIX)) {
             return false;
         }
         return !(preference instanceof PreferenceCategory);

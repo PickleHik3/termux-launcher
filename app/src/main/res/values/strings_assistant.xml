@@ -384,7 +384,6 @@
     <string name="launcher_state_gone">This can no longer be undone. The launcher keeps the ten newest states.</string>
     <string name="launcher_state_not_now">The launcher is busy, so nothing was changed. Try again in a moment.</string>
     <string name="launcher_state_category">Earlier states</string>
-    <string name="launcher_state_category_summary">The launcher saves itself before a chat of the Assistant’s changes it.</string>
     <string name="launcher_state_confirm_title">Go back to this state?</string>
     <string name="launcher_state_confirm_chat">What this chat changed goes back. What was changed again since stays.</string>
     <string name="launcher_state_confirm_all">The settings, the Dock, the layouts and the wallpaper go back to how they were then, also what you changed yourself since.</string>

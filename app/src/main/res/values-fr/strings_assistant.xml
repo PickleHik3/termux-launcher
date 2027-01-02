@@ -383,7 +383,6 @@
     <string name="launcher_state_gone">Ce n’est plus annulable. Le launcher garde les dix états les plus récents.</string>
     <string name="launcher_state_not_now">Le launcher est occupé, rien n’a été modifié. Réessayez dans un instant.</string>
     <string name="launcher_state_category">États précédents</string>
-    <string name="launcher_state_category_summary">Le launcher s’enregistre avant qu’un chat de l’Assistant ne le modifie.</string>
     <string name="launcher_state_confirm_title">Revenir à cet état ?</string>
     <string name="launcher_state_confirm_chat">Ce que ce chat a modifié est rétabli. Ce qui a été modifié à nouveau depuis est conservé.</string>
     <string name="launcher_state_confirm_all">Les paramètres, le Dock, les dispositions et le fond d’écran redeviennent ce qu’ils étaient, y compris ce que vous avez modifié depuis.</string>

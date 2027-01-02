@@ -74,7 +74,7 @@ public final class LauncherctlStates implements StateRoutes.Answers {
         String wanted = asked.optString("state").trim();
         SavedStates.State state = find(changes.saved(), wanted);
         if (state == null) return refused(404, "not_found", "No saved state is called " + wanted + ". launcherctl state list prints them.");
-        LauncherStates.Back back = changes.backTo(state, context.getString(R.string.launcher_state_before_back, LauncherStateWords.name(context, state)));
+        LauncherStates.Back back = changes.backTo(state, LauncherStateWords.beforeBack(context, LauncherStateWords.name(context, state)));
         if (back.unread) return refused(503, "not_ready", StateRoutes.NOT_NOW);
         return new JSONObject().put("ok", true).put("put_back", back.back.size()).put("changed_since", new JSONArray(back.kept)).put("failed", new JSONArray(back.failed));
     }

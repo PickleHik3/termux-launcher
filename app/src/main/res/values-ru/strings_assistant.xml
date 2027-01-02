@@ -399,7 +399,6 @@
     <string name="launcher_state_gone">Это больше нельзя отменить. Лаунчер хранит десять последних состояний.</string>
     <string name="launcher_state_not_now">Лаунчер занят, ничего не изменено. Попробуйте ещё раз чуть позже.</string>
     <string name="launcher_state_category">Прежние состояния</string>
-    <string name="launcher_state_category_summary">Лаунчер сохраняет себя перед тем, как чат Ассистента его изменит.</string>
     <string name="launcher_state_confirm_title">Вернуться к этому состоянию?</string>
     <string name="launcher_state_confirm_chat">Вернётся то, что изменил этот чат. Изменённое позже останется.</string>
     <string name="launcher_state_confirm_all">Настройки, Dock, расположение и обои станут такими, как тогда, включая то, что вы сами изменили позже.</string>

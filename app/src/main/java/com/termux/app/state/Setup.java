@@ -3,6 +3,8 @@ package com.termux.app.state;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.settings.LayoutSettingsAdapter;
+
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
@@ -137,7 +139,7 @@ public final class Setup {
 
     /** Whether the setting {@code id} is one line of a part that is changed as a whole: a row of the Dock, a number of a layout. */
     public static boolean isInPart(@NonNull String id) {
-        return id.startsWith("layout.") || id.matches("bar\\.(home|assistant|terminal|button)\\..*");
+        return id.startsWith(LayoutSettingsAdapter.PREFIX) || id.matches("bar\\.(home|assistant|terminal|button)\\..*");
     }
 
     /** Its name there. */

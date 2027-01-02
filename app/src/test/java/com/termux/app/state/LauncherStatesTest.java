@@ -294,6 +294,27 @@ public class LauncherStatesTest {
         assertEquals("the one that changed last is the newest", 3, states.saved().list().get(0).chat);
     }
 
+    /** Going back saves what is there first, and that takes the place of the oldest: the very one gone back to. */
+    @Test
+    public void theOldestOfTheTenGoesBackWithItsFiles() throws Exception {
+        File font = folder.newFile("font.ttf");
+        Files.write(font.toPath(), "mine".getBytes(StandardCharsets.UTF_8));
+        String copy = launcher.keep(font);
+        set("file/font", copy);
+        SavedStates.State oldest = states.save("oldest");
+        set("file/font", null);
+        for (int i = 1; i < 10; i++) {
+            set("main/size", "later " + i);
+            states.save("later " + i);
+        }
+        launcher.ages(copy, 9);
+        LauncherStates.Back back = states.backTo(oldest, "Before oldest");
+        assertTrue(back.failed.isEmpty());
+        assertEquals(copy, held.get("file/font"));
+        assertEquals("Before oldest", states.saved().list().get(0).name);
+        assertNull(states.saved().get(oldest.id));
+    }
+
     /** The launcher reads its settings file a moment after it was written, before or after the step that wrote it has ended. */
     @Test
     public void whatTheSettingsFileChangesIsItsWritersDoing() throws Exception {

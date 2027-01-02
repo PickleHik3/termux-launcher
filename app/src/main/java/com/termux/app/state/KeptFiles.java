@@ -92,6 +92,11 @@ final class KeptFiles {
         }
     }
 
+    /** They are about to be used, and stay for now whoever still names them. */
+    synchronized void hold(@NonNull Collection<String> names) {
+        for (String each : names) at(each).setLastModified(System.currentTimeMillis());
+    }
+
     /** Forgets what none of {@code used} names. */
     synchronized void prune(@NonNull Collection<String> used) {
         File[] held = folder.listFiles();

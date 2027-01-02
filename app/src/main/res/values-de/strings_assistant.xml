@@ -367,7 +367,6 @@
     <string name="launcher_state_gone">Das lässt sich nicht mehr rückgängig machen. Der Launcher behält die zehn neuesten Stände.</string>
     <string name="launcher_state_not_now">Der Launcher ist beschäftigt, es wurde nichts geändert. Versuche es gleich noch einmal.</string>
     <string name="launcher_state_category">Frühere Stände</string>
-    <string name="launcher_state_category_summary">Der Launcher sichert sich, bevor ein Chat des Assistenten ihn ändert.</string>
     <string name="launcher_state_confirm_title">Zu diesem Stand zurückkehren?</string>
     <string name="launcher_state_confirm_chat">Was dieser Chat geändert hat, wird zurückgesetzt. Was seitdem erneut geändert wurde, bleibt.</string>
     <string name="launcher_state_confirm_all">Einstellungen, Dock, Layouts und Hintergrundbild werden wie damals, auch was du seitdem selbst geändert hast.</string>

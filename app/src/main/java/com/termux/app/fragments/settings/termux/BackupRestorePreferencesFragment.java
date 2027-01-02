@@ -71,6 +71,11 @@ public final class BackupRestorePreferencesFragment extends MaterialPreferenceFr
     private static final String KEY_IMPORT_MODELS = "settings_backup_import_models";
 
     private static final String KEY_STATES = "launcher_states";
+    /** A row asks and goes back: it opens no page. */
+    public static final String STATE_KEY_PREFIX = "launcher_state:";
+    private static final long SAYS_AFTER_MS = 400L;
+    /** What the page that is drawn anew is to say. */
+    @Nullable private static String sSays;
 
     private static final String MIME_ZIP = "application/zip";
     /** Some pickers report a zip by its generic or legacy type; the reader checks the contents. */
@@ -143,6 +148,14 @@ public final class BackupRestorePreferencesFragment extends MaterialPreferenceFr
         if (getActivity() != null) getActivity().setTitle(R.string.settings_destination_backup_restore);
         refreshModelsRow();
         refreshStates();
+        if (sSays != null && getView() != null) getView().postDelayed(this::say, SAYS_AFTER_MS);
+    }
+
+    /** A notice is part of its page's window, and a theme draws the page anew twice: the one that stays says it. */
+    private void say() {
+        if (sSays == null || !isResumed()) return;
+        AppNotice.show(getActivity(), sSays, false);
+        sSays = null;
     }
 
     // ------------------------------------------------------------------ earlier states
@@ -169,6 +182,7 @@ public final class BackupRestorePreferencesFragment extends MaterialPreferenceFr
             SavedStates.State state = states.get(i);
             String name = names.get(i);
             Preference row = new Preference(rows.getContext());
+            row.setKey(STATE_KEY_PREFIX + state.id);
             row.setPersistent(false);
             row.setTitle(name);
             row.setSummary(LauncherStateWords.when(rows.getContext(), state));
@@ -198,18 +212,27 @@ public final class BackupRestorePreferencesFragment extends MaterialPreferenceFr
         Context app = context.getApplicationContext();
         AssistantChanges.work(() -> {
             String said;
+            boolean went = false;
             try {
-                LauncherStates.Back back = AssistantChanges.of(app).backTo(state, app.getString(R.string.launcher_state_before_back, name));
+                LauncherStates.Back back = AssistantChanges.of(app).backTo(state, LauncherStateWords.beforeBack(app, name));
+                went = !back.back.isEmpty();
                 said = AssistantChanges.cameTo(app, back);
             } catch (RuntimeException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Going back to a saved state failed", e);
                 said = app.getString(R.string.settings_backup_import_partial);
             }
             String shown = said;
+            boolean anew = went;
             onMain(() -> {
                 BUSY.set(false);
-                AppNotice.show(app, shown, false);
-                refreshStates();
+                // The theme and the colours are this page's as well.
+                if (anew && isAdded()) {
+                    sSays = shown;
+                    requireActivity().recreate();
+                } else {
+                    AppNotice.show(app, shown, false);
+                    refreshStates();
+                }
             });
         });
     }
