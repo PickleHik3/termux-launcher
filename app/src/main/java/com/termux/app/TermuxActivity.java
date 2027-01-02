@@ -7976,8 +7976,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         /** Where the scheduler posts: the main looper, frame work ahead of booked traversals. */
         private final Handler mHandler = new Handler(Looper.getMainLooper());
         /** The pane controller whose grid this scheduler paused, so the resume reaches it. */
-        @Nullable private java.lang.ref.WeakReference<
-            com.termux.app.terminal.TerminalPaneController> mHeldPanes;
+        @Nullable private java.lang.ref.WeakReference<com.termux.app.terminal.TerminalPaneController>
+            mHeldPanes;
 
         GeometryHost(@NonNull TermuxActivity activity) {
             mActivity = new java.lang.ref.WeakReference<>(activity);
