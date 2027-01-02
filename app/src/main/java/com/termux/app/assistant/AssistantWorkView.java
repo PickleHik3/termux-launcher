@@ -73,6 +73,9 @@ final class AssistantWorkView extends LinearLayout {
         code = new AssistantMarkdownViews.CodeActions() {
             @Override public void copy(@NonNull String text) { actions.copy(text); }
             @Override public void toTerminal(@NonNull String command) { actions.typeInTerminal(command); }
+            @Override public void open(@NonNull java.io.File file) { actions.openFile(file); }
+            @Nullable @Override public java.io.File picture(@NonNull String said) { return actions.pictureNamed(said, java.util.Collections.emptyList()); }
+            @Override public void show(@NonNull android.widget.ImageView view, @NonNull String path, int leastPx) { actions.showPicture(view, path, leastPx); }
         };
         setOrientation(VERTICAL);
         title = new Title(context);
@@ -295,6 +298,8 @@ final class AssistantWorkView extends LinearLayout {
     private final class Remark extends LinearLayout {
         @Nullable private String shown;
         private AssistantUi.Palette in;
+        /** It shows files, which can come and change under the same words. */
+        private boolean pictures;
 
         Remark(@NonNull Context context) {
             super(context);
@@ -303,10 +308,12 @@ final class AssistantWorkView extends LinearLayout {
         }
 
         void show(@NonNull String words, @NonNull AssistantUi.Palette p) {
-            if (words.equals(shown) && p == in) return;
+            if (words.equals(shown) && p == in && !pictures) return;
             shown = words;
             in = p;
-            AssistantMarkdownViews.bind(this, AssistantMarkdown.parse(words), p, true, code);
+            java.util.List<AssistantMarkdown.Block> blocks = AssistantMarkdown.parse(words);
+            pictures = blocks.stream().anyMatch(each -> each.kind == AssistantMarkdown.Kind.PICTURES);
+            AssistantMarkdownViews.bind(this, blocks, p, true, code);
         }
     }
 
@@ -354,7 +361,7 @@ final class AssistantWorkView extends LinearLayout {
         private final Line line;
         private final TextView printed;
         @Nullable private AssistantDiffView diff;
-        @Nullable private AssistantSightView sight;
+        @Nullable private AssistantPictureView sight;
         /** Its file opens; it goes back to what it was before this step, or to what the step made of it. */
         @Nullable private LinearLayout acts;
         /** What it stands on. */
@@ -410,9 +417,22 @@ final class AssistantWorkView extends LinearLayout {
             if (changed && diff == null) addView(diff = new AssistantDiffView(context, AssistantUi.dp(context, WORDS_DP), AssistantUi.dp(context, END_DP)), 1, wide());
             if (diff != null) AssistantUi.setVisible(diff, changed);
             if (changed) diff.show(change, p);
-            if (open && seen && sight == null) addView(sight = AssistantSightView.of(context), 1, AssistantSightView.place(context, WORDS_DP));
+            if (open && seen && sight == null) {
+                sight = new AssistantPictureView(context, AssistantPictureView.HIGH_DP);
+                LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                at.setMarginStart(AssistantUi.dp(context, WORDS_DP));
+                at.topMargin = AssistantUi.dp(context, 2);
+                at.bottomMargin = AssistantUi.dp(context, 12);
+                addView(sight, 1, at);
+            }
             if (sight != null) AssistantUi.setVisible(sight, open && seen);
-            if (open && seen) sight.show(step, actions, p);
+            if (open && seen) {
+                String path = step.path;
+                sight.setBackgroundColor(p.surfaceHigh);
+                sight.setContentDescription(step.command);
+                if (!path.equals(sight.getTag())) actions.showPicture(sight, path, sight.leastPx());
+                sight.setOnClickListener(v -> actions.openFile(new java.io.File(path)));
+            }
             boolean goesBack = open && step.earlier != null && !row.jobLive;
             java.io.File file = open && !seen && step.path != null && step.state == AssistantJob.State.DONE ? new java.io.File(step.path) : null;
             boolean opens = file != null && AssistantFiles.opens(getContext(), file);

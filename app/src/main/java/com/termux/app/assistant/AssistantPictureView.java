@@ -1,0 +1,55 @@
+package com.termux.app.assistant;
+
+import android.content.Context;
+import android.graphics.Outline;
+import android.graphics.drawable.Drawable;
+import android.util.DisplayMetrics;
+import android.view.View;
+import android.view.ViewOutlineProvider;
+
+import androidx.annotation.NonNull;
+
+/** All of a picture, so high, or lower where its room is narrower than that makes it. It has its place before it is read. */
+final class AssistantPictureView extends androidx.appcompat.widget.AppCompatImageView {
+    /** As high as a thumb reaches over. */
+    static final float HIGH_DP = 320f;
+    static final float CORNER_DP = 12f;
+
+    private final int high;
+    private int most = Integer.MAX_VALUE;
+
+    AssistantPictureView(@NonNull Context context, float highDp) {
+        super(context);
+        high = AssistantUi.dp(context, highDp);
+        setScaleType(ScaleType.FIT_XY);
+        float corner = AssistantUi.dp(context, CORNER_DP);
+        setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline outline) { outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), corner); }
+        });
+        setClipToOutline(true);
+    }
+
+    /** How long its shorter side is on a phone held upright, which most of them are of. */
+    int leastPx() {
+        return high / 2;
+    }
+
+    /** How wide it may be where what it stands in scrolls sideways. */
+    void setMost(int px) {
+        if (px == most) return;
+        most = px;
+        requestLayout();
+    }
+
+    @Override
+    protected void onMeasure(int widthSpec, int heightSpec) {
+        int room = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED ? most : Math.min(most, MeasureSpec.getSize(widthSpec));
+        Drawable picture = getDrawable();
+        DisplayMetrics screen = getResources().getDisplayMetrics();
+        // Until it is read it is taken for one of this screen.
+        float across = picture == null || picture.getIntrinsicHeight() <= 0 ? screen.widthPixels / (float) screen.heightPixels
+            : picture.getIntrinsicWidth() / (float) picture.getIntrinsicHeight();
+        int wide = Math.max(1, Math.min(room, Math.round(high * across)));
+        setMeasuredDimension(wide, Math.max(1, Math.min(high, Math.round(wide / across))));
+    }
+}

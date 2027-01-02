@@ -1,0 +1,153 @@
+package com.termux.app.assistant;
+
+import android.content.Context;
+import android.text.TextUtils;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.R;
+
+import java.io.File;
+import java.util.List;
+
+/** Pictures side by side, each at its full size however many there are, with its words under it: more than fit are scrolled to. */
+final class AssistantPicturesView extends HorizontalScrollView {
+    private static final float LEAST_DP = 120f, GONE_DP = 200f, FADE_DP = 28f;
+    /** So much of the next one shows beside one that is as wide as the row. */
+    private static final float PEEK_DP = 32f;
+    private static final int WORDS_LINES = 4;
+
+    private final LinearLayout row;
+    private final int gap;
+    /** How far it scrolls, as it was laid out last. */
+    private int range;
+
+    /** {@code sideDp}: before the first and after the last; what is scrolled goes on through it. */
+    AssistantPicturesView(@NonNull Context context, float sideDp, float gapDp) {
+        super(context);
+        setHorizontalScrollBarEnabled(false);
+        setHorizontalFadingEdgeEnabled(true);
+        setFadingEdgeLength(AssistantUi.dp(context, FADE_DP));
+        setOverScrollMode(OVER_SCROLL_NEVER);
+        gap = AssistantUi.dp(context, gapDp);
+        row = new LinearLayout(context);
+        row.setBaselineAligned(false);
+        int side = AssistantUi.dp(context, sideDp);
+        row.setPadding(side, 0, side, 0);
+        addView(row, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    /** One more, at the end, as tall as the tallest. */
+    void add(@NonNull Cell cell) {
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        at.setMarginStart(row.getChildCount() == 0 ? 0 : gap);
+        row.addView(cell, at);
+    }
+
+    /** Shows what an answer names; a view that stands is kept, as they come one by one. */
+    void show(@NonNull List<AssistantMarkdown.Picture> pictures, int ink, @NonNull AssistantUi.Palette p, @NonNull AssistantMarkdownViews.CodeActions actions) {
+        for (int i = 0; i < pictures.size(); i++) {
+            if (i == row.getChildCount()) add(new Named(getContext()));
+            ((Named) row.getChildAt(i)).show(pictures.get(i), ink, p, actions);
+        }
+        if (row.getChildCount() > pictures.size()) row.removeViews(pictures.size(), row.getChildCount() - pictures.size());
+    }
+
+    @Override
+    protected void onMeasure(int widthSpec, int heightSpec) {
+        if (MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED) {
+            int room = MeasureSpec.getSize(widthSpec) - row.getPaddingLeft() - row.getPaddingRight();
+            if (row.getChildCount() > 1) room -= AssistantUi.dp(this, PEEK_DP);
+            for (int i = 0; i < row.getChildCount(); i++) ((Cell) row.getChildAt(i)).setMost(room);
+        }
+        super.onMeasure(widthSpec, heightSpec);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        boolean first = !isLaidOut();
+        super.onLayout(changed, l, t, r, b);
+        int now = Math.max(0, row.getWidth() - (r - l));
+        // From the right the first one is at the far end of that, and stays in view as others come.
+        if (!first && now != range && getLayoutDirection() == LAYOUT_DIRECTION_RTL) scrollTo(getScrollX() + now - range, 0);
+        range = now;
+    }
+
+    /** A picture, and under it what belongs to it, which is no wider. */
+    static class Cell extends LinearLayout {
+        /** Null for one that has words alone. */
+        @Nullable final AssistantPictureView picture;
+        private final int least;
+
+        Cell(@NonNull Context context, @Nullable AssistantPictureView picture) {
+            super(context);
+            setOrientation(VERTICAL);
+            this.picture = picture;
+            least = AssistantUi.dp(context, LEAST_DP);
+            if (picture != null) addView(picture, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        private void setMost(int px) {
+            if (picture != null) picture.setMost(Math.max(1, px - getPaddingLeft() - getPaddingRight()));
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            int wide = AssistantUi.dp(this, GONE_DP);
+            if (picture != null && picture.getVisibility() != GONE) {
+                int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+                picture.measure(free, free);
+                wide = Math.max(least, picture.getMeasuredWidth() + getPaddingLeft() + getPaddingRight());
+            }
+            super.onMeasure(MeasureSpec.makeMeasureSpec(wide, MeasureSpec.EXACTLY), heightSpec);
+        }
+    }
+
+    /** One of an answer's: a tap opens its file. */
+    private static final class Named extends Cell {
+        private final TextView words;
+        @Nullable private String said;
+        @Nullable private File file;
+        private long written;
+
+        Named(@NonNull Context context) {
+            super(context, new AssistantPictureView(context, AssistantPictureView.HIGH_DP));
+            words = AssistantUi.text(context);
+            words.setMaxLines(WORDS_LINES);
+            words.setEllipsize(TextUtils.TruncateAt.END);
+            LayoutParams at = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            at.topMargin = AssistantUi.dp(context, 6);
+            addView(words, at);
+        }
+
+        void show(@NonNull AssistantMarkdown.Picture of, int ink, @NonNull AssistantUi.Palette p, @NonNull AssistantMarkdownViews.CodeActions actions) {
+            if (!of.file.equals(said) || file == null || !file.isFile()) {
+                said = of.file;
+                file = actions.picture(said);
+                written = 0L;
+            }
+            AssistantUi.setVisible(picture, file != null);
+            AssistantUi.bodySmall(words, ink);
+            String name = new File(of.file).getName();
+            String gone = file != null || actions.isWriting() ? "" : getContext().getString(R.string.assistant_file_gone, name);
+            AssistantUi.setText(words, of.words.isEmpty() ? gone : gone.isEmpty() ? of.words : of.words + "\n" + gone);
+            AssistantUi.setVisible(words, words.length() > 0);
+            if (file == null) return;
+            File shown = file;
+            picture.setBackgroundColor(p.surfaceHigh);
+            picture.setContentDescription(of.words.isEmpty() ? name : of.words);
+            words.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            picture.setOnClickListener(v -> actions.open(shown));
+            // Its next words come many times a second.
+            if (written == shown.lastModified()) return;
+            written = shown.lastModified();
+            actions.show(picture, shown.getPath(), picture.leastPx());
+        }
+    }
+}

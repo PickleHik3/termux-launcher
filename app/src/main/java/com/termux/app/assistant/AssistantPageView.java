@@ -113,6 +113,8 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void toggleThoughts(long messageId) { holder[0].toggleThoughts(messageId); }
             @Override public void onHeld(@NonNull View at, long messageId, @NonNull String text) { holder[0].onHeld(at, messageId, text); }
             @Override public void showPicture(@NonNull android.widget.ImageView view, @NonNull String path) { holder[0].showPicture(view, path); }
+            @Override public void showPicture(@NonNull android.widget.ImageView view, @NonNull String path, int leastPx) { holder[0].showPicture(view, path, leastPx); }
+            @Nullable @Override public java.io.File pictureNamed(@NonNull String said, @NonNull java.util.Collection<String> made) { return holder[0].pictureNamed(said, made); }
             @Override public void retry(long messageId) { holder[0].retry(messageId); }
             @Override public void takeBack(@NonNull String text) { holder[0].takeBack(text); }
             @Override public void applyCard(long messageId) { holder[0].applyCard(messageId); }

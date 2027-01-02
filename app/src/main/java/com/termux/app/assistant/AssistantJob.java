@@ -154,11 +154,23 @@ public final class AssistantJob {
             return command.split("\n", 2)[0];
         }
 
-        /** The answers it has: each its words, and after a tab what it means. */
+        /** The answers it has: each its words, after a tab what it means, and after another the file of a picture that shows it. */
         @NonNull
         List<String> choices() {
             String[] lines = command.split("\n");
             return java.util.Arrays.asList(lines).subList(1, lines.length);
+        }
+
+        /** The question and the answers as they are read, without the pictures. */
+        @NonNull
+        String asked() {
+            StringBuilder out = new StringBuilder(question());
+            for (String each : choices()) {
+                String[] said = each.split("\t", 3);
+                out.append('\n').append(said[0]);
+                if (said.length > 1 && !said[1].isEmpty()) out.append(": ").append(said[1]);
+            }
+            return out.toString();
         }
 
         /** The file it makes or changes, as the model named it; null for any other step. */

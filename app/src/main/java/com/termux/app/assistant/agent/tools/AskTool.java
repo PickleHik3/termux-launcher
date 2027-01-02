@@ -3,6 +3,7 @@ package com.termux.app.assistant.agent.tools;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
@@ -12,6 +13,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -20,14 +23,15 @@ import java.util.Set;
 /**
  * Has the user choose (ADR 0092 §6): one question with a few answers to tap, over the text field, where they can also
  * answer in their own words. The call waits for as long as they take. What models know as a question to the user has
- * its options as words or as objects with a label; both are read.
+ * its options as words or as objects with a label; both are read. An option may be shown: it names the file of a picture.
  */
 public final class AskTool implements AgentTool {
     public static final String NAME = "ask_user";
     private static final int CHOICES_LEAST = 2, CHOICES_MOST = 6;
-    private static final int QUESTION_CHARS = 300, CHOICE_CHARS = 80, MEANS_CHARS = 160;
+    private static final int QUESTION_CHARS = 300, CHOICE_CHARS = 80, MEANS_CHARS = 160, PATH_CHARS = 1024;
     private static final String WRONG = "The user was not asked: question is one short question, and options are " + CHOICES_LEAST + " to "
         + CHOICES_MOST + " different answers of a few words each.";
+    private static final String NO_PICTURE = "The user was not asked: there is no picture at ";
     private static final String OWN_WORDS = "The user answers in their own words: read their next message.";
     private static final String NOBODY = "The user did not answer.";
 
@@ -56,7 +60,8 @@ public final class AskTool implements AgentTool {
 
     @NonNull @Override public JSONObject parameters() throws JSONException {
         JSONObject option = new Schema().string("label", "The answer, in a few words", true)
-            .string("description", "What it means or costs, where the words do not say it", false).build();
+            .string("description", "What it means or costs, where the words do not say it", false)
+            .string("picture", "A picture file that shows it: it stands over the words", false).build();
         return new Schema().string("question", "One short question", true)
             .property("options", new JSONObject().put("type", "array").put("items", option)
                 .put("description", CHOICES_LEAST + " to " + CHOICES_MOST + ", the one you would take first"), true).build();
@@ -67,14 +72,27 @@ public final class AskTool implements AgentTool {
     }
 
     @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
-        int choices = choices(args).size();
-        return line(args.optString("question"), QUESTION_CHARS).isEmpty() || choices < CHOICES_LEAST || choices > CHOICES_MOST ? WRONG : null;
+        List<String> choices = choices(args, context);
+        if (line(args.optString("question"), QUESTION_CHARS).isEmpty() || choices.size() < CHOICES_LEAST || choices.size() > CHOICES_MOST) return WRONG;
+        for (String each : choices) {
+            String[] said = each.split("\t", 3);
+            if (said.length == 3 && !isPicture(new File(said[2]))) return NO_PICTURE + context.nameOf(new File(said[2])) + ".";
+        }
+        return null;
     }
 
-    /** The question, and under it a line for each answer: its words, and after a tab what it means. */
+    private static boolean isPicture(@NonNull File file) {
+        try {
+            return file.isFile() && AgentImage.isPicture(file);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** The question, and under it a line for each answer: its words, after a tab what it means, and after another its picture's file. */
     @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
         StringBuilder out = new StringBuilder(line(args.optString("question"), QUESTION_CHARS));
-        for (String choice : choices(args)) out.append('\n').append(choice);
+        for (String choice : choices(args, context)) out.append('\n').append(choice);
         return out.toString();
     }
 
@@ -84,7 +102,7 @@ public final class AskTool implements AgentTool {
     }
 
     @NonNull
-    private static List<String> choices(@NonNull JSONObject args) {
+    private static List<String> choices(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object sent = args.has("options") ? args.opt("options") : args.opt("choices");
         JSONArray list = sent instanceof JSONArray ? (JSONArray) sent : null;
         if (sent instanceof String) {
@@ -103,7 +121,9 @@ public final class AskTool implements AgentTool {
             // Two alike are one: nobody could tell which was tapped.
             if (choice.isEmpty() || !words.add(choice)) continue;
             String means = each == null ? "" : line(each.optString("description"), MEANS_CHARS);
-            out.add(means.isEmpty() ? choice : choice + "\t" + means);
+            String picture = each == null ? "" : each.optString("picture").trim();
+            out.add(!picture.isEmpty() ? choice + "\t" + means + "\t" + line(context.resolve(picture).getPath(), PATH_CHARS)
+                : means.isEmpty() ? choice : choice + "\t" + means);
         }
         return out;
     }

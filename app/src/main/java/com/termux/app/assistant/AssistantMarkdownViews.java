@@ -41,14 +41,28 @@ final class AssistantMarkdownViews {
 
         @Override default void open(@NonNull java.io.File file) {
         }
+
+        /** The picture {@code said} names, null for none that is there. */
+        @Nullable default java.io.File picture(@NonNull String said) {
+            return null;
+        }
+
+        /** Puts the picture at {@code path} in {@code view}, its shorter side at least {@code leastPx} long where it has that much. */
+        default void show(@NonNull android.widget.ImageView view, @NonNull String path, int leastPx) {
+        }
+
+        /** More words may come, and what they name be made. */
+        default boolean isWriting() {
+            return false;
+        }
     }
 
     private static final int GAP_BLOCK_DP = 12;
     /** Between two items: more than between an item's own lines, less than between paragraphs. */
     private static final int GAP_ITEM_DP = 9;
     private static final int INDENT_DP = 24;
-    /** How far a table and a code block reach into the bubble's own margin. */
-    private static final int TABLE_OUT_DP = 14, CODE_OUT_DP = 8;
+    /** How far a table, a row of pictures and a code block reach into the bubble's own margin. */
+    private static final int TABLE_OUT_DP = 14, PICTURES_GAP_DP = 10, CODE_OUT_DP = 8;
     private static final int CODE_ICON_DP = 44;
     private static final long COPIED_MS = 2000L;
 
@@ -90,7 +104,7 @@ final class AssistantMarkdownViews {
                 if (existing != null) column.removeViewAt(i);
                 LinearLayout.LayoutParams room = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                int out = block.kind == AssistantMarkdown.Kind.TABLE ? TABLE_OUT_DP
+                int out = block.kind == AssistantMarkdown.Kind.TABLE || block.kind == AssistantMarkdown.Kind.PICTURES ? TABLE_OUT_DP
                     : block.kind == AssistantMarkdown.Kind.CODE ? CODE_OUT_DP : 0;
                 room.setMarginStart(-AssistantUi.dp(context, out));
                 room.setMarginEnd(-AssistantUi.dp(context, out));
@@ -112,6 +126,10 @@ final class AssistantMarkdownViews {
             if (existing instanceof AssistantTableView) {
                 ((AssistantTableView) existing).show(block.rows(), i == 0, ends,
                     quiet ? palette.onSurfaceVariant : palette.onSurface, palette.outlineVariant, style);
+                continue;
+            }
+            if (existing instanceof AssistantPicturesView) {
+                ((AssistantPicturesView) existing).show(block.pictures(), palette.onSurfaceVariant, palette, code);
                 continue;
             }
             update(existing, block, palette, quiet ? palette.onSurfaceVariant : palette.onSurface, style, code);
@@ -160,6 +178,8 @@ final class AssistantMarkdownViews {
                 return block.text.indexOf('\n') < 0 ? makeCodeRow(context, p, block) : makeCode(context, p, block);
             case TABLE:
                 return new AssistantTableView(context);
+            case PICTURES:
+                return new AssistantPicturesView(context, TABLE_OUT_DP, PICTURES_GAP_DP);
             case RULE: {
                 View line = new View(context);
                 line.setMinimumHeight(Math.max(1, AssistantUi.dp(context, 1)));
@@ -215,6 +235,10 @@ final class AssistantMarkdownViews {
                         if (out.length() > from) out.append('\n');
                         for (int c = 0; c < row.size(); c++) out.append(c == 0 ? "" : "  |  ").append(AssistantMarkdown.inline(row.get(c), style));
                     }
+                    break;
+                case PICTURES:
+                    for (AssistantMarkdown.Picture each : block.pictures())
+                        out.append(out.length() > from ? "\n" : "").append(each.words.isEmpty() ? each.file : each.words);
                     break;
                 case RULE:
                     out.append("\u2013\u2013\u2013");

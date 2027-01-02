@@ -907,6 +907,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         attachments.show(view, path);
     }
 
+    @Override
+    public void showPicture(@NonNull android.widget.ImageView view, @NonNull String path, int leastPx) {
+        attachments.show(view, path, leastPx);
+    }
+
     @Nullable
     private static androidx.activity.ComponentActivity activityOf(@NonNull Context context) {
         for (Context c = context; c instanceof android.content.ContextWrapper; c = ((android.content.ContextWrapper) c).getBaseContext()) {
@@ -1507,6 +1512,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     public java.io.File fileNamed(@NonNull String said, @NonNull java.util.Collection<String> made) {
         java.io.File file = AssistantFiles.named(said, made, conversation::leads);
         return file != null && AssistantFiles.opens(context, file) ? file : null;
+    }
+
+    @Nullable
+    @Override
+    public java.io.File pictureNamed(@NonNull String said, @NonNull java.util.Collection<String> made) {
+        return AssistantFiles.named(said, made, conversation::leads);
     }
 
     @Override
