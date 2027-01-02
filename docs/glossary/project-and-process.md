@@ -106,7 +106,7 @@ through its seam, not through the activity.
 _Avoid_: managers, helpers
 
 **Staging build**:
-`assembleStaging`: the release build's R8 shrinking and keep rules, but debuggable (so `run-as`
+`assembleTermuxStaging`, `assembleTrmxStaging`: the release build's R8 shrinking and keep rules, but debuggable (so `run-as`
 works) and signed with the published test key, with the release key over it where a script or nightly has that key.
 Nightlies and phones get this build. A debug build
 skips R8, so it cannot show a hole in the keep rules.

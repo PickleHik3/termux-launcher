@@ -52,7 +52,7 @@
 #
 # A smoke run checks that each screen opened and nothing crashed; judging the shots is yours.
 # Env: SLOT (required), OUT (shots, default /tmp/trmx-shots/$SLOT), PKG (default com.termux), AD (path to
-# ad), APK (the build to install, default this checkout's debug one for the slot: gradle-slot :app:assembleDebug).
+# ad), APK (the build to install, default this checkout's debug one for the slot: gradle-slot :app:assembleTermuxDebug).
 set -u
 usage() { sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0"; exit 2; }
 [ $# -gt 0 ] || usage
@@ -97,7 +97,7 @@ app_shell() { [ -n "$(a shell "pidof $PKG")" ] || { start; within 30 answers; };
 # Until the screen is still; one that never is (a video wallpaper, a program running) is said and passed.
 rest() { local o; o=$(a wait --still 6 2>&1) || echo "     $o" >&2; }
 shot() { mkdir -p "$OUT"; rest; a shot "$OUT/$1.png"; }
-apk() { echo "${APK:-$ROOT/app/build/outputs/apk/debug/termux-app_apt-android-7-debug_$ABI.apk}"; }
+apk() { echo "${APK:-$ROOT/app/build/outputs/apk/termux/debug/termux-app_apt-android-7-debug_$ABI.apk}"; }
 
 bootstrapped() { local o; o=$(a shell "run-as $PKG ls files/usr/bin/login" 2>/dev/null); [[ $o == files/usr/bin/login* ]]; }
 # The buttons that lead through the first run and close the one-time cards, by the names their texts have in
@@ -155,7 +155,7 @@ apk_package() {
     [ -z "$aapt" ] || "$aapt" dump packagename "$1" 2>/dev/null
 }
 install() { # install <apk or ""> [--fresh]
-    local f=${1:-$(apk)}; [ -f "$f" ] || die "no $f; build it: gradle-slot :app:assembleDebug"
+    local f=${1:-$(apk)}; [ -f "$f" ] || die "no $f; build it: gradle-slot :app:assembleTermuxDebug"
     # By what the APK is, not by PKG: Trmx installed over itself on the HTC stops the server it came through.
     [ -z "$HTC" ] || [ "$(apk_package "$f")" = com.termux ] || die "only com.termux goes on the HTC, and $f is not known to be it"
     a install "$f" ${2:-} | tail -1 | grep -q Success || die "install of $f"
@@ -367,7 +367,7 @@ both() { # <old apk> <command...>
     local old=$1 new side rc=0; shift; new=$(apk)
     [ -f "$old" ] || die "no older build at $old"
     [ $# -gt 0 ] || usage
-    [ -f "$new" ] || die "no $new; build it: gradle-slot :app:assembleDebug"
+    [ -f "$new" ] || die "no $new; build it: gradle-slot :app:assembleTermuxDebug"
     mkdir -p "$OUT/old" "$OUT/new"; rm -f "$OUT"/old/*.png "$OUT"/new/*.png
     for side in old new; do
         echo "== $side: ${!side}"; export APK=${!side}   # what "update" or "fresh" in CMD installs, too
@@ -524,13 +524,16 @@ tour_key() {
         cat "$ROOT/scripts/app-driver.sh" "$ROOT/scripts/picture-pairs.py"; } | md5sum | cut -c1-8
 }
 tour_of() { (install "$1" --fresh) && (UNDO=() fails=0; trap as_it_was EXIT; OUT=$2; tour); } # APK DIR
+debug_task() { # CHECKOUT: what builds its com.termux; one from before the editions has a single app
+    [ -f "$1/gradle/editions.gradle" ] && echo :app:assembleTermuxDebug || echo :app:assembleDebug
+}
 built() { # COMMIT: its build, made in a worktree of its own for the time it takes when none is kept
     local wt; wt=$(dirname "$(dirname "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)")")/wt-compare-base-$$
     (cd "$ROOT" && apk-store get "$1" --abi "$ABI" 2>/dev/null) && return
     echo "== building ${1:0:10}, of which no build is kept" >&2
     trap "git -C '$ROOT' worktree remove --force '$wt' 2>/dev/null" EXIT   # it runs in a $(...) of its own
     git -C "$ROOT" worktree add -f --detach "$wt" "$1" >"$ROOT/build/compare-base.log" 2>&1 &&
-        (cd "$wt" && gradle-slot :app:assembleDebug) >>"$ROOT/build/compare-base.log" 2>&1
+        (cd "$wt" && gradle-slot "$(debug_task "$wt")" && "$ROOT/scripts/keep-apk.sh" "$wt") >>"$ROOT/build/compare-base.log" 2>&1
     (cd "$ROOT" && apk-store get "$1" --abi "$ABI")
 }
 compare() { # [BASE]
@@ -544,7 +547,7 @@ compare() { # [BASE]
         name=${base:0:10}
     fi
     mkdir -p "$ROOT/build"
-    [ -n "${APK:-}" ] || (cd "$ROOT" && gradle-slot :app:assembleDebug) >"$ROOT/build/compare-build.log" 2>&1 ||
+    [ -n "${APK:-}" ] || (cd "$ROOT" && gradle-slot :app:assembleTermuxDebug && scripts/keep-apk.sh) >"$ROOT/build/compare-build.log" 2>&1 ||
         die "this checkout does not build: $ROOT/build/compare-build.log"
     kept=$store/$name-$(tour_key)
     if [ ! -d "$kept" ]; then

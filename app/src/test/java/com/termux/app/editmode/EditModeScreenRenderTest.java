@@ -41,7 +41,7 @@ import java.util.Locale;
  * A picture report of the whole edit-mode screen (bar, miniature, strip, sheet) for a person or a
  * builder to look at without a device: every card on every tab at rest, each card once with the
  * sheet raised, and the same in landscape and in the dark. Run it with
- * {@code gradle-slot :app:testDebugUnitTest --tests '*EditModeScreenRenderTest' -Preports.renders};
+ * {@code gradle-slot :app:testTermuxDebugUnitTest --tests '*EditModeScreenRenderTest' -Preports.renders};
  * the PNGs land in {@code app/build/reports/edit-mode/}.
  *
  * <p>The desktop under the miniature is a stand-in (a gradient with a status row and a Dock bar),

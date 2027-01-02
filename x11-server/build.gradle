@@ -4,20 +4,7 @@
 // app/src/main/jniLibs/, built by .github/workflows/build_x11_native.yml.
 apply plugin: 'com.android.library'
 apply from: 'version.gradle'
-
-// The server runs as `app_process` and class-loads the launcher's own APK, so the package it
-// broadcasts to and looks itself up under is the edition's applicationId, not this module's.
-// The edition's applicationId. An edition branch sets it explicitly — that is the one thing an
-// edition branch owns — and on `dev` AGP derives it from the namespace, so read both. Never
-// interpolate the raw property: a null lands in BuildConfig as the string "null", and the first
-// symptom is a package lookup for "null" at runtime.
-def hostApplicationId = {
-    def app = project(':app').android
-    def id = app.defaultConfig.applicationId ?: app.namespace
-    if (id == null || id.isEmpty() || id == 'null')
-        throw new GradleException("Cannot determine the launcher's applicationId for :${project.name}")
-    return id
-}()
+apply from: rootProject.file('gradle/editions.gradle')
 
 android {
     namespace 'com.termux.x11'
@@ -25,9 +12,14 @@ android {
 
     defaultConfig {
         minSdkVersion project.properties.minSdkVersion.toInteger()
-        buildConfigField "String", "APPLICATION_ID", "\"${hostApplicationId}\""
         buildConfigField "String", "COMMIT", "\"${termuxX11Commit}\""
         buildConfigField "String", "VERSION_NAME", "\"${termuxX11VersionName}\""
+    }
+
+    // The server runs as `app_process` and class-loads the launcher's own APK, so the package it
+    // broadcasts to and looks itself up under is the edition's applicationId, not this module's.
+    productFlavors.configureEach {
+        buildConfigField "String", "APPLICATION_ID", "\"${editions[name]}\""
     }
 
     compileOptions {

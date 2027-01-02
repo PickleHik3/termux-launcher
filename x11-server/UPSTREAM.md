@@ -276,7 +276,7 @@ non-zero (`Loader.java`); the `AssertionError` catch went with them.
    `LorieHost` is the only mechanical one).
 3. Bump the commit in this file *and* `version.gradle` *and* the workflow, dispatch
    `build_x11_native.yml`, and commit the new `libXlorie.so` prebuilts from the same run.
-4. `./gradlew :x11-server:assembleDebug :app:assembleDebug` and check the Display page on a
+4. `./gradlew :x11-server:assembleTermuxDebug :app:assembleTermuxDebug` and check the Display page on a
    device — the JNI surface between `CmdEntryPoint`/`LorieView` and the native library is not
    type-checked by anything.
 

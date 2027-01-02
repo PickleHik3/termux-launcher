@@ -1,7 +1,7 @@
 # Settings reference
 
 <!-- Generated from the launcher's settings; do not edit by hand. To update it, run
-REGENERATE_SETTINGS_REFERENCE=1 ./gradlew :app:testDebugUnitTest --tests 'com.termux.app.settings.SettingsReferenceTest' -->
+REGENERATE_SETTINGS_REFERENCE=1 ./gradlew :app:testTermuxDebugUnitTest --tests 'com.termux.app.settings.SettingsReferenceTest' -->
 
 Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change, with the values it accepts and what a fresh install uses. A value outside the range is refused and nothing changes.
 

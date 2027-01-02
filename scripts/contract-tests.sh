@@ -13,7 +13,7 @@
 #
 #   --regenerate  rewrite the settings corpus and reference first (after adding or changing a
 #                 declaration), and take out of unused-code.txt what is gone or in use, then check
-#   --build       also run :app:assembleDebug
+#   --build       also build both editions' debug APKs
 #   PATTERN       extra :app test filters, e.g. 'com.termux.app.tiling.*'
 #
 # Prints the failing classes and exits with Gradle's code. A run that passed is written down for the files
@@ -84,15 +84,15 @@ shared_args=()
 for t in "${SHARED_CONTRACTS[@]}"; do shared_args+=(--tests "$t"); done
 
 if [ "$regenerate" = 1 ]; then
-    REGENERATE_SETTINGS_CORPUS=1 REGENERATE_SETTINGS_REFERENCE=1 REGENERATE_UNUSED_CODE=1 gw -q :app:testDebugUnitTest \
+    REGENERATE_SETTINGS_CORPUS=1 REGENERATE_SETTINGS_REFERENCE=1 REGENERATE_UNUSED_CODE=1 gw -q :app:testTermuxDebugUnitTest \
         --tests com.termux.app.UnusedCodeTest \
         --tests com.termux.app.settings.SettingsCorpusTest \
         --tests com.termux.app.settings.SettingsReferenceTest > /dev/null 2>&1
     echo "regenerated the settings corpus and reference, and unused-code.txt (commit them)"
 fi
 
-tasks=(:termux-shared:testDebugUnitTest "${shared_args[@]}" :app:testDebugUnitTest "${app_args[@]}")
-[ "$build" = 1 ] && tasks+=(:app:assembleDebug)
+tasks=(:termux-shared:testDebugUnitTest "${shared_args[@]}" :app:testTermuxDebugUnitTest "${app_args[@]}")
+[ "$build" = 1 ] && tasks+=(:app:assembleTermuxDebug :app:assembleTrmxDebug)
 
 # The tree a commit of everything here would have, without touching the index.
 tree_now() {
@@ -107,14 +107,15 @@ tree=$(tree_now)
 started=$(date +%s)
 gw --continue "${tasks[@]}" > "$LOG" 2>&1
 code=$?
+[ "$build" = 0 ] || [ "$code" != 0 ] || scripts/keep-apk.sh
 
 python3 -I - "$ROOT" "$started" <<'PY'
 import glob, os, sys, xml.etree.ElementTree as E
 root, started = sys.argv[1], int(sys.argv[2])
 bad = []
 unused = []
-for m in ('app', 'termux-shared'):
-    for p in glob.glob(f'{root}/{m}/build/test-results/testDebugUnitTest/*.xml'):
+for m, task in (('app', 'testTermuxDebugUnitTest'), ('termux-shared', 'testDebugUnitTest')):
+    for p in glob.glob(f'{root}/{m}/build/test-results/{task}/*.xml'):
         if os.path.getmtime(p) < started:  # an earlier run's: this one did not get to its tests
             continue
         r = E.parse(p).getroot()

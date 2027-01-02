@@ -7,18 +7,8 @@
 // X11CliInstaller; it is never installed.
 apply plugin: 'com.android.application'
 apply from: '../version.gradle'
+apply from: rootProject.file('gradle/editions.gradle')
 
-// The edition's applicationId. An edition branch sets it explicitly — that is the one thing an
-// edition branch owns — and on `dev` AGP derives it from the namespace, so read both. Never
-// interpolate the raw property: a null lands in BuildConfig as the string "null", and the first
-// symptom is a package lookup for "null" at runtime.
-def hostApplicationId = {
-    def app = project(':app').android
-    def id = app.defaultConfig.applicationId ?: app.namespace
-    if (id == null || id.isEmpty() || id == 'null')
-        throw new GradleException("Cannot determine the launcher's applicationId for :${project.name}")
-    return id
-}()
 def app = project(':app')
 
 // The hash the loader compares against PackageInfo.signatures[0].hashCode(): Android's
@@ -54,14 +44,18 @@ android {
         versionCode 1
         versionName termuxX11VersionName
 
-        buildConfigField "String", "APPLICATION_ID", "\"${hostApplicationId}\""
         buildConfigField "String", "CLASS_ID", "\"com.termux.x11.CmdEntryPoint\""
         buildConfigField "String", "COMMIT", "\"${termuxX11Commit}\""
         buildConfigField "String", "logTag", "\"termux-launcher x11 loader\""
+    }
+
+    productFlavors.configureEach {
+        def id = editions[name]
+        buildConfigField "String", "APPLICATION_ID", "\"${id}\""
         buildConfigField "String", "packageNotInstalledErrorText",
-            "\"${hostApplicationId} is not installed, so there is no display server to start.\""
+            "\"${id} is not installed, so there is no display server to start.\""
         buildConfigField "String", "packageSignatureMismatchErrorText",
-            "\"Signature check of ${hostApplicationId} failed. Reinstall the launcher from one source.\""
+            "\"Signature check of ${id} failed. Reinstall the launcher from one source.\""
     }
 
     buildTypes.debug.signingConfig null
