@@ -63,7 +63,6 @@ import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.app.controlbar.dock.model.ControlBarToolOrder;
 import com.termux.app.controlbar.dock.model.DockAct;
-import com.termux.app.controlbar.dock.model.DockButton;
 import com.termux.app.controlbar.dock.model.DockLayoutKind;
 import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.models.LauncherToolRegistry;
@@ -8542,7 +8541,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * quick add's): the embedded keyboard yields while it is up, the Hold is taken, and the keyboard
      * shows; null gives the embedded keyboard back.
      */
-    private void handSystemImeToSearch(@Nullable View editor) {
+    void handSystemImeToSearch(@Nullable View editor) {
         mSearchImeEditor = editor;
         if (editor == null) {
             if (mInAppKeyboard != null) mInAppKeyboard.endExternalTextInput();
@@ -11429,7 +11428,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The Dock's keys, buttons, blocks and rows as edit mode's things, edited as widgets are; the
      * Dock card's grid section and the item and row cards are theirs. Registered once.
      */
-    private final com.termux.app.controlbar.dock.editor.DockThings mDockThings = dockThings();
+    final com.termux.app.controlbar.dock.editor.DockThings mDockThings = dockThings();
 
     @NonNull
     private com.termux.app.controlbar.dock.editor.DockThings dockThings() {
@@ -22792,99 +22791,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * it opens, so a rebuilt pane is found.
      */
     private final com.termux.app.editmode.add.AddSheetController mAddSheet =
-        new com.termux.app.editmode.add.AddSheetController(new AddSheetHost());
+        new com.termux.app.editmode.add.AddSheetController(new AddSheetHost(this));
 
     {
         mEditMode.setAddSheet(mAddSheet);
-    }
-
-    private final class AddSheetHost implements com.termux.app.editmode.add.AddSheetController.Host {
-        // Carries over edit mode's miniature land where they are released on the picture.
-        @Override public boolean toDesktop(float rawX, float rawY, @NonNull float[] out) {
-            return mEditMode.toDesktop(rawX, rawY, out);
-        }
-
-        @Nullable private Runnable mLookChanged;
-        private final com.termux.app.look.TrmxLookStore.Listener mLook = () -> {
-            if (mLookChanged != null) mLookChanged.run();
-        };
-
-        @NonNull @Override public android.content.Context context() {
-            return TermuxActivity.this;
-        }
-
-        @Nullable @Override public ViewGroup layer() {
-            return com.termux.app.window.WindowLayers.host(TermuxActivity.this,
-                com.termux.app.window.WindowLayer.EDITOR);
-        }
-
-        @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass glass() {
-            return editSheetGlass();
-        }
-
-        @Nullable @Override public com.termux.app.launcher.widget.WidgetAddSource widgets() {
-            return mWidgetPaneController == null ? null : mWidgetPaneController.addSource();
-        }
-
-        @NonNull @Override public java.util.List<com.termux.app.things.AddItem> dockItems() {
-            // While the Dock is being arranged, the layout it edits owns the catalogue.
-            java.util.List<com.termux.app.things.AddItem> staged = mDockThings.addItems(TermuxActivity.this);
-            if (staged != null) return staged;
-            com.termux.app.controlbar.ControlBar bar = mControlBar;
-            return com.termux.app.controlbar.dock.editor.DockAddEntries.shelf(TermuxActivity.this, null,
-                bar != null ? bar.frontLayoutKind() : DockLayoutKind.HOME);
-        }
-
-        @NonNull @Override public java.util.List<com.termux.app.things.AddItem> apps() {
-            java.util.List<com.termux.app.things.AddItem> out = new java.util.ArrayList<>();
-            for (com.termux.app.launcher.model.LauncherAppEntry entry
-                : com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this).getAllApps()) {
-                out.add(new com.termux.app.things.AddItem(com.termux.app.things.AddItem.KIND_APP,
-                    entry.appRef.packageName + "/" + entry.appRef.activityName, entry.label, entry));
-            }
-            return out;
-        }
-
-        @Nullable @Override public android.graphics.drawable.Drawable iconOf(
-                @NonNull com.termux.app.things.AddItem item) {
-            if (item.payload instanceof com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry) {
-                // A Dock action shows its glyph on its cap; keys and the rest show their name.
-                DockButton button =
-                    ((com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry) item.payload).button;
-                if (button == null || button.tap().kind() != DockAct.Kind.ACTION) return null;
-                return com.termux.app.controlbar.ControlBar.toolGlyph(TermuxActivity.this, button.tap());
-            }
-            if (!(item.payload instanceof com.termux.app.launcher.model.LauncherAppEntry)) return null;
-            return com.termux.app.launcher.data.LauncherAppDataProvider.artworkFor(TermuxActivity.this,
-                (com.termux.app.launcher.model.LauncherAppEntry) item.payload,
-                com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this));
-        }
-
-        @NonNull @Override public java.util.List<com.termux.app.things.ThingProvider> providers() {
-            return mEditMode.providers();
-        }
-
-        @Nullable @Override public com.termux.app.things.ThingProvider providerOf(@Nullable String thingId) {
-            return mEditMode.providerOf(thingId);
-        }
-
-        @Override public void select(@NonNull String thingId) {
-            mEditMode.select(thingId);
-        }
-
-        @Override public void searchFocus(@Nullable View editor) {
-            handSystemImeToSearch(editor);
-        }
-
-        @Override public void listenLook(@Nullable Runnable changed) {
-            if (changed == null) trmxLooks().removeListener(mLook);
-            else if (mLookChanged == null) trmxLooks().addListener(mLook);
-            mLookChanged = changed;
-        }
-
-        @Override public void notice(@NonNull String message) {
-            android.widget.Toast.makeText(TermuxActivity.this, message, android.widget.Toast.LENGTH_SHORT).show();
-        }
     }
 
     /** Whether Overview is on screen. */
@@ -25134,7 +25044,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         new com.termux.app.chrome.ChromeGlassHost(mChrome);
 
     @NonNull
-    private com.termux.app.surfaces.EditSurfaceLook.Glass editSheetGlass() {
+    com.termux.app.surfaces.EditSurfaceLook.Glass editSheetGlass() {
         return mChromeGlass.editSheetGlass();
     }
 
