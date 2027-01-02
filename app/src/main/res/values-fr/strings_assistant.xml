@@ -62,6 +62,8 @@
     <string name="assistant_card_left">Modifié à nouveau depuis, donc conservé : %1$s</string>
     <string name="assistant_card_part_dock">Dock</string>
     <string name="assistant_card_part_home">Disposition de l’accueil</string>
+    <string name="assistant_card_part_items">Icônes et widgets de l’accueil</string>
+    <string name="assistant_card_part_pinned">Applis épinglées</string>
     <string name="assistant_card_part_workspaces">Disposition des Workspaces</string>
     <string name="assistant_card_part_sizes">Tailles du Dock et du clavier</string>
     <string name="assistant_card_part_wallpaper">Fond d’écran</string>

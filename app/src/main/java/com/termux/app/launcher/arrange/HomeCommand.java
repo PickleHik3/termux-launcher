@@ -83,8 +83,9 @@ public final class HomeCommand {
         if (asked.pinned != null && !pins.replacePinnedItems(asked.pinned)) return refused(500, "not_stored", "The pinned apps could not be stored");
         List<Integer> came = new ArrayList<>(), went = new ArrayList<>(), changed = new ArrayList<>();
         if (next != null) now.to(desk.now(), came, went, changed);
-        return new JSONObject().put("ok", true).put("added", names(desk, desk.now(), came)).put("removed", names(desk, now, went))
-            .put("changed", names(desk, desk.now(), changed)).put("pinned", wasPinned.equals(pins.pinnedText()) ? JSONObject.NULL : names(pins.loadPinnedItems(), apps));
+        JSONObject done = new JSONObject().put("ok", true).put("added", names(desk, desk.now(), came)).put("removed", names(desk, now, went))
+            .put("changed", names(desk, desk.now(), changed));
+        return wasPinned.equals(pins.pinnedText()) ? done : done.put("pinned", names(pins.loadPinnedItems(), apps));
     }
 
     @NonNull

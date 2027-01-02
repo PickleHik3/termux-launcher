@@ -60,7 +60,7 @@ public final class WidgetOptions {
     public static JSONArray offered(@NonNull Context context, @Nullable BuiltinWidgetKind kind, @NonNull List<BuiltinWidgetView.ConfigField> fields) throws JSONException {
         JSONArray offered = new JSONArray();
         for (BuiltinWidgetView.ConfigField field : fields) {
-            JSONObject each = new JSONObject().put("name", field.key).put("is", String.valueOf(field.label));
+            JSONObject each = new JSONObject().put("name", field.key).put("is", String.valueOf(field.label)), second = null;
             switch (field.type) {
                 case SWITCH:
                     each.put("takes", "true or false").put("default", BuiltinWidgetView.ConfigField.ON.equals(field.fallback));
@@ -71,7 +71,7 @@ public final class WidgetOptions {
                     break;
                 case ZONES:
                     each.put("takes", "a time zone or a city, or \"\" for none").put("default", "");
-                    if (field.secondKey != null) offered.put(new JSONObject(each.toString()).put("name", field.secondKey));
+                    if (field.secondKey != null) second = new JSONObject(each.toString()).put("name", field.secondKey);
                     break;
                 default:
                     each.put("takes", "text").put("default", field.fallback);
@@ -79,6 +79,7 @@ public final class WidgetOptions {
             }
             if (field.shownWhenKey != null) each.put("only_while", field.shownWhenKey + " is " + field.shownWhenValue);
             offered.put(each);
+            if (second != null) offered.put(second);
         }
         if (!wearsGlass(kind)) return offered;
         return offered.put(new JSONObject().put("name", BuiltinWidgetGlass.CONFIG_KEY).put("is", "Glass").put("takes", new JSONArray(glass(kind))).put("default", PAGE))
@@ -87,11 +88,16 @@ public final class WidgetOptions {
 
     /**
      * {@code settings} with what {@code said} sets; null sets an option back to its default, and one that is not named stays.
-     * {@code refused} gets what can't be.
+     * One said to be what it is stays as it is stored, so that a default goes on being one. {@code refused} gets what can't be.
      */
     @NonNull
     public static Bundle with(@NonNull Context context, @Nullable BuiltinWidgetKind kind, @NonNull List<BuiltinWidgetView.ConfigField> fields,
-                              @NonNull Bundle settings, @NonNull JSONObject said, @NonNull Collection<String> refused) {
+                              @NonNull Bundle settings, @NonNull JSONObject wanted, @NonNull Collection<String> refused) throws JSONException {
+        JSONObject held = held(kind, fields, settings), said = new JSONObject();
+        for (Iterator<String> keys = wanted.keys(); keys.hasNext(); ) {
+            String key = keys.next();
+            if (!held.has(key) || !String.valueOf(held.get(key)).equals(String.valueOf(wanted.get(key)))) said.put(key, wanted.get(key));
+        }
         Bundle out = new Bundle(settings);
         List<String> names = new ArrayList<>();
         for (BuiltinWidgetView.ConfigField field : fields) {

@@ -62,6 +62,8 @@
     <string name="assistant_card_left">Seitdem erneut geändert und daher unverändert: %1$s</string>
     <string name="assistant_card_part_dock">Dock</string>
     <string name="assistant_card_part_home">Layout der Startseite</string>
+    <string name="assistant_card_part_items">Symbole und Widgets der Startseite</string>
+    <string name="assistant_card_part_pinned">Angeheftete Apps</string>
     <string name="assistant_card_part_workspaces">Layout der Workspaces</string>
     <string name="assistant_card_part_sizes">Größen von Dock und Tastatur</string>
     <string name="assistant_card_part_wallpaper">Hintergrundbild</string>

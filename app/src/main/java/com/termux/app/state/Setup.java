@@ -28,6 +28,8 @@ public final class Setup {
     public static final String PROPERTY = "property";
     /** A file of the user's under their home folder, by its path there. */
     public static final String FILE = "file";
+    /** What stands on Home's pages, and the pinned apps. */
+    public static final String HOME = "home";
     /** The pictures on the home and the lock screen. */
     public static final String WALLPAPER = "wallpaper";
 
@@ -115,6 +117,8 @@ public final class Setup {
         for (String entry : all) {
             if (!knows(entry) || !after.knows(entry)) continue;
             Change change = new Change(entries.get(entry), after.entries.get(entry));
+            // There always is a Home: one without an entry was kept by a version that had none.
+            if (part(entry).equals(HOME) && (change.before == null || change.after == null)) continue;
             if (change.moved()) changes.put(entry, change);
         }
         return changes;

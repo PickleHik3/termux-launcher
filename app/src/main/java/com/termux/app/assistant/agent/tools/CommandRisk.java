@@ -333,6 +333,8 @@ final class CommandRisk {
                 // A file of the chat's, as with screenshot: the launcher stays as it is.
                 if (verb.equals("picture")) return max(Risk.CHANGE, here.writes(named.get(named.size() - 1)));
                 return verb.equals("get") ? Risk.READ : Risk.OVERWRITE;
+            case "home":
+                return verb.equals("get") || verb.equals("widgets") ? Risk.READ : Risk.OVERWRITE;
             case "state":
                 return verb.equals("restore") ? Risk.OVERWRITE : verb.equals("save") ? Risk.CHANGE : Risk.READ;
             case "clipboard":
@@ -401,7 +403,7 @@ final class CommandRisk {
 
     /** The commands of launcherctl whose second word is a verb; what follows the others may be a text. */
     private static final Set<String> WITH_VERBS = new HashSet<>(Arrays.asList("workspace", "window", "pane", "agent", "clipboard",
-        "keyboard", "wallpaper", "state", "root", "action", "config", "settings", "look", "layout", "motion-log", "x11", "media"));
+        "keyboard", "wallpaper", "state", "root", "action", "config", "settings", "look", "layout", "home", "motion-log", "x11", "media"));
 
     /**
      * Whether launcherctl only prints its help: asked for first, or right after a command or its verb.

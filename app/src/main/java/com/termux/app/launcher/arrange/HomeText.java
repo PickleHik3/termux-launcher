@@ -426,7 +426,12 @@ final class HomeText {
             return null;
         }
         List<String> no = new ArrayList<>();
-        Bundle settings = WidgetOptions.with(context, BuiltinWidgetKind.fromId(item.builtinKind), desk.settingsOf(item), item.sizeOptions(), options, no);
+        Bundle settings;
+        try {
+            settings = WidgetOptions.with(context, BuiltinWidgetKind.fromId(item.builtinKind), desk.settingsOf(item), item.sizeOptions(), options, no);
+        } catch (JSONException e) {
+            throw new IllegalArgumentException(e);
+        }
         for (String each : no) refused.add(at + ": " + each);
         return item.withSizeOptions(settings);
     }

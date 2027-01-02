@@ -62,6 +62,8 @@
     <string name="assistant_card_left">Mudou de novo depois, então fica assim: %1$s</string>
     <string name="assistant_card_part_dock">Dock</string>
     <string name="assistant_card_part_home">Layout do início</string>
+    <string name="assistant_card_part_items">Ícones e widgets do início</string>
+    <string name="assistant_card_part_pinned">Apps fixados</string>
     <string name="assistant_card_part_workspaces">Layout dos Workspaces</string>
     <string name="assistant_card_part_sizes">Tamanhos do Dock e do teclado</string>
     <string name="assistant_card_part_wallpaper">Papel de parede</string>

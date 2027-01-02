@@ -8,6 +8,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
+import com.termux.app.launcher.widget.HomeArrangement;
+import com.termux.app.launcher.widget.WidgetsInStates;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 
@@ -127,7 +129,8 @@ public final class LauncherStates {
             Context app = context.getApplicationContext();
             File folder = new File(app.getFilesDir(), "states");
             KeptFiles kept = new KeptFiles(new File(folder, "files"));
-            shared = new LauncherStates(new SetupStores(app, kept), new SavedStates(folder, kept));
+            shared = new LauncherStates(new SetupStores(app, kept), new SavedStates(folder, kept,
+                homes -> WidgetsInStates.are(app, HomeArrangement.widgetsIn(homes))));
         }
         return shared;
     }
