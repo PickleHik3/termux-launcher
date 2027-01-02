@@ -10,7 +10,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.termux.R;
-import com.termux.app.tiling.PaneKind;
+import com.termux.app.page.PaneKind;
 
 import java.util.List;
 

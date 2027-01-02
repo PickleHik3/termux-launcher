@@ -5,7 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.drawer.AppDrawerCategory;
 import com.termux.app.launcher.drawer.AppDrawerCategoryClassifier;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.shared.logger.Logger;
 
 import com.termux.app.launcher.drawer.AppDrawerCategoryList;

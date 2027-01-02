@@ -21,12 +21,12 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.page.PaneKind;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.HostedOwner;
 import com.termux.app.terminal.TerminalFocus;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.tiling.KeyboardFold;
-import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingDesktopStore;
 import com.termux.app.tiling.TilingInput;

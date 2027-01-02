@@ -23,7 +23,7 @@ import com.termux.app.launcher.LauncherAppLauncher;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.icon.AsyncIconBinder;
 import com.termux.app.launcher.icon.LauncherIconStore;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 
 import java.util.ArrayList;
 import java.util.List;

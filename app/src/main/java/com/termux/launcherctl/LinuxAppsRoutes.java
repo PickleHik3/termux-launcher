@@ -9,8 +9,8 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.LauncherAppLauncher;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.x11.LinuxAppCatalog;
-import com.termux.app.x11.X11Apps;
 
 import org.json.JSONArray;
 import org.json.JSONException;

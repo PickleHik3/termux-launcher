@@ -17,6 +17,7 @@ import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedFolderItem;
 import com.termux.app.launcher.model.PinnedItem;
+import com.termux.app.launcher.model.X11Apps;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -110,10 +111,10 @@ public class AppShelfPinsTest {
 
     /** Every Linux app is listed under one package, so looking one up by its package finds any of them. */
     @Test public void aRemovedLinuxAppsPinNeverBecomesAnotherLinuxApp() {
-        AppRef kept = com.termux.app.x11.X11Apps.ref("kept");
+        AppRef kept = X11Apps.ref("kept");
         LauncherConfigRepository store = new LauncherConfigRepository(new Store());
         store.savePinnedItems(java.util.Arrays.<PinnedItem>asList(new PinnedAppItem(LauncherEntries.terminal()),
-            new PinnedAppItem(com.termux.app.x11.X11Apps.ref("removed"))));
+            new PinnedAppItem(X11Apps.ref("removed"))));
         shelf.setConfigRepository(store);
         ReflectionHelpers.setField(shelf, "heldApps", new ArrayList<>(Collections.singletonList(
             new com.termux.app.launcher.model.LauncherAppEntry(kept, "Kept", null))));
@@ -130,10 +131,10 @@ public class AppShelfPinsTest {
     @Test public void linuxPinsStayWhileTheDrawerDoesNotListLinuxApps() {
         PinnedFolderItem folder = new PinnedFolderItem("tools", "Tools");
         folder.apps.add(new PinnedAppItem(LauncherEntries.terminal()));
-        folder.apps.add(new PinnedAppItem(com.termux.app.x11.X11Apps.ref("gimp")));
+        folder.apps.add(new PinnedAppItem(X11Apps.ref("gimp")));
         LauncherConfigRepository store = new LauncherConfigRepository(new Store());
         store.savePinnedItems(java.util.Arrays.<PinnedItem>asList(folder,
-            new PinnedAppItem(com.termux.app.x11.X11Apps.ref("firefox")),
+            new PinnedAppItem(X11Apps.ref("firefox")),
             new PinnedAppItem(new AppRef("com.example.gone", "com.example.gone.Main"))));
         shelf.setConfigRepository(store);
         ReflectionHelpers.setField(shelf, "heldApps", new ArrayList<>(Collections.singletonList(
@@ -146,7 +147,7 @@ public class AppShelfPinsTest {
         List<PinnedItem> left = store.loadPinnedItems();
         assertEquals("only the uninstalled Android app is gone", 2, left.size());
         assertEquals(2, ((PinnedFolderItem) left.get(0)).apps.size());
-        assertEquals(com.termux.app.x11.X11Apps.ref("firefox").stableId(),
+        assertEquals(X11Apps.ref("firefox").stableId(),
             ((PinnedAppItem) left.get(1)).appRef.stableId());
     }
 
@@ -155,7 +156,7 @@ public class AppShelfPinsTest {
         AppRef alpha = new AppRef("com.example.alpha", "com.example.alpha.Main");
         PinnedFolderItem folder = new PinnedFolderItem("tools", "Tools");
         folder.apps.add(new PinnedAppItem(alpha));
-        folder.apps.add(new PinnedAppItem(com.termux.app.x11.X11Apps.ref("gimp")));
+        folder.apps.add(new PinnedAppItem(X11Apps.ref("gimp")));
         List<com.termux.app.launcher.model.LauncherAppEntry> shown = new ArrayList<>(Collections.singletonList(
             new com.termux.app.launcher.model.LauncherAppEntry(alpha, "Alpha", null)));
         ReflectionHelpers.setField(shelf, "heldApps", shown);
@@ -167,7 +168,7 @@ public class AppShelfPinsTest {
             ReflectionHelpers.ClassParameter.from(java.util.Set.class, Collections.singleton(alpha.stableId())));
 
         assertEquals(2, saved.size());
-        assertEquals(com.termux.app.x11.X11Apps.ref("gimp").stableId(), saved.get(1).appRef.stableId());
+        assertEquals(X11Apps.ref("gimp").stableId(), saved.get(1).appRef.stableId());
     }
 
     /** The Display entry is in the catalogue exactly while Linux apps are listed. */

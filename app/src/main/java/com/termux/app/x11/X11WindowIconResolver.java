@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.model.X11Apps;
 
 import java.io.File;
 import java.util.HashMap;

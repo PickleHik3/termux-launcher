@@ -15,7 +15,7 @@ import com.termux.app.launcher.AppOpen;
 import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.junit.Test;

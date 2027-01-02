@@ -27,6 +27,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.BareGround;
+import com.termux.app.page.PaneKind;
 import com.termux.app.terminal.PaneRequest;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.tiling.HomePlacePolicy;
@@ -42,7 +43,6 @@ import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TileGroup;
 import com.termux.app.tiling.TilingWorkspace;
-import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.PaneSpec;
 import com.termux.app.tiling.Windows;
 import com.termux.launcherctl.LauncherToolRegistry;
@@ -15417,7 +15417,7 @@ public class TilingDesktopTest {
         TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
 
         // The pane's own name is a program title; the bar draws its folder, and so the Float says it.
-        floating.relabel("zsh", new TilingTabStrip.Tab(2, com.termux.app.tiling.PaneKind.SHELL, "Documents",
+        floating.relabel("zsh", new TilingTabStrip.Tab(2, PaneKind.SHELL, "Documents",
             "/home/Documents", null));
 
         assertEquals("Documents", floating.mBar.barName());

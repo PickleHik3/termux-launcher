@@ -28,6 +28,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
+import com.termux.app.page.PaneKind;
 import com.termux.app.terminal.PreDrawHook;
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.PaneMarkLook;
@@ -42,7 +43,6 @@ import com.termux.app.launcher.items.ItemTargets;
 import com.termux.app.launcher.items.Payload;
 import com.termux.app.launcher.items.carry.DockDropPolicy;
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.app.tiling.PaneKind;
 import com.termux.app.window.AtOnce;
 
 import java.util.ArrayList;
@@ -1254,7 +1254,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         java.util.Map<Long, Drawable> was = mPips.paneIcons();
         java.util.Map<Long, Drawable> icons = new java.util.HashMap<>();
         for (ControlBarRows.Mark mark : rows.marks) {
-            if (mark.kind == null || mark.kind == com.termux.app.tiling.PaneKind.SHELL) continue;
+            if (mark.kind == null || mark.kind == PaneKind.SHELL) continue;
             android.graphics.Bitmap bitmap = source.icon(mark.target);
             if (bitmap == null) continue;
             Drawable kept = was.get(mark.target);

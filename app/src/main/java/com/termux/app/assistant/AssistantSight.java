@@ -14,7 +14,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.tiling.PaneKind;
+import com.termux.app.page.PaneKind;
 import com.termux.app.tiling.desktop.TilingDesktop;
 import com.termux.app.wayland.LinuxWindowTexture;
 

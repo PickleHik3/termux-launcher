@@ -6,7 +6,8 @@ import static org.junit.Assert.assertNull;
 import android.app.Application;
 import android.os.Build;
 
-import com.termux.app.x11.X11Apps;
+
+import com.termux.app.launcher.model.X11Apps;
 
 import org.junit.Before;
 import org.junit.Test;

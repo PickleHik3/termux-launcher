@@ -11,7 +11,7 @@ import com.termux.app.launcher.data.LauncherCategoryPendingApps;
 import com.termux.app.launcher.drawer.AppDrawerCategoryAssignment.Source;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 
 import org.junit.Test;
 

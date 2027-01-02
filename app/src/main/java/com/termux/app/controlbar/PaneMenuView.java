@@ -27,8 +27,8 @@ import androidx.core.content.ContextCompat;
 import com.termux.R;
 import com.termux.app.chrome.surface.PhysicalSurface;
 import com.termux.app.chrome.surface.PhysicalSurfaceViews;
+import com.termux.app.page.PaneKind;
 import com.termux.app.theme.SchemeTone;
-import com.termux.app.tiling.PaneKind;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
 

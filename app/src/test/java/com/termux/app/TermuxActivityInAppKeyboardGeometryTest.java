@@ -15,6 +15,7 @@ import android.widget.RelativeLayout;
 import com.termux.R;
 import com.termux.app.launcher.AppShelf;
 import com.termux.app.page.PageKind;
+import com.termux.app.page.PaneKind;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.app.place.PlaceLayout;
@@ -890,7 +891,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         preferences.setUseAs(TermuxPreferenceConstants.TERMUX_APP.USE_AS_TERMINAL_HOME);
         com.termux.app.tiling.TilingStack stack = ReflectionHelpers.getField(desktop, "mStack");
         while (desktop.hasTerminal())
-            desktop.closeShellPaneNow(stack.firstOfKind(com.termux.app.tiling.PaneKind.SHELL).id());
+            desktop.closeShellPaneNow(stack.firstOfKind(PaneKind.SHELL).id());
         ReflectionHelpers.callInstanceMethod(mActivity, "applyUseAs");
         assertEquals("Home is there to come to", 0, started[0]);
 

@@ -47,11 +47,16 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 ## Phase 2: sink the hubs
 
 - [ ] 2.1 `ReducedMotion`, `AnimationSpeed`, `Spring`, `AppEdition` to `core:platform` · needs 0.1, 0.3, 1.6
-- [ ] 2.2 `notice/` to `core:notice` · needs 0.1, 0.3
-- [ ] 2.3 `PaneKind`, `UseAs`, `WindowStateMark`, `X11Apps`, the dock's model to `core:model` · needs 0.1, 0.3
+- [ ] 2.2 `notice/` to `core:notice`, in the branch of 2.6 (`DECISIONS.md`, 2 January) · needs 1.8, 2.1, 2.3, 2.4
+- [x] 2.3a `PaneKind` and `X11Apps` to `core:model` · needs 0.1, 0.3
+      done: 8862bdf74c · a pure move by `moves.py`, after an edit that turned 84 lines with full names into imports · boundaries 1782 to 1751, the 31 these two had; none to either is left · `contract-tests.sh --build` passes, both editions build · touched tests 6,080 in the Termux edition, 33 in the Trmx edition, 94 in `termux-shared`, 0 failed · not on a device, as a move asks
+- [ ] 2.3b `UseAs` to `core:model`, free of the desktop's three classes first · needs 2.3a
+- [ ] 2.3c `WindowStateMark` to `core:model`, free of `ShellPhaseTracker` first · needs 2.3a
+- [ ] 2.3d The dock's model to `core:model`, free of its neighbours first · needs 2.3a, 2.4
+- [ ] 2.3 `PaneKind`, `UseAs`, `WindowStateMark`, `X11Apps`, the dock's model to `core:model` · needs 2.3a, 2.3b, 2.3c, 2.3d
 - [ ] 2.4 `LauncherToolRegistry` as a registry in `core` · needs 0.1, 0.3
 - [ ] 2.5 Shared host questions as a few interfaces · needs 0.2, 2.1
-- [ ] 2.6 `core:platform`, `core:model`, `core:notice` as Gradle modules · needs 1.8, 2.1, 2.2, 2.3, 2.4
+- [ ] 2.6 `core:platform`, `core:model`, `core:notice` as Gradle modules, 2.2 with it · needs 1.8, 2.1, 2.3, 2.4
 
 ## Phase 3: settings
 

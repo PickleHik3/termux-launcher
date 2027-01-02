@@ -16,6 +16,7 @@ import androidx.preference.ListPreference;
 
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.x11.X11AppSettingsStore;
 import com.termux.shared.termux.TermuxConstants;
 
@@ -190,7 +191,7 @@ public class X11AppPreferencesFragmentTest {
     public void aWaylandDesktopPageHasNoGraphicsAndNoScale() {
         Bundle args = new Bundle();
         args.putString(X11AppPreferencesFragment.ARG_ID,
-            com.termux.app.x11.X11Apps.qualifySession("", "sway"));
+            X11Apps.qualifySession("", "sway"));
         args.putBoolean(X11AppPreferencesFragment.ARG_DESKTOP, true);
         args.putBoolean(X11AppPreferencesFragment.ARG_WAYLAND_DESKTOP, true);
         X11AppPreferencesFragment page = launch(args);

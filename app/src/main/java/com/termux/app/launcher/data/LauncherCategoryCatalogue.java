@@ -3,7 +3,7 @@ package com.termux.app.launcher.data;
 import androidx.annotation.NonNull;
 
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.app.x11.X11Apps;
+import com.termux.app.launcher.model.X11Apps;
 
 import java.util.LinkedHashMap;
 import java.util.List;

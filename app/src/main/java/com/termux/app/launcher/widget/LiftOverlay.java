@@ -14,6 +14,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.termux.R;
 import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.model.X11Apps;
 import com.termux.app.notice.TerminalDress;
 
 import java.util.ArrayList;
@@ -292,7 +293,7 @@ public final class LiftOverlay {
         if (ref == null) return false;
         boolean ownProfile = !ref.clonedProfile
             && (ref.userId < 0 || ref.userId == android.os.Process.myUid() / PER_USER_RANGE);
-        boolean androidPackage = ownProfile && !com.termux.app.x11.X11Apps.isLinuxApp(ref)
+        boolean androidPackage = ownProfile && !X11Apps.isLinuxApp(ref)
             && !com.termux.app.launcher.LauncherEntries.isEntry(ref);
         boolean installed = false, system = false;
         if (androidPackage) {

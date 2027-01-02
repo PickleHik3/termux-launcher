@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.page.PaneKind;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingPane;
@@ -4134,8 +4135,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int displayLevel = mDesktop.displayLevel();
         // The Display place's badge wears the Display's glyph.
         boolean display = displayLevel > 0 && place.workspaceNumber() == displayLevel;
-        com.termux.app.tiling.PaneKind badge = main != null ? main.kind()
-            : display ? com.termux.app.tiling.PaneKind.DISPLAY : null;
+        PaneKind badge = main != null ? main.kind()
+            : display ? PaneKind.DISPLAY : null;
         return ControlBarFront.workspace(place.workspaceNumber(), badge,
             panes, mDesktop.frontFocusedPaneId()).named(mDesktop.frontName()).withWindows(mDesktop.frontWindows())
             .withWorkspaces(mDesktop.workspaces()).withFoldTabs(mDesktop.frontFoldTabs())

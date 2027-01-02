@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
-import com.termux.app.tiling.PaneKind;
+import com.termux.app.page.PaneKind;
 
 import java.util.Map;
 

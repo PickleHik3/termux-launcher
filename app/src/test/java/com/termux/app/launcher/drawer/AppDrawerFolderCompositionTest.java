@@ -7,6 +7,7 @@ import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.data.LauncherConfigSnapshot;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.launcher.model.X11Apps;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.Test;
@@ -50,7 +51,7 @@ public class AppDrawerFolderCompositionTest {
         Store store = new Store();
         store.raw = "{\"schemaVersion\":5,\"items\":[],\"folders\":[{\"id\":\"f\",\"title\":\"Bash\",\"apps\":["
             + "{\"packageName\":\"launcher:entry\",\"activityName\":\"display\"},"
-            + "{\"packageName\":\"" + com.termux.app.x11.X11Apps.PACKAGE + "\",\"activityName\":\"gimp\"}]}],\"appIconOverrides\":[]}";
+            + "{\"packageName\":\"" + X11Apps.PACKAGE + "\",\"activityName\":\"gimp\"}]}],\"appIconOverrides\":[]}";
         LauncherConfigSnapshot snapshot = new LauncherConfigRepository(store).loadSnapshot();
         List<LauncherAppEntry> apps = Arrays.asList(entry("a"), entry("b"));
         assertEquals(2, AppDrawerItemComposer.compose(apps, snapshot, true, AppDrawerViewType.VERTICAL,

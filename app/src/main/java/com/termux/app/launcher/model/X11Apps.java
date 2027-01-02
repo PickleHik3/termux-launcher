@@ -1,8 +1,7 @@
-package com.termux.app.x11;
+package com.termux.app.launcher.model;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.launcher.model.AppRef;
 
 /**
  * How a Linux app is named inside the launcher's app catalogue: an {@link AppRef} whose package

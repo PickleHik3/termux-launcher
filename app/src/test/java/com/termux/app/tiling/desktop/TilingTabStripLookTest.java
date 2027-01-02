@@ -12,6 +12,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.termux.app.page.PaneKind;
 import com.termux.app.tiling.TilingStack;
 
 import org.junit.Test;
@@ -157,7 +158,7 @@ public class TilingTabStripLookTest {
     private static java.util.List<TilingTabStrip.Tab> tabs(String... names) {
         java.util.List<TilingTabStrip.Tab> out = new java.util.ArrayList<>();
         for (int i = 0; i < names.length; i++) {
-            out.add(new TilingTabStrip.Tab(i + 1, com.termux.app.tiling.PaneKind.SHELL, names[i], null, null));
+            out.add(new TilingTabStrip.Tab(i + 1, PaneKind.SHELL, names[i], null, null));
         }
         return out;
     }
@@ -258,7 +259,7 @@ public class TilingTabStripLookTest {
     @Test public void aLinuxAppWindowsPillLeadsWithSettingsATerminalsDoesNot() {
         TilingTabStrip strip = laidOut(600);
         java.util.List<TilingTabStrip.Tab> app = new java.util.ArrayList<>();
-        app.add(new TilingTabStrip.Tab(1, com.termux.app.tiling.PaneKind.LINUX_APP, "Firefox", null, null));
+        app.add(new TilingTabStrip.Tab(1, PaneKind.LINUX_APP, "Firefox", null, null));
         strip.set(app, 1, false);
         assertEquals(5, strip.controlCount());
         assertEquals(TilingTabStrip.Button.SETTINGS, strip.control(0));
@@ -273,10 +274,10 @@ public class TilingTabStripLookTest {
     }
 
     @Test public void onlyLinuxAppsAndTheDisplayHaveSettings() {
-        assertTrue(TilingTabStrip.hasSettings(com.termux.app.tiling.PaneKind.LINUX_APP));
-        assertTrue(TilingTabStrip.hasSettings(com.termux.app.tiling.PaneKind.DISPLAY));
-        assertFalse(TilingTabStrip.hasSettings(com.termux.app.tiling.PaneKind.SHELL));
-        assertFalse(TilingTabStrip.hasSettings(com.termux.app.tiling.PaneKind.ASSISTANT));
+        assertTrue(TilingTabStrip.hasSettings(PaneKind.LINUX_APP));
+        assertTrue(TilingTabStrip.hasSettings(PaneKind.DISPLAY));
+        assertFalse(TilingTabStrip.hasSettings(PaneKind.SHELL));
+        assertFalse(TilingTabStrip.hasSettings(PaneKind.ASSISTANT));
         assertFalse(TilingTabStrip.hasSettings(null));
     }
 
@@ -421,7 +422,7 @@ public class TilingTabStripLookTest {
     /** Each listed pane's tab, in order, as a tab row ({@link #tabs} names pane i+1 "names[i]"). */
     private static java.util.List<TilingTabStrip.Tab> tabsOf(long... ids) {
         java.util.List<TilingTabStrip.Tab> out = new java.util.ArrayList<>();
-        for (long id : ids) out.add(new TilingTabStrip.Tab(id, com.termux.app.tiling.PaneKind.SHELL, "w" + id, null, null));
+        for (long id : ids) out.add(new TilingTabStrip.Tab(id, PaneKind.SHELL, "w" + id, null, null));
         return out;
     }
 
@@ -646,7 +647,7 @@ public class TilingTabStripLookTest {
         }
     }
 
-    private static java.util.List<TilingTabStrip.Tab> tabOfKind(com.termux.app.tiling.PaneKind kind) {
+    private static java.util.List<TilingTabStrip.Tab> tabOfKind(PaneKind kind) {
         java.util.List<TilingTabStrip.Tab> out = new java.util.ArrayList<>();
         out.add(new TilingTabStrip.Tab(1, kind, "w", null, null));
         return out;
@@ -699,7 +700,7 @@ public class TilingTabStripLookTest {
     @Test public void aLinuxWindowWithNoRowEndsTheBarStraightOnItsTint() {
         TilingTabStrip strip = laidOut(600);
         strip.setLook(0f, 60, 0xFF203040);
-        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.LINUX_APP), 1, false);
+        strip.set(tabOfKind(PaneKind.LINUX_APP), 1, false);
         int tint = strip.barColour();
         assertFalse("no fade", strip.fades());
         android.graphics.Bitmap bitmap = drawn(strip);
@@ -711,7 +712,7 @@ public class TilingTabStripLookTest {
     @Test public void aLinuxWindowWithASolidRowWearsItWithNoFade() {
         TilingTabStrip strip = laidOut(600);
         strip.setLook(0f, 60, 0xFF203040);
-        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.LINUX_APP), 1, false);
+        strip.set(tabOfKind(PaneKind.LINUX_APP), 1, false);
         int tint = strip.barColour();
         assertTrue(strip.setTopRow(0xFF112233));
         assertEquals(0xFF112233, strip.barColour());
@@ -727,7 +728,7 @@ public class TilingTabStripLookTest {
 
     @Test public void aLinuxRowIsWornAtTheLinuxOpacity() {
         TilingTabStrip strip = laidOut(600);
-        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.LINUX_APP), 1, false);
+        strip.set(tabOfKind(PaneKind.LINUX_APP), 1, false);
         strip.setTopRow(0xFF112233);
         assertTrue(strip.setLinuxOpacity(50));
         assertEquals(Math.round(255 * 0.5f), strip.barColour() >>> 24);
@@ -736,7 +737,7 @@ public class TilingTabStripLookTest {
 
     @Test public void aTintChangeUnderAWornRowDrawsNothingNew() {
         TilingTabStrip strip = laidOut(600);
-        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.SHELL), 1, false);
+        strip.set(tabOfKind(PaneKind.SHELL), 1, false);
         strip.setTopRow(0xFF112233);
         assertFalse("the drawn colour is the row's still", strip.setLook(0f, 30, 0xFF203040));
         assertTrue("a corner is drawn", strip.setLook(8f, 30, 0xFF203040));
@@ -745,8 +746,8 @@ public class TilingTabStripLookTest {
     @Test public void switchingFromAShellToALinuxTabNeverShowsTheShellsRow() {
         TilingTabStrip strip = laidOut(600);
         java.util.List<TilingTabStrip.Tab> both = new java.util.ArrayList<>();
-        both.add(new TilingTabStrip.Tab(1, com.termux.app.tiling.PaneKind.SHELL, "sh", null, null));
-        both.add(new TilingTabStrip.Tab(2, com.termux.app.tiling.PaneKind.LINUX_APP, "app", null, null));
+        both.add(new TilingTabStrip.Tab(1, PaneKind.SHELL, "sh", null, null));
+        both.add(new TilingTabStrip.Tab(2, PaneKind.LINUX_APP, "app", null, null));
         strip.set(both, 1, false);
         strip.setTopRow(0xFF112233);
         assertEquals(0xFF112233, strip.barColour());
@@ -763,7 +764,7 @@ public class TilingTabStripLookTest {
     @Test public void aDisplayEndsTheBarStraightWhateverRowItIsGiven() {
         TilingTabStrip strip = laidOut(600);
         strip.setLook(0f, 60, 0xFF203040);
-        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.DISPLAY), 1, false);
+        strip.set(tabOfKind(PaneKind.DISPLAY), 1, false);
         int tint = strip.barColour();
         assertFalse("no fade", strip.fades());
         assertFalse("a row means nothing to it", strip.setTopRow(0xFF112233));

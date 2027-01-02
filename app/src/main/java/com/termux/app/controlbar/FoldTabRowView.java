@@ -11,6 +11,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.page.PaneKind;
 import com.termux.app.window.AtOnce;
 
 import java.util.ArrayList;
@@ -91,7 +92,7 @@ final class FoldTabRowView extends FrameLayout {
     @NonNull private final BarDrawKit mKit;
 
     FoldTabRowView(@NonNull Context context, @NonNull BarDrawKit kit,
-                   @NonNull java.util.Map<com.termux.app.tiling.PaneKind, Drawable> kindIcons,
+                   @NonNull java.util.Map<PaneKind, Drawable> kindIcons,
                    @NonNull ToolDrawer tools, @NonNull Listener listener, @NonNull Runnable pillsMoved) {
         super(context);
         mKit = kit;

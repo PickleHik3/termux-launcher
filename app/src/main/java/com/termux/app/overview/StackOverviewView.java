@@ -31,9 +31,9 @@ import androidx.core.view.accessibility.AccessibilityViewCommand;
 
 import com.termux.R;
 import com.termux.app.chrome.ConcentricCorner;
+import com.termux.app.page.PaneKind;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.PaneKind;
 import com.termux.app.wall.PageCardMenuPolicy;
 
 import java.util.ArrayList;
