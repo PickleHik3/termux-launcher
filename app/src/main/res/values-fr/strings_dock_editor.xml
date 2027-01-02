@@ -243,6 +243,8 @@
     <string name="dock_editor_value_layout">Disposition</string>
     <string name="dock_no_display_open">Aucun affichage ouvert</string>
     <string name="dock_shelf_stands">%1$s est dans le Dock</string>
+    <!-- The Dock list, searched for something it does not have: %1$s is what was typed. -->
+    <string name="dock_shelf_no_matches">Aucun résultat pour « %1$s »</string>
     <string name="dock_button_moved">Bouton déplacé</string>
     <!-- Now playing in the widget list, while nothing plays. -->
     <string name="dock_sample_song">Titre du morceau</string>

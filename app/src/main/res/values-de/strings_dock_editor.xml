@@ -237,6 +237,8 @@
     <string name="dock_editor_value_layout">Layout</string>
     <string name="dock_no_display_open">Kein Display geöffnet</string>
     <string name="dock_shelf_stands">%1$s ist im Dock</string>
+    <!-- The Dock list, searched for something it does not have: %1$s is what was typed. -->
+    <string name="dock_shelf_no_matches">Keine Treffer für „%1$s“</string>
     <string name="dock_button_moved">Taste verschoben</string>
     <string name="dock_board_railed">Halte dein Handy hochkant, um das Dock zu bearbeiten.</string>
     <string name="dock_table_widgets_apps">Apps und Medien</string>

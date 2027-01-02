@@ -1412,6 +1412,8 @@ public class DockThingsIntegrationTest {
         private int mTallLines;
         /** The top bar stands apart above the Dock, {@link #GAP} px over it, as Edit Dock shows it. */
         private boolean mTopApart;
+        /** The row whose items the Dock draws in another row; -1 for none. */
+        private int mElsewhereRow = -1;
         private static final int GAP = 60;
 
         @Override public void show(@NonNull DockLayoutKind kind, boolean typing, int page) {
@@ -1468,7 +1470,8 @@ public class DockThingsIntegrationTest {
                         top + ROW * Math.max(1, mTallLines));
                     Box drawn = mTallLines < 2 ? span : new Box(span.left, span.top + (span.height() - ROW) / 2,
                         span.right, span.top + (span.height() + ROW) / 2);
-                    items.add(new Item(DockEdit.Spot.of(index, page, item.first()), span, item.width(), 1, drawn, -1f));
+                    items.add(new Item(DockEdit.Spot.of(index, page, item.first()), span, item.width(), 1, drawn, -1f, DockLayout.LEAST_WIDTH,
+                        index == mElsewhereRow));
                 }
                 rows.add(new Row(index, new Box(LEFT, top, LEFT + WIDTH_PX, top + ROW), page,
                     row.pageCount(), items));
@@ -1506,6 +1509,17 @@ public class DockThingsIntegrationTest {
     }
 
     /** Terminal on Edit Dock: a, b over a row of z alone, the top bar empty above them. */
+    /** A second Apps the Dock draws in the other row would stand blank: its plate says what it is. */
+    @Test
+    public void aCopyDrawnInAnotherRowWearsItsName() {
+        stage.mElsewhereRow = 1;
+        openOnTheBoard(new TopBin(), DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 5 * C))));
+        List<DockEditorOverlay.StandIn> names = things.overlay().standIns();
+        assertEquals(1, names.size());
+        assertEquals(DockEditorCards.blockName(activity, DockBlock.PINNED_APPS), names.get(0).name);
+    }
+
     private DockLayoutKind openOnTheBoard(@NonNull com.termux.app.editmode.DockBoard.Bin bin) {
         return openOnTheBoard(bin, DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
             DockItem.button(DockButton.of(DockAct.key("z")), 0, C))));

@@ -240,6 +240,8 @@
     <string name="dock_editor_value_layout">Distribución</string>
     <string name="dock_no_display_open">No hay ninguna pantalla abierta</string>
     <string name="dock_shelf_stands">%1$s está en el Dock</string>
+    <!-- The Dock list, searched for something it does not have: %1$s is what was typed. -->
+    <string name="dock_shelf_no_matches">Sin resultados para “%1$s”</string>
     <string name="dock_button_moved">Botón movido</string>
     <string name="dock_board_railed">Pon el teléfono en vertical para editar el Dock.</string>
     <string name="dock_table_widgets_apps">Apps y multimedia</string>

@@ -49,7 +49,29 @@ public final class SearchBar {
         int air = Math.round(TEXT_AIR_DP * context.getResources().getDisplayMetrics().density);
         box.addOnEditTextAttachedListener(layout -> {
             android.widget.EditText field = layout.getEditText();
-            if (field != null) field.setPaddingRelative(field.getPaddingStart(), air, field.getPaddingEnd(), air);
+            if (field == null) return;
+            field.setPaddingRelative(field.getPaddingStart(), air, field.getPaddingEnd(), air);
+            clears(layout, field, ink);
+        });
+    }
+
+    /**
+     * A cross at the bar's end empties it, for as long as it holds words: a search goes on with the
+     * keyboard down, where Material's own clear button is gone.
+     */
+    private static void clears(@NonNull TextInputLayout box, @NonNull android.widget.EditText field, int ink) {
+        box.setEndIconMode(TextInputLayout.END_ICON_CUSTOM);
+        box.setEndIconDrawable(R.drawable.ic_rl_close);
+        box.setEndIconTintList(ColorStateList.valueOf(DockShelfFlow.muted(ink)));
+        box.setEndIconContentDescription(R.string.assistant_search_clear);
+        box.setEndIconOnClickListener(view -> field.setText(""));
+        box.setEndIconVisible(field.length() > 0);
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable text) {
+                box.setEndIconVisible(text.length() > 0);
+            }
         });
     }
 

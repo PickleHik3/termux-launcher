@@ -172,6 +172,45 @@ public class OverlayRegistryTest {
             "editor:key" + KeyEvent.KEYCODE_BACK), log);
     }
 
+    /** Edit mode covers a terminal that still has the keys: nothing typed may reach its shell. */
+    @Test
+    public void whatIsTypedStopsAtAnOverlayThatHoldsIt() {
+        List<String> log = new ArrayList<>();
+        OverlayRegistry registry = new OverlayRegistry();
+        Editor search = new Editor("search", false, log);
+        Pane edit = new Pane("edit", true, log) {
+            @Override public boolean holdsTyping() {
+                return open;
+            }
+        };
+        Editor drawer = new Editor("drawer", true, log);
+        registry.register(search);
+        registry.register(edit);
+        registry.register(drawer);
+
+        assertTrue(registry.consumeKeyDown(KeyEvent.KEYCODE_A, down(KeyEvent.KEYCODE_A)));
+        assertTrue("its release too", registry.consumeKeyUp(KeyEvent.KEYCODE_A));
+        assertTrue(registry.consumeKeyDown(KeyEvent.KEYCODE_ENTER, down(KeyEvent.KEYCODE_ENTER)));
+        assertTrue("text from the phone's keyboard", registry.consumeCodePoint('x', false));
+        assertFalse("the volume stays the phone's",
+            registry.consumeKeyDown(KeyEvent.KEYCODE_VOLUME_UP, down(KeyEvent.KEYCODE_VOLUME_UP)));
+        assertEquals("nothing behind it was asked", List.of(), log);
+
+        search.open = true;
+        assertTrue(registry.consumeCodePoint('y', false));
+        assertEquals("a search over it is typed into", List.of("search:cp" + (int) 'y'), log);
+        search.open = false;
+
+        assertTrue(registry.consumeKeyDown(KeyEvent.KEYCODE_BACK, down(KeyEvent.KEYCODE_BACK)));
+        assertFalse("Back still closes it", edit.open);
+        assertTrue(registry.consumeKeyUp(KeyEvent.KEYCODE_BACK));
+        drawer.open = false;
+        assertFalse("and typing goes on to the page again",
+            registry.consumeKeyDown(KeyEvent.KEYCODE_A, down(KeyEvent.KEYCODE_A)));
+        assertFalse(registry.consumeKeyUp(KeyEvent.KEYCODE_A));
+        assertFalse(registry.consumeCodePoint('z', false));
+    }
+
     @Test
     public void closeAllReachesEveryOverlayInOrderWithTheReason() {
         List<String> log = new ArrayList<>();

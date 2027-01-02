@@ -295,6 +295,8 @@
     <string name="dock_editor_value_layout">Layout</string>
     <string name="dock_no_display_open">No display open</string>
     <string name="dock_shelf_stands">%1$s is on the Dock</string>
+    <!-- The Dock list, searched for something it does not have: %1$s is what was typed. -->
+    <string name="dock_shelf_no_matches">No matches for \"%1$s\"</string>
     <string name="dock_button_moved">Button moved</string>
     <!-- Now playing in the widget list, while nothing plays. -->
     <string name="dock_sample_song">Song title</string>

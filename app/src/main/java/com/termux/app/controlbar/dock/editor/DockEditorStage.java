@@ -227,8 +227,17 @@ public interface DockEditorStage {
             this(spot, bounds, width, height, drawn, drawnRadius, com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH);
         }
 
+        /** The Dock draws its kind once, and in another row: nothing of this one shows. */
+        public final boolean elsewhere;
+
         public Item(@NonNull DockEdit.Spot spot, @NonNull Box bounds, int width, int height, @NonNull Box drawn,
                     float drawnRadius, int least) {
+            this(spot, bounds, width, height, drawn, drawnRadius, least, false);
+        }
+
+        public Item(@NonNull DockEdit.Spot spot, @NonNull Box bounds, int width, int height, @NonNull Box drawn,
+                    float drawnRadius, int least, boolean elsewhere) {
+            this.elsewhere = elsewhere;
             this.least = Math.max(1, least);
             this.spot = spot;
             this.bounds = bounds;
