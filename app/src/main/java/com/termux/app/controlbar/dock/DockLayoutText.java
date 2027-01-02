@@ -3,6 +3,9 @@ package com.termux.app.controlbar.dock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.ControlBarTool;
+import com.termux.app.controlbar.ControlBarToolOrder;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -580,8 +583,8 @@ public final class DockLayoutText {
     }
 
     private static boolean isPalette(@Nullable DockAct act) {
-        return act != null && act.kind() == DockAct.Kind.ACTION && com.termux.app.controlbar.ControlBarToolOrder
-            .id(com.termux.app.controlbar.ControlBarTool.SEARCH).equals(act.value());
+        return act != null && act.kind() == DockAct.Kind.ACTION && ControlBarToolOrder
+            .id(ControlBarTool.SEARCH).equals(act.value());
     }
 
     private static final class Reader {

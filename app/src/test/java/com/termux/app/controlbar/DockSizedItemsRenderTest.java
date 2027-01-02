@@ -14,6 +14,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -60,7 +61,7 @@ public class DockSizedItemsRenderTest {
             @Override public void onTool(@NonNull ControlBarTool tool) {}
             @Override public void onPinnedApp(int index) {}
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {}
-            @Override public void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {}
+            @Override public void onDockAct(@NonNull DockAct act, boolean hold) {}
             @Override public boolean onAzRaise(float downRawX) { return true; }
             @Override public void onAzTrack(float rawX, float rawY) {}
             @Override public void onAzRelease(float rawX, float rawY) {}

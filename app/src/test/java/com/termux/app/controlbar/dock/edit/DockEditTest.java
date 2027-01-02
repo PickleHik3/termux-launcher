@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
@@ -20,6 +21,7 @@ import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.DockRefusal;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.MediaLook;
 
 import org.junit.Test;
 
@@ -354,7 +356,7 @@ public class DockEditTest {
         DockRow tools = DockRow.of(DockRow.Show.KEYBOARD_DOWN, false,
             Arrays.asList(key("a", 0), key("home", 6), key("end", 7, 2)));
         tools = tools.withTrim(0, tools.trim(0).withGroups(Collections.singletonList(
-            new com.termux.app.controlbar.dock.DockGroup(0, 6 * C, 1, 3 * C))));
+            new DockGroup(0, 6 * C, 1, 3 * C))));
         return DockLayouts.linked(layout(apps, tools), base().of(T));
     }
 
@@ -740,7 +742,7 @@ public class DockEditTest {
 
     @Test
     public void nowPlayingsLookGoesWithTheItemWhereverItIsMoved() {
-        com.termux.app.controlbar.dock.MediaLook look = com.termux.app.controlbar.dock.MediaLook.ADDED.withBars(true);
+        MediaLook look = MediaLook.ADDED.withBars(true);
         DockLayouts layouts = DockLayouts.linked(layout(DockRow.of(DockRow.Show.ALWAYS, false,
             Collections.singletonList(DockItem.added(DockBlock.MEDIA, 0, 4 * C)))), base().of(T));
         DockEdit.Result set = DockEdit.setMediaLook(layouts, H, DockEdit.Spot.of(0, 0, 0), look);

@@ -355,7 +355,7 @@ public final class DockButtonLook {
 
     /** Whether {@code button}'s tap is Go to Display. */
     static boolean goesToDisplay(@NonNull DockButton button) {
-        return button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION
+        return button.tap().kind() == DockAct.Kind.ACTION
             && LauncherToolRegistry.TOOL_WALL_DISPLAY.equals(
                 com.termux.shared.termux.tools.ToolAliases.canonical(button.tap().value()));
     }

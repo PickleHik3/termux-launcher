@@ -20,6 +20,7 @@ import com.termux.R;
 import com.termux.app.controlbar.DockAssistant.State;
 import com.termux.app.controlbar.DockAssistant.Tap;
 import com.termux.app.controlbar.DockAssistantLayout.Shows;
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.page.ModelMark;
 import com.termux.app.page.PageDock;
 
@@ -260,7 +261,7 @@ final class DockAssistantDrawer {
     @NonNull
     Tap tapAt(@NonNull RectF cell, float widthDp, int lines, float x, float y) {
         if (isLow(cell)) return Tap.ELSEWHERE;
-        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.ASSISTANT, widthDp, lines);
+        DockItemForm.Form form = DockItemForm.of(DockBlock.ASSISTANT, widthDp, lines);
         place(value, form, cell);
         Tap tap = layout.tapAt(x, y);
         if (!value.waits || value.ask != null || value.state != State.REST || !hasField(form) || tap != Tap.FIELD && tap != Tap.ELSEWHERE) return tap;
@@ -273,7 +274,7 @@ final class DockAssistantDrawer {
     java.util.List<Tap> taps(@NonNull RectF cell, float widthDp, int lines) {
         java.util.List<Tap> there = new java.util.ArrayList<>();
         if (isLow(cell)) return there;
-        place(value, DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.ASSISTANT, widthDp, lines), cell);
+        place(value, DockItemForm.of(DockBlock.ASSISTANT, widthDp, lines), cell);
         for (Tap each : Tap.values()) {
             if (each == Tap.ELSEWHERE || each == Tap.JOB) continue;
             RectF at = layout.rectOf(each);
@@ -286,7 +287,7 @@ final class DockAssistantDrawer {
     @NonNull
     Tap main(@NonNull RectF cell, float widthDp, int lines) {
         if (isLow(cell)) return Tap.ELSEWHERE;
-        place(value, DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.ASSISTANT, widthDp, lines), cell);
+        place(value, DockItemForm.of(DockBlock.ASSISTANT, widthDp, lines), cell);
         return layout.rest();
     }
 

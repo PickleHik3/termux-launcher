@@ -15,8 +15,12 @@ import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockDivider;
+import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.DockTrim;
 import com.termux.shared.termux.font.NerdFontSpans;
 
 import org.junit.Test;
@@ -33,7 +37,7 @@ import java.util.List;
 public class DockButtonCapTest {
 
     /** One cell of the shipped ten-cell grid, in units. */
-    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    private static final int C = DockLayout.UNITS / 10;
 
     private static final float DENSITY = 2f;
     private static final int INK = 0xFFE6E1E5;
@@ -286,9 +290,9 @@ public class DockButtonCapTest {
             DockItem beside = DockItem.button(DockButton.of(DockAct.action(tool ? ControlBarToolOrder.id(ControlBarTool.SEARCH) : "overview.toggle")), C, C);
             DockRow row = new DockRow(Collections.singletonList(java.util.Arrays.asList(
                 DockItem.button(DockButton.of(DockAct.action("pane.float")), 0, C), beside)),
-                Collections.singletonList(com.termux.app.controlbar.dock.DockTrim.of(
-                    Collections.singletonList(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 2 * C)),
-                    Collections.<com.termux.app.controlbar.dock.DockDivider>emptyList())), DockRow.Show.ALWAYS, true, 1);
+                Collections.singletonList(DockTrim.of(
+                    Collections.singletonList(new DockGroup(0, 0, 1, 2 * C)),
+                    Collections.<DockDivider>emptyList())), DockRow.Show.ALWAYS, true, 1);
             List<RectF> pills = new ArrayList<>();
             rows.place(row, 0, 0f, 1000f, 0f, 88f, 0f, 0f, new ArrayList<>(), new ArrayList<>(), pills);
             assertEquals(tool, ((DockPlate) pills.get(0)).holdsTool);

@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
 
 import java.util.ArrayList;
@@ -354,7 +355,7 @@ final class DockRoomMove {
     }
 
     /** Whether the apps of {@code block} are on their way, each icon on its own. */
-    boolean movesApps(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+    boolean movesApps(@NonNull DockBlock block) {
         if (!running()) return false;
         for (Part part : mParts) if (part.stays() && part.item.isBlock() && part.item.block() == block) return true;
         return false;
@@ -438,7 +439,7 @@ final class DockRoomMove {
     }
 
     private static boolean isApps(@NonNull DockItem item) {
-        return item.isBlock() && (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS
-            || item.block() == com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS);
+        return item.isBlock() && (item.block() == DockBlock.PINNED_APPS
+            || item.block() == DockBlock.FREQUENT_APPS);
     }
 }

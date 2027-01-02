@@ -23,6 +23,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.look.MemoryLookStore;
 import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxLookStore;
@@ -835,8 +836,8 @@ public class MiniatureShellTest {
         @Override public boolean railed() { return railed; }
         int link = DockBoard.LINK_NONE;
         @Override public int linkState() { return link; }
-        @Override public int freeRoom() { return 7 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
-        @Override public int totalRoom() { return 30 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
+        @Override public int freeRoom() { return 7 * (DockLayout.UNITS / 10); }
+        @Override public int totalRoom() { return 30 * (DockLayout.UNITS / 10); }
     }
 
     /** A tap on a key of the miniature's Dock opens Edit Dock with it picked; a slide off it opens nothing. */

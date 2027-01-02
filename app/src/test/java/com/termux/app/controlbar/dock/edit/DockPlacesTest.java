@@ -4,7 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -73,8 +75,8 @@ public class DockPlacesTest {
     /** A button repeats as often as wanted; one on the top row stands only there, so it is closed. */
     @Test
     public void aButtonIsClosedOnlyWhileItStandsOnTheTopRow() {
-        com.termux.app.controlbar.dock.DockButton esc = com.termux.app.controlbar.dock.DockButton.of(
-            com.termux.app.controlbar.dock.DockAct.key("esc"));
+        DockButton esc = DockButton.of(
+            DockAct.key("esc"));
         DockItem item = DockItem.button(esc, 0, 210);
         assertTrue(DockPlaces.open(home(DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(item))),
             DockLayoutKind.HOME, esc));

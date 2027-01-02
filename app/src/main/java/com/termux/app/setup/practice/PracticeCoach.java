@@ -20,6 +20,7 @@ import com.termux.app.controlbar.ControlBarToolOrder;
 import com.termux.app.controlbar.DockSwipePolicy;
 import com.termux.app.controlbar.JoystickSteps.Dir;
 import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.overview.StackOverview;
 import com.termux.app.page.PaneKind;
 import com.termux.app.setup.LandingWatch;
@@ -203,7 +204,7 @@ public final class PracticeCoach {
     /** Whether the terminals' Dock has a button for {@code act}. */
     private boolean shows(@NonNull DockAct act) {
         return com.termux.app.controlbar.dock.DockLayoutStore.shared(mLauncher.activity()).current()
-            .of(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL).taps(act, false);
+            .of(DockLayoutKind.TERMINAL).taps(act, false);
     }
 
     /** The card comes up, on a launcher that shows now. */

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.graphics.RectF;
 
+import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Box;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Row;
 
@@ -22,7 +23,7 @@ import java.util.List;
 public class DockEditorOverlayTest {
 
     /** One cell of the ten 40 px cells these geometries draw, in units. */
-    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    private static final int C = DockLayout.UNITS / 10;
 
     /** A band of two lines from y 100 to 180, ten cells 40 wide from x 20. */
     private static Row band() {

@@ -3,6 +3,8 @@ package com.termux.app.controlbar.dock.editor.keys;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.ControlBarTool;
+import com.termux.app.controlbar.ControlBarToolOrder;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.terminal.inappkeyboard.KeyEdits;
 
@@ -24,8 +26,8 @@ public final class KeyActions {
         switch (act.kind()) {
             case ACTION:
                 // The window menu opens over its own Dock button: a key has nowhere to open it.
-                if (com.termux.app.controlbar.ControlBarToolOrder.tool(act.value())
-                    == com.termux.app.controlbar.ControlBarTool.WINDOW_MENU) return null;
+                if (ControlBarToolOrder.tool(act.value())
+                    == ControlBarTool.WINDOW_MENU) return null;
                 return KeyEdits.toolKey(act.value());
             case MODIFIER:
                 return act.value();

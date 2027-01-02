@@ -16,11 +16,14 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.controlbar.ControlBarTool;
 import com.termux.app.controlbar.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.FrequentShow;
 import com.termux.app.controlbar.dock.MediaLook;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.PinnedLook;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
@@ -176,9 +179,9 @@ final class DockThingCards {
 
     /** Whether {@code item} is the navigation button, which draws its glyph itself. */
     private static boolean isNavigation(@NonNull DockItem item) {
-        com.termux.app.controlbar.dock.DockButton button = item.button();
+        DockButton button = item.button();
         return button != null && button.label() == null
-            && button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION
+            && button.tap().kind() == DockAct.Kind.ACTION
             && ControlBarToolOrder.tool(button.tap().value()) == ControlBarTool.NAVIGATION;
     }
 
@@ -358,7 +361,7 @@ final class DockThingCards {
 
     /** Whether {@code spot} is on the layout's top row. */
     private static boolean onTop(@NonNull DockEditorController controller, @NonNull DockEdit.Spot spot) {
-        java.util.List<com.termux.app.controlbar.dock.DockRow> rows = controller.layout().rows();
+        java.util.List<DockRow> rows = controller.layout().rows();
         return spot.row >= 0 && spot.row < rows.size() && rows.get(spot.row).isTop();
     }
 
@@ -414,12 +417,12 @@ final class DockThingCards {
 
     /**
      * The Pinned apps' Reflection and Background switches, kept for the layout edited
-     * ({@link com.termux.app.controlbar.dock.PinnedLook}). Each change reads the look as it stands,
+     * ({@link PinnedLook}). Each change reads the look as it stands,
      * so flipping one keeps the other's last change.
      */
     private static void lookOptions(@NonNull Context context, @NonNull LinearLayout group,
                                     @NonNull DockEditorController controller) {
-        com.termux.app.controlbar.dock.PinnedLook look = controller.pinnedLook();
+        PinnedLook look = controller.pinnedLook();
         switchRow(context, group, R.string.dock_apps_reflection, look.reflection(), (button, checked) ->
             controller.setPinnedLook(controller.pinnedLook().withReflection(checked)));
         switchRow(context, group, R.string.dock_apps_background, look.outline(), (button, checked) ->

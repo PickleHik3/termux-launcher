@@ -27,6 +27,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
@@ -130,7 +131,7 @@ public class ControlBarButtonTouchTest {
         bar.setHints(true);
         bar.setItemMoves(new ControlBar.ItemMoves() {
             @Override public boolean moved(@NonNull DockLayouts before, @NonNull DockLayouts after) {
-                List<DockRow> rows = after.of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows();
+                List<DockRow> rows = after.of(DockLayoutKind.HOME).rows();
                 moves.add(rows.get(rows.size() - 1).pages().get(0));
                 return true;
             }

@@ -5,6 +5,8 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockCatalogue;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -53,7 +55,7 @@ public final class DockAddEntries {
 
     /** The glyph a block's tile wears. */
     @androidx.annotation.DrawableRes
-    static int blockGlyph(@androidx.annotation.NonNull com.termux.app.controlbar.dock.DockBlock block) {
+    static int blockGlyph(@androidx.annotation.NonNull DockBlock block) {
         return block.glyphRes();
     }
 
@@ -63,11 +65,11 @@ public final class DockAddEntries {
                                                       @androidx.annotation.NonNull DockPickerCatalogue.Entry entry) {
         // A number or valued button's entry carries its value in its id: its action finds the listing.
         DockCatalogue.Button listed = entry.section == null ? null
-            : entry.button != null && entry.button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION
+            : entry.button != null && entry.button.tap().kind() == DockAct.Kind.ACTION
             ? DockCatalogue.ofAction(entry.button.tap().value()) : DockCatalogue.of(entry.id);
         if (listed != null) return listed.glyph == 0 ? null : glyph(context, listed.glyph);
         if (entry.block != null) return glyph(context, blockGlyph(entry.block));
-        if (entry.button != null && entry.button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
+        if (entry.button != null && entry.button.tap().kind() == DockAct.Kind.ACTION) {
             android.graphics.drawable.Drawable tool =
                 com.termux.app.controlbar.ControlBar.toolGlyph(context, entry.button.tap());
             return tool == null ? null : tool.mutate();

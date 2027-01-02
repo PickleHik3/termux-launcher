@@ -1,5 +1,7 @@
 package com.termux.app.controlbar;
 
+import com.termux.app.controlbar.dock.DockBlock;
+
 /**
  * The Dock's sizes for status items, from the one number every reading is set in: the gap between
  * a glyph and its number and the air an item keeps from its cell's edges grow with the number; the
@@ -48,7 +50,7 @@ final class DockMetrics {
      * box the chip read largest and the battery smallest (pong 12-10, 39z.png). Each is scaled to
      * about the same inked area.
      */
-    static float optical(@androidx.annotation.NonNull com.termux.app.controlbar.dock.DockBlock block) {
+    static float optical(@androidx.annotation.NonNull DockBlock block) {
         switch (block) {
             case CPU: return 0.88f;
             case MEMORY: return 1.07f;

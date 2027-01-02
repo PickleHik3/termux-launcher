@@ -3,6 +3,7 @@ package com.termux.app.controlbar.dock.editor;
 import static org.junit.Assert.assertEquals;
 
 import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -40,7 +41,7 @@ public class DockBoardMeterTest {
     @Test
     public void aWideItemTakesEveryUnitItSpans() {
         DockLayout layout = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0, 3 * C)))));
+            Collections.singletonList(DockItem.block(DockBlock.CPU, 0, 3 * C)))));
         assertEquals(DockLayout.UNITS - 3 * C, DockBoardMeter.freeRoom(layout, false, 0));
     }
 }

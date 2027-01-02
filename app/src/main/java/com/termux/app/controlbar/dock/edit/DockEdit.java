@@ -17,6 +17,9 @@ import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.DockRefusal;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.FrequentShow;
+import com.termux.app.controlbar.dock.MediaLook;
+import com.termux.app.controlbar.dock.PinnedLook;
 import com.termux.app.controlbar.dock.StatusItems;
 
 import java.util.ArrayList;
@@ -1894,7 +1897,7 @@ public final class DockEdit {
     /** The Pinned apps item's Reflection and Background switches of {@code kind}'s layout. */
     @NonNull
     public static Result setPinnedLook(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
-                                       @NonNull com.termux.app.controlbar.dock.PinnedLook look) {
+                                       @NonNull PinnedLook look) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         return finish(layouts, kind, layouts.of(kind).withLook(look), null);
@@ -1903,10 +1906,10 @@ public final class DockEdit {
     /** Which apps {@code kind}'s Frequent apps item shows; the layout's usual is kept as no choice. */
     @NonNull
     public static Result setFrequentShow(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
-                                         @NonNull com.termux.app.controlbar.dock.FrequentShow show) {
+                                         @NonNull FrequentShow show) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
-        boolean usual = show == com.termux.app.controlbar.dock.FrequentShow.usual(kind);
+        boolean usual = show == FrequentShow.usual(kind);
         return finish(layouts, kind, layouts.of(kind).withFrequent(usual ? null : show), null);
     }
 
@@ -1975,7 +1978,7 @@ public final class DockEdit {
     /** How the Now playing item at {@code spot} looks and behaves. */
     @NonNull
     public static Result setMediaLook(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
-                                      @Nullable Spot spot, @NonNull com.termux.app.controlbar.dock.MediaLook look) {
+                                      @Nullable Spot spot, @NonNull MediaLook look) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);

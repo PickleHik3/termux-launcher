@@ -1,5 +1,6 @@
 package com.termux.app.controlbar.dock;
 
+import com.termux.app.controlbar.ReadingKind;
 import com.termux.app.controlbar.StatusPlacement;
 
 import android.content.Context;
@@ -203,10 +204,10 @@ public final class DockShippedLayouts {
         public java.util.List<DockBlock> readingsShown() {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return StatusItems.CLUSTER;
-            java.util.Set<com.termux.app.controlbar.ReadingKind> off =
+            java.util.Set<ReadingKind> off =
                 com.termux.app.controlbar.BarReadingSwitches.off(preferences::isTrmxBarReadingOn);
             java.util.List<DockBlock> shown = new java.util.ArrayList<>(StatusItems.CLUSTER);
-            for (com.termux.app.controlbar.ReadingKind kind : off) shown.remove(StatusItems.blockOf(kind));
+            for (ReadingKind kind : off) shown.remove(StatusItems.blockOf(kind));
             return shown;
         }
 

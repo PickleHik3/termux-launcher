@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.DockPages;
 import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -44,7 +45,7 @@ import java.util.Map;
 public class DockCardsSweepTest extends SweepBase {
 
     /** One cell of the shipped ten-cell grid, in units. */
-    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    private static final int C = DockLayout.UNITS / 10;
 
     private static final int CELL = 40;
     /** The line across, px: the stage draws ten cells of {@link #CELL}. */
@@ -210,7 +211,7 @@ public class DockCardsSweepTest extends SweepBase {
                 DockItem.button(DockButton.of(DockAct.key("b")), C, C),
                 DockItem.button(DockButton.of(DockAct.key("c")), 3 * C, C))),
             DockRow.of(DockRow.Show.ALWAYS, false, java.util.Arrays.asList(
-                DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0, 2 * C),
+                DockItem.block(DockBlock.CPU, 0, 2 * C),
                 DockItem.button(DockButton.of(DockAct.key("d")), 4 * C, C)))));
     }
 

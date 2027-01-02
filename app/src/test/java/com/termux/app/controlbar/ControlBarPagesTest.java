@@ -60,7 +60,7 @@ import java.util.concurrent.TimeUnit;
 public class ControlBarPagesTest {
 
     /** One cell of the shipped ten-cell grid, in units. */
-    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+    private static final int C = DockLayout.UNITS / 10;
 
     private Activity activity;
     private ControlBar bar;

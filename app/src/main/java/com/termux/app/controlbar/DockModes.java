@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.models.LauncherToolRegistry;
 
 import java.util.Objects;
@@ -29,8 +30,8 @@ final class DockModes {
 
         /** The mode {@code act} turns on and off, or null; {@code mouse.toggle} is Trackpad's action. */
         @Nullable
-        static Mode of(@NonNull com.termux.app.controlbar.dock.DockAct act) {
-            if (act.kind() != com.termux.app.controlbar.dock.DockAct.Kind.ACTION) return null;
+        static Mode of(@NonNull DockAct act) {
+            if (act.kind() != DockAct.Kind.ACTION) return null;
             String id = com.termux.shared.termux.tools.ToolAliases.canonical(act.value());
             if (LauncherToolRegistry.TOOL_MOUSE_TOGGLE.equals(id)) return TRACKPAD;
             for (Mode mode : values()) if (mode.action.equals(id)) return mode;
