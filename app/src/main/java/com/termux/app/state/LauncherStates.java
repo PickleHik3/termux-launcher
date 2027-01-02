@@ -177,14 +177,14 @@ public final class LauncherStates {
         return stores.readFiles();
     }
 
-    /** {@code answer} of {@code chat} wrote files itself since {@code before}; gives what they hold now. */
+    /** {@code answer} of {@code chat} wrote files itself since {@code before}; gives what they hold now, and held last where that cannot be read. */
     @WorkerThread
     @NonNull
     public Setup byFiles(long chat, long answer, @NonNull Setup before) {
         synchronized (oneAtATime) {
             Setup now = stores.readFiles();
             keep(chat, answer, new Changed(before.to(now), Collections.emptyMap(), Collections.emptyMap()));
-            return now;
+            return now.or(before);
         }
     }
 
@@ -322,7 +322,7 @@ public final class LauncherStates {
     private Back write(@NonNull Setup.Way way) {
         Back back = new Back();
         back.kept.addAll(way.kept);
-        back.failed.addAll(way.unread);
+        back.failed.addAll(way.cannot);
         if (way.writes.isEmpty()) return back;
         back.failed.addAll(stores.write(new TreeMap<>(way.writes)));
         boolean pictures = false;
@@ -331,7 +331,8 @@ public final class LauncherStates {
         try {
             Setup now = stores.read(pictures).setup;
             // Put back, and it reads otherwise than it was kept: a picture is packed anew. It is the same to every state.
-            for (String entry : back.back) if (now.knows(entry)) saved.reads(entry, way.writes.get(entry), now.entries.get(entry));
+            // That the lock screen shows Home's picture names none, and where it got one of its own for that, other states still mean Home's.
+            for (String entry : back.back) if (now.knows(entry) && !SetupWallpaper.SAME.equals(way.writes.get(entry))) saved.reads(entry, way.writes.get(entry), now.entries.get(entry));
         } catch (Unread e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "How it reads now is not known", e);
         }

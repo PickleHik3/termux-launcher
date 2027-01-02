@@ -194,20 +194,22 @@ public class SetupStoresTest {
         assertEquals(Collections.singleton("file/.termux/font.ttf"), stores.write(Collections.singletonMap("file/.termux/font.ttf", before.entries.get("file/.termux/font.ttf"))));
     }
 
-    /** Going back to a state saved before it came would take it away, and no state has a copy of it. */
+    /** Going back to a state saved before it came would take it away, and no state has a copy of it. What a chat put there itself goes. */
     @Test
-    public void aFileThatIsNotCopiedIsNeverTakenAway() throws Exception {
-        File large = file(".termux/font.ttf", "");
-        try (java.io.RandomAccessFile grown = new java.io.RandomAccessFile(large, "rw")) {
-            grown.setLength(65L * 1024 * 1024);
-        }
-        File mine = file(".termux/colors.properties", "background=#000000\n");
-        Map<String, String> writes = new TreeMap<>();
-        writes.put("file/.termux/font.ttf", null);
-        writes.put("file/.termux/colors.properties", null);
-        assertEquals(Collections.singleton("file/.termux/font.ttf"), stores.write(writes));
-        assertTrue(large.isFile());
-        assertFalse(mine.exists());
+    public void aFileThatIsNotCopiedGoesOnlyWithTheChatThatPutItThere() throws Exception {
+        file(".termux/theme-templates/mine.conf", "mine");
+        Setup before = stores.read(false).setup;
+        for (int i = 0; i <= 200; i++) file(".termux/theme-templates/repository/" + i, "template " + i);
+        file(".termux/colors.properties", "background=#000000\n");
+        Setup after = stores.read(false).setup;
+        Setup.Way whole = after.backTo(before);
+        assertEquals(Collections.singleton("file/.termux/colors.properties"), whole.writes.keySet());
+        assertEquals("each is named", 202, whole.cannot.size());
+        Setup.Way chats = after.back(before.to(after));
+        assertTrue(chats.cannot.isEmpty() && chats.kept.isEmpty());
+        assertEquals(Collections.emptySet(), stores.write(chats.writes));
+        assertEquals(Collections.emptyMap(), before.to(stores.read(false).setup));
+        assertEquals("mine", text(new File(home, ".termux/theme-templates/mine.conf")));
     }
 
     @Test
@@ -220,7 +222,8 @@ public class SetupStoresTest {
             org.junit.Assume.assumeTrue(folder.listFiles() == null);
             Setup now = stores.read(false).setup;
             assertEquals(Collections.emptyMap(), before.to(now));
-            assertEquals(Collections.singleton("file/.termux/fonts.d/90-mine.conf"), now.backTo(before).unread);
+            assertEquals("the next look is held against what was there", before.entries, now.or(before).entries);
+            assertEquals(Collections.singleton("file/.termux/fonts.d/90-mine.conf"), now.backTo(before).cannot);
         } finally {
             folder.setReadable(true);
         }

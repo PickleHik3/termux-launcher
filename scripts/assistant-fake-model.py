@@ -43,6 +43,16 @@ SCRIPTS = {
         call("launcher", action="settings_set", id="home.label_size", value="large"),
         "The names are larger now.",
     ],
+    # The wallpaper of both screens, then Home's alone; "home" asks for Home's alone once more.
+    "walls": [
+        call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | sed -n 1p)"),
+        call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | sed -n 2p) --home"),
+        "Both are new.",
+    ],
+    "home": [
+        call("bash", command="launcherctl wallpaper set $(ls ~/walls/*.png | sed -n 3p) --home"),
+        "Home has another one.",
+    ],
     "makeover": [
         call("bash", command="launcherctl config set theme.mode dark; launcherctl config set look.margin 16; launcherctl look set corners 30; "
              "launcherctl config set bar.home.row.1 'search*50% assistant:status*50%'"),

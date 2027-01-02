@@ -29,12 +29,15 @@ import java.util.TreeSet;
  *
  * <p>Home reads as {@code KIND:PICTURE:ID}: {@code photo} the phone has too, {@code own} one only the launcher shows,
  * {@code layered} one with Depth effects, {@code shader} or {@code video} with the picture beneath. Lock is {@code same},
- * or {@code photo:PICTURE}. {@code elsewhere} is one another app set that cannot be read, and so not put back.
+ * or {@code photo:PICTURE}; {@code photo:PICTURE:same} is a picture of its own although it is to be the same: Android leaves
+ * it the old one where Home alone was set. {@code elsewhere} is one another app set that cannot be read, and so not put back.
  */
 final class SetupWallpaper {
     static final String HOME = "home", LOCK = "lock";
     private static final String NONE = "-";
-    private static final String ELSEWHERE = "elsewhere", SAME = "same", PHOTO = "photo", OWN = "own", LAYERED = "layered";
+    /** The lock screen shows Home's picture. */
+    static final String SAME = "same";
+    private static final String ELSEWHERE = "elsewhere", PHOTO = "photo", OWN = "own", LAYERED = "layered";
 
     private SetupWallpaper() {
     }
@@ -55,10 +58,17 @@ final class SetupWallpaper {
         else if (layered != null && !layered.isEmpty()) home = LAYERED + ":" + held + ":" + layered;
         else home = (slots.appOnly ? OWN : PHOTO) + ":" + held;
         entries.put(Setup.WALLPAPER + "/" + HOME, home);
-        String lock = slots.lock.photoFile == null ? null : kept.keep(slots.lock.photoFile);
-        entries.put(Setup.WALLPAPER + "/" + LOCK, slots.lock.sameAsHome ? SAME
-            : lock == null ? ELSEWHERE + ":" + NONE + ":" + ManagedWallpaper.currentLockWallpaperId(app) : PHOTO + ":" + lock);
+        boolean same = slots.lock.sameAsHome, shares = sharesHome(app, slots);
+        File lockPicture = shares ? null : same ? WallpaperSlots.ownLockPicture(app) : slots.lock.photoFile;
+        String lock = lockPicture == null ? null : kept.keep(lockPicture);
+        if (same && lockPicture != null) lockPicture.delete();
+        entries.put(Setup.WALLPAPER + "/" + LOCK, shares ? SAME
+            : lock == null ? ELSEWHERE + ":" + NONE + ":" + ManagedWallpaper.currentLockWallpaperId(app) : PHOTO + ":" + lock + (same ? ":" + SAME : ""));
         return entries;
+    }
+
+    private static boolean sharesHome(@NonNull Context app, @NonNull WallpaperSlots.State slots) {
+        return slots.lock.sameAsHome && WallpaperSlots.lockSharesHome(app);
     }
 
     /** Sets what {@code pictures} name; the names of those that could not be. */
@@ -70,7 +80,7 @@ final class SetupWallpaper {
         boolean written = pictures.containsKey(LOCK);
         WallpaperSlots.State now = WallpaperSlots.read(app);
         // A lock screen that shows Home's picture, and did all along, is not written, and its picture changes all the same.
-        boolean along = written ? SAME.equals(lock) : now.lock.sameAsHome;
+        boolean along = written ? SAME.equals(lock) : sharesHome(app, now);
         if (pictures.containsKey(HOME) && !home(app, kept, home, along)) failed.add(HOME);
         boolean lockToo = along && home != null && !failed.contains(HOME), done = true;
         if (lockToo && home.contains(":" + NONE)) {
@@ -123,9 +133,10 @@ final class SetupWallpaper {
                 return home != null && WallpaperSlots.applyPhotoNow(app, home, WallpaperManager.FLAG_LOCK, false,
                     TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME, HomeWallpaper.SetKind.RETIRED_REAPPLY) == null;
             }
-            picture = picture(app, kept, as.substring(as.indexOf(':') + 1));
+            String[] parts = as.split(":", 3);
+            picture = picture(app, kept, parts[1]);
             return picture != null && WallpaperSlots.applyPhotoNow(app, picture, WallpaperManager.FLAG_LOCK, false,
-                TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, HomeWallpaper.SetKind.CHOSEN_PHOTO) == null;
+                parts.length == 3 ? TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME : TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, HomeWallpaper.SetKind.CHOSEN_PHOTO) == null;
         } finally {
             if (picture != null) picture.delete();
         }

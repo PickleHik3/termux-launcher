@@ -124,7 +124,10 @@ public final class AssistantChanges implements LauncherStates.Heard {
         synchronized void goes(@NonNull String call) {
             running.add(call);
             // What another step that runs has written by now is not lost for this one.
-            if (running.size() == 1) files = looked(states::files);
+            if (running.size() > 1) return;
+            Setup last = files, now = looked(states::files);
+            // What a step left damaged, the next may repair: it is held against what was there before both.
+            files = now == null || last == null ? now : now.or(last);
         }
 
         synchronized void ended(@NonNull String call) {

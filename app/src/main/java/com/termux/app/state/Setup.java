@@ -31,6 +31,9 @@ public final class Setup {
     /** The pictures on the home and the lock screen. */
     public static final String WALLPAPER = "wallpaper";
 
+    /** What a file holds that is there and was not copied begins so: its length and time. It cannot be put back, and is never taken for one that is gone. */
+    static final String NOT_KEPT = "?";
+
     /** What one entry held and holds: null where there is none. */
     public static final class Change {
         @Nullable public final String before, after;
@@ -68,8 +71,8 @@ public final class Setup {
         /** What each entry is to hold; null for one that is to go. */
         @NonNull public final Map<String, String> writes = new TreeMap<>();
         @NonNull public final Collection<String> kept = new TreeSet<>();
-        /** Nobody can say whether these are as they were left. */
-        @NonNull public final Collection<String> unread = new TreeSet<>();
+        /** These cannot go back: nobody can say what they hold, or has a copy of it. */
+        @NonNull public final Collection<String> cannot = new TreeSet<>();
     }
 
     @NonNull public final Map<String, String> entries;
@@ -89,6 +92,16 @@ public final class Setup {
     boolean knows(@NonNull String entry) {
         for (String each : unread) if (entry.equals(each) || entry.startsWith(each + "/")) return false;
         return true;
+    }
+
+    /** This, with what {@code last} held of the parts that could not be read now. */
+    @NonNull
+    public Setup or(@NonNull Setup last) {
+        Map<String, String> all = new TreeMap<>(entries);
+        for (Map.Entry<String, String> each : last.entries.entrySet()) if (!knows(each.getKey())) all.put(each.getKey(), each.getValue());
+        Collection<String> still = new TreeSet<>(unread);
+        still.retainAll(last.unread);
+        return new Setup(all, still);
     }
 
     /** What is otherwise in {@code after}, by entry. */
@@ -132,7 +145,7 @@ public final class Setup {
             String now = entries.get(each.getKey());
             Change change = each.getValue();
             if (!knows(each.getKey())) {
-                way.unread.add(each.getKey());
+                way.cannot.add(each.getKey());
                 continue;
             }
             if (Objects.equals(now, change.before)) continue;
@@ -146,8 +159,14 @@ public final class Setup {
     @NonNull
     public Way backTo(@NonNull Setup whole) {
         Way way = new Way();
-        for (Map.Entry<String, Change> each : to(whole).entrySet()) way.writes.put(each.getKey(), each.getValue().after);
-        for (String entry : whole.entries.keySet()) if (!knows(entry)) way.unread.add(entry);
+        for (Map.Entry<String, Change> each : to(whole).entrySet()) {
+            String now = each.getValue().before;
+            // Written over or taken away it would be gone: whoever put it there, no state can bring it again.
+            if (now != null && now.startsWith(NOT_KEPT)) way.cannot.add(each.getKey());
+            else way.writes.put(each.getKey(), each.getValue().after);
+        }
+        for (String entry : whole.entries.keySet()) if (!knows(entry)) way.cannot.add(entry);
+        way.cannot.addAll(whole.unread);
         return way;
     }
 
