@@ -333,7 +333,7 @@ and you stay where you are unless you ask it to take you there.
 - **It can change the launcher, and it all goes back.** Settings, the Dock, layouts, colours, fonts, the keyboard and the wallpaper: it
   asks once, and **Allow in this chat** covers the rest of that chat. The launcher saves itself before the first change. What an
   answer changed stands on a card under it, with **Undo**; after a few such answers the newest card also has **Put everything back**. What you
-  changed again yourself since stays, and the card says so. [Earlier states](Launcher_Settings.md#earlier-states) in Settings go back further.
+  changed again yourself since stays, and the card says so; it also names what could not be put back. [Earlier states](Launcher_Settings.md#earlier-states) in Settings go back further.
 - **A script is read before it runs.** When a shell or Python script would delete or overwrite something
   of yours, the question shows those lines. What a program has `launcherctl` do is looked at again as it
   happens, and may ask while the program runs. Programs in other languages are not looked through, so keep a

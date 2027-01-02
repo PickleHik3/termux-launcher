@@ -1,13 +1,14 @@
 package com.termux.app.state;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 
 import android.app.Application;
 import android.app.WallpaperManager;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Rect;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -26,12 +27,10 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
-import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowWallpaperManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collections;
 import java.util.Map;
@@ -46,30 +45,44 @@ import java.util.concurrent.Executors;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class PicturesGoBackTest {
     private static final int BOTH = WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK;
+    private static final int FIRST = 100, SECOND = 120, LOCKED = 140;
 
     /** Android's two wallpapers. A lock screen that was never set by itself shares Home's picture. */
     @Implements(WallpaperManager.class)
     public static class Phone extends ShadowWallpaperManager {
-        private int last = 100, home = 1, lock = -1;
-        byte[] homeShows = new byte[0], lockShows = new byte[0];
+        /** One phone, whichever context asks for its manager. */
+        private static int last, home, lock;
+        /** How wide the picture on each is: the part that is cut out of one has no colours here. */
+        static int homeShows, lockShows;
+
+        static void anew() {
+            last = 100;
+            home = 1;
+            lock = -1;
+            homeShows = lockShows = 0;
+        }
 
         @Implementation
         @Override
         protected int setStream(InputStream data, Rect crop, boolean backup, int which) {
-            byte[] bytes;
-            try {
-                bytes = data.readAllBytes();
-            } catch (IOException e) {
-                throw new AssertionError(e);
-            }
+            return shows(BitmapFactory.decodeStream(data), which);
+        }
+
+        @Implementation
+        @Override
+        protected int setBitmap(Bitmap picture, Rect crop, boolean backup, int which) {
+            return shows(picture, which);
+        }
+
+        private int shows(Bitmap picture, int which) {
             last++;
             if ((which & WallpaperManager.FLAG_SYSTEM) != 0) {
                 home = last;
-                homeShows = bytes;
+                homeShows = picture.getWidth();
             }
             if ((which & WallpaperManager.FLAG_LOCK) != 0) {
                 lock = last;
-                lockShows = bytes;
+                lockShows = picture.getWidth();
             }
             return last;
         }
@@ -82,13 +95,13 @@ public class PicturesGoBackTest {
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
     private final Context app = ApplicationProvider.getApplicationContext();
-    private final Phone phone = Shadow.extract(WallpaperManager.getInstance(app));
     private KeptFiles kept;
 
     @Before
     public void setUp() throws Exception {
+        Phone.anew();
         kept = new KeptFiles(folder.newFolder("kept"));
-        sets(picture("first", 0xFF102030), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
+        sets(picture("first", FIRST), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
     }
 
     /** As the launcher does it: the main thread is told less. */
@@ -101,9 +114,8 @@ public class PicturesGoBackTest {
         }
     }
 
-    private File picture(String name, int colour) throws Exception {
-        Bitmap bitmap = Bitmap.createBitmap(8, 16, Bitmap.Config.ARGB_8888);
-        bitmap.eraseColor(colour);
+    private File picture(String name, int size) throws Exception {
+        Bitmap bitmap = Bitmap.createBitmap(size, 2 * size, Bitmap.Config.ARGB_8888);
         File file = folder.newFile(name + ".png");
         try (FileOutputStream out = new FileOutputStream(file)) {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
@@ -133,39 +145,40 @@ public class PicturesGoBackTest {
     /** The lock screen reads "same as Home" before and after, so it is no part of what goes back: its picture has to all the same. */
     @Test
     public void onBothScreens_theLockScreenGoesBackAlong() throws Exception {
-        byte[] first = phone.homeShows;
+        int first = Phone.homeShows;
         Map<String, String> before = read();
         assertEquals("same", before.get("wallpaper/lock"));
-        sets(picture("second", 0xFF908070), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
+        sets(picture("second", SECOND), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
+        assertNotEquals(first, Phone.lockShows);
         Map<String, String> writes = back(before);
         assertEquals(Collections.singleton("home"), writes.keySet());
         assertEquals(Collections.emptySet(), write(writes));
-        assertArrayEquals(first, phone.homeShows);
-        assertArrayEquals("and not the newer picture", first, phone.lockShows);
+        assertEquals(first, Phone.homeShows);
+        assertEquals("and not the newer picture", first, Phone.lockShows);
         assertEquals(before, read());
     }
 
     @Test
     public void onHomeAlone_theLockScreenIsLeftAlone() throws Exception {
-        sets(picture("locked", 0xFF00FF00), WallpaperManager.FLAG_LOCK, TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO);
-        byte[] first = phone.homeShows, locked = phone.lockShows;
+        sets(picture("locked", LOCKED), WallpaperManager.FLAG_LOCK, TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO);
+        int first = Phone.homeShows, locked = Phone.lockShows;
         Map<String, String> before = read();
-        sets(picture("second", 0xFF908070), WallpaperManager.FLAG_SYSTEM, null);
+        sets(picture("second", SECOND), WallpaperManager.FLAG_SYSTEM, null);
         assertEquals(Collections.emptySet(), write(back(before)));
-        assertArrayEquals(first, phone.homeShows);
-        assertArrayEquals(locked, phone.lockShows);
+        assertEquals(first, Phone.homeShows);
+        assertEquals(locked, Phone.lockShows);
         assertEquals(before, read());
     }
 
     /** Only the launcher had its picture, and the phone's two were set since: what the lock screen showed then cannot be read, and is said. */
     @Test
     public void whatTheLockScreenShowedUnderTheLaunchersOwnPictureIsSaid() throws Exception {
-        assertNull(worker(() -> WallpaperSlots.applyAppOnlyNow(app, picture("own", 0xFF0000FF), HomeWallpaper.SetKind.CHOSEN_PHOTO)));
+        assertNull(worker(() -> WallpaperSlots.applyAppOnlyNow(app, picture("own", 160), HomeWallpaper.SetKind.CHOSEN_PHOTO)));
         Map<String, String> before = read();
-        assertNull(worker(() -> WallpaperSlots.applyAppOnlyNow(app, picture("own2", 0xFF00FFFF), HomeWallpaper.SetKind.CHOSEN_PHOTO)));
+        assertNull(worker(() -> WallpaperSlots.applyAppOnlyNow(app, picture("own2", 180), HomeWallpaper.SetKind.CHOSEN_PHOTO)));
         assertEquals("the phone's were not touched", Collections.emptySet(), write(back(before)));
         assertEquals(before, read());
-        sets(picture("second", 0xFF908070), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
+        sets(picture("second", SECOND), BOTH, TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
         assertEquals(Collections.singleton("lock"), write(back(before)));
         assertEquals(before.get("wallpaper/home"), read().get("wallpaper/home"));
     }
