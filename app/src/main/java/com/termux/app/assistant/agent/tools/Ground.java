@@ -146,7 +146,9 @@ final class Ground {
     boolean away;
     /** Whether it runs in a shell of adb's or root's: there, what is not known asks. */
     boolean phone;
-    /** Whether launcherctl asks about it once more when it runs: what cannot be looked into yet is then. */
+    /** Whether this is a look ahead: what a file holds may be another by the time it is used. */
+    boolean ahead;
+    /** Whether launcherctl then asks about it once more when it runs, and looks into the file as it is by then. */
     boolean askedAgain;
     /** Takes the lines of scripts that make the command ask; null when nobody reads them. */
     @Nullable List<String> why;
@@ -179,6 +181,7 @@ final class Ground {
         copy.fed = fed;
         copy.away = away;
         copy.phone = phone;
+        copy.ahead = ahead;
         copy.askedAgain = askedAgain;
         copy.why = why;
         copy.written = written;
@@ -226,6 +229,10 @@ final class Ground {
         Ground there = run();
         there.file = named;
         there.stays |= at == null && sure && !fed && !away && look.startsInOwn();
+        if (askedAgain) {
+            String text = text(named);
+            there.askedAgain = text != null && !BashRisk.HIDES_CALLER.matcher(text).find();
+        }
         if (at == null) there.at = "";
         return there;
     }
@@ -254,6 +261,8 @@ final class Ground {
         Ground there = within();
         there.closed = own;
         there.fed = !own;
+        // A pane, another machine: a shell of its own, which does not know whose chat it runs for.
+        there.askedAgain &= own;
         return there;
     }
 

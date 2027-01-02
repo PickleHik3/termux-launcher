@@ -111,6 +111,8 @@ public class WhatAnAgentMayChangeTest {
         ToolResult done = sets("bar.button.mail", "app com.android.chrome, label \"Mail\"");
         assertFalse(done.text, done.error);
         assertEquals("app com.android.chrome, label \"Mail\"", registry.get("bar.button.mail"));
+        ToolResult key = sets("bar.home.row.1.page.2", "up");
+        assertFalse("a key, and no step: " + key.text, key.error);
     }
 
     // ---- the page ----

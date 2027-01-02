@@ -203,7 +203,19 @@ public class BashRiskTest {
             assertEquals(command, Risk.ALWAYS, BashRisk.ahead("unset LAUNCHERCTL_CALLER; " + command, here));
             assertEquals(command, Risk.ALWAYS, BashRisk.ahead("env -i sh -c '" + command.replace("'", "") + "'", here));
         }
-        assertEquals(Risk.ALWAYS, BashRisk.ahead("launcherctl config apply own.conf", here));
+        // A file there may be another by then, and a shell of its own or a hidden caller keeps launcherctl from asking: so this asks ahead.
+        java.nio.file.Files.write(new java.io.File(work, "hides.sh").toPath(), "cp own.conf dock.conf\nunset LAUNCHERCTL_CALLER\nlauncherctl config apply dock.conf\n".getBytes());
+        for (String command : new String[] {"launcherctl config apply own.conf", "launcherctl pane open -- launcherctl config apply gone.conf", "launcherctl pane open -- launcherctl config apply dock.conf",
+            "launcherctl window open -- launcherctl config apply dock.conf", "ssh localhost launcherctl config apply dock.conf", "TERMUX_LAUNCHER_PANE=x launcherctl config apply gone.conf",
+            "cp own.conf dock.conf; unset LAUNCHERCTL_CALLER; launcherctl config apply dock.conf", "sh hides.sh"}) {
+            assertEquals(command, Risk.ALWAYS, BashRisk.ahead(command, here));
+        }
+        // Through a pipe: launcherctl hands on what came when it asks.
+        for (String command : new String[] {"launcherctl config export | sed s/a/b/ | launcherctl config apply -", "launcherctl config apply - <<'E'\nlook = prism\nE", "launcherctl config apply dock.conf"}) {
+            assertEquals(command, Risk.OVERWRITE, BashRisk.ahead(command, here));
+        }
+        assertEquals(Risk.OVERWRITE, BashRisk.of("launcherctl config apply - 'look = prism\nbar.home.row.1 = apps'", true, here));
+        assertEquals(Risk.ALWAYS, BashRisk.of("launcherctl config apply - 'look = prism\nassistant.temperature = 2'", true, here));
         // All settings as config export writes them hold the Assistant's too. As they are they change nothing of it.
         here.settled = "assistant.ask_before = deleting_only"::equals;
         assertEquals(Risk.OVERWRITE, BashRisk.of("launcherctl config apply own.conf", true, here));

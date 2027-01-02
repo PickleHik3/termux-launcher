@@ -702,6 +702,14 @@ public class LauncherCtlCliScriptTest {
         assertEquals("run\0tests\0--\0rm -rf 'a b'\nls\0", asked.body);
         server.requests.clear();
 
+        // Settings from a pipe are asked about with what came, and that is what is set.
+        File piped = folder.newFile("piped.conf");
+        Files.write(piped.toPath(), "look = prism\nbar.home.row.1 = \"a\" search\n".getBytes(StandardCharsets.UTF_8));
+        server.answer(200, "application/json", "{\"ok\":true}");
+        assertEquals(0, runReading(piped, null, "config", "apply", "-").code);
+        assertEquals("config\0apply\0-\0look = prism\nbar.home.row.1 = \"a\" search\0", server.asked.poll().body);
+        assertEquals("look = prism\nbar.home.row.1 = \"a\" search", new org.json.JSONObject(server.requests.poll().body).getString("text").trim());
+
         server.answer(200, "text/plain; charset=utf-8", "In front: Home 1\n0 \n");
         assertEquals(0, run(null, "status").code);
         assertTrue("what only looks needs no asking", server.asked.isEmpty());
