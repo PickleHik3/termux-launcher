@@ -66,7 +66,6 @@ final class AssistantAttachments {
     private static final long KEPT_MS = 24L * 60 * 60 * 1000;
 
     private final Context app;
-    private final Executor io;
     private final int px;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final AssistantPictures pictures;
@@ -81,7 +80,6 @@ final class AssistantAttachments {
     AssistantAttachments(@NonNull Context context, int px, @NonNull Executor io) {
         app = context.getApplicationContext();
         this.px = px;
-        this.io = io;
         pictures = new AssistantPictures(io);
     }
 

@@ -367,7 +367,7 @@ public final class DeviceControlRoutes {
             throws JSONException {
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         String op = arguments.optString("op", "get");
-        if ("picture".equals(op)) return LayoutPicture.take(app, arguments);
+        if ("picture".equals(op)) return ScreenshotRoute.ahead(app, arguments);
         String kind = arguments.optString("kind", "");
         if (!LayoutCommand.isName(kind))
             return error(400, "bad_kind", LayoutCommand.refusal(kind, "{}"));

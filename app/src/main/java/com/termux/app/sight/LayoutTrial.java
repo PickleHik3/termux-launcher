@@ -1,4 +1,4 @@
-package com.termux.launcherctl;
+package com.termux.app.sight;
 
 import android.content.Context;
 
@@ -21,8 +21,6 @@ import com.termux.app.settings.DockLayoutSettingsAdapter;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
 import com.termux.app.settings.LayoutCommand;
-import com.termux.app.sight.PlaceSight;
-import com.termux.app.sight.SightPlace;
 import com.termux.shared.termux.settings.registry.SettingsFile;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
@@ -41,7 +39,7 @@ import java.util.TreeSet;
  * that put one on take it: a document of {@code layout get}, or lines of {@code config export}. Nothing is stored; the launcher
  * wears it only while the picture is made ({@link PlaceSight.Trial}).
  */
-final class LayoutPicture implements PlaceSight.Trial {
+public final class LayoutTrial implements PlaceSight.Trial {
     private static final String NOT_DRAWN = " can't be drawn ahead of time. A picture shows a layout of layout get, and the Dock's rows and buttons (bar.home.row.1, bar.button.NAME …).";
 
     @NonNull private final DockLayoutStore dock;
@@ -50,36 +48,23 @@ final class LayoutPicture implements PlaceSight.Trial {
     @Nullable private DockLayouts rows;
     @Nullable private Layouts layouts;
 
-    private LayoutPicture(@NonNull Context app) {
+    private LayoutTrial(@NonNull Context app) {
         dock = DockLayoutStore.shared(app);
         pages = LayoutStore.shared(app);
     }
 
     /** It cannot be drawn, in words for who asks. */
-    static final class Unfit extends Exception {
+    public static final class Unfit extends Exception {
         Unfit(@NonNull String why) {
             super(why);
-        }
-    }
-
-    @NonNull
-    @WorkerThread
-    static JSONObject take(@NonNull Context app, @NonNull JSONObject asked) throws JSONException {
-        SightPlace place = SightPlace.of(asked.optString("place"));
-        if (place == null || place.kind == SightPlace.Kind.FRONT)
-            return PaneRoutes.error(400, "bad_request", "No such place: a place is home, home:N, workspace, workspace:N or display");
-        try {
-            return ScreenshotRoute.take(app, place, of(app, place, asked.optJSONArray("files")), asked);
-        } catch (Unfit e) {
-            return PaneRoutes.error(400, "invalid_layout", String.valueOf(e.getMessage()));
         }
     }
 
     /** What the texts of {@code files} propose, all of it together. */
     @NonNull
     @WorkerThread
-    static LayoutPicture of(@NonNull Context app, @NonNull SightPlace place, @Nullable JSONArray files) throws Unfit {
-        LayoutPicture with = new LayoutPicture(app);
+    public static LayoutTrial of(@NonNull Context app, @NonNull SightPlace place, @Nullable JSONArray files) throws Unfit {
+        LayoutTrial with = new LayoutTrial(app);
         for (int i = 0; files != null && i < files.length(); i++) with.read(app, place, files.optString(i));
         if (with.rows == null && with.layouts == null) throw new Unfit("There is nothing in the file to draw");
         return with;
