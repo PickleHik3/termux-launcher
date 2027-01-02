@@ -4642,7 +4642,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@link #inkHomeOnWallpaper} with Home on the screen: on the Assistant's ground or a Workspace's its words would
      * come out wrong. Asked of the screen, as a drag all the way Home is Home's in the model only once the finger lets go.
      */
-    private void inkHomeWhereItStands() {
+    void inkHomeWhereItStands() {
         if (mStackPosition <= 0f && mPaneWallController != null
             && mPaneWallController.currentPage() == com.termux.app.page.PageKind.HOME) inkHomeOnWallpaper();
     }
@@ -4965,71 +4965,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The ground behind the windows: every page's, a Workspace's tint, and what a bare window lays round it. */
     private final com.termux.app.chrome.ScreenGround mGround =
-        new com.termux.app.chrome.ScreenGround(new GroundHost(), new GroundGlass(this), mFrames);
-
-    private final class GroundHost implements com.termux.app.chrome.ScreenGround.Host {
-        @Override public boolean wallpaperShows() { return shouldUseWallpaperPassthroughMode(); }
-        @Override public boolean liveBlur() { return mLiveBlur; }
-
-        @Override public int workspaceTintPercent() {
-            return mPreferences != null ? mPreferences.getTerminalWallpaperDim()
-                : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_WALLPAPER_DIM;
-        }
-
-        @Override public int homeTintPercent() {
-            return mPreferences != null ? mPreferences.getHomeWallpaperDim()
-                : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_HOME_WALLPAPER_DIM;
-        }
-
-        @Override public int baseColour() {
-            return getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfaceBase, R.color.termux_surface_base);
-        }
-
-        @NonNull @Override public Rect wallpaperRect() { return getManagedWallpaperFrameRect(); }
-
-        @Nullable @Override public java.util.List<com.termux.app.page.PageKind> cells() {
-            return mPaneWallController == null ? null : mPaneWallController.cellKinds();
-        }
-
-        @Override public int cell() { return mPaneWallController == null ? 0 : mPaneWallController.currentCellIndex(); }
-
-        @Override public boolean barRect(@NonNull Rect into) {
-            View bar = mControlBar == null ? null : mControlBar.view();
-            if (bar == null) return false;
-            bar.getLocationOnScreen(mControlBarAt);
-            into.set(mControlBarAt[0], mControlBarAt[1], mControlBarAt[0] + bar.getWidth(),
-                mControlBarAt[1] + bar.getHeight());
-            return true;
-        }
-
-        @Override public long arrivalFadeMs() {
-            return com.termux.app.tiling.desktop.StackMotion.fadeMs(TermuxActivity.this);
-        }
-
-        /** The Workspace card's rows for frames dim or light up as the window turns bare or framed. */
-        @Override public void onBareTurned() { mEditMode.bareWindowChanged(); }
-
-        @Override public void onGroundChanged(boolean underBar) {
-            if (mChrome != null) mChrome.ink().invalidate();
-            if (underBar && mControlBar != null) mControlBar.reink();
-            else mRetro.skin().readGround();
-            syncStatusIcons();
-            // Home's words are first read before its ground is known, or while another place is in front: read again on theirs.
-            if (!mPageSlide.running()) inkHomeWhereItStands();
-        }
-
-        @Override public void onGroundRead() {
-            syncNavigationIcons();
-            // The keyboard's frame follows a blurrier bare window in and out (inAppKeyboardFrameBlurDp):
-            // asked once per change, and only of a keyboard up; one coming up is dressed as it stands.
-            int blur = inAppKeyboardFrameBlurDp();
-            if (blur == mKeyboardFrameBlurSeen) return;
-            boolean first = mKeyboardFrameBlurSeen < 0;
-            mKeyboardFrameBlurSeen = blur;
-            if (!first && mChrome != null && isInAppKeyboardShown())
-                mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-        }
-    }
+        new com.termux.app.chrome.ScreenGround(new GroundHost(this), new GroundGlass(this), mFrames);
 
     /** Whether the navigation bar's buttons are dark now ({@link #syncNavigationIcons}). */
     private boolean mNavigationIconsDark;
@@ -5053,7 +4989,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * one under a lone window or, in Docked, the keyboard's own sheet, which runs to the screen's
      * edge. Else white as ever.
      */
-    private void syncNavigationIcons() {
+    void syncNavigationIcons() {
         int on = mNavigationAtSide ? 0 : mGround.underWindow();
         if (on == 0 && !mNavigationAtSide && !isFloatingStyle() && mKeyboardColours.under() >= 0.5f)
             on = mKeyboardColours.underInk();
@@ -5074,7 +5010,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull private final Rect mStatusBarRect = new Rect();
 
     /** The launcher at rest: Android's status icons read on what it shows under them now. */
-    private void syncStatusIcons() {
+    void syncStatusIcons() {
         View root = mTermuxActivityRootView;
         androidx.core.view.WindowInsetsCompat insets = root == null || mChrome == null ? null
             : androidx.core.view.ViewCompat.getRootWindowInsets(root);
@@ -5342,7 +5278,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.chrome.GlassRefraction.Look mFancierGlassLook;
 
     /** Whether glass takes the live picture this pass ({@link com.termux.app.chrome.LiveBlurPolicy}). */
-    private boolean mLiveBlur;
+    boolean mLiveBlur;
 
     /** Live blur's recorder, made the first time a surface goes live. */
     @Nullable private com.termux.app.chrome.LiveBackdrop mLiveBackdrop;
@@ -5435,7 +5371,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return (alpha << 24) | (baseColor & 0x00FFFFFF);
     }
 
-    private int getTermuxThemeColor(int attr, int fallbackRes) {
+    int getTermuxThemeColor(int attr, int fallbackRes) {
         return ThemeUtils.getSystemAttrColor(this, attr, ContextCompat.getColor(this, fallbackRes));
     }
 
@@ -6121,7 +6057,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** {@link #inAppKeyboardFrameBlurDp} as the ground was last read; -1 before. */
-    private int mKeyboardFrameBlurSeen = -1;
+    int mKeyboardFrameBlurSeen = -1;
 
     /**
      * The Blur the keyboard's frame is taken at: its own, or the bare window's in front where that
@@ -6129,7 +6065,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * then bends the window's frost under its edge and rim, as the Dock's does, rather than
      * having the window's glass laid over it.
      */
-    private int inAppKeyboardFrameBlurDp() {
+    int inAppKeyboardFrameBlurDp() {
         return mGround.blurUnder(getEffectiveInAppKeyboardBlurRadius(), keyboardIsChromeHole());
     }
 
@@ -14910,7 +14846,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @NonNull
-    private Rect getManagedWallpaperFrameRect() {
+    Rect getManagedWallpaperFrameRect() {
         if (getWindow() != null && getWindow().getDecorView() != null) {
             View decorView = getWindow().getDecorView();
             if (decorView.getWidth() > 0 && decorView.getHeight() > 0) {
@@ -18714,7 +18650,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** The terminal effect across the window: its lines, and what the chrome is dressed as. */
-    private final com.termux.app.chrome.RetroStage mRetro = new com.termux.app.chrome.RetroStage(this,
+    final com.termux.app.chrome.RetroStage mRetro = new com.termux.app.chrome.RetroStage(this,
         new com.termux.app.chrome.RetroStage.Host() {
             @Nullable @Override public Bitmap frame() {
                 return mChrome == null || !wallpaperSampleable() ? null : mChrome.blurCache().peekSharpest();
@@ -25683,7 +25619,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** The bar's place on screen, read when its face is looked up. */
-    @NonNull private final int[] mControlBarAt = new int[2];
+    @NonNull final int[] mControlBarAt = new int[2];
     /** The bar's place on screen as the palette in its glass reads it, every frame. */
     @NonNull private final int[] mBarOnScreenAt = new int[2];
 
