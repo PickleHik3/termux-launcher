@@ -115,3 +115,7 @@ terminals offered to run it again. It is new behaviour, so it is a step of its o
 
 **2027-01-02 · Where the classes of 2.3 go** (the worker's choice). Into packages that are `core:model`'s already:
 `PaneKind` to `app/page`, beside `PageKind`, and `X11Apps` to `app/launcher/model`, beside the `AppRef` it makes.
+
+**2027-01-02 · How step 2.4 is divided** (the worker's choice). The registry goes to `app/models` whole, which is
+`core:model`'s already, and then learns to take tools from a feature. Taking all registrations out now would be 660 lines in seven
+branches, most of them for features that are not modules yet; each brings its own when it becomes one.
