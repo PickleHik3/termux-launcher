@@ -276,6 +276,26 @@ public class AssistantPicturesTest {
         assertTrue(low + " with the words beside it", low >= 120 * 3);
     }
 
+    /** What models say of a layout: it takes lines under the picture, and the picture stays one that shows something. */
+    private String[] sentences() {
+        return new String[] {shown("Just apps", "Your five apps across the full width, no Search button, no reflections", "calm.png"),
+            shown("Status row above", "Clock, battery, weather and notifications over the apps and Search; the widgets get slightly shorter", "rows.png"),
+            shown("Buttons below", "Apps on top, then Search, Assistant, Keyboard and New terminal; the widgets get slightly shorter", "left.png")};
+    }
+
+    @Test
+    public void aSentenceLeavesItsPictureTheRoom() {
+        open(String.format(PORTRAIT, "night"), 1f);
+        ask(sentences());
+        List<AssistantPictureView> shown = pictures(chat.composer());
+        assertTrue(shown.get(0).getHeight() / 3f + " dp high", shown.get(0).getHeight() >= AssistantUi.dp(chat, 220));
+        View card = (View) shown.get(0).getParent();
+        assertEquals("in the middle of its card", card.getWidth(), shown.get(0).getLeft() + shown.get(0).getRight(), 2);
+        for (TextView each : all(chat.composer(), TextView.class)) {
+            if (String.valueOf(each.getText()).startsWith("Clock, battery")) assertTrue(each.getLineCount() + " lines", each.getLineCount() <= 6);
+        }
+    }
+
     /** How high the pictures of a question's answers are. */
     private int askedFor(String mode, float fontScale, boolean typing) {
         open(mode, fontScale);
@@ -322,6 +342,15 @@ public class AssistantPicturesTest {
         asks("w360dp-h800dp-night-xxhdpi", 1.3f, "font130");
         asks("ar-ldrtl-w411dp-h891dp-night-xxhdpi", 1f, "rtl");
         asks("w891dp-h411dp-land-night-xxhdpi", 1f, "landscape");
+        for (String mode : new String[] {"night", "notnight"}) {
+            open(String.format(PORTRAIT, mode), 1f);
+            answer("Three ways the Dock could look.", false);
+            ask(sentences());
+            shoot("ask-sentences-" + mode);
+        }
+        open("w360dp-h800dp-night-xxhdpi", 1.3f);
+        ask(sentences());
+        shoot("ask-sentences-font130");
         open(String.format(PORTRAIT, "night"), 1f);
         answer("![On its side](wide.png)\n\nThat is one, and this is not there:\n\n![Gone](gone.png)\n![Calm](calm.png)", false);
         shoot("answer-wide-and-gone");

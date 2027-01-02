@@ -18,7 +18,8 @@ import java.util.List;
 
 /** Pictures side by side, each at its full size however many there are, with its words under it: more than fit are scrolled to. */
 final class AssistantPicturesView extends HorizontalScrollView {
-    private static final float LEAST_DP = 120f, GONE_DP = 200f, FADE_DP = 28f;
+    static final float LEAST_DP = 120f;
+    private static final float GONE_DP = 200f, FADE_DP = 28f;
     /** So much of the next one shows beside one that is as wide as the row. */
     private static final float PEEK_DP = 32f;
     private static final int WORDS_LINES = 4;
@@ -105,21 +106,24 @@ final class AssistantPicturesView extends HorizontalScrollView {
         range = now;
     }
 
-    /** A picture, and under it what belongs to it, which is no wider; or beside it, so wide. */
+    /** A picture, and under it what belongs to it, in the middle of a cell that words may need wider; or beside it, so wide. */
     static class Cell extends LinearLayout {
         /** Null for one that has words alone. */
         @Nullable final AssistantPictureView picture;
         private final int least, beside;
 
-        /** {@code besideDp}: 0 for what stands under the picture. */
-        Cell(@NonNull Context context, @Nullable AssistantPictureView picture, float besideDp) {
+        /** {@code besideDp}: 0 for what stands under the picture. {@code leastDp}: no narrower, however narrow the picture. */
+        Cell(@NonNull Context context, @Nullable AssistantPictureView picture, float besideDp, float leastDp) {
             super(context);
             setOrientation(besideDp > 0f ? HORIZONTAL : VERTICAL);
             setBaselineAligned(false);
             this.picture = picture;
             beside = AssistantUi.dp(context, besideDp);
-            least = AssistantUi.dp(context, LEAST_DP);
-            if (picture != null) addView(picture, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            least = AssistantUi.dp(context, leastDp);
+            if (picture == null) return;
+            LayoutParams at = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (besideDp <= 0f) at.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            addView(picture, at);
         }
 
         private void setMost(int px) {
@@ -146,7 +150,7 @@ final class AssistantPicturesView extends HorizontalScrollView {
         private long written;
 
         Named(@NonNull Context context) {
-            super(context, new AssistantPictureView(context, AssistantPictureView.HIGH_DP), 0f);
+            super(context, new AssistantPictureView(context, AssistantPictureView.HIGH_DP), 0f, LEAST_DP);
             words = AssistantUi.text(context);
             words.setMaxLines(WORDS_LINES);
             words.setEllipsize(TextUtils.TruncateAt.END);
