@@ -75,7 +75,7 @@ final class AssistantWorkView extends LinearLayout {
             @Override public void toTerminal(@NonNull String command) { actions.typeInTerminal(command); }
             @Override public void open(@NonNull java.io.File file) { actions.openFile(file); }
             @Nullable @Override public java.io.File picture(@NonNull String said) { return actions.pictureNamed(said, java.util.Collections.emptyList()); }
-            @Override public void show(@NonNull android.widget.ImageView view, @NonNull String path, int leastPx) { actions.showPicture(view, path, leastPx); }
+            @Override public void show(@NonNull android.widget.ImageView view, @NonNull String path, int highPx) { actions.showPicture(view, path, highPx); }
         };
         setOrientation(VERTICAL);
         title = new Title(context);
@@ -430,7 +430,7 @@ final class AssistantWorkView extends LinearLayout {
                 String path = step.path;
                 sight.setBackgroundColor(p.surfaceHigh);
                 sight.setContentDescription(step.command);
-                if (!path.equals(sight.getTag())) actions.showPicture(sight, path, sight.leastPx());
+                if (!path.equals(sight.getTag())) actions.showPicture(sight, path, sight.highPx());
                 sight.setOnClickListener(v -> actions.openFile(new java.io.File(path)));
             }
             boolean goesBack = open && step.earlier != null && !row.jobLive;

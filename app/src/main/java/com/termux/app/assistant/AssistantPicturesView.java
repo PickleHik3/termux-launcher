@@ -176,7 +176,7 @@ final class AssistantPicturesView extends HorizontalScrollView {
             // Its next words come many times a second.
             if (written == shown.lastModified()) return;
             written = shown.lastModified();
-            actions.show(picture, shown.getPath(), picture.leastPx());
+            actions.show(picture, shown.getPath(), picture.highPx());
         }
     }
 }

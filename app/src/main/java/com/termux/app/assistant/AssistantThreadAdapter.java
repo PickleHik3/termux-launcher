@@ -62,8 +62,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void showPicture(@NonNull ImageView view, @NonNull String path) {
         }
 
-        /** The same for one larger than a message's: its shorter side is at least {@code leastPx} long where the file has that much. */
-        default void showPicture(@NonNull ImageView view, @NonNull String path, int leastPx) {
+        /** The same for one shown whole, {@code highPx} high. */
+        default void showPicture(@NonNull ImageView view, @NonNull String path, int highPx) {
         }
 
         /** The picture that {@code said} names in an answer that worked at {@code made}, null for none that is there. */
@@ -822,7 +822,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 @Nullable @Override public java.io.File picture(@NonNull String said) {
                     return row == null ? null : actions.pictureNamed(said, paths(row.changes));
                 }
-                @Override public void show(@NonNull ImageView view, @NonNull String path, int leastPx) { actions.showPicture(view, path, leastPx); }
+                @Override public void show(@NonNull ImageView view, @NonNull String path, int highPx) { actions.showPicture(view, path, highPx); }
                 @Override public boolean isWriting() { return row != null && row.streaming; }
             };
             LinearLayout root = (LinearLayout) itemView;

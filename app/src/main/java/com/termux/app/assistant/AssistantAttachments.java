@@ -273,13 +273,17 @@ final class AssistantAttachments {
 
     /** The picture at {@code path} in {@code view}: at once when it is held, else once it is taken and read. */
     void show(@NonNull ImageView view, @NonNull String path) {
-        show(view, path, px);
+        show(view, path, px, false);
     }
 
-    /** {@code leastPx}: how long its shorter side is at least, as {@link AssistantPictures#show} has it. */
-    void show(@NonNull ImageView view, @NonNull String path, int leastPx) {
+    /** The same for one shown whole, {@code highPx} high. */
+    void show(@NonNull ImageView view, @NonNull String path, int highPx) {
+        show(view, path, highPx, true);
+    }
+
+    private void show(@NonNull ImageView view, @NonNull String path, int px, boolean whole) {
         if (!taking.contains(path)) {
-            pictures.show(view, path, leastPx);
+            pictures.show(view, path, px, whole);
             return;
         }
         view.setTag(path);

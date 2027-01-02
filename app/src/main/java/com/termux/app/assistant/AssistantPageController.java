@@ -908,8 +908,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
-    public void showPicture(@NonNull android.widget.ImageView view, @NonNull String path, int leastPx) {
-        attachments.show(view, path, leastPx);
+    public void showPicture(@NonNull android.widget.ImageView view, @NonNull String path, int highPx) {
+        attachments.show(view, path, highPx);
     }
 
     @Nullable

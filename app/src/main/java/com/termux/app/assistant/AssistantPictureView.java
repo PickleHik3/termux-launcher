@@ -29,9 +29,9 @@ final class AssistantPictureView extends androidx.appcompat.widget.AppCompatImag
         setClipToOutline(true);
     }
 
-    /** How long its shorter side is on a phone held upright, which most of them are of. */
-    int leastPx() {
-        return full / 2;
+    /** What its picture is read for. */
+    int highPx() {
+        return full;
     }
 
     /** As high as this, and never higher than it is made for; whether that is another height. */

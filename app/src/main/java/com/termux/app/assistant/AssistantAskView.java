@@ -360,7 +360,7 @@ final class AssistantAskView extends LinearLayout {
         cell.addView(words, wide());
         if (picture == null) return cell;
         picture.setBackgroundColor(palette.surfaceHigh);
-        pictures.show(picture, file, picture.leastPx());
+        pictures.show(picture, file, picture.highPx(), true);
         return cell;
     }
 

@@ -47,8 +47,8 @@ final class AssistantMarkdownViews {
             return null;
         }
 
-        /** Puts the picture at {@code path} in {@code view}, its shorter side at least {@code leastPx} long where it has that much. */
-        default void show(@NonNull android.widget.ImageView view, @NonNull String path, int leastPx) {
+        /** Puts the picture at {@code path} in {@code view}, which shows it whole and so high. */
+        default void show(@NonNull android.widget.ImageView view, @NonNull String path, int highPx) {
         }
 
         /** More words may come, and what they name be made. */

@@ -106,7 +106,7 @@ public class AssistantPicturesTest {
             @Override public void copy(@NonNull String text) { }
             @Override public void retry(long messageId) { }
             @Override public void openFile(@NonNull File file) { opened.add(file); }
-            @Override public void showPicture(@NonNull ImageView view, @NonNull String path, int leastPx) { reads.show(view, path, leastPx); }
+            @Override public void showPicture(@NonNull ImageView view, @NonNull String path, int highPx) { reads.show(view, path, highPx, true); }
             @Nullable @Override public File pictureNamed(@NonNull String said, @NonNull java.util.Collection<String> made) {
                 return file(said).isFile() ? file(said) : null;
             }
@@ -248,6 +248,19 @@ public class AssistantPicturesTest {
         assertFalse("no file's name is read there", says(chat.composer(), ".png"));
         chat.composer().setQuestion(null);
         assertNull(all(chat.composer(), AssistantPicturesView.class).stream().findFirst().orElse(null));
+    }
+
+    /** As large as it is shown and no larger, so that a row of them is held at once. */
+    @Test
+    public void aPictureIsReadAsLargeAsItIsShown() throws IOException {
+        open(String.format(PORTRAIT, "night"), 1f);
+        answer(THREE + "\n\n![Wide](wide.png)", false);
+        int high = AssistantUi.dp(chat, AssistantPictureView.HIGH_DP);
+        for (AssistantPictureView each : pictures(chat)) {
+            android.graphics.Bitmap read = ((android.graphics.drawable.BitmapDrawable) each.getDrawable()).getBitmap();
+            assertEquals(String.valueOf(each.getContentDescription()), high, read.getHeight(), 2);
+            assertEquals("no density is made of it", read.getWidth(), each.getDrawable().getIntrinsicWidth());
+        }
     }
 
     /** Where there is little room the pictures are lower, and not what an answer says out of view. */

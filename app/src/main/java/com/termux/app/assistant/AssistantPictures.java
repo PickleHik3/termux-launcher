@@ -31,16 +31,16 @@ final class AssistantPictures {
 
     /**
      * The picture at {@code path} in {@code view}: at once when it is held, else once it is read. A file written anew
-     * is read anew. {@code leastPx}: how long its shorter side is at least, where the file has that much.
+     * is read anew. {@code px}: how high it is shown where that is {@code whole}, else how long its shorter side is at least.
      */
-    void show(@NonNull ImageView view, @NonNull String path, int leastPx) {
+    void show(@NonNull ImageView view, @NonNull String path, int px, boolean whole) {
         view.setTag(path);
-        String key = path + "\n" + new File(path).lastModified() + "\n" + leastPx;
+        String key = path + "\n" + new File(path).lastModified() + "\n" + px + whole;
         Bitmap now = held.get(key);
         view.setImageBitmap(now);
         if (now != null) return;
         io.execute(() -> {
-            Bitmap read = read(path, leastPx);
+            Bitmap read = read(path, px, whole);
             if (read == null) return;
             main.post(() -> {
                 held.put(key, read);
@@ -54,18 +54,27 @@ final class AssistantPictures {
     }
 
     @Nullable
-    private static Bitmap read(@NonNull String path, int leastPx) {
+    private static Bitmap read(@NonNull String path, int px, boolean whole) {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(path, options);
-        int least = Math.min(options.outWidth, options.outHeight), sample = 1;
-        if (least <= 0) return null;
-        while (least / (sample * 2) >= leastPx) sample *= 2;
+        // A photo may be stored on its side: then its height here is the width it is shown with.
+        int side = whole && !"image/jpeg".equals(options.outMimeType) ? options.outHeight : Math.min(options.outWidth, options.outHeight), sample = 1;
+        if (side <= 0) return null;
+        while (side / (sample * 2) >= px) sample *= 2;
         options.inJustDecodeBounds = false;
         options.inSampleSize = sample;
+        if (side / sample > px) {
+            // No larger than it is shown: a row of them is held at once.
+            options.inScaled = true;
+            options.inDensity = side / sample;
+            options.inTargetDensity = px;
+        }
         try {
             Bitmap read = BitmapFactory.decodeFile(path, options);
-            return read == null ? null : AgentImage.upright(read, new File(path));
+            if (read == null) return null;
+            read.setDensity(Bitmap.DENSITY_NONE);
+            return AgentImage.upright(read, new File(path));
         } catch (OutOfMemoryError e) {
             return null;
         }
