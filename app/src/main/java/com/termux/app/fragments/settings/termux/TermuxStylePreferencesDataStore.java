@@ -9,6 +9,7 @@ import com.termux.app.TermuxActivity;
 import com.termux.app.page.StartInPolicy;
 import com.termux.app.theme.LauncherSchemeTheme;
 import com.termux.app.theme.templates.ThemeTemplates;
+import com.termux.app.wall.UseAs;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
@@ -262,7 +263,7 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
             case "use_as":
                 // Through the one write every door shares (the Home pages, Start in); the launcher
                 // re-reads its wall as this lands (its Start in listener).
-                com.termux.app.settings.UseAsSetting.write(mContext, com.termux.app.wall.UseAs.read(value));
+                com.termux.app.settings.UseAsSetting.write(mContext, UseAs.read(value));
                 break;
             case "app_launcher_start_in": {
                 // Read at the next cold start only; nothing on screen changes. Display also turns
@@ -348,7 +349,7 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 return mPreferences.getUseAs();
             case "app_launcher_start_in":
                 // As the launcher reads it: Home is the Terminal under Terminal only.
-                return com.termux.app.wall.UseAs.read(mPreferences.getUseAs())
+                return UseAs.read(mPreferences.getUseAs())
                     .startIn(com.termux.app.wall.WallPagesStore.open(mContext)
                         .current().startIn());
             case "app_launcher_home_palette_gesture":

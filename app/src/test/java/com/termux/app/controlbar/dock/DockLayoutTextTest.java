@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.wall.UseAs;
+
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -85,7 +87,7 @@ public class DockLayoutTextTest {
     public void terminalHomeScreensSetRoundTrips() {
         for (String at : Arrays.asList(com.termux.app.controlbar.StatusPlacement.TOP,
             com.termux.app.controlbar.StatusPlacement.DOCK, com.termux.app.controlbar.StatusPlacement.HIDDEN)) {
-            assertRoundTrip(DockLayoutDefaults.sets(com.termux.app.wall.UseAs.TERMINAL_HOME, at, false, false));
+            assertRoundTrip(DockLayoutDefaults.sets(UseAs.TERMINAL_HOME, at, false, false));
         }
     }
 

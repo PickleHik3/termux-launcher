@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.StatusPlacement;
+import com.termux.app.wall.UseAs;
 
 import org.junit.Test;
 
@@ -88,7 +89,7 @@ public class DockLayoutDefaultsTest {
     public void terminalHomeScreensSetIsWithinTheLimitsWhereverStatusStands() {
         for (String at : Arrays.asList(StatusPlacement.TOP, StatusPlacement.DOCK, StatusPlacement.HIDDEN)) {
             for (boolean flags : new boolean[] {false, true}) {
-                DockLayouts set = DockLayoutDefaults.sets(com.termux.app.wall.UseAs.TERMINAL_HOME, at, flags, flags);
+                DockLayouts set = DockLayoutDefaults.sets(UseAs.TERMINAL_HOME, at, flags, flags);
                 assertFalse(at + " " + flags + ": " + DockLimits.all(set), DockLimits.check(set).isProblem());
             }
         }
