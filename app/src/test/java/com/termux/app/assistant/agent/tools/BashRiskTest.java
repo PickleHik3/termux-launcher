@@ -239,6 +239,8 @@ public class BashRiskTest {
         here.settled = line -> false;
         java.nio.file.Files.write(new java.io.File(work, "sets.sh").toPath(), "#!/usr/bin/env bash\nlauncherctl config apply dock.conf\n".getBytes());
         assertEquals("env only finds the shell", Risk.OVERWRITE, BashRisk.ahead("sh sets.sh", here));
+        java.nio.file.Files.write(new java.io.File(work, "env.sh").toPath(), "#!/usr/bin/env -S -u LAUNCHERCTL_CALLER bash\nlauncherctl config apply dock.conf\n".getBytes());
+        assertEquals("env takes the caller away", Risk.ALWAYS, BashRisk.ahead("./env.sh", here));
         // All settings as config export writes them hold the Assistant's too. As they are they change nothing of it.
         here.settled = "assistant.ask_before = deleting_only"::equals;
         assertEquals(Risk.OVERWRITE, BashRisk.of("launcherctl config apply own.conf", true, here));
