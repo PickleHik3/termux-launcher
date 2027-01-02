@@ -83,3 +83,14 @@ work's own commits would raise is still asked first. The first such merge (step 
 references out of bounds from 1740 to 1743 (`BubbleSign`, `CursorView` and `TurningSign` use the Dock's
 `DockAssistant` and `DockAssistantSign`; `BarSign` uses `PaneMarkLook`; two went) and the remembered states
 from 650 to 654 (`MotionProbe`).
+
+**2027-01-02 · Step 0.5, the scripts grouped, is done last.** The developer's answer: just before
+`restructure` goes into `v2-redesign`. A stub at a script's old path stops git from carrying an edit over to
+the new one, so nearly every merge from `v2-redesign` would have to be repaired by hand until then. No other
+step waits for it.
+
+**2027-01-02 · Step 1.1 is complete by another check than the plan's.** The developer's answer. `git diff
+restructure origin/trmx-edition` cannot list only identity, because `trmx-edition` last took `v2-redesign` in
+on 25 December. Instead the merge was held against the same merge with `trmx-edition` winning every line, and
+each hook it added to shared code was followed to its caller; the review did the second again. It was merged
+without having run on a device: that becomes possible with 1.2, and 1.8 does it.

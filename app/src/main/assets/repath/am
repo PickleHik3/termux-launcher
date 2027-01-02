@@ -1,0 +1,18 @@
+#!/data/data/@APP_ID@/files/usr/bin/sh
+# Termux's am under this app's name (libexec/tl-repath/am.jar): am.distrib calls itself com.termux, and
+# Android refuses that from another app. Managed by Trmx Launcher: replaced on app updates.
+prefix=/data/data/@APP_ID@/files/usr
+apk=$prefix/libexec/termux-am/am.apk
+caller=$prefix/libexec/tl-repath/am.jar
+case "$1:$(id -u)" in
+    # The version is the package's; root, the system and adb's shell are callers of their own.
+    --version:*|*:0|*:1000|*:2000) exec "$prefix/bin/am.distrib" "$@" ;;
+esac
+[ -r "$apk" ] && [ -r "$caller" ] || exec "$prefix/bin/am.distrib" "$@"
+# Android 14 and later run no code from a file its owner can write to.
+for file in "$apk" "$caller"; do
+    [ ! -w "$file" ] || chmod 0400 "$file" || exit $?
+done
+export CLASSPATH="$apk:$caller"
+unset LD_LIBRARY_PATH LD_PRELOAD
+exec /system/bin/app_process -Xnoimage-dex2oat / AmCaller @APP_ID@ "$@"
