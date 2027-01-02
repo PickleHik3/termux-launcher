@@ -64,6 +64,18 @@ public class RepathToolTest {
             RepathTool.refresh(prefix, PREFIX, "installed 2", name -> { throw new IOException("read again"); }));
     }
 
+    /** com.termux runs its own packages as they are, and has no tool for a 32-bit phone. */
+    @Test
+    public void termuxItselfIsLeftAsItIs() throws Exception {
+        org.junit.Assume.assumeTrue(TermuxConstants.TERMUX_PACKAGE_NAME.equals("com.termux"));
+        write("bin/dpkg-deb.distrib", "diverted by the user");
+        RepathTool.moveBootstrap(null, prefix, prefix.getPath());
+        RepathTool.recordChecksums(prefix.getPath());
+        RepathTool.refreshAtStart(null);
+        assertEquals("stock dpkg-deb", read("bin/dpkg-deb"));
+        assertFalse(new File(prefix, "libexec").exists());
+    }
+
     /** A prefix from before the app stood in for am: its am names com.termux, and Android refuses it. */
     @Test
     public void anUpdateTakesAmOverInAPrefixThatStillHasTheStockOne() throws IOException {
@@ -137,7 +149,7 @@ public class RepathToolTest {
     /** The id is compiled into them: one changed without repath/build.sh fails every setup and install. */
     @Test
     public void theCompiledToolsAreForThisApp() throws IOException {
-        String folder = "/data/data/" + TermuxConstants.TERMUX_PACKAGE_NAME + "/";
+        String folder = PREFIX.substring(0, PREFIX.indexOf("files/"));
         for (String abi : new String[]{"arm64-v8a", "x86_64"}) for (String tool : new String[]{"tl-repath", "libtl-as-termux.so"}) {
             byte[] file = Files.readAllBytes(Paths.get("src/main/assets/repath", abi, tool));
             assertTrue(abi + "/" + tool, new String(file, StandardCharsets.ISO_8859_1).contains(folder));

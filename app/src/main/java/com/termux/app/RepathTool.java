@@ -35,6 +35,8 @@ final class RepathTool {
 
     private static final String LOG_TAG = "RepathTool";
     private static final String STOCK_PACKAGE = "com.termux";
+    /** Termux itself runs its packages as they are, and on ABIs there is no tool for. */
+    private static final boolean IS_STOCK = STOCK_PACKAGE.equals(TermuxConstants.TERMUX_PACKAGE_NAME);
     /** Stands for this edition's application id in the scripts among the assets. */
     private static final String ID_MARK = "@APP_ID@";
 
@@ -80,6 +82,7 @@ final class RepathTool {
 
     /** Moves the extracted stock bootstrap in {@code staging} to this edition's id. */
     static void moveBootstrap(@NonNull Context context, @NonNull File staging, @NonNull String prefixPath) throws Exception {
+        if (IS_STOCK) return;
         long started = android.os.SystemClock.elapsedRealtime();
         Bundled assets = assets(context);
         replace(new File(staging, TOOL), assets.read(TOOL_ASSET));
@@ -96,6 +99,7 @@ final class RepathTool {
      * {@code dpkg --verify} reads them, so failing here does not fail a setup that is complete.
      */
     static void recordChecksums(@NonNull String prefixPath) {
+        if (IS_STOCK) return;
         try {
             writeChecksums(prefixPath);
         } catch (Exception e) {
@@ -113,6 +117,7 @@ final class RepathTool {
      * start, which every update causes: a start with no terminal open never asks for the bootstrap.
      */
     static void refreshAtStart(@NonNull Context context) {
+        if (IS_STOCK) return;
         try {
             File prefix = TermuxConstants.TERMUX_PREFIX_DIR;
             if (!refresh(prefix, prefix.getPath(), stamp(context), assets(context))) return;
