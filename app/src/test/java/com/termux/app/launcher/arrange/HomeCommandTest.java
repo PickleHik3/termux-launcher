@@ -281,6 +281,11 @@ public class HomeCommandTest {
         assertTrue(HomeDesk.open().put(HomeArrangement.read(was)));
         assertEquals(was, HomeDesk.open().now().text());
         assertEquals("P2 " + named, home.pages.current().homePage(named).name + " " + home.pages.current().homeId());
+        // A new page has the name it was given.
+        now = get();
+        now.getJSONArray("pages").put(new JSONObject("{\"name\":\"Play\",\"items\":[{\"app\":\"com.app9\"}]}"));
+        assertTrue(set(now).getBoolean("ok"));
+        assertEquals("Play", get().getJSONArray("pages").getJSONObject(2).getString("name"));
         // A name can be given and taken.
         set("{\"pages\":[{\"id\":" + named + ",\"name\":\"Work\",\"items\":[{\"app\":\"com.app9\"}]}]}");
         assertEquals("Work", home.pages.current().homePage(named).name);

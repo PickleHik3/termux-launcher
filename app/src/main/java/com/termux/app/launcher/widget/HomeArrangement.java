@@ -103,7 +103,6 @@ public final class HomeArrangement {
             home.dropPages(again);
             return false;
         }
-        for (Page page : pages) if (home.pageIds().contains(page.id)) home.dressPage(page.id, page.name, page.opens);
         return true;
     }
 
@@ -132,7 +131,11 @@ public final class HomeArrangement {
         List<Integer> gone = new ArrayList<>();
         for (LauncherWidgetRecord now : home.records()) if (!put.containsKey(now.appWidgetId)) gone.add(now.appWidgetId);
         if (!home.restoreLayout(gone, put.values(), order, own)) return false;
+        List<Integer> stand = home.pageIds();
         home.trimEmptyPageIds();
+        for (int i = 0; i < pages.size(); i++) {
+            if (home.pageIds().contains(stand.get(i))) home.dressPage(stand.get(i), pages.get(i).name, pages.get(i).opens);
+        }
         return true;
     }
 
