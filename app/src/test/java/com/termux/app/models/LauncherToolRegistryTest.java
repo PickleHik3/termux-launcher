@@ -1,4 +1,4 @@
-package com.termux.launcherctl;
+package com.termux.app.models;
 
 import org.json.JSONArray;
 import org.json.JSONObject;

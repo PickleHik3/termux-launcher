@@ -15,6 +15,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.termux.ai.TaiReadAloud;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.notice.AppNotice;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.R;
@@ -29,7 +30,6 @@ import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ToggleReason;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.data.DataUtils;
-import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.logger.Logger;
 
 import org.json.JSONObject;
@@ -628,7 +628,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // Several actions change nothing visible on their own - a rename prompt on a pane already
         // named, a layout cycle between two similar layouts - and without the read-out the stroke
         // and a dead key look the same.
-        if (handled && !com.termux.launcherctl.LauncherToolRegistry.saysItsState(match.toolName))
+        if (handled && !LauncherToolRegistry.saysItsState(match.toolName))
             AppNotice.readout(mContext, mContext.getString(R.string.terminal_key_binding_ran,
                 TerminalKeyBindingResolver.displaySequence(match.stroke),
                 bindingDisplayName(match)));

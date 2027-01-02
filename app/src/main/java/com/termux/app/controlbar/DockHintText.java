@@ -9,7 +9,7 @@ import androidx.annotation.StringRes;
 import com.termux.R;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 

@@ -5,7 +5,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import java.io.File;
 import java.io.FileInputStream;

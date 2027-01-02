@@ -1,6 +1,6 @@
 package com.termux.app.terminal;
 
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot;
 

@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 
 import java.util.Locale;
@@ -355,7 +356,7 @@ public final class DockButtonLook {
     /** Whether {@code button}'s tap is Go to Display. */
     static boolean goesToDisplay(@NonNull DockButton button) {
         return button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION
-            && com.termux.launcherctl.LauncherToolRegistry.TOOL_WALL_DISPLAY.equals(
+            && LauncherToolRegistry.TOOL_WALL_DISPLAY.equals(
                 com.termux.shared.termux.tools.ToolAliases.canonical(button.tap().value()));
     }
 

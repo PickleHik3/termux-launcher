@@ -12,6 +12,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import com.termux.R;
+import com.termux.app.models.LauncherToolRegistry;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -89,7 +90,7 @@ public class TerminalCommandPaletteControllerTest {
     public void aContactTileBeforeAnySearchCarriesItsCallIcon() {
         FakeCommandPaletteHost host = hostWithViews();
         new CommandPaletteActionStats(host.context()).recordRun(
-            com.termux.launcherctl.LauncherToolRegistry.TOOL_CONTACT_OPEN
+            LauncherToolRegistry.TOOL_CONTACT_OPEN
                 + " {\"contact_id\":7,\"lookup_key\":\"k7\",\"number\":\"+1 555\"}");
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
             .idleFor(java.time.Duration.ofSeconds(10));

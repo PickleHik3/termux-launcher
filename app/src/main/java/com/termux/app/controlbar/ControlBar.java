@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.WindowStateMark;
 import com.termux.app.tiling.Place;
@@ -1937,7 +1938,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockSender sender = mDockSender;
         if (sender == null) return;
         // Close pane asks first while a program runs; launcherctl and the palette ask their own way.
-        if (com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED.equals(
+        if (LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED.equals(
             com.termux.shared.termux.tools.ToolAliases.canonical(act.value()))
             && sender.closeFocusedPaneAsking()) {
             return;

@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.ControlBarTool;
 import com.termux.app.controlbar.ControlBarToolOrder;
+import com.termux.app.models.LauncherToolRegistry;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -130,7 +131,7 @@ public final class DockAct {
     @Nullable
     public static String actionId(@Nullable String id) {
         String now = com.termux.shared.termux.tools.ToolAliases.canonical(id);
-        return com.termux.launcherctl.LauncherToolRegistry.TOOL_APP_COMMAND_PALETTE.equals(now)
+        return LauncherToolRegistry.TOOL_APP_COMMAND_PALETTE.equals(now)
             ? ControlBarToolOrder.id(ControlBarTool.SEARCH) : now;
     }
 

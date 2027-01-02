@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.page.WindowStateMark;
 
-
 /**
  * How a pane's state mark (#488) looks and where its badge stands, pure: the board's
  * "Workspace · keyboard up" ({@code .pst} badges, {@code .st} pip marks). Needs attention is a bell

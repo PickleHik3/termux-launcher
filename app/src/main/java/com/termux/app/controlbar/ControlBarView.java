@@ -28,6 +28,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.page.PaneKind;
 import com.termux.app.page.WindowStateMark;
 import com.termux.app.terminal.PreDrawHook;
@@ -948,7 +949,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /** What a tap on the Text size item runs. */
-    static final String MODEL_ACTION = com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_MODEL;
+    static final String MODEL_ACTION = LauncherToolRegistry.TOOL_ASSISTANT_MODEL;
     private static final String TEXT_SIZE_ACTION = com.termux.app.controlbar.dock.DockLayoutText.TEXT_SIZE_ACTION;
 
     // ---- the Workspaces reel: the place block alone in the Dock (WorkspaceReelGeometry) ----------
@@ -7617,7 +7618,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** So many wait for the user's answer in the Assistant's Chats list: the count at its button. */
     void setChatsWait(int waiting) {
-        String waits = com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_CHATS;
+        String waits = LauncherToolRegistry.TOOL_ASSISTANT_CHATS;
         if (mButtonDrawer.setWaits(waits, waiting) | mTurnDrawer.setWaits(waits, waiting)) invalidate();
     }
 

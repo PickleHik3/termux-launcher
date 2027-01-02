@@ -6,9 +6,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.leader.Leader;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
-import com.termux.launcherctl.LauncherToolRegistry;
 
 import java.util.Collections;
 import java.util.EnumSet;

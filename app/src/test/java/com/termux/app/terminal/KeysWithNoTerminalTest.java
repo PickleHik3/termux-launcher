@@ -12,7 +12,7 @@ import android.os.Build;
 import android.view.KeyEvent;
 
 import com.termux.app.TermuxActivity;
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import org.junit.After;
 import org.junit.Before;

@@ -6,7 +6,7 @@ import static com.termux.app.terminal.TerminalActionDispatcher.ok;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.terminal.TerminalSession;
 
 import org.json.JSONArray;

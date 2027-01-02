@@ -7,8 +7,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.terminal.io.ExtraKeyActionLabels;
-import com.termux.launcherctl.LauncherToolRegistry;
 
 /**
  * What a launcher action looks and is called like on a Dock button (ADR 0051), one answer for the

@@ -15,6 +15,7 @@ import com.termux.app.assistant.cursor.BubbleSign;
 import com.termux.app.controlbar.ControlBar;
 import com.termux.app.controlbar.DockAssistant;
 import com.termux.app.controlbar.DockAssistantSign;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.page.PlaceLine;
 
 import java.util.function.Predicate;
@@ -371,7 +372,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
             case FIELD: call(AssistantPageView::write); break;
             case CHATS: call(page -> page.showChat(AssistantEntry.CHATS)); break;
             case FOLDER: call(AssistantPageView::openFolder); break;
-            case MODEL: call(page -> page.dockAction(com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_MODEL)); break;
+            case MODEL: call(page -> page.dockAction(LauncherToolRegistry.TOOL_ASSISTANT_MODEL)); break;
             case STOP: statuses.stop(); break;
             case REFUSE: answer(now, AssistantApprovals.Answer.REFUSE); break;
             case RUN: answer(now, AssistantApprovals.Answer.RUN); break;

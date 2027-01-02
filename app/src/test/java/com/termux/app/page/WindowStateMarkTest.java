@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-/** A window's state mark (#488): which signal draws which mark, and which wins. */
+/** A window's state mark (#488): which mark wins. */
 public class WindowStateMarkTest {
 
     @Test

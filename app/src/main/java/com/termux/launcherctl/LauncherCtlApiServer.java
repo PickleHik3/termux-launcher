@@ -5,6 +5,7 @@ import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import com.termux.ai.FeatureRequest;
@@ -1419,10 +1420,10 @@ public class LauncherCtlApiServer {
     static String keyboardToolFor(@NonNull String method, @NonNull String path) {
         if (!"POST".equals(method)) return null;
         if ("/v1/keyboard/show".equals(path)) {
-            return com.termux.launcherctl.LauncherToolRegistry.TOOL_KEYBOARD_SHOW;
+            return LauncherToolRegistry.TOOL_KEYBOARD_SHOW;
         }
         if ("/v1/keyboard/hide".equals(path)) {
-            return com.termux.launcherctl.LauncherToolRegistry.TOOL_KEYBOARD_HIDE;
+            return LauncherToolRegistry.TOOL_KEYBOARD_HIDE;
         }
         return null;
     }

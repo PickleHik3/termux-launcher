@@ -1,6 +1,6 @@
 package com.termux.app.terminal;
 
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import org.junit.Test;
 

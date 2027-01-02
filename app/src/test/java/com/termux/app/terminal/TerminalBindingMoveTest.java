@@ -8,7 +8,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 
 import com.termux.app.leader.Leader;
-import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.app.models.LauncherToolRegistry;
 
 import org.junit.After;
 import org.junit.Before;

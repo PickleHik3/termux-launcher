@@ -10,8 +10,8 @@ import android.app.Application;
 import android.view.KeyEvent;
 
 import com.termux.app.leader.Leader;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.launcherctl.TrmxDefaultBindings;
-import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.junit.After;
 import org.junit.Before;

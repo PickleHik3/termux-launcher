@@ -1,4 +1,4 @@
-package com.termux.launcherctl;
+package com.termux.app.models;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -26,7 +26,7 @@ import java.util.Set;
  *
  * <p>Core metadata per tool: name, description, JSON schema, risk level,
  * confirmation requirement, and executor classification. Execution happens in
- * {@code com.termux.app.terminal.TerminalActionDispatcher}.
+ * {@code TerminalActionDispatcher}.
  *
  * <p>The UI projection is {@link ToolMetadata#toUiJson()} plus the
  * category/title/binding accessors. UI metadata is optional: a tool without it
@@ -376,7 +376,7 @@ public final class LauncherToolRegistry {
     // The multiplexer has three words: a Workspace holds Windows, a Window holds Panes (under Trmx a
     // Window is one phone-sized screen and a Pane one shell or Linux app). An id, its constant and its
     // title use the same words. A retired id resolves through ToolAliases and nowhere else.
-    // Executed by com.termux.app.terminal.TerminalActionDispatcher, which needs a foreground
+    // Executed by TerminalActionDispatcher, which needs a foreground
     // Activity and answers 409 activity_not_running otherwise.
 
     public static final String TOOL_TERMINAL_STATE = "terminal.state";

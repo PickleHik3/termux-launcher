@@ -9,6 +9,8 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.models.LauncherToolRegistry;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -78,7 +80,7 @@ public class CommandPalettePlaceRowsTest {
         assertEquals(Arrays.asList("widget", "focus 7"), host.ran);
         CommandPaletteFilter.Entry other = new CommandPaletteFilter.Entry("window.new", "New window",
             "", "window", java.util.Collections.<String>emptyList(), true, null, false,
-            com.termux.launcherctl.LauncherToolRegistry.ToolRisk.LOW, null);
+            LauncherToolRegistry.ToolRisk.LOW, null);
         assertFalse(CommandPalettePlaceRows.runHostRow(other, host));
     }
 

@@ -11,8 +11,8 @@ import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherRankingEngine;
 import com.termux.app.launcher.data.LauncherUsageStatsStore;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
-import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.tools.ToolAliases;
 import com.termux.terminal.TerminalContent;
@@ -31,7 +31,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static com.termux.launcherctl.LauncherToolRegistry.*;
+import static com.termux.app.models.LauncherToolRegistry.*;
 
 /**
  * Executes registry-registered terminal hierarchy actions against the live

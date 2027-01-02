@@ -62,6 +62,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.app.launcher.model.X11Apps;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.notice.AppNoticeItem;
 import com.termux.app.notice.TerminalDress;
@@ -186,7 +187,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.termux.launcherctl.LauncherToolRegistry;
 import java.io.File;
 
 import juloo.keyboard2.Keyboard2View;
@@ -13643,7 +13643,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return;
             }
             // Close pane asks first while a program runs, as the Dock's Close pane does.
-            if (toolId != null && com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED.equals(
+            if (toolId != null && LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED.equals(
                 com.termux.shared.termux.tools.ToolAliases.canonical(toolId))
                 && closeFocusedPaneAsking()) {
                 return;
@@ -24658,7 +24658,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             desktop.run(com.termux.app.tiling.TilingInput.Command.NEW_PANE);
             if (desktop.isWorkspaceInFront()) {
                 // A new terminal on a Workspace joins it; the Workspace is made by sending it on.
-                desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_SEND_PREFIX + desktop.workspaceCount());
+                desktop.onTool(LauncherToolRegistry.TOOL_PANE_SEND_PREFIX + desktop.workspaceCount());
             }
             // The user stays where they were: the button beside the miniature steps to the new one.
             if (!stay.equals(desktop.snapshot().current())) desktop.goTo(stay);
@@ -27761,7 +27761,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean assistant(@NonNull String tool) {
             // With no Home there is no page for it (ADR 0043).
             if (mPaneWallController == null || !mPaneWallController.aiPageCouldShow()) return false;
-            if (com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_CALL.equals(tool)) {
+            if (LauncherToolRegistry.TOOL_ASSISTANT_CALL.equals(tool)) {
                 callAssistant();
                 return true;
             }

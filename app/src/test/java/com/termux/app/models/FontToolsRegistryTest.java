@@ -1,4 +1,4 @@
-package com.termux.launcherctl;
+package com.termux.app.models;
 
 import com.termux.app.terminal.TerminalActionDispatcher;
 

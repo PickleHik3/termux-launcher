@@ -24,12 +24,12 @@ import com.termux.R;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.leader.Leader;
 import com.termux.app.leader.LeaderChord;
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.terminal.CommandPaletteCaptureModel;
 import com.termux.app.terminal.TerminalBindingConfigWriter;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
 import com.termux.app.terminal.keybind.ActionBindings;
-import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.json.JSONArray;
 

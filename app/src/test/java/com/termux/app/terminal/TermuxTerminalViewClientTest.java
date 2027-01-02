@@ -10,6 +10,7 @@ import android.view.MotionEvent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.models.LauncherToolRegistry;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardHost;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
@@ -203,7 +204,7 @@ public class TermuxTerminalViewClientTest {
     public void aBoundCtrlAltStrokeIsTheLaunchers() throws IOException {
         TerminalKeyBindingResolver.installConfigForTesting(TerminalBindingConfig.parse(
             "map ctrl+alt+f11 send-text x\n",
-            com.termux.launcherctl.LauncherToolRegistry.getInstance(), true));
+            LauncherToolRegistry.getInstance(), true));
         try {
             TermuxTerminalViewClient client = client(host());
 
@@ -217,7 +218,7 @@ public class TermuxTerminalViewClientTest {
     public void anUnboundCtrlAltStrokeIsLeftToTheDisplay() throws IOException {
         TerminalKeyBindingResolver.installConfigForTesting(TerminalBindingConfig.parse(
             "map ctrl+alt+f11 send-text x\n",
-            com.termux.launcherctl.LauncherToolRegistry.getInstance(), true));
+            LauncherToolRegistry.getInstance(), true));
         try {
             TermuxTerminalViewClient client = client(host());
             KeyEvent stroke = ctrlAlt(KeyEvent.KEYCODE_F12);
@@ -243,7 +244,7 @@ public class TermuxTerminalViewClientTest {
     public void aStrokeTheUserBoundIsTheLaunchersOverAnAppWindow() throws IOException {
         TerminalKeyBindingResolver.installConfigForTesting(TerminalBindingConfig.parse(
             "map ctrl+f11 send-text x\n",
-            com.termux.launcherctl.LauncherToolRegistry.getInstance(), true));
+            LauncherToolRegistry.getInstance(), true));
         try {
             TermuxTerminalViewClient client = client(host());
             KeyEvent bound = new KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F11, 0,

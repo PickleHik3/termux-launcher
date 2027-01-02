@@ -48,7 +48,7 @@ APP_CONTRACTS=(
     com.termux.app.fragments.settings.SettingsRegistryScreensTest
     com.termux.app.upgrade.TrmxUpgradeFatesTest
     com.termux.app.terminal.io.ExtraKeyEligibilityTest
-    com.termux.launcherctl.LauncherToolRegistryTest
+    com.termux.app.models.LauncherToolRegistryTest
     com.termux.app.x11.EnvironmentVariablesDocumentedTest
     com.termux.app.assistant.GuideIndexCoverageTest
     com.termux.app.fragments.settings.trmx.TrmxSettingWordsTest
